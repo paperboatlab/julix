@@ -29,6 +29,7 @@ function trusted(dir: string, uid: number | undefined) {
   } catch { return false; }
 }
 const SCAN_MS = 5000;
+const LOCAL = /^ws:\/\/(127\.0\.0\.1|\[::1\]|localhost):\d+(\/|$)/;
 
 /** The stations running now: their WebSocket addresses, from this user's records whose process is alive. A record
  *  owned by another user (in the shared /tmp dir), or whose process is another user's, is theirs: never shared with. */
@@ -44,6 +45,7 @@ export function stations(dirs = records(), uid = process.getuid?.()): string[] {
         if (typeof r.pid !== "number" || !alive(r.pid)) continue;
         // the engine listens on 127.0.0.1: "localhost" could try ::1 first
         const url = typeof r.ws_url === "string" && r.ws_url ? r.ws_url : `ws://127.0.0.1:${r.port}`;
+        if (!LOCAL.test(url)) continue;  // only a station on this machine: a record can't send the variables elsewhere
         const at = url.replace("//localhost:", "//127.0.0.1:");
         if (!out.includes(at)) out.push(at);  // a station's record and its mirror in the /tmp dir
       } catch { /* half written, or not ours: the next scan reads it */ }

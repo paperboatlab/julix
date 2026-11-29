@@ -65,6 +65,13 @@ test("only this user's stations: another user's record or process is never share
   assert.deepEqual(stations([dir], (process.getuid?.() ?? 0) + 1), [], "files another user owns");
 });
 
+test("only a station on this machine: a record with a remote ws_url is ignored", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
+  const at = (port: number, ws_url: string) => fs.writeFileSync(path.join(dir, `station-${port}.json`), JSON.stringify({ pid: process.pid, port, ws_url }));
+  at(1, "ws://10.0.0.9:9"); at(2, "ws://localhost.example.com:9"); at(3, "ws://[::1]:51303"); at(4, "ws://127.0.0.1:51304/__paperboat/share");
+  assert.deepEqual(stations([dir]).sort(), ["ws://127.0.0.1:51304/__paperboat/share", "ws://[::1]:51303"]);
+});
+
 test("a record planted as a link, even to a record of ours, is never followed", { skip: process.platform === "win32" }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
   fs.writeFileSync(path.join(dir, "mine.json"), JSON.stringify({ pid: process.pid, port: 9, ws_url: "ws://10.0.0.9:9" }));
