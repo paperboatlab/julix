@@ -1,5 +1,5 @@
 // Julix's shared variables: the session's variables, live in every running Simplicial station (MATLAB's workspace
-// under Simulink's models). A station keeps a record of itself while it runs (`<tmp>/paperboat-runtime/
+// under Simulink's models). A station keeps a record of itself while it runs (`<paperboat's runtime dir>/
 // station-<port>.json`, Simplicial's StationManager); Julix keeps a WebSocket to each one (paperboat/0) and sends
 // `variables.set` with `source: "julix"` after every run. The station shares the list with every page on it,
 // resolves the flow's own variables first and Julix's under the names the flow doesn't use, and drops them when
@@ -7,26 +7,34 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { socketPath } from "./control.ts";
 import type { SharedVariable } from "./session.ts";
 
-/** Where running stations say where they are (the engine's `platform::shared_tmp_dir()`). */
-export const RECORDS = path.join(process.platform === "win32" ? os.tmpdir() : "/tmp", "paperboat-runtime");
+/** Where running stations say where they are: paperboat's runtime dir, paperboatd's (simplicial#97), and the beta's
+ *  fixed one, which a station started before the upgrade still writes to. Not with a runtime dir of one's own. */
+export function records(env = process.env): string[] {
+  // shortcut: the legacy dir goes the release after Simplicial's next one
+  const legacy = path.join(process.platform === "win32" ? os.tmpdir() : "/tmp", "paperboat-runtime");
+  return [path.dirname(socketPath(env)), ...(env.PAPERBOAT_RUNTIME_DIR ? [] : [legacy])];
+}
 const SCAN_MS = 5000;
 
 /** The stations running now: their WebSocket addresses, from the records whose process is alive. */
-export function stations(dir = RECORDS): string[] {
-  let names: string[];
-  try { names = fs.readdirSync(dir); } catch { return []; }
+export function stations(dirs = records()): string[] {
   const out: string[] = [];
-  for (const f of names) {
-    if (!/^station-\d+\.json$/.test(f)) continue;
-    try {
-      const r = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")) as { pid?: number; port?: number; ws_url?: string };
-      if (typeof r.pid !== "number" || !alive(r.pid)) continue;
-      // the engine listens on 127.0.0.1: "localhost" could try ::1 first
-      const url = typeof r.ws_url === "string" && r.ws_url ? r.ws_url : `ws://127.0.0.1:${r.port}`;
-      out.push(url.replace("//localhost:", "//127.0.0.1:"));
-    } catch { /* half written, or not ours: the next scan reads it */ }
+  for (const dir of dirs) {
+    let names: string[];
+    try { names = fs.readdirSync(dir); } catch { continue; }
+    for (const f of names) {
+      if (!/^station-\d+\.json$/.test(f)) continue;
+      try {
+        const r = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")) as { pid?: number; port?: number; ws_url?: string };
+        if (typeof r.pid !== "number" || !alive(r.pid)) continue;
+        // the engine listens on 127.0.0.1: "localhost" could try ::1 first
+        const url = typeof r.ws_url === "string" && r.ws_url ? r.ws_url : `ws://127.0.0.1:${r.port}`;
+        out.push(url.replace("//localhost:", "//127.0.0.1:"));
+      } catch { /* half written, or not ours: the next scan reads it */ }
+    }
   }
   return out;
 }

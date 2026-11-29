@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { parseShared } from "../server/session.ts";
-import { Share, stations } from "../server/share.ts";
+import { records, Share, stations } from "../server/share.ts";
 
 test("the eval's lines become variables: numbers, booleans, text, matrices by rows, a big one with a note", () => {
   const text = "k\tn\t2.5\nflag\tb\ttrue\nname\tt\tcart pole\nA\tm\t1.0 2.0; 3.0 4.0\nbig\tbig\t100×100\t10000\n\n";
@@ -29,8 +29,13 @@ test("running stations come from the engine's records; a dead one is left out", 
   fs.writeFileSync(path.join(dir, "station-51302.json"), JSON.stringify({ pid: 2 ** 22 + 1, port: 51302 }));   // no such process
   fs.writeFileSync(path.join(dir, "station-51303.json"), "{ half written");
   fs.writeFileSync(path.join(dir, "smoke-1.log"), "");
-  assert.deepEqual(stations(dir), ["ws://127.0.0.1:51301"]);
-  assert.deepEqual(stations(path.join(dir, "none")), []);
+  assert.deepEqual(stations([path.join(dir, "none"), dir]), ["ws://127.0.0.1:51301"]);
+  assert.deepEqual(stations([path.join(dir, "none")]), []);
+});
+
+test("the records are in paperboat's runtime dir, the beta's /tmp one read too unless the dir is one's own (simplicial#97)", () => {
+  assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "/r/own", XDG_RUNTIME_DIR: "/run/user/7" }), ["/r/own"]);
+  assert.deepEqual(records({ XDG_RUNTIME_DIR: "/run/user/7" }), ["/run/user/7/paperboat", "/tmp/paperboat-runtime"]);
 });
 
 /** A WebSocket server just big enough for Share (text frames, masked from the client): what each connection sent. */
