@@ -38,7 +38,7 @@ export type Peek = {
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({ error: r.statusText }));
-  if (!r.ok) throw new Error(j.error ?? r.statusText);
+  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { status: r.status });
   return j as T;
 }
 const q = encodeURIComponent;
@@ -75,8 +75,10 @@ export const api = {
   /** The example banner's Copy: into `to`, the copy opened in a new window. */
   copyExample: (id: string, to: string) => call<{ path: string }>("POST", "/api/examples/copy", { id, to }),
   tree: () => call<{ files: Entry[] }>("GET", "/api/tree"),
-  file: (p: string) => call<{ path: string; text: string }>("GET", `/api/file?path=${q(p)}`),
-  save: (p: string, text: string) => call("PUT", `/api/file?path=${q(p)}`, { text }),
+  /** `hash`: what a save names as its base. */
+  file: (p: string) => call<{ path: string; text: string; hash: string }>("GET", `/api/file?path=${q(p)}`),
+  /** `base`: the hash of the text it was typed over; refused (409) when the file holds something else now. None: written whatever is there. */
+  save: (p: string, text: string, base?: string) => call<{ hash: string }>("PUT", `/api/file?path=${q(p)}`, { text, ...(base ? { base } : {}) }),
   create: (p: string, text = "") => call<{ path: string }>("POST", "/api/new", { path: p, text }),
   mkdir: (p: string) => call("POST", "/api/mkdir", { path: p }),
   move: (from: string, to: string) => call("POST", "/api/move", { from, to }),

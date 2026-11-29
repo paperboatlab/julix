@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Examples, scratchFor, type ExampleInfo } from "./examples.ts";
-import { EXAMPLE_LOCKED, Folder, FolderError } from "./folder.ts";
+import { EXAMPLE_LOCKED, Folder, FolderError, hashOf, watchTree } from "./folder.ts";
 import { copyExample, examples, holds, hubs, openExample, paperboat } from "./hubs.ts";
 import { forget, isScale, isTheme, readConfigFile, recent, remember, saveSettings, settings, writeConfigFile } from "./store.ts";
 import { PackageError } from "./packages.ts";
@@ -60,15 +60,12 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
 
   // the tree follows the files: whoever changed them (this server, another editor, git)
   let pending = new Set<string>(), timer: NodeJS.Timeout | undefined;
-  const watch = (root: string) => fs.watch(root, { recursive: true }, (_ev, f) => {
-    if (!f) return;
-    const rel = f.toString().split(path.sep).join("/");
-    if (rel.split("/").some((p) => p.startsWith(".") || p === "node_modules") || rel.endsWith(".tmp")) return;
+  const watch = (root: string) => watchTree(root, (rel) => {
     pending.add(rel);
     clearTimeout(timer);
     timer = setTimeout(() => { emit({ type: "files", changed: [...pending] }); pending = new Set(); }, 120);
   });
-  let watcher: fs.FSWatcher | null = null;
+  let watcher: { close(): void } | null = null;
 
   // the workspace, switched at runtime: a new folder is a new Folder, a new Julia session (the old one is
   // released) and a new watcher; null is no workspace (Start). What opens goes first in recent.json.
@@ -224,8 +221,12 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
       if (!folder || !sessions) throw new FolderError("no folder open: open one first", 409);
       switch (`${req.method} ${url.pathname}`) {
         case "GET /api/tree": return send(res, 200, { files: folder.tree() });
-        case "GET /api/file": return send(res, 200, { path: q("path"), text: folder.read(q("path")) });
-        case "PUT /api/file": { folder.write(q("path"), str("text")); return send(res, 200, {}); }
+        case "GET /api/file": { const text = folder.read(q("path")); return send(res, 200, { path: q("path"), text, hash: hashOf(text) }); }
+        case "PUT /api/file": {   // `base`: the hash the page's text started from; none (Keep mine, Save as): write it whatever is there
+          const text = str("text"), base = typeof body.base === "string" ? body.base : undefined;
+          folder.write(q("path"), text, base);
+          return send(res, 200, { hash: hashOf(text) });
+        }
         case "POST /api/new": return send(res, 200, { path: folder.create(str("path"), typeof body.text === "string" ? body.text : "") });
         case "POST /api/mkdir": { folder.mkdir(str("path")); return send(res, 200, {}); }
         case "POST /api/move": { folder.rename(str("from"), str("to")); return send(res, 200, {}); }
