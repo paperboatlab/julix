@@ -34,10 +34,25 @@ test("running stations come from the engine's records; a dead one is left out", 
 });
 
 test("the records are in paperboat's runtime dir, the beta's /tmp one read too unless the dir is one's own (simplicial#97)", () => {
-  assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "/r/own", XDG_RUNTIME_DIR: "/run/user/7" }), ["/r/own"]);
-  assert.deepEqual(records({ XDG_RUNTIME_DIR: "/run/user/7" }), ["/run/user/7/paperboat", "/tmp/paperboat-runtime"]);
+  const legacy = fs.mkdtempSync(path.join(os.tmpdir(), "julix-legacy-"));   // 0700, ours
+  assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "/r/own", XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/r/own"]);
+  assert.deepEqual(records({ XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/run/user/7/paperboat", legacy]);
   // empty is unset, as paperboatd and Simplicial take it
-  assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "", XDG_RUNTIME_DIR: "/run/user/7" }), ["/run/user/7/paperboat", "/tmp/paperboat-runtime"]);
+  assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "", XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/run/user/7/paperboat", legacy]);
+});
+
+test("a legacy dir that isn't this user's alone is skipped whole: another user's, a link, group- or other-writable, missing", { skip: process.platform === "win32" }, () => {
+  const env = { XDG_RUNTIME_DIR: "/run/user/7" }, ours = ["/run/user/7/paperboat"];
+  const legacy = fs.mkdtempSync(path.join(os.tmpdir(), "julix-legacy-"));
+  assert.deepEqual(records(env, "/usr"), ours, "root's");
+  assert.deepEqual(records(env, legacy, process.getuid!() + 1), ours, "another user's");
+  fs.symlinkSync(legacy, `${legacy}-link`);
+  assert.deepEqual(records(env, `${legacy}-link`), ours, "a link");
+  fs.chmodSync(legacy, 0o777);
+  assert.deepEqual(records(env, legacy), ours, "other-writable");
+  fs.chmodSync(legacy, 0o770);
+  assert.deepEqual(records(env, legacy), ours, "group-writable");
+  assert.deepEqual(records(env, path.join(legacy, "none")), ours, "missing");
 });
 
 test("only this user's stations: another user's record or process is never shared with; a mirrored record counts once", () => {
@@ -48,6 +63,13 @@ test("only this user's stations: another user's record or process is never share
   if (process.getuid?.() !== 0) fs.writeFileSync(path.join(dir, "station-51302.json"), JSON.stringify({ pid: 1, port: 51302 }));  // init's: EPERM
   assert.deepEqual(stations([dir, mirror]), ["ws://127.0.0.1:51301"]);
   assert.deepEqual(stations([dir], (process.getuid?.() ?? 0) + 1), [], "files another user owns");
+});
+
+test("a record planted as a link, even to a record of ours, is never followed", { skip: process.platform === "win32" }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
+  fs.writeFileSync(path.join(dir, "mine.json"), JSON.stringify({ pid: process.pid, port: 9, ws_url: "ws://10.0.0.9:9" }));
+  fs.symlinkSync(path.join(dir, "mine.json"), path.join(dir, "station-9.json"));
+  assert.deepEqual(stations([dir]), []);
 });
 
 /** A WebSocket server just big enough for Share (text frames, masked from the client): what each connection sent. */

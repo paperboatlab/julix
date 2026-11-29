@@ -10,13 +10,23 @@ import path from "node:path";
 import { runtimeDir } from "./control.ts";
 import type { SharedVariable } from "./session.ts";
 
+// shortcut: the legacy dir goes the release after Simplicial's next one
+const LEGACY = path.join(process.platform === "win32" ? os.tmpdir() : "/tmp", "paperboat-runtime");
+
 /** Where running stations say where they are: paperboat's runtime dir, paperboatd's (simplicial#97), and the beta's
- *  shared /tmp one, which a station started before the upgrade still writes to (only this user's records there are
- *  read: `stations`). Not with a runtime dir of one's own. */
-export function records(env = process.env): string[] {
-  // shortcut: the legacy dir goes the release after Simplicial's next one
-  const legacy = path.join(process.platform === "win32" ? os.tmpdir() : "/tmp", "paperboat-runtime");
-  return [runtimeDir(env), ...(env.PAPERBOAT_RUNTIME_DIR ? [] : [legacy])];
+ *  shared /tmp one, which a station started before the upgrade still writes to (and Simplicial mirrors into for a
+ *  release). That one only when it is this user's alone: a real dir (not a link), ours, not group- or
+ *  other-writable. Another user's (whoever ran a beta first) can have entries planted and swapped under us.
+ *  Not with a runtime dir of one's own. */
+export function records(env = process.env, legacy = LEGACY, uid = process.getuid?.()): string[] {
+  return [runtimeDir(env), ...(!env.PAPERBOAT_RUNTIME_DIR && trusted(legacy, uid) ? [legacy] : [])];
+}
+
+function trusted(dir: string, uid: number | undefined) {
+  try {
+    const st = fs.lstatSync(dir);
+    return st.isDirectory() && (uid === undefined || (st.uid === uid && (st.mode & 0o022) === 0));  // Windows: the user's temp dir
+  } catch { return false; }
 }
 const SCAN_MS = 5000;
 
@@ -30,8 +40,7 @@ export function stations(dirs = records(), uid = process.getuid?.()): string[] {
     for (const f of names) {
       if (!/^station-\d+\.json$/.test(f)) continue;
       try {
-        if (uid !== undefined && fs.statSync(path.join(dir, f)).uid !== uid) continue;
-        const r = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")) as { pid?: number; port?: number; ws_url?: string };
+        const r = JSON.parse(readOurs(path.join(dir, f), uid) ?? "") as { pid?: number; port?: number; ws_url?: string };
         if (typeof r.pid !== "number" || !alive(r.pid)) continue;
         // the engine listens on 127.0.0.1: "localhost" could try ::1 first
         const url = typeof r.ws_url === "string" && r.ws_url ? r.ws_url : `ws://127.0.0.1:${r.port}`;
@@ -41,6 +50,16 @@ export function stations(dirs = records(), uid = process.getuid?.()): string[] {
     }
   }
   return out;
+}
+
+/** A record's text when it is a regular file of this user's, else null: opened without following a link and its
+ *  owner read from the open file, so nothing can be swapped in between. */
+function readOurs(file: string, uid: number | undefined): string | null {
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+  try {
+    const st = fs.fstatSync(fd);
+    return st.isFile() && (uid === undefined || st.uid === uid) ? fs.readFileSync(fd, "utf8") : null;
+  } finally { fs.closeSync(fd); }
 }
 
 function alive(pid: number) {
