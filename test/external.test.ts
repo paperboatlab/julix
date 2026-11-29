@@ -1,6 +1,6 @@
 // End to end in a browser: a script Julix saved still shows what is written to it from outside (another editor's
 // atomic save, a script writing in place, #53), and with unsaved changes the page asks before replacing them: no
-// save or run goes over the change meanwhile, and Esc saves neither text.
+// save or run goes over the change meanwhile, Esc saves neither text, and a stray Enter or Space loses nothing.
 // Needs the built page (npm run build) and a Chrome or Chromium: set CHROME. Skipped without either.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -94,6 +94,20 @@ test("saved in Julix, then written from outside: the editor shows it; unsaved ch
     const put = (base: string) => page.evaluate(async (b) => (await fetch("/api/file?path=a.jl", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "late\n", base: b }) })).status, base);
     assert.equal(await put("0".repeat(64)), 409);
     assert.equal(fs.readFileSync(a, "utf8"), "theirs = 1 # mine\n");
+
+    // the dialog opens as someone types: their next Enter, Space or Shift Enter (run line) loses nothing
+    for (const [i, key] of ["Enter", "Space", "Shift+Enter"].entries()) {
+      if (await dialog.isVisible()) { await page.keyboard.press("Escape"); await dialog.waitFor({ state: "detached" }); }
+      await typeAtEnd(` #k${i}`);
+      const typed = await editor.innerText();
+      fs.writeFileSync(a, `outside ${i}\n`);
+      await dialog.waitFor();
+      await page.keyboard.press(key);
+      await new Promise((r) => setTimeout(r, 1200));
+      assert.equal(fs.readFileSync(a, "utf8"), `outside ${i}\n`, key);
+      assert.equal((await editor.innerText()).replace(/\n+$/, ""), typed.replace(/\n+$/, ""), key);   // the typing stays, unsaved
+    }
+    assert.deepEqual(runs, []);
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));

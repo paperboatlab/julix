@@ -153,9 +153,10 @@ export function App() {
   const [doc, setDoc] = useState<Doc | null>(null);
   const docRef = useRef(doc);
   docRef.current = doc;
-  // the texts the last saves sent: on disk, they are ours, not a change from elsewhere (one may come back, or be
-  // written, before the save that sent it answers; two saves may cross, autosave and :w)
-  const sent = useRef<string[]>([]);
+  // our own text on disk, not a change from elsewhere: a save's still on its way (its change may come back, or two
+  // saves cross, autosave and :w), or the last one through (an outside write of that text loses nothing of theirs)
+  const sending = useRef<string[]>([]), saved = useRef<string | null>(null);
+  const ours = (t: string) => t === saved.current || sending.current.includes(t);
   // the open script changed on disk while it has unsaved changes here: what is on disk now, till the page asks which
   // stays; nothing saves or runs meanwhile. Esc (Not now) leaves the typing unsaved and the question `held`: the next
   // save or run asks again, and autosave waits for more typing (`askedAt`: when it last asked)
@@ -283,7 +284,7 @@ export function App() {
       if (currentRef.current !== p) return;
       if (draftRef.current === null) { setDoc((o) => (o && o.path === p && o.text === d.text ? o : { ...d, v: ++copies.current })); return; }
       if (d.text === draftRef.current) { putDraft(null); setDoc((o) => (o && o.path === p ? { ...o, text: d.text, hash: d.hash } : o)); }
-      else if (d.text !== docRef.current?.text && !sent.current.includes(d.text)) setTheirs(d);   // not our own save coming back
+      else if (d.text !== docRef.current?.text && !ours(d.text)) setTheirs(d);   // not our own save coming back
     }, () => {});
   }, [putDraft, setTheirs]);
 
@@ -348,16 +349,17 @@ export function App() {
     if (!over && asking()) return false;   // the page asks which stays first
     const id = unsaved.current.get(p);
     try {
-      sent.current = [...sent.current.slice(-7), text];
+      sending.current.push(text);
       const d0 = docRef.current, put = (base?: string) => api.save(p, text, base);
       const { hash } = await put(over || d0?.path !== p ? undefined : d0.hash).catch(async (e) => {
         if ((e as { status?: number }).status !== 409) throw e;
         // the file holds something else than it was read with: one of our own saves got there first, or a change from elsewhere
         const d = await api.file(p);
-        if (!sent.current.includes(d.text)) { if (currentRef.current === p) setTheirs(d); return null; }
+        if (!ours(d.text)) { if (currentRef.current === p) setTheirs(d); return null; }
         return put(d.hash);
-      }) ?? {};
+      }).finally(() => sending.current.splice(sending.current.indexOf(text), 1)) ?? {};
       if (hash === undefined) return false;
+      saved.current = text;
       if (draftRef.current === text) putDraft(null); setDoc((d) => (d && d.path === p ? { ...d, text, hash } : d));
       if (id !== undefined) { unsaved.current.delete(p); show({ id, title: `${base(p)} saved`, state: "done" }); }
       return true;
@@ -446,6 +448,7 @@ export function App() {
       sh.pickSave(base(current), TYPES, "Save as").then((p) => {
         const rel = p && ws && inside(ws.root, p);
         if (rel && ro) show({ title: `Not into ${ws!.name}`, detail: `It is ${LOCKED}; save it somewhere else`, state: "failed" });
+        else if (rel === current) save(current, body);   // onto itself: a save, which asks over a change on disk
         else if (rel) api.save(rel, body).then(() => { reload(); open(rel); }, fail);
         else if (p) switchTo(null, () => api.saveAs(p, body), false);   // the old file keeps what it had on disk
       }, fail);
@@ -780,7 +783,7 @@ export function App() {
         describe={(e) => { const f = entryAt(tree.files, e.path); return f && <dl className="facts">{f.mtime && <><dt>changed</dt><dd>{day(f.mtime)}</dd></>}{f.size !== undefined && <><dt>size</dt><dd>{size(f.size)}</dd></>}</dl>; }}
         onOpen={(p) => { setDialog(null); open(p); }} />}
       {dialog === "save" && current && <SaveFile what={base(current)} types={TYPES} name={base(current).replace(/(\.\w+)?$/, "-v2$1")} hub={pickHub} list={async () => rows(tree.files)} onClose={() => setDialog(null)}
-        onSave={(p) => { setDialog(null); api.save(p, textNow()).then(() => { reload(); open(p); }, fail); }} />}
+        onSave={(p) => { setDialog(null); if (p === current) save(current, textNow()); else api.save(p, textNow()).then(() => { reload(); open(p); }, fail); }} />}
       {dialog === "folder" && <TypedPath title="Open folder" onClose={() => setDialog(null)}
         onOpen={(p) => { setDialog(null); switchTo({ name: baseName(p), path: p }, () => api.workIn({ kind: "folder", path: p })); }} />}
       {dialog === "copy" && <TypedPath title="Copy the example to" onClose={() => setDialog(null)} onOpen={(p) => { setDialog(null); copyTo(p); }} />}
@@ -789,9 +792,10 @@ export function App() {
         onSave={() => { const then = closing.then; setClosing(null); save(current, textNow()).then((ok) => ok && then()); }}
         onDiscard={() => { const then = closing.then; setClosing(null); putDraft(null); then(); }} />}
       {theirs && <Dialog title={`${base(theirs.path)} changed on disk`} wait onClose={() => { setTheirs(null); held.current = theirs; }}
-        actions={<><Key kind="primary" onClick={() => { putDraft(null); setDoc({ ...theirs, v: ++copies.current }); setTheirs(null); }}>Load from disk</Key>
+        actions={<><Key onClick={() => { putDraft(null); setDoc({ ...theirs, v: ++copies.current }); setTheirs(null); }}>Load from disk</Key>
           <Key onClick={() => { const t = draftRef.current; setTheirs(null); if (current && t !== null) save(current, t, true); }}>Keep mine</Key>
-          <Key shortcut="Esc" onClick={() => { setTheirs(null); held.current = theirs; }}>Not now</Key></>}>
+          {/* focused, not the kit's first key: it opens as someone types, and Enter or Space must lose nothing */}
+          <Key shortcut="Esc" autoFocus onClick={() => { setTheirs(null); held.current = theirs; }}>Not now</Key></>}>
         <p>It was changed outside Julix while it has unsaved changes here. Load from disk drops yours; Keep mine saves yours over it. Not now saves neither: Julix asks again when you save or run.</p>
       </Dialog>}
       {dialog === "help" && <HelpWindow app="Julix" provider={help} commands={commands} onClose={() => setDialog(null)} />}

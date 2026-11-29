@@ -81,10 +81,12 @@ export class Folder {
    *  to; refused (409) when the file now holds something else (changed elsewhere since it was read). */
   write(rel: string, text: string, base?: string) {
     const abs = this.writable(rel);
-    if (base !== undefined && fs.existsSync(abs) && hashOf(fs.readFileSync(abs, "utf8")) !== base) throw new FolderError(`${rel} changed on disk`, 409);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     const tmp = `${abs}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, text);
+    // checked last, right before the rename: a write from elsewhere can still land between the two (no lock across
+    // editors), but only in that instant, not while the text was being written
+    if (base !== undefined && fs.existsSync(abs) && hashOf(fs.readFileSync(abs, "utf8")) !== base) { fs.rmSync(tmp, { force: true }); throw new FolderError(`${rel} changed on disk`, 409); }
     fs.renameSync(tmp, abs);
   }
 

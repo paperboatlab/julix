@@ -77,6 +77,7 @@ test("a save names the text it was made over: refused once the file holds someth
   fs.writeFileSync(path.join(f.root, "a.jl"), "theirs\n");   // changed elsewhere
   assert.throws(() => f.write("a.jl", "mine\n", hashOf("2\n")), (e: FolderError) => e.status === 409);
   assert.equal(f.read("a.jl"), "theirs\n");
+  assert.deepEqual(fs.readdirSync(f.root).filter((n) => n.endsWith(".tmp")), []);   // the refused text's temp file is gone
   f.write("a.jl", "mine\n");   // Keep mine: no base
   assert.equal(f.read("a.jl"), "mine\n");
   f.write("new.jl", "x\n", hashOf("gone"));   // nothing there: nothing to write over
