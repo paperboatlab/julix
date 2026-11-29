@@ -14,21 +14,20 @@ import type { SharedVariable } from "./session.ts";
 const LEGACY = path.join(process.platform === "win32" ? os.tmpdir() : "/tmp", "paperboat-runtime");
 
 /** Where running stations say where they are: paperboat's runtime dir, paperboatd's (simplicial#97), and the beta's
- *  shared /tmp one, which a Simplicial before #97 writes to whatever its runtime dir (and a new one mirrors into for a
- *  release). That one is read even with a runtime dir of one's own, since an older Simplicial started with the same
- *  environment is found only there (the release journeys run so). It's read only when it's this user's: a real dir
- *  (not a link) that we own. Another user's (whoever ran a beta first) is skipped whole. Group-writable is fine (a
- *  beta makes it 0775 under umask 0002): `readOurs` opens each record without following a link and checks its owner
- *  on the open fd, so nobody else can plant one we'd trust. */
+ *  shared /tmp one, which a Simplicial before #97 writes to (and a new one mirrors into for a release). That one only
+ *  without a runtime dir of one's own: a test run's Julix must never reach the desktop's Simplicial. And only when
+ *  it's this user's: a real dir (not a link) that we own, not other-writable. Group-writable is fine (a beta makes it
+ *  0775 under umask 0002): `readOurs` opens each record without following a link and checks its owner on the open
+ *  fd, so nobody else can plant one we'd trust. Another user's (whoever ran a beta first) is skipped whole. */
 export function records(env = process.env, legacy = LEGACY, uid = process.getuid?.()): string[] {
   const dir = runtimeDir(env);
-  return [dir, ...(legacy !== dir && ours(legacy, uid) ? [legacy] : [])];
+  return [dir, ...(!env.PAPERBOAT_RUNTIME_DIR && legacy !== dir && ours(legacy, uid) ? [legacy] : [])];
 }
 
 function ours(dir: string, uid: number | undefined) {
   try {
     const st = fs.lstatSync(dir);
-    return st.isDirectory() && (uid === undefined || st.uid === uid);  // Windows: the user's temp dir
+    return st.isDirectory() && (uid === undefined || (st.uid === uid && (st.mode & 0o002) === 0));  // Windows: the user's temp dir
   } catch { return false; }
 }
 const SCAN_MS = 5000;
@@ -60,7 +59,8 @@ export function stations(dirs = records(), uid = process.getuid?.()): string[] {
 /** A record's text when it is a regular file of this user's, else null: opened without following a link and its
  *  owner read from the open file, so nothing can be swapped in between. */
 function readOurs(file: string, uid: number | undefined): string | null {
-  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+  // O_NONBLOCK: a FIFO planted there opens at once (and isn't a file) instead of hanging the server
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));
   try {
     const st = fs.fstatSync(fd);
     return st.isFile() && (uid === undefined || st.uid === uid) ? fs.readFileSync(fd, "utf8") : null;

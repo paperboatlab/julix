@@ -2,6 +2,7 @@
 // and the running stations are found from the records the engine keeps.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import net, { type AddressInfo } from "node:net";
@@ -36,13 +37,13 @@ test("running stations come from the engine's records; a dead one is left out", 
 test("the records are in paperboat's runtime dir, and the beta's /tmp one when it's ours (simplicial#97)", () => {
   const legacy = fs.mkdtempSync(path.join(os.tmpdir(), "julix-legacy-"));   // 0700, ours
   assert.deepEqual(records({ XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/run/user/7/paperboat", legacy]);
-  // a runtime dir of one's own still reads it: an older Simplicial started with the same environment writes only there
-  assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "/r/own", XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/r/own", legacy]);
+  // not with a runtime dir of one's own: a test run's Julix never reaches the desktop's Simplicial
+  assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "/r/own", XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/r/own"]);
   // empty is unset, as paperboatd and Simplicial take it
   assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "", XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/run/user/7/paperboat", legacy]);
 });
 
-test("a legacy dir that isn't this user's is skipped whole: another user's, a link, missing", { skip: process.platform === "win32" }, () => {
+test("a legacy dir that isn't this user's is skipped whole: another user's, a link, other-writable, missing", { skip: process.platform === "win32" }, () => {
   const env = { XDG_RUNTIME_DIR: "/run/user/7" }, mine = ["/run/user/7/paperboat"];
   const legacy = fs.mkdtempSync(path.join(os.tmpdir(), "julix-legacy-"));
   assert.deepEqual(records(env, "/usr"), mine, "root's");
@@ -50,15 +51,29 @@ test("a legacy dir that isn't this user's is skipped whole: another user's, a li
   fs.symlinkSync(legacy, `${legacy}-link`);
   assert.deepEqual(records(env, `${legacy}-link`), mine, "a link");
   assert.deepEqual(records(env, path.join(legacy, "none")), mine, "missing");
+  fs.chmodSync(legacy, 0o777);
+  assert.deepEqual(records(env, legacy), mine, "other-writable");
 });
 
-test("an old Simplicial's 0775 /tmp dir (umask 0002) of ours is read, with a runtime dir of one's own too", { skip: process.platform === "win32" }, () => {
+test("an old Simplicial's 0775 /tmp dir (umask 0002) of ours is read", { skip: process.platform === "win32" }, () => {
   const legacy = fs.mkdtempSync(path.join(os.tmpdir(), "julix-legacy-"));
   fs.chmodSync(legacy, 0o775);
   fs.writeFileSync(path.join(legacy, "station-30471.json"), JSON.stringify({ pid: process.pid, port: 30471, ws_url: "ws://127.0.0.1:30471/__paperboat/share", page: true }));
-  const env = { PAPERBOAT_RUNTIME_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "julix-run-")) };
-  assert.deepEqual(records(env, legacy), [env.PAPERBOAT_RUNTIME_DIR, legacy]);
+  const env = { XDG_RUNTIME_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "julix-xdg-")) };
+  assert.deepEqual(records(env, legacy), [path.join(env.XDG_RUNTIME_DIR, "paperboat"), legacy]);
   assert.deepEqual(stations(records(env, legacy)), ["ws://127.0.0.1:30471/__paperboat/share"]);
+});
+
+test("a FIFO planted as a record doesn't hang the scan", { skip: process.platform === "win32" }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
+  fs.writeFileSync(path.join(dir, "station-51301.json"), JSON.stringify({ pid: process.pid, port: 51301 }));
+  execFileSync("mkfifo", [path.join(dir, "station-51302.json")]);
+  // in a child: a blocked open would hang this process, timers and all
+  const share = new URL("../server/share.ts", import.meta.url).href;
+  const out = spawnSync(process.execPath, [...process.execArgv, "--input-type=module", "-e",
+    `import { stations } from ${JSON.stringify(share)}; console.log(JSON.stringify(stations([${JSON.stringify(dir)}])));`], { timeout: 10_000, encoding: "utf8" });
+  assert.equal(out.signal, null, "the scan hung on the FIFO");
+  assert.deepEqual(JSON.parse(out.stdout), ["ws://127.0.0.1:51301"]);
 });
 
 test("only this user's stations: another user's record or process is never shared with; a mirrored record counts once", () => {
