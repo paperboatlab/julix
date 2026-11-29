@@ -1,5 +1,5 @@
 // Julix's shared variables: the session's variables, live in every running Simplicial station (MATLAB's workspace
-// under Simulink's models). A station keeps a record of itself while it runs (`<tmp>/paperboat-runtime/
+// under Simulink's models). A station keeps a record of itself while it runs (`<paperboat's runtime dir>/
 // station-<port>.json`, Simplicial's StationManager); Julix keeps a WebSocket to each one (paperboat/0) and sends
 // `variables.set` with `source: "julix"` after every run. The station shares the list with every page on it,
 // resolves the flow's own variables first and Julix's under the names the flow doesn't use, and drops them when
@@ -7,32 +7,65 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { runtimeDir } from "./control.ts";
 import type { SharedVariable } from "./session.ts";
 
-/** Where running stations say where they are (the engine's `platform::shared_tmp_dir()`). */
-export const RECORDS = path.join(process.platform === "win32" ? os.tmpdir() : "/tmp", "paperboat-runtime");
-const SCAN_MS = 5000;
+// shortcut: the legacy dir goes the release after Simplicial's next one
+const LEGACY = path.join(process.platform === "win32" ? os.tmpdir() : "/tmp", "paperboat-runtime");
 
-/** The stations running now: their WebSocket addresses, from the records whose process is alive. */
-export function stations(dir = RECORDS): string[] {
-  let names: string[];
-  try { names = fs.readdirSync(dir); } catch { return []; }
+/** Where running stations say where they are: paperboat's runtime dir, paperboatd's (simplicial#97), and the beta's
+ *  shared /tmp one, which a station started before the upgrade still writes to (and Simplicial mirrors into for a
+ *  release). That one only when it is this user's alone: a real dir (not a link), ours, not group- or
+ *  other-writable. Another user's (whoever ran a beta first) can have entries planted and swapped under us.
+ *  Not with a runtime dir of one's own. */
+export function records(env = process.env, legacy = LEGACY, uid = process.getuid?.()): string[] {
+  return [runtimeDir(env), ...(!env.PAPERBOAT_RUNTIME_DIR && trusted(legacy, uid) ? [legacy] : [])];
+}
+
+function trusted(dir: string, uid: number | undefined) {
+  try {
+    const st = fs.lstatSync(dir);
+    return st.isDirectory() && (uid === undefined || (st.uid === uid && (st.mode & 0o022) === 0));  // Windows: the user's temp dir
+  } catch { return false; }
+}
+const SCAN_MS = 5000;
+const LOCAL = /^ws:\/\/(127\.0\.0\.1|\[::1\]|localhost):\d+(\/|$)/;
+
+/** The stations running now: their WebSocket addresses, from this user's records whose process is alive. A record
+ *  owned by another user (in the shared /tmp dir), or whose process is another user's, is theirs: never shared with. */
+export function stations(dirs = records(), uid = process.getuid?.()): string[] {
   const out: string[] = [];
-  for (const f of names) {
-    if (!/^station-\d+\.json$/.test(f)) continue;
-    try {
-      const r = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")) as { pid?: number; port?: number; ws_url?: string };
-      if (typeof r.pid !== "number" || !alive(r.pid)) continue;
-      // the engine listens on 127.0.0.1: "localhost" could try ::1 first
-      const url = typeof r.ws_url === "string" && r.ws_url ? r.ws_url : `ws://127.0.0.1:${r.port}`;
-      out.push(url.replace("//localhost:", "//127.0.0.1:"));
-    } catch { /* half written, or not ours: the next scan reads it */ }
+  for (const dir of dirs) {
+    let names: string[];
+    try { names = fs.readdirSync(dir); } catch { continue; }
+    for (const f of names) {
+      if (!/^station-\d+\.json$/.test(f)) continue;
+      try {
+        const r = JSON.parse(readOurs(path.join(dir, f), uid) ?? "") as { pid?: number; port?: number; ws_url?: string };
+        if (typeof r.pid !== "number" || !alive(r.pid)) continue;
+        // the engine listens on 127.0.0.1: "localhost" could try ::1 first
+        const url = typeof r.ws_url === "string" && r.ws_url ? r.ws_url : `ws://127.0.0.1:${r.port}`;
+        if (!LOCAL.test(url)) continue;  // only a station on this machine: a record can't send the variables elsewhere
+        const at = url.replace("//localhost:", "//127.0.0.1:");
+        if (!out.includes(at)) out.push(at);  // a station's record and its mirror in the /tmp dir
+      } catch { /* half written, or not ours: the next scan reads it */ }
+    }
   }
   return out;
 }
 
+/** A record's text when it is a regular file of this user's, else null: opened without following a link and its
+ *  owner read from the open file, so nothing can be swapped in between. */
+function readOurs(file: string, uid: number | undefined): string | null {
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+  try {
+    const st = fs.fstatSync(fd);
+    return st.isFile() && (uid === undefined || st.uid === uid) ? fs.readFileSync(fd, "utf8") : null;
+  } finally { fs.closeSync(fd); }
+}
+
 function alive(pid: number) {
-  try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; }
+  try { process.kill(pid, 0); return true; } catch { return false; }  // EPERM: another user's process
 }
 
 export class Share {
