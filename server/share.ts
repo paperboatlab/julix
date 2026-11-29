@@ -7,20 +7,22 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { socketPath } from "./control.ts";
+import { runtimeDir } from "./control.ts";
 import type { SharedVariable } from "./session.ts";
 
 /** Where running stations say where they are: paperboat's runtime dir, paperboatd's (simplicial#97), and the beta's
- *  fixed one, which a station started before the upgrade still writes to. Not with a runtime dir of one's own. */
+ *  shared /tmp one, which a station started before the upgrade still writes to (only this user's records there are
+ *  read: `stations`). Not with a runtime dir of one's own. */
 export function records(env = process.env): string[] {
   // shortcut: the legacy dir goes the release after Simplicial's next one
   const legacy = path.join(process.platform === "win32" ? os.tmpdir() : "/tmp", "paperboat-runtime");
-  return [path.dirname(socketPath(env)), ...(env.PAPERBOAT_RUNTIME_DIR ? [] : [legacy])];
+  return [runtimeDir(env), ...(env.PAPERBOAT_RUNTIME_DIR ? [] : [legacy])];
 }
 const SCAN_MS = 5000;
 
-/** The stations running now: their WebSocket addresses, from the records whose process is alive. */
-export function stations(dirs = records()): string[] {
+/** The stations running now: their WebSocket addresses, from this user's records whose process is alive. A record
+ *  owned by another user (in the shared /tmp dir), or whose process is another user's, is theirs: never shared with. */
+export function stations(dirs = records(), uid = process.getuid?.()): string[] {
   const out: string[] = [];
   for (const dir of dirs) {
     let names: string[];
@@ -28,11 +30,13 @@ export function stations(dirs = records()): string[] {
     for (const f of names) {
       if (!/^station-\d+\.json$/.test(f)) continue;
       try {
+        if (uid !== undefined && fs.statSync(path.join(dir, f)).uid !== uid) continue;
         const r = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")) as { pid?: number; port?: number; ws_url?: string };
         if (typeof r.pid !== "number" || !alive(r.pid)) continue;
         // the engine listens on 127.0.0.1: "localhost" could try ::1 first
         const url = typeof r.ws_url === "string" && r.ws_url ? r.ws_url : `ws://127.0.0.1:${r.port}`;
-        out.push(url.replace("//localhost:", "//127.0.0.1:"));
+        const at = url.replace("//localhost:", "//127.0.0.1:");
+        if (!out.includes(at)) out.push(at);  // a station's record and its mirror in the /tmp dir
       } catch { /* half written, or not ours: the next scan reads it */ }
     }
   }
@@ -40,7 +44,7 @@ export function stations(dirs = records()): string[] {
 }
 
 function alive(pid: number) {
-  try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; }
+  try { process.kill(pid, 0); return true; } catch { return false; }  // EPERM: another user's process
 }
 
 export class Share {

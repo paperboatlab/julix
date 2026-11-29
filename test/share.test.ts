@@ -36,6 +36,18 @@ test("running stations come from the engine's records; a dead one is left out", 
 test("the records are in paperboat's runtime dir, the beta's /tmp one read too unless the dir is one's own (simplicial#97)", () => {
   assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "/r/own", XDG_RUNTIME_DIR: "/run/user/7" }), ["/r/own"]);
   assert.deepEqual(records({ XDG_RUNTIME_DIR: "/run/user/7" }), ["/run/user/7/paperboat", "/tmp/paperboat-runtime"]);
+  // empty is unset, as paperboatd and Simplicial take it
+  assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "", XDG_RUNTIME_DIR: "/run/user/7" }), ["/run/user/7/paperboat", "/tmp/paperboat-runtime"]);
+});
+
+test("only this user's stations: another user's record or process is never shared with; a mirrored record counts once", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-")), mirror = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
+  const ours = JSON.stringify({ pid: process.pid, port: 51301, ws_url: "ws://localhost:51301" });
+  fs.writeFileSync(path.join(dir, "station-51301.json"), ours);
+  fs.writeFileSync(path.join(mirror, "station-51301.json"), ours);
+  if (process.getuid?.() !== 0) fs.writeFileSync(path.join(dir, "station-51302.json"), JSON.stringify({ pid: 1, port: 51302 }));  // init's: EPERM
+  assert.deepEqual(stations([dir, mirror]), ["ws://127.0.0.1:51301"]);
+  assert.deepEqual(stations([dir], (process.getuid?.() ?? 0) + 1), [], "files another user owns");
 });
 
 /** A WebSocket server just big enough for Share (text frames, masked from the client): what each connection sent. */

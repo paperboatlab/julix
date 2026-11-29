@@ -7,6 +7,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { paperboatHome } from "./store.ts";
 
 export type Lease = {
   id: string; runtime: string; mode: string; owner: string; backend: string;
@@ -18,8 +19,14 @@ export type Lease = {
 export class ControlError extends Error {}
 
 export function socketPath(env = process.env): string {
-  const dir = env.PAPERBOAT_RUNTIME_DIR ?? (env.XDG_RUNTIME_DIR ? path.join(env.XDG_RUNTIME_DIR, "paperboat") : path.join(os.tmpdir(), `paperboat-${process.getuid?.() ?? 0}`));
-  return path.join(dir, "control.sock");
+  return path.join(runtimeDir(env), "control.sock");
+}
+
+/** paperboat's runtime dir, as paperboat/src/lib/paths.cpp resolves it (an empty variable counts as unset). */
+export function runtimeDir(env = process.env): string {
+  if (env.PAPERBOAT_RUNTIME_DIR) return env.PAPERBOAT_RUNTIME_DIR;
+  if (process.platform === "win32") return path.join(paperboatHome(env), "run");
+  return env.XDG_RUNTIME_DIR ? path.join(env.XDG_RUNTIME_DIR, "paperboat") : path.join(os.tmpdir(), `paperboat-${process.getuid?.() ?? 0}`);
 }
 
 function daemonPath(env = process.env): string | null {

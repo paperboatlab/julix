@@ -6,8 +6,7 @@ import os from "node:os";
 import path from "node:path";
 
 /** $PAPERBOAT_HOME, as paperboat/src/lib/paths.cpp and Malachite resolve it. */
-export function paperboatHome(): string {
-  const env = process.env;
+export function paperboatHome(env = process.env): string {
   if (env.PAPERBOAT_HOME) return env.PAPERBOAT_HOME;
   if (process.platform === "win32" && env.LOCALAPPDATA) return path.join(env.LOCALAPPDATA, "paperboat");
   return path.join(env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share"), "paperboat");
