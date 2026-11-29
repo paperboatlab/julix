@@ -115,3 +115,33 @@ export class Folder {
     fs.renameSync(abs, dest);
   }
 }
+
+/** Calls `changed` with the workspace path of every file or folder changed under `root`, whoever changed it (Julix,
+ *  another editor, git), hidden ones and our temp files left out. One watch per folder, not fs.watch's recursive:
+ *  on Linux that one watches each file by inode, so a save that renames a new file over the old (Julix's own, most
+ *  editors', git's) leaves the file unwatched from then on (#53); a folder's watch sees its entries replaced. */
+export function watchTree(root: string, changed: (rel: string) => void): { close(): void } {
+  const dirs = new Map<string, fs.FSWatcher>();
+  const skip = (name: string) => HIDDEN.has(name) || name.startsWith(".") || name.endsWith(".tmp");
+  const drop = (abs: string) => {
+    for (const [d, w] of dirs) if (d === abs || d.startsWith(abs + path.sep)) { w.close(); dirs.delete(d); }
+  };
+  const add = (dir: string) => {
+    if (dirs.has(dir)) return;
+    let w: fs.FSWatcher;
+    try {
+      w = fs.watch(dir, (ev, f) => {
+        if (!f || skip(f.toString())) return;
+        const abs = path.join(dir, f.toString());
+        changed(path.relative(root, abs).split(path.sep).join("/"));
+        // a folder made, moved in or out, or gone: watched from now on, or no longer
+        if (ev === "rename") { drop(abs); try { if (fs.statSync(abs).isDirectory()) add(abs); } catch { /* gone */ } }
+      });
+    } catch { return; }   // gone already, or not readable
+    w.on("error", () => drop(dir));
+    dirs.set(dir, w);
+    try { for (const d of fs.readdirSync(dir, { withFileTypes: true })) if (d.isDirectory() && !skip(d.name)) add(path.join(dir, d.name)); } catch { /* gone */ }
+  };
+  add(root);
+  return { close: () => drop(root) };
+}

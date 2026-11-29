@@ -151,6 +151,11 @@ export function App() {
   const [pinned, setPinned] = useState<Set<string>>(() => new Set(readStored("julix.pinned", isList) ?? []));
   const [bpAt, setBpAt] = useState<{ path: string; line: number; x: number; y: number } | null>(null);   // the breakpoint gutter's right-click menu
   const [doc, setDoc] = useState<Doc | null>(null);
+  const docRef = useRef(doc);
+  docRef.current = doc;
+  const sent = useRef<string | null>(null);   // the text the last save sent: its change on disk may come back before the save does
+  // the open script changed on disk while it has unsaved changes here: what is on disk now, till the page asks which stays
+  const [theirs, setTheirs] = useState<Omit<Doc, "v"> | null>(null);
   // what is typed and not yet saved: `draftRef` has it as typed; `draft`, what the page draws from it (the tab's
   // dot, the cell count), follows at once when the script becomes or stops being unsaved, else when typing pauses,
   // so a key redraws the editor and not the whole window
@@ -256,26 +261,30 @@ export function App() {
   }, [reload, reloadFigures, readHubs, readRecent, fail, stopped, notStarted, show]);
 
   const load = useCallback((p: string | null) => {
+    setTheirs(null);
     if (!p) { setDoc(null); return; }
     api.file(p).then((d) => { if (currentRef.current === p) { setDoc({ ...d, v: ++copies.current }); putDraft(null); } }, (e) => { setDoc(null); fail(e); });
     if (!p.startsWith("@")) api.opened(p).catch(() => {});   // first in recent.json
   }, [fail, putDraft]);
   useEffect(() => { if (ws) load(current); }, [ws, current, load]);
   /** The open script changed on disk: read again, and drawn again only when it differs from what the editor shows
-   *  (our own save comes back as a change: the editor stays as it is, its undo and cursor too). */
+   *  (our own save comes back as a change: the editor stays as it is, its undo and cursor too). With unsaved changes
+   *  here, a change from elsewhere (another editor, git, a script) asks first: autosave would write over it. */
   const reread = useCallback((p: string) => {
     api.file(p).then((d) => {
-      if (currentRef.current !== p || draftRef.current !== null) return;
-      setDoc((o) => (o && o.path === p && o.text === d.text ? o : { ...d, v: ++copies.current }));
+      if (currentRef.current !== p) return;
+      if (draftRef.current === null) { setDoc((o) => (o && o.path === p && o.text === d.text ? o : { ...d, v: ++copies.current })); return; }
+      if (d.text === draftRef.current) { putDraft(null); setDoc((o) => (o && o.path === p ? { ...o, text: d.text } : o)); }
+      else if (d.text !== docRef.current?.text && d.text !== sent.current) setTheirs(d);   // not our own save coming back
     }, () => {});
-  }, []);
+  }, [putDraft]);
 
   // live: files (anyone's changes), runs, the variables, the session
   useEffect(() => listen((e) => {
     if (e.type === "files") {
       reload();
       const c = currentRef.current;
-      if (c && (e.changed as string[]).includes(c) && draftRef.current === null) reread(c);
+      if (c && (e.changed as string[]).includes(c)) reread(c);
     } else if (e.type === "run") {
       const r = e.run as Run;
       setRuns((rs) => { const i = rs.findIndex((x) => x.id === r.id); return i < 0 ? [...rs, r].slice(-300) : rs.map((x, j) => (j === i ? r : x)); });
@@ -329,6 +338,7 @@ export function App() {
     if (ro) { show({ title: `${base(p)} is an example`, detail: "Copy it (the banner above) to change it", state: "failed" }); return false; }
     const id = unsaved.current.get(p);
     try {
+      sent.current = text;
       await api.save(p, text); if (draftRef.current === text) putDraft(null); setDoc((d) => (d && d.path === p ? { ...d, text } : d));
       if (id !== undefined) { unsaved.current.delete(p); show({ id, title: `${base(p)} saved`, state: "done" }); }
       return true;
@@ -427,7 +437,7 @@ export function App() {
   // save what is typed after a pause (700 ms after the last key); the file is the record
   const autosave = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
-    if (draft === null || !current || closing) return;   // not while Unsaved asks
+    if (draft === null || !current || closing || theirs) return;   // not while Unsaved, or a change on disk, asks
     const tick = () => {
       const idle = Date.now() - typedAt.current;
       if (idle < 700) { autosave.current = setTimeout(tick, 700 - idle); return; }
@@ -435,7 +445,7 @@ export function App() {
     };
     autosave.current = setTimeout(tick, 700);
     return () => clearTimeout(autosave.current);
-  }, [draft, current, doc, save, closing]);
+  }, [draft, current, doc, save, closing, theirs]);
 
   /** The script's text now (what is typed, else what was read). */
   const textNow = () => draftRef.current ?? doc?.text ?? "";
@@ -756,6 +766,11 @@ export function App() {
       {closing && current && <Unsaved name={base(current)} closing={closing.what} onClose={() => setClosing(null)}
         onSave={() => { const then = closing.then; setClosing(null); save(current, textNow()).then((ok) => ok && then()); }}
         onDiscard={() => { const then = closing.then; setClosing(null); putDraft(null); then(); }} />}
+      {theirs && <Dialog title={`${base(theirs.path)} changed on disk`} wait onClose={() => setTheirs(null)}
+        actions={<><Key kind="primary" onClick={() => { putDraft(null); setDoc({ ...theirs, v: ++copies.current }); setTheirs(null); }}>Load from disk</Key>
+          <Key shortcut="Esc" onClick={() => setTheirs(null)}>Keep mine</Key></>}>
+        <p>It was changed outside Julix while it has unsaved changes here. Load from disk drops yours; Keep mine saves yours over it.</p>
+      </Dialog>}
       {dialog === "help" && <HelpWindow app="Julix" provider={help} commands={commands} onClose={() => setDialog(null)} />}
       {dialog === "about" && <AboutJulix version={info?.version ?? ""} julia={julia} onClose={() => setDialog(null)} />}
       <Toasts toasts={toasts} onDismiss={dismiss} />

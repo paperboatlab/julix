@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Examples, scratchFor, type ExampleInfo } from "./examples.ts";
-import { EXAMPLE_LOCKED, Folder, FolderError } from "./folder.ts";
+import { EXAMPLE_LOCKED, Folder, FolderError, watchTree } from "./folder.ts";
 import { copyExample, examples, holds, hubs, openExample, paperboat } from "./hubs.ts";
 import { forget, isScale, isTheme, readConfigFile, recent, remember, saveSettings, settings, writeConfigFile } from "./store.ts";
 import { PackageError } from "./packages.ts";
@@ -60,15 +60,12 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
 
   // the tree follows the files: whoever changed them (this server, another editor, git)
   let pending = new Set<string>(), timer: NodeJS.Timeout | undefined;
-  const watch = (root: string) => fs.watch(root, { recursive: true }, (_ev, f) => {
-    if (!f) return;
-    const rel = f.toString().split(path.sep).join("/");
-    if (rel.split("/").some((p) => p.startsWith(".") || p === "node_modules") || rel.endsWith(".tmp")) return;
+  const watch = (root: string) => watchTree(root, (rel) => {
     pending.add(rel);
     clearTimeout(timer);
     timer = setTimeout(() => { emit({ type: "files", changed: [...pending] }); pending = new Set(); }, 120);
   });
-  let watcher: fs.FSWatcher | null = null;
+  let watcher: { close(): void } | null = null;
 
   // the workspace, switched at runtime: a new folder is a new Folder, a new Julia session (the old one is
   // released) and a new watcher; null is no workspace (Start). What opens goes first in recent.json.
