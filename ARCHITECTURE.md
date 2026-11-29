@@ -51,8 +51,8 @@ flowchart LR
   become `debug` events (the last kept for a page that opens later), and `/api/debug` steers it at once,
   never queued behind it.
 - `server/share.ts`: Julix's shared variables (plans/2026-11-27_00-15_julix_simplicial_shared_variables.md): the
-  running Simplicial stations, from the records their engine keeps (`/tmp/paperboat-runtime/station-<port>.json`, a
-  dead pid skipped), each held on a WebSocket (paperboat/0, scanned every 5 s), sent `variables.set` with `source:
+  running Simplicial stations, from the records their engine keeps (`station-<port>.json` in paperboat's runtime dir,
+  and for one release in the shared `/tmp/paperboat-runtime`; only this user's records with a live pid of theirs), each held on a WebSocket (paperboat/0, scanned every 5 s), sent `variables.set` with `source:
   "julix"` whenever the session's variables change (a run, the variable editor, a new or ended session).
   `Sessions.shared` reads them in one quiet eval: real numbers, Bools, one-line text, real arrays as a matrix by its
   rows up to 4096 values (larger: a note). Only the julix command shares (`serve`'s `share`), never a test. The
