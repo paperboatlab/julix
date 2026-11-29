@@ -3,6 +3,7 @@
 // it inside the folder. The examples are not here: they open from Ctrl K (server/hubs.ts, `paperboat example`).
 // An example opened in place is read-only (server/examples.ts): `locked` says which paths are an example's, and
 // every write there is refused; what Julix keeps for it (figures) goes to `data`, a scratch folder outside it.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -33,6 +34,9 @@ function walk(root: string, dir: string): Entry[] {
   }
   return out.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.kind === "dir" ? -1 : 1));
 }
+
+/** What a save names as the file it changes (GET /api/file gives it, PUT /api/file checks it). */
+export const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /** A write refused: the path is an example's (copy it to change it). */
 export const EXAMPLE_LOCKED = "is an example and can't be changed: copy it (the banner's Copy) to change it";
@@ -73,9 +77,11 @@ export class Folder {
     return fs.readFileSync(abs, "utf8");
   }
 
-  /** Writes a file whole (atomic: a reader never sees half of it). */
-  write(rel: string, text: string) {
+  /** Writes a file whole (atomic: a reader never sees half of it). `base`: the hash of the text the change was made
+   *  to; refused (409) when the file now holds something else (changed elsewhere since it was read). */
+  write(rel: string, text: string, base?: string) {
     const abs = this.writable(rel);
+    if (base !== undefined && fs.existsSync(abs) && hashOf(fs.readFileSync(abs, "utf8")) !== base) throw new FolderError(`${rel} changed on disk`, 409);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     const tmp = `${abs}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, text);
@@ -117,31 +123,75 @@ export class Folder {
 }
 
 /** Calls `changed` with the workspace path of every file or folder changed under `root`, whoever changed it (Julix,
- *  another editor, git), hidden ones and our temp files left out. One watch per folder, not fs.watch's recursive:
- *  on Linux that one watches each file by inode, so a save that renames a new file over the old (Julix's own, most
- *  editors', git's) leaves the file unwatched from then on (#53); a folder's watch sees its entries replaced. */
-export function watchTree(root: string, changed: (rel: string) => void): { close(): void } {
-  const dirs = new Map<string, fs.FSWatcher>();
+ *  another editor, git), hidden ones and our temp files left out. On Linux, one watch per folder, not fs.watch's
+ *  recursive: that one watches each file by inode, so a save that renames a new file over the old (Julix's own, most
+ *  editors', git's) leaves the file unwatched from then on (#53); a folder's watch sees its entries replaced. A
+ *  symlinked folder is not followed (it may lead out of the workspace). Elsewhere fs.watch's recursive is native and
+ *  sees those saves, and holds no handle per folder (on Windows one would block moving its parents). Out of watches
+ *  or file handles (EMFILE, ENOSPC): said in the log, and the folder is scanned every 2 s instead.
+ *  `watch`: fs.watch (a test's stands in). */
+export function watchTree(root: string, changed: (rel: string) => void, watch: typeof fs.watch = fs.watch, platform = process.platform): { close(): void } {
   const skip = (name: string) => HIDDEN.has(name) || name.startsWith(".") || name.endsWith(".tmp");
+  const relOf = (abs: string) => path.relative(root, abs).split(path.sep).join("/");
+  if (platform !== "linux") {
+    const w = watch(root, { recursive: true }, (_ev, f) => {
+      if (!f) return;
+      const rel = f.toString().split(path.sep).join("/");
+      if (!rel.split("/").some(skip)) changed(rel);
+    });
+    w.on("error", (e) => console.error(`julix: watching ${root}: ${e.message}`));
+    return w;
+  }
+  const dirs = new Map<string, fs.FSWatcher>();
+  let poll: NodeJS.Timeout | undefined;
   const drop = (abs: string) => {
     for (const [d, w] of dirs) if (d === abs || d.startsWith(abs + path.sep)) { w.close(); dirs.delete(d); }
   };
+  const fallBack = (e: NodeJS.ErrnoException) => {
+    if (poll) return;
+    console.error(`julix: can't watch ${root} (${e.code}: too many folders for the system's watch limit); scanning it every 2 s instead`);
+    drop(root);
+    let seen = scan(root, skip);
+    poll = setInterval(() => {
+      const now = scan(root, skip);
+      for (const [p, m] of now) if (seen.get(p) !== m) changed(relOf(p));
+      for (const p of seen.keys()) if (!now.has(p)) changed(relOf(p));
+      seen = now;
+    }, 2000);
+  };
   const add = (dir: string) => {
-    if (dirs.has(dir)) return;
+    if (poll || dirs.has(dir)) return;
     let w: fs.FSWatcher;
     try {
-      w = fs.watch(dir, (ev, f) => {
+      w = watch(dir, (ev, f) => {
         if (!f || skip(f.toString())) return;
         const abs = path.join(dir, f.toString());
-        changed(path.relative(root, abs).split(path.sep).join("/"));
-        // a folder made, moved in or out, or gone: watched from now on, or no longer
-        if (ev === "rename") { drop(abs); try { if (fs.statSync(abs).isDirectory()) add(abs); } catch { /* gone */ } }
+        changed(relOf(abs));
+        // a folder made, moved in or out, or gone: watched from now on, or no longer (a link to one is not followed)
+        if (ev === "rename") { drop(abs); try { if (fs.lstatSync(abs).isDirectory()) add(abs); } catch { /* gone */ } }
       });
-    } catch { return; }   // gone already, or not readable
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code === "EMFILE" || code === "ENFILE" || code === "ENOSPC") fallBack(e as NodeJS.ErrnoException);
+      return;   // else gone already, or not readable
+    }
     w.on("error", () => drop(dir));
     dirs.set(dir, w);
     try { for (const d of fs.readdirSync(dir, { withFileTypes: true })) if (d.isDirectory() && !skip(d.name)) add(path.join(dir, d.name)); } catch { /* gone */ }
   };
   add(root);
-  return { close: () => drop(root) };
+  return { close: () => { clearInterval(poll); drop(root); } };
+}
+
+/** Every file and folder under `dir` (links not followed) and its mtime and size: what the fallback compares. */
+function scan(dir: string, skip: (name: string) => boolean, out = new Map<string, string>()): Map<string, string> {
+  let ents: fs.Dirent[];
+  try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  for (const d of ents) {
+    if (skip(d.name)) continue;
+    const abs = path.join(dir, d.name);
+    try { const st = fs.lstatSync(abs); out.set(abs, `${st.mtimeMs}:${st.size}`); } catch { continue; }
+    if (d.isDirectory()) scan(abs, skip, out);
+  }
+  return out;
 }

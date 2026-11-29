@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { Folder, FolderError, watchTree } from "../server/folder.ts";
+import { Folder, FolderError, hashOf, watchTree } from "../server/folder.ts";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "julix-"));
 
@@ -67,4 +67,60 @@ test("the watch sees every write, in place or renamed over, ours or not, in new 
     await sees("a.jl", () => { fs.writeFileSync(path.join(f.root, ".julix", "x"), "1"); fs.writeFileSync(a, "last\n"); });
     assert.deepEqual(seen.filter((p) => p.startsWith(".") || p.endsWith(".tmp")), []);
   } finally { w.close(); }
+});
+
+test("a save names the text it was made over: refused once the file holds something else", () => {
+  const f = new Folder(tmp());
+  f.write("a.jl", "1\n");
+  f.write("a.jl", "2\n", hashOf("1\n"));
+  assert.equal(f.read("a.jl"), "2\n");
+  fs.writeFileSync(path.join(f.root, "a.jl"), "theirs\n");   // changed elsewhere
+  assert.throws(() => f.write("a.jl", "mine\n", hashOf("2\n")), (e: FolderError) => e.status === 409);
+  assert.equal(f.read("a.jl"), "theirs\n");
+  f.write("a.jl", "mine\n");   // Keep mine: no base
+  assert.equal(f.read("a.jl"), "mine\n");
+  f.write("new.jl", "x\n", hashOf("gone"));   // nothing there: nothing to write over
+  assert.equal(f.read("new.jl"), "x\n");
+});
+
+/** What `watchTree` reports while `act` runs, once it has gone quiet. */
+async function seenDuring(w: (changed: (rel: string) => void) => { close(): void }, act: () => void, ms = 400) {
+  const seen: string[] = [];
+  const h = w((rel) => seen.push(rel));
+  try { act(); await new Promise((r) => setTimeout(r, ms)); return seen; } finally { h.close(); }
+}
+
+test("the watch doesn't follow a symlinked folder out of the workspace", { skip: process.platform !== "linux" && "Linux's watch" }, async () => {
+  const f = new Folder(tmp()), out = tmp();
+  fs.mkdirSync(path.join(out, "deep", "er"), { recursive: true });
+  const watches: string[] = [];
+  const counting = ((p: string, ...rest: unknown[]) => { watches.push(p); return (fs.watch as (...a: unknown[]) => fs.FSWatcher)(p, ...rest); }) as typeof fs.watch;
+  const linked = path.join(f.root, "link");
+  let seen = await seenDuring((c) => watchTree(f.root, c, counting), () => fs.symlinkSync(out, linked));
+  assert.deepEqual(seen, ["link"]);   // the link itself is news, what is behind it is not
+  seen = await seenDuring((c) => watchTree(f.root, c, counting), () => fs.writeFileSync(path.join(out, "deep", "er", "secret.txt"), "x"));
+  assert.deepEqual(seen, []);
+  assert.deepEqual([...new Set(watches)], [f.root]);   // a link there at the start isn't followed either
+});
+
+test("out of watches (EMFILE): said in the log, and the folder is scanned instead", { skip: process.platform !== "linux" && "Linux's watch" }, async (t) => {
+  const f = new Folder(tmp());
+  fs.mkdirSync(path.join(f.root, "sub"));
+  const full = (() => { throw Object.assign(new Error("too many open files"), { code: "EMFILE" }); }) as typeof fs.watch;
+  const log = t.mock.method(console, "error", () => {});
+  const seen = await seenDuring((c) => watchTree(f.root, c, full), () => setTimeout(() => fs.writeFileSync(path.join(f.root, "sub", "a.jl"), "1\n"), 100), 4500);
+  assert.ok(seen.includes("sub/a.jl"), seen.join(", "));
+  assert.match(String(log.mock.calls[0]?.arguments[0]), /EMFILE.*scanning it every 2 s/);
+});
+
+test("on macOS and Windows: fs.watch's recursive, the same paths left out", async () => {
+  const f = new Folder(tmp());
+  fs.mkdirSync(path.join(f.root, ".julix"));
+  fs.mkdirSync(path.join(f.root, "sub"));
+  const seen = await seenDuring((c) => watchTree(f.root, c, fs.watch, "darwin"), () => {
+    fs.writeFileSync(path.join(f.root, ".julix", "x"), "1");
+    f.write("sub/a.jl", "1\n");
+  });
+  assert.ok(seen.includes("sub/a.jl"), seen.join(", "));
+  assert.deepEqual(seen.filter((p) => p.startsWith(".") || p.endsWith(".tmp")), []);
 });

@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Examples, scratchFor, type ExampleInfo } from "./examples.ts";
-import { EXAMPLE_LOCKED, Folder, FolderError, watchTree } from "./folder.ts";
+import { EXAMPLE_LOCKED, Folder, FolderError, hashOf, watchTree } from "./folder.ts";
 import { copyExample, examples, holds, hubs, openExample, paperboat } from "./hubs.ts";
 import { forget, isScale, isTheme, readConfigFile, recent, remember, saveSettings, settings, writeConfigFile } from "./store.ts";
 import { PackageError } from "./packages.ts";
@@ -221,8 +221,12 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
       if (!folder || !sessions) throw new FolderError("no folder open: open one first", 409);
       switch (`${req.method} ${url.pathname}`) {
         case "GET /api/tree": return send(res, 200, { files: folder.tree() });
-        case "GET /api/file": return send(res, 200, { path: q("path"), text: folder.read(q("path")) });
-        case "PUT /api/file": { folder.write(q("path"), str("text")); return send(res, 200, {}); }
+        case "GET /api/file": { const text = folder.read(q("path")); return send(res, 200, { path: q("path"), text, hash: hashOf(text) }); }
+        case "PUT /api/file": {   // `base`: the hash the page's text started from; none (Keep mine, Save as): write it whatever is there
+          const text = str("text"), base = typeof body.base === "string" ? body.base : undefined;
+          folder.write(q("path"), text, base);
+          return send(res, 200, { hash: hashOf(text) });
+        }
         case "POST /api/new": return send(res, 200, { path: folder.create(str("path"), typeof body.text === "string" ? body.text : "") });
         case "POST /api/mkdir": { folder.mkdir(str("path")); return send(res, 200, {}); }
         case "POST /api/move": { folder.rename(str("from"), str("to")); return send(res, 200, {}); }

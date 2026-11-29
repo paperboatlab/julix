@@ -1,5 +1,6 @@
 // End to end in a browser: a script Julix saved still shows what is written to it from outside (another editor's
-// atomic save, a script writing in place, #53), and with unsaved changes the page asks before replacing them.
+// atomic save, a script writing in place, #53), and with unsaved changes the page asks before replacing them: no
+// save or run goes over the change meanwhile, and Esc saves neither text.
 // Needs the built page (npm run build) and a Chrome or Chromium: set CHROME. Skipped without either.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -47,28 +48,52 @@ test("saved in Julix, then written from outside: the editor shows it; unsaved ch
       await shows(`z = ${i}`);
     }
 
-    // unsaved here and changed outside: asked, nothing written meanwhile; Load from disk takes theirs
+    // unsaved here and changed outside: asked; nothing is written or run meanwhile, not by autosave, F5, Ctrl F5 or Ctrl Enter
     const dialog = page.getByRole("dialog", { name: /a\.jl changed on disk/ });
-    await page.locator(".cm-line").first().click();
-    await page.keyboard.press("End");
-    await page.keyboard.type(" # mine");
+    const runs: string[] = [];
+    await page.route("**/api/run", (r) => { runs.push(r.request().postData() ?? ""); return r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"not in this test"}' }); });
+    const typeAtEnd = async (t: string) => { await page.locator(".cm-line").first().click(); await page.keyboard.press("End"); await page.keyboard.type(t); };
+    await typeAtEnd(" # mine");
     fs.writeFileSync(a, "theirs = 1\n");
     await dialog.waitFor();
-    await new Promise((r) => setTimeout(r, 1200));   // past autosave's pause: it waits for the answer
+    for (const key of ["F5", "Control+F5", "Control+Enter"]) await page.keyboard.press(key);
+    await new Promise((r) => setTimeout(r, 1200));   // past autosave's pause
     assert.equal(fs.readFileSync(a, "utf8"), "theirs = 1\n");
+    assert.deepEqual(runs, []);
+    assert.ok(await dialog.isVisible());
+
+    // Esc saves neither: the typing stays here, unsaved, and the next run or save asks again
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await new Promise((r) => setTimeout(r, 1200));
+    assert.equal(fs.readFileSync(a, "utf8"), "theirs = 1\n");
+    await shows("z = 1 # mine");
+    await page.keyboard.press("F5");   // a run asks again, and doesn't run
+    await dialog.waitFor();
+    assert.deepEqual(runs, []);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await typeAtEnd("!");
+    await dialog.waitFor();
+    assert.equal(fs.readFileSync(a, "utf8"), "theirs = 1\n");
+
+    // Load from disk takes theirs, and saves nothing after
     await dialog.getByRole("button", { name: "Load from disk" }).click();
     await shows("theirs = 1");
     await new Promise((r) => setTimeout(r, 1200));
     assert.equal(fs.readFileSync(a, "utf8"), "theirs = 1\n");
 
     // Keep mine: what is typed here is saved over theirs
-    await page.locator(".cm-line").first().click();
-    await page.keyboard.press("End");
-    await page.keyboard.type(" # mine");
+    await typeAtEnd(" # mine");
     fs.writeFileSync(a, "theirs = 2\n");
     await dialog.waitFor();
     await dialog.getByRole("button", { name: "Keep mine" }).click();
     await disk("theirs = 1 # mine\n");
+
+    // the server's own check: a save made over text the file no longer holds is refused
+    const put = (base: string) => page.evaluate(async (b) => (await fetch("/api/file?path=a.jl", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "late\n", base: b }) })).status, base);
+    assert.equal(await put("0".repeat(64)), 409);
+    assert.equal(fs.readFileSync(a, "utf8"), "theirs = 1 # mine\n");
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));

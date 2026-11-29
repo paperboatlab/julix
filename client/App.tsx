@@ -45,7 +45,7 @@ const leaveExample = () => history.replaceState(null, "", location.pathname);
 /** The window as the Panels key sketches it: files, editor, figure, console, workspace. */
 const LAYOUT: Record<string, PaneRect> = { l: [4, 4, 10, 36], e: [16, 4, 16, 26], f: [34, 4, 12, 26], b: [16, 32, 30, 8], r: [48, 4, 12, 36] };
 type Ask = { title: string; label?: string; value?: string; danger?: boolean; ok: string; text?: string; run: (v: string) => void };
-type Doc = { path: string; text: string; v: number };   // v: a new copy from disk (remounts the editor)
+type Doc = { path: string; text: string; hash: string; v: number };   // v: a new copy from disk (remounts the editor)
 const isTheme = (v: unknown): v is Theme => v === "light" || v === "dark" || v === "system";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 const isHidden = (v: unknown): v is Record<Side, boolean> => !!v && typeof v === "object" && PANELS.every((p) => typeof (v as any)[p.side] === "boolean");
@@ -153,9 +153,17 @@ export function App() {
   const [doc, setDoc] = useState<Doc | null>(null);
   const docRef = useRef(doc);
   docRef.current = doc;
-  const sent = useRef<string | null>(null);   // the text the last save sent: its change on disk may come back before the save does
-  // the open script changed on disk while it has unsaved changes here: what is on disk now, till the page asks which stays
-  const [theirs, setTheirs] = useState<Omit<Doc, "v"> | null>(null);
+  // the texts the last saves sent: on disk, they are ours, not a change from elsewhere (one may come back, or be
+  // written, before the save that sent it answers; two saves may cross, autosave and :w)
+  const sent = useRef<string[]>([]);
+  // the open script changed on disk while it has unsaved changes here: what is on disk now, till the page asks which
+  // stays; nothing saves or runs meanwhile. Esc (Not now) leaves the typing unsaved and the question `held`: the next
+  // save or run asks again, and autosave waits for more typing (`askedAt`: when it last asked)
+  const [theirs, setTheirsHere] = useState<Omit<Doc, "v"> | null>(null);
+  const theirsRef = useRef(theirs), held = useRef<Omit<Doc, "v"> | null>(null), askedAt = useRef(0);
+  const setTheirs = useCallback((t: Omit<Doc, "v"> | null) => { theirsRef.current = t; held.current = null; if (t) askedAt.current = Date.now(); setTheirsHere(t); }, []);
+  /** Whether a change on disk waits for an answer (asked again if Esc put it off). */
+  const asking = useCallback(() => { if (held.current) setTheirs(held.current); return !!theirsRef.current; }, [setTheirs]);
   // what is typed and not yet saved: `draftRef` has it as typed; `draft`, what the page draws from it (the tab's
   // dot, the cell count), follows at once when the script becomes or stops being unsaved, else when typing pauses,
   // so a key redraws the editor and not the whole window
@@ -274,10 +282,10 @@ export function App() {
     api.file(p).then((d) => {
       if (currentRef.current !== p) return;
       if (draftRef.current === null) { setDoc((o) => (o && o.path === p && o.text === d.text ? o : { ...d, v: ++copies.current })); return; }
-      if (d.text === draftRef.current) { putDraft(null); setDoc((o) => (o && o.path === p ? { ...o, text: d.text } : o)); }
-      else if (d.text !== docRef.current?.text && d.text !== sent.current) setTheirs(d);   // not our own save coming back
+      if (d.text === draftRef.current) { putDraft(null); setDoc((o) => (o && o.path === p ? { ...o, text: d.text, hash: d.hash } : o)); }
+      else if (d.text !== docRef.current?.text && !sent.current.includes(d.text)) setTheirs(d);   // not our own save coming back
     }, () => {});
-  }, [putDraft]);
+  }, [putDraft, setTheirs]);
 
   // live: files (anyone's changes), runs, the variables, the session
   useEffect(() => listen((e) => {
@@ -334,20 +342,33 @@ export function App() {
       leaveExample(); location.reload();
     })).catch((e) => { switching.current = false; fail(e); });
   }, [open, fail]);
-  const save = useCallback(async (p: string, text: string) => {
+  /** `over`: Keep mine, written whatever is on disk; else only over the text it was typed over (the server checks). */
+  const save = useCallback(async (p: string, text: string, over = false) => {
     if (ro) { show({ title: `${base(p)} is an example`, detail: "Copy it (the banner above) to change it", state: "failed" }); return false; }
+    if (!over && asking()) return false;   // the page asks which stays first
     const id = unsaved.current.get(p);
     try {
-      sent.current = text;
-      await api.save(p, text); if (draftRef.current === text) putDraft(null); setDoc((d) => (d && d.path === p ? { ...d, text } : d));
+      sent.current = [...sent.current.slice(-7), text];
+      const d0 = docRef.current, put = (base?: string) => api.save(p, text, base);
+      const { hash } = await put(over || d0?.path !== p ? undefined : d0.hash).catch(async (e) => {
+        if ((e as { status?: number }).status !== 409) throw e;
+        // the file holds something else than it was read with: one of our own saves got there first, or a change from elsewhere
+        const d = await api.file(p);
+        if (!sent.current.includes(d.text)) { if (currentRef.current === p) setTheirs(d); return null; }
+        return put(d.hash);
+      }) ?? {};
+      if (hash === undefined) return false;
+      if (draftRef.current === text) putDraft(null); setDoc((d) => (d && d.path === p ? { ...d, text, hash } : d));
       if (id !== undefined) { unsaved.current.delete(p); show({ id, title: `${base(p)} saved`, state: "done" }); }
       return true;
     } catch (e) {
+      // changed again, from elsewhere, while it retried: ask which stays
+      if ((e as { status?: number }).status === 409) { api.file(p).then((d) => currentRef.current === p && setTheirs(d), () => {}); return false; }
       // autosave retries on the next pause; one toast per file, not one per try
       unsaved.current.set(p, show({ id, title: `Couldn't save ${base(p)}`, detail: `${(e as Error).message ?? e} · the text stays in the editor`, state: "failed" }));
       return false;
     }
-  }, [show, ro, putDraft]);
+  }, [show, ro, putDraft, setTheirs, asking]);
   // only the shown tab can be unsaved (the rest were saved as they were left): before it closes, alone or with
   // its folder or hub, Unsaved asks: Save, Don't save, Cancel
   const dirty = !!current && draft !== null;
@@ -441,7 +462,7 @@ export function App() {
     const tick = () => {
       const idle = Date.now() - typedAt.current;
       if (idle < 700) { autosave.current = setTimeout(tick, 700 - idle); return; }
-      if (draftRef.current !== null) save(current, draftRef.current);
+      if (draftRef.current !== null && typedAt.current > askedAt.current) save(current, draftRef.current);
     };
     autosave.current = setTimeout(tick, 700);
     return () => clearTimeout(autosave.current);
@@ -455,12 +476,13 @@ export function App() {
   const run = useCallback((kind: "file" | "cell" | "line", code?: string, line = 1, debug = false) => {
     if (kind === "file" && paused && !debug) return command("continue");   // F5 while a debug run waits goes on
     if (!current || typeOf(current) !== "jl") return;   // as the Run key: off, and its hover says why
+    if (asking()) return;   // the script changed on disk: which text runs waits for the answer
     const now = draftRef.current ?? doc?.text ?? "";
     if (draftRef.current !== null) save(current, draftRef.current);
     const dbg = debug ? { debug: true, breakpoints: bps[current] ?? [] } : {};
     api.run(kind, kind === "file" ? { path: current, code: now, ...dbg } : { path: current, code, line, ...dbg }).catch(fail);
     setHidden((h) => (h.b ? { ...h, b: false } : h));
-  }, [current, doc, save, show, fail, paused, command, bps]);
+  }, [current, doc, save, show, fail, paused, command, bps, asking]);
   const setBreakpoints = useCallback((path: string, list: Breakpoint[]) => {
     setBps((m) => { const n = { ...m, [path]: list }; if (!list.length) delete n[path]; return n; });
     if (debugging) api.setBreakpoints(path, list).catch(() => {});   // the run that's going takes them at once
@@ -766,10 +788,11 @@ export function App() {
       {closing && current && <Unsaved name={base(current)} closing={closing.what} onClose={() => setClosing(null)}
         onSave={() => { const then = closing.then; setClosing(null); save(current, textNow()).then((ok) => ok && then()); }}
         onDiscard={() => { const then = closing.then; setClosing(null); putDraft(null); then(); }} />}
-      {theirs && <Dialog title={`${base(theirs.path)} changed on disk`} wait onClose={() => setTheirs(null)}
+      {theirs && <Dialog title={`${base(theirs.path)} changed on disk`} wait onClose={() => { setTheirs(null); held.current = theirs; }}
         actions={<><Key kind="primary" onClick={() => { putDraft(null); setDoc({ ...theirs, v: ++copies.current }); setTheirs(null); }}>Load from disk</Key>
-          <Key shortcut="Esc" onClick={() => setTheirs(null)}>Keep mine</Key></>}>
-        <p>It was changed outside Julix while it has unsaved changes here. Load from disk drops yours; Keep mine saves yours over it.</p>
+          <Key onClick={() => { const t = draftRef.current; setTheirs(null); if (current && t !== null) save(current, t, true); }}>Keep mine</Key>
+          <Key shortcut="Esc" onClick={() => { setTheirs(null); held.current = theirs; }}>Not now</Key></>}>
+        <p>It was changed outside Julix while it has unsaved changes here. Load from disk drops yours; Keep mine saves yours over it. Not now saves neither: Julix asks again when you save or run.</p>
       </Dialog>}
       {dialog === "help" && <HelpWindow app="Julix" provider={help} commands={commands} onClose={() => setDialog(null)} />}
       {dialog === "about" && <AboutJulix version={info?.version ?? ""} julia={julia} onClose={() => setDialog(null)} />}
