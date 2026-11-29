@@ -14,18 +14,21 @@ import type { SharedVariable } from "./session.ts";
 const LEGACY = path.join(process.platform === "win32" ? os.tmpdir() : "/tmp", "paperboat-runtime");
 
 /** Where running stations say where they are: paperboat's runtime dir, paperboatd's (simplicial#97), and the beta's
- *  shared /tmp one, which a station started before the upgrade still writes to (and Simplicial mirrors into for a
- *  release). That one only when it is this user's alone: a real dir (not a link), ours, not group- or
- *  other-writable. Another user's (whoever ran a beta first) can have entries planted and swapped under us.
- *  Not with a runtime dir of one's own. */
+ *  shared /tmp one, which a Simplicial before #97 writes to whatever its runtime dir (and a new one mirrors into for a
+ *  release). That one is read even with a runtime dir of one's own, since an older Simplicial started with the same
+ *  environment is found only there (the release journeys run so). It's read only when it's this user's: a real dir
+ *  (not a link) that we own. Another user's (whoever ran a beta first) is skipped whole. Group-writable is fine (a
+ *  beta makes it 0775 under umask 0002): `readOurs` opens each record without following a link and checks its owner
+ *  on the open fd, so nobody else can plant one we'd trust. */
 export function records(env = process.env, legacy = LEGACY, uid = process.getuid?.()): string[] {
-  return [runtimeDir(env), ...(!env.PAPERBOAT_RUNTIME_DIR && trusted(legacy, uid) ? [legacy] : [])];
+  const dir = runtimeDir(env);
+  return [dir, ...(legacy !== dir && ours(legacy, uid) ? [legacy] : [])];
 }
 
-function trusted(dir: string, uid: number | undefined) {
+function ours(dir: string, uid: number | undefined) {
   try {
     const st = fs.lstatSync(dir);
-    return st.isDirectory() && (uid === undefined || (st.uid === uid && (st.mode & 0o022) === 0));  // Windows: the user's temp dir
+    return st.isDirectory() && (uid === undefined || st.uid === uid);  // Windows: the user's temp dir
   } catch { return false; }
 }
 const SCAN_MS = 5000;

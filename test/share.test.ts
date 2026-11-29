@@ -33,26 +33,32 @@ test("running stations come from the engine's records; a dead one is left out", 
   assert.deepEqual(stations([path.join(dir, "none")]), []);
 });
 
-test("the records are in paperboat's runtime dir, the beta's /tmp one read too unless the dir is one's own (simplicial#97)", () => {
+test("the records are in paperboat's runtime dir, and the beta's /tmp one when it's ours (simplicial#97)", () => {
   const legacy = fs.mkdtempSync(path.join(os.tmpdir(), "julix-legacy-"));   // 0700, ours
-  assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "/r/own", XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/r/own"]);
   assert.deepEqual(records({ XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/run/user/7/paperboat", legacy]);
+  // a runtime dir of one's own still reads it: an older Simplicial started with the same environment writes only there
+  assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "/r/own", XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/r/own", legacy]);
   // empty is unset, as paperboatd and Simplicial take it
   assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "", XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/run/user/7/paperboat", legacy]);
 });
 
-test("a legacy dir that isn't this user's alone is skipped whole: another user's, a link, group- or other-writable, missing", { skip: process.platform === "win32" }, () => {
-  const env = { XDG_RUNTIME_DIR: "/run/user/7" }, ours = ["/run/user/7/paperboat"];
+test("a legacy dir that isn't this user's is skipped whole: another user's, a link, missing", { skip: process.platform === "win32" }, () => {
+  const env = { XDG_RUNTIME_DIR: "/run/user/7" }, mine = ["/run/user/7/paperboat"];
   const legacy = fs.mkdtempSync(path.join(os.tmpdir(), "julix-legacy-"));
-  assert.deepEqual(records(env, "/usr"), ours, "root's");
-  assert.deepEqual(records(env, legacy, process.getuid!() + 1), ours, "another user's");
+  assert.deepEqual(records(env, "/usr"), mine, "root's");
+  assert.deepEqual(records(env, legacy, process.getuid!() + 1), mine, "another user's");
   fs.symlinkSync(legacy, `${legacy}-link`);
-  assert.deepEqual(records(env, `${legacy}-link`), ours, "a link");
-  fs.chmodSync(legacy, 0o777);
-  assert.deepEqual(records(env, legacy), ours, "other-writable");
-  fs.chmodSync(legacy, 0o770);
-  assert.deepEqual(records(env, legacy), ours, "group-writable");
-  assert.deepEqual(records(env, path.join(legacy, "none")), ours, "missing");
+  assert.deepEqual(records(env, `${legacy}-link`), mine, "a link");
+  assert.deepEqual(records(env, path.join(legacy, "none")), mine, "missing");
+});
+
+test("an old Simplicial's 0775 /tmp dir (umask 0002) of ours is read, with a runtime dir of one's own too", { skip: process.platform === "win32" }, () => {
+  const legacy = fs.mkdtempSync(path.join(os.tmpdir(), "julix-legacy-"));
+  fs.chmodSync(legacy, 0o775);
+  fs.writeFileSync(path.join(legacy, "station-30471.json"), JSON.stringify({ pid: process.pid, port: 30471, ws_url: "ws://127.0.0.1:30471/__paperboat/share", page: true }));
+  const env = { PAPERBOAT_RUNTIME_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "julix-run-")) };
+  assert.deepEqual(records(env, legacy), [env.PAPERBOAT_RUNTIME_DIR, legacy]);
+  assert.deepEqual(stations(records(env, legacy)), ["ws://127.0.0.1:30471/__paperboat/share"]);
 });
 
 test("only this user's stations: another user's record or process is never shared with; a mirrored record counts once", () => {
