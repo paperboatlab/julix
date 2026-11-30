@@ -31,15 +31,12 @@ export class Examples {
   private readonly opened?: { id: string; folder: string };
   /** Settles once the CLI has answered (or failed): every root is known then. */
   readonly ready: Promise<void>;
-  /** Whether the roots are guessed (a CLI that says no `root`): example.toml then names an example under one. */
-  private guessed = false;
 
   constructor(load: () => Promise<Example[]> = examples, opened: { id?: string; folder?: string | null } = {}) {
     this.cache = real(path.join(paperboatHome(), "cache", "examples"));
     if (opened.id && opened.folder) this.opened = { id: opened.id, folder: real(opened.folder) };
     const add = (root: string) => { const r = real(root); if (!this.roots.includes(r)) this.roots.push(r); };
     const guess = (list: Example[]) => {   // a paperboat before v0.2.0-beta.9, or none
-      this.guessed = true;
       add(this.cache);
       if (process.env.PAPERBOAT_EXAMPLES_DIR) add(process.env.PAPERBOAT_EXAMPLES_DIR);
       for (const e of list) {   // only an entry shaped as the CLI makes it (<root>/<group>/<example>, id <group>/<example>) names one
@@ -63,8 +60,8 @@ export class Examples {
     return (!!this.opened && within(this.opened.folder, r)) || this.roots.some((root) => within(root, r));
   }
 
-  /** The example holding `p`: the one this server was started for, else the listed one, else (roots guessed)
-   *  `<group>/<example>` under a root when it has an example.toml. */
+  /** The example holding `p`: the one this server was started for, else the listed one, else `<group>/<example>`
+   *  under a root when it has an example.toml. */
   at(p: string): ExampleInfo | undefined {
     const r = real(p);
     const listed = (id: string) => this.list.find((e) => e.id === id);
@@ -76,7 +73,8 @@ export class Examples {
     // a listed example in a root (an entry elsewhere, one an older CLI didn't place under a root, names nothing)
     const e = this.list.find((x) => { const d = path.isAbsolute(x.path) && real(x.path); return !!d && within(d, r) && this.roots.some((root) => within(root, d)); });
     if (e) return { id: e.id, name: e.name, cache: cache(real(e.path)) };
-    const root = this.guessed && this.roots.find((x) => within(x, r));
+    // another app's example (a Malachite hub), which `example list --app julix` leaves out: by its example.toml
+    const root = this.roots.find((x) => within(x, r));
     if (!root) return undefined;
     const id = path.relative(root, r).split(path.sep).slice(0, 2);
     if (id.length < 2 || !id[1]) return undefined;
