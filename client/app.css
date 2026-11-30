@@ -152,10 +152,5 @@ button.drow.on { background: color-mix(in srgb, var(--accent) var(--tint), trans
 @container (max-width: 620px) { .debug-dock .key { font-size: 0; gap: 0; padding-inline: 8px; } .debug-dock > .key.primary:first-child { min-width: 0; } .debug-dock .run-status { display: none; } }
 /* the Start page: no side panels, so the bay keeps the gutter at both sides */
 .ws.start { padding: 0 var(--gutter); }
-/* a menu bar's menu is as wide as its longest item (the kit's sizes it to the title, so "Open folder… Ctrl Shift O" wrapped) */
-.menu-wrap > .menu { width: max-content; }
 .filesp .panel-body { display: flex; flex-direction: column; }
 .filesp .panel-body > * { flex: none; }
-/* the hub picker's preview: what a script is (as the mockup's dl) */
-.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 4px 0; font: var(--size-2xs) var(--font-mono); }
-.facts dt { color: var(--text-muted); } .facts dd { margin: 0; }
