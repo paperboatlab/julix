@@ -1,6 +1,6 @@
 // Interactive multi-panel 2D/3D figure renderer on the stage.
-// Drives @paperboat/shared Plot2D (pan, box-zoom, wheel-zoom, hover readout, dual cursors A/B,
-// linked axes, twinx) and @paperboat/shared/station SceneView (OrbitControls, CAD viewCube,
+// Drives @paperboatlab/ui/plot Plot2D (pan, box-zoom, wheel-zoom, hover readout, dual cursors A/B,
+// linked axes, twinx) and @paperboatlab/ui/stage SceneView (OrbitControls, CAD viewCube,
 // home reset, Persp/Iso, 3D grids & surface wireframes) while emitting ViewState for export.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Colorbar, formatCoord, paperClass, Plot2D, TexText, type PlotViewLimits, type PlotViewState } from "@paperboatlab/ui/plot";
