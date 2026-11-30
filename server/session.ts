@@ -81,6 +81,24 @@ cd(joinpath(ENV["PAPERBOAT_PROJECT"], "")); nothing`;
 /** Code from line `line` (1-based) keeps its line numbers in tracebacks: the lines above become blank. */
 export const atLine = (code: string, line: number) => "\n".repeat(Math.max(0, line - 1)) + code;
 
+/** `clear()` and `clc()` (MATLAB's, and the old Julix's JulixBase): a statement of its own at the top level (at the
+ *  start of its line) ends a part of the run. After it, `clear` starts the session afresh (no variables; the rest of
+ *  the run defines its own), `clc` clears the console. The parts keep their lines, `line` 1-based in `code`.
+ *  ponytail: a line, not Julia's parse: one inside a function or a string at the start of a line counts too. */
+export function splitAt(code: string): { code: string; line: number; then?: "clear" | "clc" }[] {
+  const parts: { code: string; line: number; then?: "clear" | "clc" }[] = [];
+  let start = 0;
+  const lines = code.split("\n");
+  lines.forEach((text, i) => {
+    const m = /^(clear|clc)\(\s*\)\s*;?\s*(#.*)?$/.exec(text.replace(/\r$/, ""));
+    if (!m) return;
+    parts.push({ code: lines.slice(start, i).join("\n"), line: start + 1, then: m[1] as "clear" | "clc" });
+    start = i + 1;
+  });
+  parts.push({ code: lines.slice(start).join("\n"), line: start + 1 });
+  return parts;
+}
+
 /** `include` in the session's namespace, as a module's own: the runtime's (a bare `Module(:Session)`) has none. */
 const INCLUDE = "isdefined(@__MODULE__, :include) || Core.eval(@__MODULE__, :(include(p::AbstractString) = Base.include(@__MODULE__, p); include(f::Function, p::AbstractString) = Base.include(f, @__MODULE__, p)))";
 
@@ -247,14 +265,16 @@ export class Sessions {
         this.running = run;
         send();
         t0 = Date.now();
-        if (s.source !== source) {
+        const enterFolder = async () => {
+          if (s.source === source) return;
           let cell = "";
           await s.rt.request("eval", { code: enter(source, this.folder.readOnly), cell: "julix: the script's folder" }, (n) => { if (n.type === "stream") cell += n.text; });
           s.source = source; s.cell = cell || source;
-        }
+        };
+        await enterFolder();
         run.runtime = { name: s.rt.hello!.runtime.name, version: s.rt.hello!.runtime.version, backend: s.lease.backend };
-        const args = { code: atLine(code, line), cell: s.cell!, ...(debug ? { debug: true, breakpoints: debug.breakpoints } : {}) };
-        const result = await s.rt.request<{ data: Record<string, string> | null; stopped?: boolean }>("eval", args, (note) => {
+        const evalPart = (at: string) => s.rt.request<{ data: Record<string, string> | null; stopped?: boolean }>("eval",
+          { code: at, cell: s.cell!, ...(debug ? { debug: true, breakpoints: debug.breakpoints } : {}) }, (note) => {
           if (note.type === "debug") {
             this.paused = note.event === "stopped" ? { run: run.id, source, reason: String(note.reason), line: Number(note.line),
               frames: note.frames as Paused["frames"], locals: note.locals as Variable[] } : undefined;
@@ -264,6 +284,23 @@ export class Sessions {
           if (note.type === "stream") put({ type: "stream", name: note.name, text: note.text });
           else if (note.type === "display" && !figure(note.data)) put({ type: "result", data: note.data });
         });
+        // a debug run goes as one; any other in parts, at its clear() and clc() (splitAt)
+        const parts = debug ? [{ code, line: 1 } as ReturnType<typeof splitAt>[number]] : splitAt(code);
+        let result: { data: Record<string, string> | null; stopped?: boolean } | undefined;
+        for (const part of parts) {
+          if (part.code.trim()) result = await evalPart(atLine(part.code, line + part.line - 1));
+          if (part.then) result = undefined;   // its value is the last statement's: clear() and clc() have none
+          if (part.then === "clear") {
+            await s.rt.request("reset");   // a fresh namespace: no variables
+            s.source = undefined;
+            await enterFolder();
+            await this.refreshVariables();
+          } else if (part.then === "clc") {
+            run.outputs = []; fresh = [];
+            this.runs = [run];
+            this.emit({ type: "clc", run: run.id });
+          }
+        }
         if (result?.data && !figure(result.data)) run.outputs.push({ type: "result", data: result.data });
         if (result?.stopped) run.outputs.push({ type: "stream", name: "stdout", text: "debugging stopped\n" });
         state = "done";

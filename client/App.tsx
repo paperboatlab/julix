@@ -300,6 +300,8 @@ export function App() {
         setResults((m) => applyRun(m, r));
         if (figs.length) { reloadFigures(); setShown({ run: r.id, n: (figs.at(-1) as { n: number }).n }); setHidden((h) => (h.f ? { ...h, f: false } : h)); }
       }
+    } else if (e.type === "clc") {   // clc(): the console cleared, this run's output so far too
+      setRuns((rs) => rs.filter((x) => x.id === e.run).map((x) => ({ ...x, outputs: [] })));
     } else if (e.type === "output") {   // what a run printed or showed since the last: added to the run's outputs
       setRuns((rs) => rs.map((x) => (x.id === e.run ? { ...x, outputs: appended(x.outputs, e.outputs as Output[]) } : x)));
     } else if (e.type === "variables") setVariables(e.variables);
