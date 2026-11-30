@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cellAround, cellAt, cells, isHead } from "../client/cells.ts";
-import { atLine, enter } from "../server/session.ts";
+import { atLine, enter, splitAt } from "../server/session.ts";
 import { ours } from "../client/traceback.ts";
 
 const text = "using LinearAlgebra\n\n## Build\nA = rand(3, 3)\n\n## Solve\nx = A \\ b\n##not a head\n";
@@ -49,4 +49,13 @@ test("a run enters its file's folder and gives its absolute path as the cell, so
   assert.match(enter("$x/a b.jl"), /"\\\$x"\)\).*"a b\.jl"/);
   // the console is a REPL: the folder's root, no file to include from
   assert.match(enter("console"), /; cd\(joinpath\(ENV\["PAPERBOAT_PROJECT"\], ""\)\); delete!\(task_local_storage\(\), :SOURCE_PATH\); nothing$/);
+});
+
+test("clear() and clc() split a run where they stand at the top level, the parts keeping their lines", () => {
+  assert.deepEqual(splitAt("x = 1"), [{ code: "x = 1", line: 1 }]);
+  assert.deepEqual(splitAt("clear()\nclc()\nA = [1 2]\n"), [
+    { code: "", line: 1, then: "clear" }, { code: "", line: 2, then: "clc" }, { code: "A = [1 2]\n", line: 3 }]);
+  assert.deepEqual(splitAt("x = 1\nclear();  # start afresh\ny = 2"), [{ code: "x = 1", line: 1, then: "clear" }, { code: "y = 2", line: 3 }]);
+  // indented (in a function, a block), called with arguments, or another name: left to Julia
+  for (const code of ["function f()\n    clear()\nend", "clear(:x)", "clearall()", "y = clc()"]) assert.deepEqual(splitAt(code), [{ code, line: 1 }]);
 });

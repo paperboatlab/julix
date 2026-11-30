@@ -113,6 +113,33 @@ PBFig()`));
   }
 });
 
+test("clear() starts the session afresh mid-run, clc() clears the console, as the old Julix's did", { skip: !daemon && "no paperboatd", timeout: 600_000 }, async () => {
+  const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "julix-e2e-")));
+  // a project that lists JulixPlot: nothing to add or instantiate, so the session starts without the network (what
+  // this checks is the session's, not the packages')
+  fs.writeFileSync(path.join(folder.root, "Project.toml"), '[deps]\nJulixPlot = "00000000-0000-0000-0000-000000000000"\n');
+  const events: Record<string, unknown>[] = [];
+  const s = new Sessions(folder, new Control(), (e) => events.push(e));
+  try {
+    const before = await done(s.run("file", "a.jl", "x = 1\nprintln(\"before\")"));
+    assert.equal(before.state, "done", JSON.stringify(before.outputs));
+    // clear() between statements: x is gone, what the run defines after it stays; clc(): what it printed before goes
+    const r = await done(s.run("file", "a.jl", "clc()\nold = 3\nclear()\ny = 2\nprintln(isdefined(@__MODULE__, :x), \" \", isdefined(@__MODULE__, :old))\nclc()\nprintln(\"after\")"));
+    assert.equal(r.state, "done", JSON.stringify(r.outputs));
+    assert.deepEqual(r.outputs, [{ type: "stream", name: "stdout", text: "after\n" }]);
+    assert.deepEqual(s.runs.map((x) => x.id), [r.id], "the console holds only this run");
+    assert.equal(events.filter((e) => e.type === "clc").length, 2);
+    assert.deepEqual(s.variables.map((v) => v.name), ["y"]);
+    // an error after clear() is at its own line in the file
+    const bad = await done(s.run("file", "a.jl", "clear()\nz = 1\nerror(\"boom\")"));
+    assert.equal(bad.state, "failed");
+    const err = bad.outputs.at(-1) as { type: "error"; error: { traceback?: string } };
+    assert.match(err.error.traceback ?? "", /a\.jl:3/);
+  } finally {
+    s.close();
+  }
+});
+
 test("a fresh deps volume gets JulixPlot before the first session: added to a new folder, a Manifest that pins it instantiated", { skip: !daemon && "no paperboatd", timeout: 1_200_000 }, async () => {
   const using = 'using JulixPlot; print(pathof(JulixPlot))';
   // a new folder: JulixPlot is added (its Project.toml and Manifest.toml written)
