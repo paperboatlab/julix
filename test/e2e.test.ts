@@ -14,6 +14,8 @@ import { depsVolume } from "../server/packages.ts";
 import { Sessions, type Run } from "../server/session.ts";
 
 const daemon = process.env.PAPERBOATD ?? (process.env.PATH ?? "").split(path.delimiter).map((d) => path.join(d, "paperboatd")).find((p) => fs.existsSync(p));
+// paperboatd and podman of a sandbox's own, never the user's: refused outside one (`npm test` runs in one: scripts/sandbox.sh)
+if (daemon) execFileSync(new URL("../scripts/sandbox.sh", import.meta.url).pathname, ["--check"], { stdio: "inherit" });
 const done = async (r: Run) => { while (r.state !== "done" && r.state !== "failed") await new Promise((z) => setTimeout(z, 50)); return r; };
 
 test("a script runs in a Julia session lease: output, figures, variables, errors at their line", { skip: !daemon && "no paperboatd", timeout: 600_000 }, async () => {
