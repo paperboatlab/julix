@@ -3,12 +3,12 @@
 // keys); Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  About, AppMark, DebugDock, DEBUG_KEYS, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, SettingRow, Settings, SettingsSection, ScaleSetting, ShortcutList, Spinner, Split, ThemeSetting, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, isScale, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, DebugDock, DEBUG_KEYS, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, SettingRow, Settings, SettingsSection, ScaleSetting, ShortcutList, Spinner, Split, ThemeSetting, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, isScale, isTheme, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Command, type Credit, type Example, type Scale, type HelpProvider, type MenuEntry, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, orderTabs, tabMenu, useEditorSettings, type EditorPos } from "@paperboatlab/ui/editor";
 import { FileTree, fileIconFor, type FileActions, type FileEntry } from "@paperboatlab/ui/files";
-import { ConnectHub, HubMark, OpenFile, SaveFile, type Hub } from "@paperboatlab/ui/hub";
+import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
 import { AskOpen, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, recentFor, recentMenu, shell, tilde, useOpening, type Opening, type RecentEntry } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
@@ -46,11 +46,8 @@ const leaveExample = () => history.replaceState(null, "", location.pathname);
 const LAYOUT: Record<string, PaneRect> = { l: [4, 4, 10, 36], e: [16, 4, 16, 26], f: [34, 4, 12, 26], b: [16, 32, 30, 8], r: [48, 4, 12, 36] };
 type Ask = { title: string; label?: string; value?: string; danger?: boolean; ok: string; text?: string; run: (v: string) => void };
 type Doc = { path: string; text: string; hash: string; v: number };   // v: a new copy from disk (remounts the editor)
-const isTheme = (v: unknown): v is Theme => v === "light" || v === "dark" || v === "system";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 const isHidden = (v: unknown): v is Record<Side, boolean> => !!v && typeof v === "object" && PANELS.every((p) => typeof (v as any)[p.side] === "boolean");
-const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
-const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const files = (es: Entry[]): string[] => es.flatMap((e) => (e.kind === "dir" ? files(e.children ?? []) : [e.path]));
 const typeOf = (p: string) => (p.includes(".") ? p.slice(p.lastIndexOf(".") + 1).toLowerCase() : "");
 const IMAGE = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg"]);
@@ -345,7 +342,7 @@ export function App() {
   }, [open, fail]);
   /** `over`: Keep mine, written whatever is on disk; else only over the text it was typed over (the server checks). */
   const save = useCallback(async (p: string, text: string, over = false) => {
-    if (ro) { show({ title: `${base(p)} is an example`, detail: "Copy it (the banner above) to change it", state: "failed" }); return false; }
+    if (ro) { show({ title: `${baseName(p)} is an example`, detail: "Copy it (the banner above) to change it", state: "failed" }); return false; }
     if (!over && asking()) return false;   // the page asks which stays first
     const id = unsaved.current.get(p);
     try {
@@ -361,13 +358,13 @@ export function App() {
       if (hash === undefined) return false;
       saved.current = text;
       if (draftRef.current === text) putDraft(null); setDoc((d) => (d && d.path === p ? { ...d, text, hash } : d));
-      if (id !== undefined) { unsaved.current.delete(p); show({ id, title: `${base(p)} saved`, state: "done" }); }
+      if (id !== undefined) { unsaved.current.delete(p); show({ id, title: `${baseName(p)} saved`, state: "done" }); }
       return true;
     } catch (e) {
       // changed again, from elsewhere, while it retried: ask which stays
       if ((e as { status?: number }).status === 409) { api.file(p).then((d) => currentRef.current === p && setTheirs(d), () => {}); return false; }
       // autosave retries on the next pause; one toast per file, not one per try
-      unsaved.current.set(p, show({ id, title: `Couldn't save ${base(p)}`, detail: `${(e as Error).message ?? e} · the text stays in the editor`, state: "failed" }));
+      unsaved.current.set(p, show({ id, title: `Couldn't save ${baseName(p)}`, detail: `${(e as Error).message ?? e} · the text stays in the editor`, state: "failed" }));
       return false;
     }
   }, [show, ro, putDraft, setTheirs, asking]);
@@ -445,7 +442,7 @@ export function App() {
     const body = draftRef.current ?? doc?.text ?? "";
     if (ws?.kind === "hub") return setDialog("save");
     if (sh) {
-      sh.pickSave(base(current), TYPES, "Save as").then((p) => {
+      sh.pickSave(baseName(current), TYPES, "Save as").then((p) => {
         const rel = p && ws && inside(ws.root, p);
         if (rel && ro) show({ title: `Not into ${ws!.name}`, detail: `It is ${LOCKED}; save it somewhere else`, state: "failed" });
         else if (rel === current) save(current, body);   // onto itself: a save, which asks over a change on disk
@@ -455,7 +452,7 @@ export function App() {
       return;
     }
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([body], { type: "text/plain" })); a.download = base(current); a.click();
+    a.href = URL.createObjectURL(new Blob([body], { type: "text/plain" })); a.download = baseName(current); a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   // save what is typed after a pause (700 ms after the last key); the file is the record
@@ -498,7 +495,7 @@ export function App() {
   const bpItems = ({ path, line }: { path: string; line: number }): MenuEntry[] => {
     const list = bps[path] ?? [], b = list.find((x) => x.line === line);
     const put = (n: Breakpoint) => setBreakpoints(path, [...list.filter((x) => x.line !== line), n].sort((p, q) => p.line - q.line));
-    const condition = () => setAsk({ title: `Condition for ${base(path)}:${line}`, label: "Stop when (Julia)", value: b?.condition ?? "", ok: b?.condition ? "Change" : "Add",
+    const condition = () => setAsk({ title: `Condition for ${baseName(path)}:${line}`, label: "Stop when (Julia)", value: b?.condition ?? "", ok: b?.condition ? "Change" : "Add",
       text: "Julia code, read in the frame each time the line comes: it stops when this is true.",
       run: (c) => put({ ...(b ?? { line, enabled: true }), condition: c }) });
     return b
@@ -513,7 +510,7 @@ export function App() {
   const runCellAtCursor = () => { const c = cellAt(textNow(), cursor.get().line); if (c) run("cell", c.code, c.cell.from); };
 
   // New script: in the workspace, a name; with none, where it goes (the system's dialog, or a typed path)
-  const newScript = (dir = current && !current.startsWith("@") ? dirOf(current) : "") => {
+  const newScript = (dir = current && !current.startsWith("@") ? folderOf(current) : "") => {
     if (ro) { show({ title: `No new script in ${ws!.name}`, detail: `It is ${LOCKED}`, state: "failed" }); return; }
     if (!ws) {
       if (sh) sh.pickSave("untitled.jl", ["jl"], "New script").then((p) => p && switchTo(null, () => api.saveAs(p, NEW_SCRIPT)), fail);
@@ -536,7 +533,7 @@ export function App() {
   const rename = (p: string) => setAsk({ title: "Rename", label: "Path in the folder", value: p, ok: "Rename", run: (to) => to !== p && api.move(p, to).then(() => { reload(); retab(p, to); }, fail) });
   const trash = (p: string) => setAsk({ title: `Move ${p} to the trash?`, danger: true, ok: "Move to trash", text: "It goes to .julix/trash in the folder, so it can come back.",
     run: () => api.trash(p).then(() => { reload(); close(p); }, fail) });
-  const into = (e?: FileEntry) => (!e ? "" : e.kind === "folder" ? e.path : dirOf(e.path));
+  const into = (e?: FileEntry) => (!e ? "" : e.kind === "folder" ? e.path : folderOf(e.path));
   const treeActions: FileActions = ro ? {   // an example: open and copy a path; no new, rename, duplicate, delete or move (drag)
     onOpen: (e) => e.kind === "file" && open(e.path),
     onCopyPath: (e) => { copy(e.path, "Path"); },
@@ -576,7 +573,7 @@ export function App() {
   // a tab's menu: its own group (the closes, Pin), then the file's menu as the tree shows it, without Open
   const strip = orderTabs(tabs, pinned);
   const tabItems = (p: string): MenuEntry[] => {
-    const e: FileEntry = { path: p, name: base(p), kind: "file", depth: 0 };
+    const e: FileEntry = { path: p, name: baseName(p), kind: "file", depth: 0 };
     const file = menuFor(e).filter((m) => typeof m === "string" || !("id" in m) || !["open", "side", "in"].includes(m.id));
     while (file[0] === "-") file.shift();
     return tabMenu(p, { tabs: strip, pinned, dirty: (t) => t === current && draft !== null }, {
@@ -617,9 +614,9 @@ export function App() {
     { id: "view.search", label: "Search…", menu: "view", group: "search", shortcut: "Ctrl K", chord: SEARCH_CHORD, quiet: true, run: () => setSearch((x) => !x) },
     ...PANELS.map((p): Command => ({ id: `view.${p.name.toLowerCase()}`, label: p.name, menu: "view", group: "panels", shortcut: p.keys, chord: CHORDS[p.side], checked: !hidden[p.side], run: () => toggle(p.side) })),
     ...(["light", "dark", "system"] as Theme[]).map((t): Command => ({ id: `view.theme.${t}`, label: t[0].toUpperCase() + t.slice(1), menu: "view", group: "theme", checked: theme === t, run: () => setTheme(t) })),
-    { id: "kernel.run", label: current ? `Run ${base(current)}` : "Run the script", menu: "kernel", group: "run", shortcut: "F5", icon: "play", ...noScript, run: () => run("file") },
+    { id: "kernel.run", label: current ? `Run ${baseName(current)}` : "Run the script", menu: "kernel", group: "run", shortcut: "F5", icon: "play", ...noScript, run: () => run("file") },
     { id: "kernel.cell", label: "Run cell", menu: "kernel", group: "run", shortcut: "Ctrl Enter", ...noScript, run: () => runCellAtCursor() },
-    { id: "kernel.debug", label: current ? `Debug ${base(current)}` : "Start debugging", menu: "kernel", group: "run", shortcut: "Ctrl F5", ...noScript,
+    { id: "kernel.debug", label: current ? `Debug ${baseName(current)}` : "Start debugging", menu: "kernel", group: "run", shortcut: "Ctrl F5", ...noScript,
       ...(debugging ? { enabled: false, why: "a debug run is going" } : {}), run: () => run("file", undefined, 1, true) },
     { id: "kernel.interrupt", label: "Interrupt", menu: "kernel", group: "session", icon: "debug-pause", enabled: running, why: "nothing is running", run: () => { api.interrupt().catch(fail); } },
     { id: "kernel.restart", label: "Restart the Julia session", menu: "kernel", group: "session", icon: "debug-restart", enabled: !!ws, why: "no folder open", run: () => { api.restart().catch(fail); } },
@@ -636,9 +633,9 @@ export function App() {
   ];
   useShortcuts(commands);
   const searchItems: SearchItem[] = [
-    ...files(tree.files).map((p): SearchItem => ({ id: `f:${p}`, label: base(p), detail: dirOf(p), group: "Files", scope: "Files", icon: typeOf(p) === "jl" ? "file-code" : "file", run: () => open(p) })),
+    ...files(tree.files).map((p): SearchItem => ({ id: `f:${p}`, label: baseName(p), detail: folderOf(p), group: "Files", scope: "Files", icon: typeOf(p) === "jl" ? "file-code" : "file", run: () => open(p) })),
     ...variables.map((v): SearchItem => ({ id: `v:${v.name}`, label: v.name, detail: `${v.type} · ${v.summary.slice(0, 40)}`, group: "Variables", scope: "Variables", icon: "a-variables", run: () => { setWtab("vars"); toggle("r", false); } })),
-    ...figures.map((f): SearchItem => ({ id: `g:${f.run}:${f.n}`, label: `Figure ${f.n}`, detail: `${base(f.source)} · ${f.time ? new Date(f.time).toTimeString().slice(0, 5) : ""}`, group: "Figures", scope: "Figures", icon: "file-media", run: () => { setShown({ run: f.run, n: f.n }); toggle("f", false); } })),
+    ...figures.map((f): SearchItem => ({ id: `g:${f.run}:${f.n}`, label: `Figure ${f.n}`, detail: `${baseName(f.source)} · ${f.time ? new Date(f.time).toTimeString().slice(0, 5) : ""}`, group: "Figures", scope: "Figures", icon: "file-media", run: () => { setShown({ run: f.run, n: f.n }); toggle("f", false); } })),
     ...commands.filter((c) => !c.quiet).map((c): SearchItem => {
       const g = c.menu === "help" ? "Help" : "Commands", on = typeof c.enabled === "function" ? c.enabled() : c.enabled ?? true;
       return { id: c.id, label: c.menu === "view" && c.group === "theme" ? `Theme: ${c.label}` : c.menu === "view" && c.group === "panels" ? `${c.checked ? "Hide" : "Show"} ${c.label}` : c.label,
@@ -673,7 +670,7 @@ export function App() {
             ? debugging
               ? <Key busy onClick={() => command("stop")} title={`Stop debugging (${DEBUG_KEYS.stop})`}>{paused ? "paused" : <Elapsed since={now?.started} />}<Icon name="debug-stop" />Stop</Key>
               : <Key busy onClick={() => api.interrupt().catch(fail)} title="Interrupt (Ctrl C in the console)"><Elapsed since={now?.started} /><Icon name="debug-stop" />Stop</Key>
-            : <Key kind="primary" icon="play" disabled={!isJl} onClick={() => run("file")} title={isJl ? `Run ${base(current!)} (F5)` : "Open a .jl script to run it"}>Run{isJl && <span className="runwhat">{base(current!)}</span>}</Key>}
+            : <Key kind="primary" icon="play" disabled={!isJl} onClick={() => run("file")} title={isJl ? `Run ${baseName(current!)} (F5)` : "Open a .jl script to run it"}>Run{isJl && <span className="runwhat">{baseName(current!)}</span>}</Key>}
           <JuliaRuntimes running={running} starting={session === "starting"} version={peekVersion} />
           <Notifications {...notes} />
           <PanelsKey panels={PANELS.map((p) => ({ id: p.side, label: p.name, keys: p.keys, shown: !hidden[p.side] }))} layout={LAYOUT} onToggle={(id) => toggle(id as Side)} />
@@ -709,9 +706,9 @@ export function App() {
                 {isJl && <Key size="sm" kind="quiet" icon="play" onClick={runCellAtCursor} title="Run the cell at the cursor (Ctrl Enter)">Run cell</Key>}
               </EditorTabs>
               {bpAt && <div className="file-menu own gmenu" style={{ left: Math.min(bpAt.x, innerWidth - 290), top: Math.min(bpAt.y, innerHeight - 200) }}>
-                <Menu label={`${base(bpAt.path)}:${bpAt.line}: breakpoint`} items={bpItems(bpAt)} onClose={() => setBpAt(null)} /></div>}
+                <Menu label={`${baseName(bpAt.path)}:${bpAt.line}: breakpoint`} items={bpItems(bpAt)} onClose={() => setBpAt(null)} /></div>}
               <div className="body">
-                {debugging && <DebugDock paused={!!paused} where={paused && `${base(paused.source)}:${paused.line}${paused.frames[0] ? ` · in ${paused.frames[0].name}` : ""}`}
+                {debugging && <DebugDock paused={!!paused} where={paused && `${baseName(paused.source)}:${paused.line}${paused.frames[0] ? ` · in ${paused.frames[0].name}` : ""}`}
                   onContinue={() => command("continue")} onPause={() => command("pause")} onStepOver={() => command("over")} onStepInto={() => command("into")}
                   onStepOut={() => command("out")} onStop={() => command("stop")} />}
                 {!current && <div className="empty-state"><div className="welcome"><AppMark app="julix" size={72} idle label="" /><p>Open a script, or make one. The examples open from Ctrl K: Open example.</p>
@@ -732,12 +729,12 @@ export function App() {
               )}
             </section>
 
-            <Panel name={shownFig ? `Figure ${shownFig.n}` : "Figure"} count={shownFig ? base(shownFig.source) : undefined} side="right" hidden={hidden.f} onHidden={(h) => toggle("f", h)} icon="file-media" width={figW} className="figp"
+            <Panel name={shownFig ? `Figure ${shownFig.n}` : "Figure"} count={shownFig ? baseName(shownFig.source) : undefined} side="right" hidden={hidden.f} onHidden={(h) => toggle("f", h)} icon="file-media" width={figW} className="figp"
               tools={shownFig && (shownFig.mime === FIGURE
                 ? <Key size="sm" kind="quiet" onClick={() => setResetSeq((n) => n + 1)} title="Back to the scripted view">Reset view</Key>
-                : <a className="key sm quiet" href={api.figure(shownFig)} download={`${base(shownFig.source).replace(/\.jl$/, "")}-figure-${shownFig.n}.${shownFig.mime === "image/png" ? "png" : "svg"}`} title="Save the figure">Export…</a>)}>
+                : <a className="key sm quiet" href={api.figure(shownFig)} download={`${baseName(shownFig.source).replace(/\.jl$/, "")}-figure-${shownFig.n}.${shownFig.mime === "image/png" ? "png" : "svg"}`} title="Save the figure">Export…</a>)}>
               <div className="fbody">{shownFig
-                ? <Suspense fallback={<p className="empty-state"><Spinner size={12} /> Drawing the figure…</p>}><FigurePane f={shownFig} label={`Figure ${shownFig.n} of ${base(shownFig.source)}`} resetSeq={resetSeq} /></Suspense>
+                ? <Suspense fallback={<p className="empty-state"><Spinner size={12} /> Drawing the figure…</p>}><FigurePane f={shownFig} label={`Figure ${shownFig.n} of ${baseName(shownFig.source)}`} resetSeq={resetSeq} /></Suspense>
                 : <p className="empty-state">No figure yet. A JulixPlot figure appears here to pan, zoom and orbit; anything else your code shows as SVG or PNG appears as an image.</p>}</div>
             </Panel>
           </Split>
@@ -782,16 +779,16 @@ export function App() {
       {dialog === "open" && <OpenFile what="a script" types={TYPES} kinds="Scripts" hub={pickHub} list={async () => rows(tree.files)} onClose={() => setDialog(null)}
         describe={(e) => { const f = entryAt(tree.files, e.path); return f && <dl className="facts">{f.mtime && <><dt>changed</dt><dd>{day(f.mtime)}</dd></>}{f.size !== undefined && <><dt>size</dt><dd>{size(f.size)}</dd></>}</dl>; }}
         onOpen={(p) => { setDialog(null); open(p); }} />}
-      {dialog === "save" && current && <SaveFile what={base(current)} types={TYPES} name={base(current).replace(/(\.\w+)?$/, "-v2$1")} hub={pickHub} list={async () => rows(tree.files)} onClose={() => setDialog(null)}
+      {dialog === "save" && current && <SaveFile what={baseName(current)} types={TYPES} name={baseName(current).replace(/(\.\w+)?$/, "-v2$1")} hub={pickHub} list={async () => rows(tree.files)} onClose={() => setDialog(null)}
         onSave={(p) => { setDialog(null); if (p === current) save(current, textNow()); else api.save(p, textNow()).then(() => { reload(); open(p); }, fail); }} />}
       {dialog === "folder" && <TypedPath title="Open folder" onClose={() => setDialog(null)}
         onOpen={(p) => { setDialog(null); switchTo({ name: baseName(p), path: p }, () => api.workIn({ kind: "folder", path: p })); }} />}
       {dialog === "copy" && <TypedPath title="Copy the example to" onClose={() => setDialog(null)} onOpen={(p) => { setDialog(null); copyTo(p); }} />}
       {dialog === "file" && <TypedPath title="Open a local file" what="file" onClose={() => setDialog(null)} onOpen={(p) => { setDialog(null); openAbs(p); }} />}
-      {closing && current && <Unsaved name={base(current)} closing={closing.what} onClose={() => setClosing(null)}
+      {closing && current && <Unsaved name={baseName(current)} closing={closing.what} onClose={() => setClosing(null)}
         onSave={() => { const then = closing.then; setClosing(null); save(current, textNow()).then((ok) => ok && then()); }}
         onDiscard={() => { const then = closing.then; setClosing(null); putDraft(null); then(); }} />}
-      {theirs && <Dialog title={`${base(theirs.path)} changed on disk`} wait onClose={() => { setTheirs(null); held.current = theirs; }}
+      {theirs && <Dialog title={`${baseName(theirs.path)} changed on disk`} wait onClose={() => { setTheirs(null); held.current = theirs; }}
         actions={<><Key onClick={() => { putDraft(null); setDoc({ ...theirs, v: ++copies.current }); setTheirs(null); }}>Load from disk</Key>
           <Key onClick={() => { const t = draftRef.current; setTheirs(null); if (current && t !== null) save(current, t, true); }}>Keep mine</Key>
           {/* focused, not the kit's first key: it opens as someone types, and Enter or Space must lose nothing */}

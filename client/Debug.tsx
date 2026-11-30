@@ -3,10 +3,10 @@
 // off, a condition: Julia code read where it stops, remove). Stepping is the runtime's (paperboat
 // docs/runtime.md "Debugging"), its keys the debug dock's over the editor (App); the breakpoints are the page's, per file, sent with each debug run.
 import { DEBUG_KEYS, Key, RemoveKey, Spinner, readStored, writeStored } from "@paperboatlab/ui";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { useEffect, useState } from "react";
 import { api, type Breakpoint, type DebugCommand, type Paused, type Variable } from "./api.ts";
 
-const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
 export function Debug({ paused, debugging, current, breakpoints, onStart, onCommand, onBreakpoints, onOpen, onError }: {
@@ -44,7 +44,7 @@ export function Debug({ paused, debugging, current, breakpoints, onStart, onComm
       {!debugging && (
         <div className="dstart">
           <Key kind="primary" icon="play" disabled={!current} onClick={onStart} shortcut={DEBUG_KEYS.start}>Start debugging</Key>
-          <p>{current ? `Runs ${base(current)} and stops at each breakpoint.` : "Open a script to debug it."} Set one in the gutter or with F9; a condition goes below.</p>
+          <p>{current ? `Runs ${baseName(current)} and stops at each breakpoint.` : "Open a script to debug it."} Set one in the gutter or with F9; a condition goes below.</p>
         </div>
       )}
       {debugging && !paused && <div className="dstart"><p className="drun"><Spinner size={12} /> running in the debugger</p><Key size="sm" icon="debug-pause" title={`Pause (${DEBUG_KEYS.pause})`} onClick={() => onCommand("pause")}>Pause</Key></div>}
@@ -53,7 +53,7 @@ export function Debug({ paused, debugging, current, breakpoints, onStart, onComm
           <div className="dhead group-label">Call stack<small>{paused.reason === "breakpoint" ? "at a breakpoint" : paused.reason === "pause" ? "paused" : "stepped"}</small></div>
           {paused.frames.map((f) => (
             <button key={f.id} type="button" className={`drow${frame === f.id ? " on" : ""}`} onClick={() => setFrame(f.id)} onDoubleClick={() => onOpen(paused.source, f.line)}>
-              <b>{f.name}</b><small>{base(paused.source)}:{f.line}</small>
+              <b>{f.name}</b><small>{baseName(paused.source)}:{f.line}</small>
             </button>
           ))}
           <div className="dhead group-label">Locals<small>{locals.length}</small></div>
@@ -72,12 +72,12 @@ export function Debug({ paused, debugging, current, breakpoints, onStart, onComm
       {all.length === 0 && <p className="empty-note">None. Click beside a line number, or F9 on the line.</p>}
       {all.map(({ path, b }) => (
         <div key={`${path}:${b.line}`} className={`drow bpr${b.enabled === false ? " off" : ""}`}>
-          <input type="checkbox" checked={b.enabled !== false} aria-label={`${base(path)}:${b.line} on`} onChange={(e) => change(path, b.line, (x) => ({ ...x, enabled: e.target.checked }))} />
-          <button type="button" className="lnk" onClick={() => onOpen(path, b.line)}>{base(path)}:{b.line}</button>
-          <input className="cond" defaultValue={b.condition ?? ""} placeholder="condition" aria-label={`Condition for ${base(path)}:${b.line}`}
+          <input type="checkbox" checked={b.enabled !== false} aria-label={`${baseName(path)}:${b.line} on`} onChange={(e) => change(path, b.line, (x) => ({ ...x, enabled: e.target.checked }))} />
+          <button type="button" className="lnk" onClick={() => onOpen(path, b.line)}>{baseName(path)}:{b.line}</button>
+          <input className="cond" defaultValue={b.condition ?? ""} placeholder="condition" aria-label={`Condition for ${baseName(path)}:${b.line}`}
             onBlur={(e) => e.target.value !== (b.condition ?? "") && change(path, b.line, (x) => ({ ...x, condition: e.target.value.trim() }))}
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
-          <RemoveKey label={`Remove ${base(path)}:${b.line}`} onClick={() => change(path, b.line, () => null)} />
+          <RemoveKey label={`Remove ${baseName(path)}:${b.line}`} onClick={() => change(path, b.line, () => null)} />
         </div>
       ))}
     </div>
