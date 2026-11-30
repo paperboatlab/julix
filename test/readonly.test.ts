@@ -83,7 +83,7 @@ test("where the examples are: the CLI's `root`; an older CLI's guessed from the 
     assert.equal(said.locked(tmp), false);
     assert.equal(said.locked(cached), false);   // no more guessing: the cache is a root only when the CLI says so
     assert.deepEqual(said.at(path.join(ex, "sub")), { id: "julix/01-numerics", name: "01 Numerics", cache: false });
-    assert.equal(said.at(hub), undefined);   // locked, but not a listed example
+    assert.deepEqual(said.at(hub), { id: "hubs/lab", name: "Lab", cache: false });   // not listed for Julix (a hub): its example.toml
 
     // an older CLI (no `root`): the root each listed <root>/<group>/<example> sits in, and always the cache
     const listed = new Examples(async () => [entry, { id: "h1", app: "malachite", kind: "hub", name: "not an example's shape", description: "", path: tmp }]);
