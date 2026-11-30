@@ -1,13 +1,13 @@
 // The Workspace card: the session's variables (filtered by name), the debugger (Debug.tsx), and every
 // figure kept, by run.
 import { Key, RemoveKey, Tabs, VariableEditor, VariableList, VariableRow, type ValueGridValue } from "@paperboatlab/ui";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { Heatmap, Plot2D } from "@paperboatlab/ui/plot";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type Figure, type Variable } from "./api.ts";
 import { FIGURE } from "./figure/mime.ts";
 
 export type FigureRef = { run: string; n: number };
-const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const time = (iso: string) => (iso ? new Date(iso).toTimeString().slice(0, 5) : "");
 
 /** What a type is, briefly: `Matrix{Float64}` stays, a long parametric type keeps its head. */
@@ -56,13 +56,13 @@ export function Workspace({ tab, onTab, variables, figures, shown, onShow, onCop
           {figures.length === 0 && <p className="empty-note">No figures yet. Anything your code shows as SVG or PNG appears here, by run; try the example 03-figures.jl.</p>}
           {runs.map(([run, fs]) => (
             <div key={run}>
-              <div className="frun"><b>{base(fs[0].source)}</b>{time(fs[0].time)}<span>{fs.length} {fs.length === 1 ? "figure" : "figures"}</span>
+              <div className="frun"><b>{baseName(fs[0].source)}</b>{time(fs[0].time)}<span>{fs.length} {fs.length === 1 ? "figure" : "figures"}</span>
                 <RemoveKey label={`Close the figures of this run`} onClick={() => api.removeFigures(run).catch(() => {})} /></div>
               {fs.map((f) => (
                 <button key={f.n} type="button" className={`frow${shown?.run === run && shown.n === f.n ? " on" : ""}`} onClick={() => onShow({ run, n: f.n })}>
                   {f.mime !== FIGURE ? <span className="fth"><img src={api.figure(f)} alt="" loading="lazy" /></span>
                     : f.thumb ? <span className="fth paper"><img src={api.thumb(f)} alt="" loading="lazy" /></span> : <span className="fth scene">plot</span>}
-                  <span><b>Figure {f.n}</b><small>{base(f.source)} · {f.mime === FIGURE ? "JulixPlot" : f.mime === "image/png" ? "PNG" : "SVG"}</small></span>
+                  <span><b>Figure {f.n}</b><small>{baseName(f.source)} · {f.mime === FIGURE ? "JulixPlot" : f.mime === "image/png" ? "PNG" : "SVG"}</small></span>
                 </button>
               ))}
             </div>

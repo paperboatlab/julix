@@ -1,6 +1,8 @@
 // The app server's API (server/main.ts), typed for the page.
-import type { Example } from "@paperboatlab/ui";
+import type { Example, Scale, Theme } from "@paperboatlab/ui";
 import type { ConfigStore, Session } from "@paperboatlab/ui/editor";
+import type { HubPlace } from "@paperboatlab/ui/hub";
+import type { RecentStore } from "@paperboatlab/ui/workspace";
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
 export type Kind = "file" | "cell" | "line" | "console";
 export type Output =
@@ -16,13 +18,10 @@ export type Run = {
 };
 export type Values = { kind: "scalar"; value: number } | { kind: "vector"; values: number[] } | { kind: "matrix"; rows: number[][] };
 /** A hub Malachite knows (server/hubs.ts, from `paperboat hub list`). */
-export type HubInfo = { id: string; name: string; path: string; shown: string; place: "local" | "google-drive" | "onedrive" | "dropbox" | "icloud"; missing?: boolean; conflicts?: number; holds?: string };
+export type HubInfo = { id: string; name: string; path: string; shown: string; place: HubPlace; missing?: boolean; conflicts?: number; holds?: string };
 /** What Julix works in (server/main.ts): a folder, a hub, or null (the Start page). */
 /** `readOnly`: an example opened in place (the server refuses every write in it); `example`: which, when known. */
 export type Workspace = { kind: "folder" | "hub"; root: string; name: string; hub?: string; readOnly?: true; example?: { id: string; name: string; cache: boolean } };
-export type Theme = "light" | "dark" | "system";
-export type Scale = 0.75 | 1 | 1.25;
-export type RecentEntry = { kind: "folder" | "hub" | "file"; path: string; hub?: string; app?: string; at: number };
 export type Variable = { name: string; type: string; summary: string; size?: number };
 export type Breakpoint = { line: number; condition?: string; enabled?: boolean };
 /** Where a debug run waits (paperboat docs/runtime.md "Debugging"): frames innermost first, the top one's locals. */
@@ -53,7 +52,7 @@ export const api = {
   openPath: (path: string) => call<{ workspace: Workspace; path: string }>("POST", "/api/open", { path }),
   /** Writes a file by its whole path, then opens it as openPath does; `fresh`: never over a file that is there. */
   saveAs: (path: string, text: string, fresh = false) => call<{ workspace: Workspace; path: string }>("POST", "/api/saveas", { path, text, new: fresh }),
-  recent: () => call<{ version: 1; recent: RecentEntry[] }>("GET", "/api/recent"),
+  recent: () => call<RecentStore>("GET", "/api/recent"),
   /** A file of the workspace opened: first in recent.json. */
   opened: (path: string) => call("POST", "/api/recent", { path }),
   clearRecent: () => call("POST", "/api/recent/clear", {}),

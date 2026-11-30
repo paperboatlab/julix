@@ -2,18 +2,18 @@
 // and a REPL line into the same session: Enter runs, ↑ ↓ recall, Tab completes (`\pi` Tab is π, as in
 // Julia's REPL), Ctrl C interrupts. The kit's bottom Panel: hidden, it keeps its head.
 import { Panel, Spinner, readStored, writeStored } from "@paperboatlab/ui";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { julia, type Completions } from "@paperboatlab/ui/editor";
 import { api, session, type Run } from "./api.ts";
 import { ours } from "./traceback.ts";
 
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
-const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
 
 function What({ r }: { r: Run }) {
   if (r.kind === "console") return <div>{r.code.split("\n").map((l, i) => <div key={i}><span className="pr">{i ? "       " : "julia> "}</span>{l}</div>)}</div>;
-  const where = r.kind === "file" ? base(r.source) : `${base(r.source)}, ${r.kind === "cell" ? "cell at line" : "line"} ${r.line}`;
+  const where = r.kind === "file" ? baseName(r.source) : `${baseName(r.source)}, ${r.kind === "cell" ? "cell at line" : "line"} ${r.line}`;
   return <div className="d">run {where}</div>;
 }
 
