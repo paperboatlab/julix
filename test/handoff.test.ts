@@ -3,7 +3,7 @@
 // (serve, sharing as the julix command does). `k = 2.5` defined in Julix shows in the station's live variables, a flow
 // whose Number block reads `k` runs with it, and a second Julix with nothing to share (a Start page) doesn't clear it.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
@@ -15,7 +15,12 @@ import { paperboatHome } from "../server/store.ts";
 
 const onPath = (b: string) => (process.env.PATH ?? "").split(path.delimiter).map((d) => path.join(d, b)).find((p) => fs.existsSync(p));
 const daemon = process.env.PAPERBOATD ?? onPath("paperboatd");
-const station = process.env.SIMPLICIAL_STATION ?? [path.join(paperboatHome(), "apps", "simplicial", "bin", "paperboat-scratchpad")].find((p) => fs.existsSync(p));
+// paperboatd and podman of a sandbox's own, never the user's: refused outside one (`npm test` runs in one: scripts/sandbox.sh)
+if (daemon) execFileSync(new URL("../scripts/sandbox.sh", import.meta.url).pathname, ["--check"], { stdio: "inherit" });
+// the installed app, run as it is (nothing written there): the sandbox's, else the one in your own home (os.userInfo:
+// HOME is the sandbox's); CI fetches one (scripts/fetch-handoff.sh)
+const station = process.env.SIMPLICIAL_STATION ?? [paperboatHome(), path.join(os.userInfo().homedir, ".local", "share", "paperboat")]
+  .map((h) => path.join(h, "apps", "simplicial", "bin", "paperboat-scratchpad")).find((p) => fs.existsSync(p));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Msg = { type: string; [k: string]: unknown };
