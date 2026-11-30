@@ -35,8 +35,9 @@ jobs:
       - run: scripts/fetch-handoff.sh "$RUNNER_TEMP/deps"
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: |
+          set -o pipefail  # bash -e alone would pass a failing test through tee
           scripts/sandbox.sh -- node --test test/handoff.test.ts | tee "$RUNNER_TEMP/handoff.log"
-          ! grep -q '# SKIP' "$RUNNER_TEMP/handoff.log"
+          if grep -q '# SKIP' "$RUNNER_TEMP/handoff.log"; then echo "handoff.test.ts skipped" >&2; exit 1; fi
         env:
           PAPERBOATD: ${{ runner.temp }}/deps/pb/usr/bin/paperboatd
           SIMPLICIAL_STATION: ${{ runner.temp }}/deps/simplicial/bin/paperboat-scratchpad
