@@ -17,7 +17,10 @@ const onPath = (b: string) => (process.env.PATH ?? "").split(path.delimiter).map
 const daemon = process.env.PAPERBOATD ?? onPath("paperboatd");
 // paperboatd and podman of a sandbox's own, never the user's: refused outside one (`npm test` runs in one: scripts/sandbox.sh)
 if (daemon) execFileSync(new URL("../scripts/sandbox.sh", import.meta.url).pathname, ["--check"], { stdio: "inherit" });
-const station = process.env.SIMPLICIAL_STATION ?? [path.join(paperboatHome(), "apps", "simplicial", "bin", "paperboat-scratchpad")].find((p) => fs.existsSync(p));
+// the installed app, run as it is (nothing written there): the sandbox's, else the one in your own home (os.userInfo:
+// HOME is the sandbox's); CI fetches one (scripts/fetch-handoff.sh)
+const station = process.env.SIMPLICIAL_STATION ?? [paperboatHome(), path.join(os.userInfo().homedir, ".local", "share", "paperboat")]
+  .map((h) => path.join(h, "apps", "simplicial", "bin", "paperboat-scratchpad")).find((p) => fs.existsSync(p));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Msg = { type: string; [k: string]: unknown };

@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { chromium, type Page } from "playwright-core";
+import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
 // the browser itself, not a wrapper script that outlives close() (Fedora's /usr/bin/chromium-browser)
@@ -22,7 +23,8 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Julix's 
   fs.writeFileSync(path.join(ws, "a.jl"), "x = 1\n");
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = conf;
-  const { server, ready } = serve(ws, 0);
+  // no Julia here: a Control on a socket nothing listens on, never started (a running paperboatd's connection kept the test alive)
+  const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
   try {

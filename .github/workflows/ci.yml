@@ -20,3 +20,23 @@ jobs:
       - run: npm run typecheck
       - run: npm run build   # before the tests: keys.test.ts drives the built page in Chrome
       - run: npm test
+
+  # julix#44 end to end: a real Julia session (the newest paperboat's paperboatd, podman) and a real Simplicial station
+  # (its newest release), in a sandbox. npm test skips it here (no paperboatd): this job fails if it skips.
+  handoff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm2cpio cpio podman
+      - run: npm ci && npm run build
+      - run: scripts/fetch-handoff.sh "$RUNNER_TEMP/deps"
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: |
+          scripts/sandbox.sh -- node --test test/handoff.test.ts | tee "$RUNNER_TEMP/handoff.log"
+          ! grep -q '# SKIP' "$RUNNER_TEMP/handoff.log"
+        env:
+          PAPERBOATD: ${{ runner.temp }}/deps/pb/usr/bin/paperboatd
+          SIMPLICIAL_STATION: ${{ runner.temp }}/deps/simplicial/bin/paperboat-scratchpad
