@@ -12,7 +12,7 @@ import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Examples, scratchFor, type ExampleInfo } from "./examples.ts";
 import { EXAMPLE_LOCKED, Folder, FolderError, hashOf, watchTree } from "./folder.ts";
 import { copyExample, examples, holds, hubs, installedApps, openExample, paperboat } from "./hubs.ts";
-import { forget, isKeepMinutes, isOpen, isScale, isTheme, readConfigFile, recent, remember, saveSettings, settings, writeConfigFile } from "./store.ts";
+import { forget, readConfigFile, recent, remember, settings, watchSettings } from "./store.ts";
 import { PackageError } from "./packages.ts";
 import { Sessions, type Kind } from "./session.ts";
 import { Share } from "./share.ts";
@@ -167,15 +167,9 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         }
         case "POST /api/recent/clear": { forget(); return send(res, 200, {}); }
         case "GET /api/settings": return send(res, 200, settings());
-        case "PUT /api/settings": {
-          const { theme, scale, open, keepMinutes } = body;   // any of them
-          if (theme !== undefined && !isTheme(theme)) throw new FolderError("theme is light, dark or system");
-          if (scale !== undefined && !isScale(scale)) throw new FolderError("scale is 0.75, 1 or 1.25");
-          if (open !== undefined && !isOpen(open)) throw new FolderError("open is morph or window");
-          if (keepMinutes !== undefined && !isKeepMinutes(keepMinutes)) throw new FolderError("keepMinutes is 0 to 1440");
-          saveSettings({ ...(theme !== undefined ? { theme } : {}), ...(scale !== undefined ? { scale } : {}), ...(open !== undefined ? { open } : {}), ...(keepMinutes !== undefined ? { keepMinutes } : {}) });
-          return send(res, 200, settings());
-        }
+        // a patch, the keys that changed: `paperboat settings set` merges it under the lock every app's writes share
+        // (another app's keys stay; last writer wins per key); the kit's schema checks the values as the page reads them
+        case "PUT /api/settings": return send(res, 200, await paperboat(["settings", "set"], 10_000, JSON.stringify(body)).catch((e) => { throw new FolderError(e.message, 502); }));
         case "GET /api/apps": return send(res, 200, await installedApps());   // with the file types each opens (apps.toml opens)
         case "POST /api/apps/open": {   // a file another app opens: its page on this workspace, at that file (morph mode)
           if (!folder || !ws) throw new FolderError("no folder open", 409);
@@ -185,8 +179,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           const s = await paperboat(["app", "open", app, folder.root, "--no-open"], 60_000).catch((e) => { throw new FolderError(e.message, 502); }) as { url: string };
           return send(res, 200, { url: `${s.url.replace(/\/?$/, "/")}?open=${encodeURIComponent(path.relative(folder.root, abs).split(path.sep).join("/"))}` });
         }
-        case "GET /api/config": return send(res, 200, readConfigFile());   // julix.toml: the editor settings (the kit's ConfigStore)
-        case "PUT /api/config": { writeConfigFile(str("text")); return send(res, 200, {}); }
+        case "GET /api/config": return send(res, 200, readConfigFile());   // julix.toml: the editor settings as kept before settings.json, read once to move them
         case "GET /api/hubs": {   // with what each holds, for Connect to a hub
           const list = await userHubs();
           return send(res, 200, list.map((h) => (h.missing ? h : { ...h, holds: holds(h.path) })));
@@ -308,8 +301,10 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
     }
   });
 
+  // settings.json changed (another app, the Launcher, another window): every page takes it at once
+  const unwatch = watchSettings(() => emit({ type: "settings", settings: settings() }));
   server.listen(port, "127.0.0.1");
-  server.on("close", () => { share?.close(); watcher?.close(); sessions ? sessions.close() : control.close(); for (const c of clients) c.end(); });
+  server.on("close", () => { unwatch(); share?.close(); watcher?.close(); sessions ? sessions.close() : control.close(); for (const c of clients) c.end(); });
   return { server, ready };
 }
 
@@ -336,6 +331,12 @@ function file(req: http.IncomingMessage, res: http.ServerResponse, p: string) {
   let st: fs.Stats | undefined;
   try { st = abs.startsWith(DIST + path.sep) ? fs.statSync(abs) : undefined; } catch { /* no such file */ }
   if (!st?.isFile()) return send(res, 404, { error: "not found" });
+  // the page's first frame in the user's theme (a picked light or dark; system: the browser's own), before its script
+  if (rel === "index.html") {
+    const t = settings().theme, html = fs.readFileSync(abs, "utf8");
+    res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": "no-store" });
+    return res.end(t === "light" || t === "dark" ? html.replace(/<html\b/, `<html data-theme="${t}"`) : html);
+  }
   const etag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`;
   const hashed = /-[A-Z0-9]{8}\.\w+(\.map)?$/.test(rel);
   const head = { "content-type": TYPES[path.extname(abs)] ?? "application/octet-stream", etag,

@@ -12,10 +12,6 @@ export function paperboatHome(env = process.env): string {
   return path.join(env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share"), "paperboat");
 }
 
-export type Theme = "light" | "dark" | "system";
-export type Scale = 0.75 | 1 | 1.25;
-export const isTheme = (v: unknown): v is Theme => v === "light" || v === "dark" || v === "system";
-export const isScale = (v: unknown): v is Scale => v === 0.75 || v === 1 || v === 1.25;
 export type RecentKind = "folder" | "hub" | "file";
 export type RecentEntry = { kind: RecentKind; path: string; hub?: string; app?: string; at: number };
 export const RECENT_MAX = 40;
@@ -48,19 +44,20 @@ export function remember(e: { kind: RecentKind; path: string; hub?: string }) {
 /** Clear recent: the list is shared, so it is cleared for every app. */
 export const forget = () => write("recent.json", { version: 1, recent: [] });
 
-/** `settings.json`: the theme ("system" when unset) and the scale (1 when unset), and as written the morph's `open` and
- *  `keepMinutes` (the page reads them with the kit's parseSettings); other keys another app wrote are kept on write. */
-export function settings(): { version: 1; theme: Theme; scale: Scale; open?: unknown; keepMinutes?: unknown } {
+/** `settings.json` as it is (`{}` when missing or broken): every setting of every app and the Launcher, which the page
+ *  reads through the kit's schema (paperboat-ui#124). */
+export function settings(): Record<string, unknown> {
   const s = read("settings.json");
-  return { version: 1, theme: s?.theme === "light" || s?.theme === "dark" ? s.theme : "system", scale: isScale(s?.scale) ? s.scale : 1, open: s?.open, keepMinutes: s?.keepMinutes };
+  return s && typeof s === "object" && !Array.isArray(s) ? s : {};
 }
-/** Morph mode's two (paperboat-ui#116): how another app's file opens, and minutes the app left keeps running (a day at most). */
-export const isOpen = (v: unknown) => v === "morph" || v === "window";
-// a copy of the kit's isKeepMinutes and KEEP_MINUTES_MAX (paperboat-ui src/workspace/morph.ts): this server runs without the kit
-export const isKeepMinutes = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 24 * 60;
-export function saveSettings(change: { theme?: Theme; scale?: Scale; open?: "morph" | "window"; keepMinutes?: number }) {
-  const old = read("settings.json");
-  write("settings.json", { ...(old && typeof old === "object" ? old : {}), ...change, version: 1 });
+/** Calls `on` after settings.json changes (any app, the Launcher, a hand edit), once its writes settle. */
+export function watchSettings(on: () => void): () => void {
+  const dir = paperboatHome();
+  fs.mkdirSync(dir, { recursive: true });
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const w = fs.watch(dir, (_e, f) => { if (f === "settings.json") { clearTimeout(t); t = setTimeout(on, 100); } });
+  w.on("error", () => {});
+  return () => { clearTimeout(t); w.close(); };
 }
 
 /** `julix.toml`, the editor settings file (the kit's ConfigStore: [editor] and [themes.<name>], as Articula keeps
@@ -76,10 +73,4 @@ export function readConfigFile(): { path: string; text: string | null } {
   const f = configFile(), home = os.homedir();
   const shown = home && f.startsWith(home + path.sep) ? `~${f.slice(home.length)}` : f;
   try { return { path: shown, text: fs.readFileSync(f, "utf8") }; } catch { return { path: shown, text: null }; }
-}
-export function writeConfigFile(text: string) {
-  const f = configFile(), tmp = `${f}.${process.pid}.tmp`;
-  fs.mkdirSync(path.dirname(f), { recursive: true });
-  fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, f);
 }

@@ -1,5 +1,5 @@
 // The one file workflow's server side: the workspace switched at runtime, a file from outside switching to its
-// folder or hub, and the shared recent.json and settings.json under $PAPERBOAT_HOME.
+// folder or hub, and the shared recent.json under $PAPERBOAT_HOME (settings.json: settings.test.ts).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -7,7 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { serve } from "../server/main.ts";
 
-test("open a folder, a hub, a file from outside, close; recent and settings shared", { skip: process.platform === "win32" }, async () => {
+test("open a folder, a hub, a file from outside, close; recent shared", { skip: process.platform === "win32" }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-ws-")));
   const home = path.join(tmp, "pbhome"), a = path.join(tmp, "a"), b = path.join(tmp, "b"), hub = path.join(tmp, "hubs", "tank-lab");
   for (const d of [a, b, path.join(hub, "sub")]) fs.mkdirSync(d, { recursive: true });
@@ -56,17 +56,7 @@ test("open a folder, a hub, a file from outside, close; recent and settings shar
     await call("POST", "/api/recent/clear", {});
     assert.deepEqual((await call("GET", "/api/recent")).json, { version: 1, recent: [] });
 
-    // settings.json: the theme, written back; another app's keys stay
-    assert.equal((await call("GET", "/api/settings")).json.theme, "system");
-    fs.writeFileSync(path.join(home, "settings.json"), JSON.stringify({ version: 1, theme: "light", other: 1 }));
-    assert.equal((await call("PUT", "/api/settings", { theme: "dark" })).json.theme, "dark");
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, "settings.json"), "utf8")), { version: 1, theme: "dark", other: 1 });
-    // the scale beside it (1 when unset); an unknown one is refused
-    assert.equal((await call("GET", "/api/settings")).json.scale, 1);
-    assert.equal((await call("PUT", "/api/settings", { scale: 0.75 })).json.scale, 0.75);
-    assert.equal((await call("PUT", "/api/settings", { scale: 2 })).status, 400);
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, "settings.json"), "utf8")), { version: 1, theme: "dark", other: 1, scale: 0.75 });
-    assert.deepEqual(fs.readdirSync(home).sort(), ["recent.json", "settings.json"]);   // no temp file left
+    // settings.json: test/settings.test.ts
   } finally {
     server.close();
     for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;

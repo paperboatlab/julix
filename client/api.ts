@@ -1,8 +1,8 @@
 // The app server's API (server/main.ts), typed for the page.
-import type { Example, Scale, Theme } from "@paperboatlab/ui";
-import type { ConfigStore, Session } from "@paperboatlab/ui/editor";
+import type { Example } from "@paperboatlab/ui";
+import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { HubPlace } from "@paperboatlab/ui/hub";
-import type { AppEntry, OpenMode, RecentStore } from "@paperboatlab/ui/workspace";
+import type { AppEntry, RecentStore, SettingsIO } from "@paperboatlab/ui/workspace";
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
 export type Kind = "file" | "cell" | "line" | "console";
 export type Output =
@@ -56,18 +56,13 @@ export const api = {
   /** A file of the workspace opened: first in recent.json. */
   opened: (path: string) => call("POST", "/api/recent", { path }),
   clearRecent: () => call("POST", "/api/recent/clear", {}),
-  settings: () => call<{ theme: Theme; scale: Scale; open?: unknown; keepMinutes?: unknown }>("GET", "/api/settings"),
-  setTheme: (theme: Theme) => call("PUT", "/api/settings", { theme }),
-  setScale: (scale: Scale) => call("PUT", "/api/settings", { scale }),
-  /** Morph mode's settings (the kit's OpenSetting): how another app's file opens, how long the app left keeps running. */
-  setShared: (change: { open?: OpenMode; keepMinutes?: number }) => call("PUT", "/api/settings", change),
   /** The installed apps and the file types each opens (apps.toml `opens`). */
   apps: () => call<AppEntry[]>("GET", "/api/apps"),
   /** Another app's page on this workspace, at this file (`paperboat app open <app> <root> --no-open`). */
   openIn: (app: string, path: string) => call<{ url: string }>("POST", "/api/apps/open", { app, path }),
   /** julix.toml, the editor settings file: its path as shown and its text (null while there is none). */
+  /** julix.toml, where the editor settings were kept before settings.json: read once, to move them. */
   config: () => call<{ path: string; text: string | null }>("GET", "/api/config"),
-  setConfig: (text: string) => call("PUT", "/api/config", { text }),
   hubs: () => call<HubInfo[]>("GET", "/api/hubs"),
   hubNew: (name: string) => call<Workspace>("POST", "/api/hubs/new", { name }),
   hubInMalachite: (id: string) => call("POST", "/api/hubs/malachite", { id }),
@@ -116,13 +111,24 @@ export const api = {
 
 /** Server-Sent Events: files, runs, variables, the session. Reconnects by itself (EventSource does). */
 export function listen(on: (e: any) => void): () => void {
-  const es = new EventSource("/events");
-  es.onmessage = (m) => { try { on(JSON.parse(m.data)); } catch { /* not ours */ } };
-  return () => es.close();
+  handlers.add(on);
+  if (!source) {   // one stream for the page, however many listen (a browser allows six to a host)
+    source = new EventSource("/events");
+    source.onmessage = (m) => { let e: unknown; try { e = JSON.parse(m.data); } catch { return; /* not ours */ } for (const h of handlers) h(e); };
+  }
+  return () => { handlers.delete(on); if (!handlers.size) { source?.close(); source = undefined; } };
 }
+let source: EventSource | undefined;
+const handlers = new Set<(e: any) => void>();
 
-/** julix.toml as the kit's editor settings read and write it (useEditorSettings). */
-export const config: ConfigStore = { read: () => api.config(), write: (text) => api.setConfig(text).then(() => undefined) };
+/** settings.json (every app's settings, the kit's schema), live: the server pushes it as it changes anywhere. */
+export const settingsIO: SettingsIO = {
+  get: () => call("GET", "/api/settings"),
+  put: (patch) => call("PUT", "/api/settings", patch),
+  watch: (on) => listen((e) => { if (e.type === "settings") on(e.settings); }),
+  // julix.toml's [editor] and [themes.*], what the user set there: moved into settings.json once
+  legacy: () => api.config().then((c) => editorFromToml(c.text)),
+};
 
 /** The Julia session as the kit's editor and languages speak to it (paperboat-runtime/0 `lint`, `complete`),
  *  through the server. Pass it only while a session runs: without one the server has no answer. A completion
