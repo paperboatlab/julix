@@ -120,6 +120,7 @@ test("julix.toml's editor settings of before move into settings.json once, the u
     assert.equal(s["editor.keymap"], "vim");
     assert.equal(s["editor.theme"], "mine");
     assert.deepEqual(s["editor.themes"], { mine: { base: "fleet", keyword: "#ff9e64" } });
+    assert.equal(s["moved.julix.toml"], true);   // moved once: never read again
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
@@ -135,7 +136,8 @@ function settingsCli(tmp: string) {
 const fs = require("node:fs"), f = ${JSON.stringify(file)};
 if (process.argv[2] !== "settings") { console.log("[]"); process.exit(0); }
 let s = {}; try { s = JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
-for (const [k, v] of Object.entries(JSON.parse(require("node:fs").readFileSync(0, "utf8") || "{}"))) s[k] = v;
+const p = JSON.parse(require("node:fs").readFileSync(0, "utf8") || "{}"), fill = p.$fill; delete p.$fill;
+for (const [k, v] of Object.entries(p)) if (!fill || !(k in s)) s[k] = v;   // $fill: only what is missing, as the CLI does
 s.rev = (s.rev || 0) + 1;
 fs.mkdirSync(require("node:path").dirname(f), { recursive: true });
 fs.writeFileSync(f + ".tmp", JSON.stringify(s)); fs.renameSync(f + ".tmp", f);
