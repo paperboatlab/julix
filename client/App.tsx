@@ -3,13 +3,13 @@
 // keys); Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  About, AppMark, DebugDock, DEBUG_KEYS, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, SettingRow, Settings, SettingsSection, ScaleSetting, ShortcutList, Spinner, Split, ThemeSetting, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, isScale, isTheme, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, DebugDock, DEBUG_KEYS, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, OpenSetting, SettingRow, Settings, SettingsSection, ScaleSetting, ShortcutList, Spinner, Split, ThemeSetting, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, isScale, isTheme, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Command, type Credit, type Example, type Scale, type HelpProvider, type MenuEntry, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, orderTabs, tabMenu, useEditorSettings, type EditorPos } from "@paperboatlab/ui/editor";
 import { FileTree, fileIconFor, type FileActions, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
-import { AskOpen, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, recentFor, recentMenu, shell, tilde, useOpening, type Opening, type RecentEntry } from "@paperboatlab/ui/workspace";
+import { AskOpen, Morph, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, openElsewhere, ownerOf, parseSettings, recentFor, recentMenu, shell, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type SharedSettings } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
@@ -225,8 +225,13 @@ export function App() {
   useEffect(() => writeStored("paperboat.theme", theme), [theme]);
   useEffect(() => writeStored("paperboat.scale", scale), [scale]);
   // another app may change them: read again when the window comes back
+  // morph mode (paperboat-ui#116): how another app's file opens, and how long the app left keeps running
+  const [shared, setSharedHere] = useState<SharedSettings>(() => parseSettings(null));
+  const [apps, setApps] = useState<AppEntry[]>([]);
+  useEffect(() => { api.apps().then(setApps, () => {}); }, []);
+  const setShared = useCallback((c: Partial<Pick<SharedSettings, "open" | "keepMinutes">>) => { setSharedHere((s) => ({ ...s, ...c })); api.setShared(c).catch(() => {}); }, []);
   useEffect(() => {
-    const read = () => api.settings().then((v) => { setThemeHere(v.theme); setScaleHere(v.scale); }, () => {});
+    const read = () => api.settings().then((v) => { setThemeHere(v.theme); setScaleHere(v.scale); setSharedHere(parseSettings(v)); }, () => {});
     read();
     addEventListener("focus", read);
     return () => removeEventListener("focus", read);
@@ -373,6 +378,13 @@ export function App() {
   // only the shown tab can be unsaved (the rest were saved as they were left): before it closes, alone or with
   // its folder or hub, Unsaved asks: Save, Don't save, Cancel
   const dirty = !!current && draft !== null;
+  // and leaving the page (a reload, a morph, the window closing) asks while it is
+  useEffect(() => {
+    if (!dirty) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", ask);
+    return () => removeEventListener("beforeunload", ask);
+  }, [dirty]);
   const guard = (what: string | undefined, then: () => void) => (dirty ? setClosing({ what, then }) : then());
   const closeTabs = (paths: string[]) => {
     const go = () => {
@@ -536,11 +548,20 @@ export function App() {
   const trash = (p: string) => setAsk({ title: `Move ${p} to the trash?`, danger: true, ok: "Move to trash", text: "It goes to .julix/trash in the folder, so it can come back.",
     run: () => api.trash(p).then(() => { reload(); close(p); }, fail) });
   const into = (e?: FileEntry) => (!e ? "" : e.kind === "folder" ? e.path : folderOf(e.path));
+  // a file another app opens (apps.toml opens, paperboat-ui#116): in that app, by a morph of this window or in a new
+  // one (Settings › General), once what is typed here is saved; a save that fails keeps the window here (its toast
+  // says why). Julix's own and unclaimed types open here
+  const openAny = async (p: string) => {
+    const owner = ownerOf(p, apps, "julix");
+    if (!owner) return open(p);
+    if (current && draftRef.current !== null && !(await save(current, draftRef.current))) return;
+    api.openIn(owner.name, p).then((r) => openElsewhere(r.url, { app: owner.name, label: owner.label, file: baseName(p) }, shared.open)).catch(fail);
+  };
   const treeActions: FileActions = ro ? {   // an example: open and copy a path; no new, rename, duplicate, delete or move (drag)
     onOpen: (e) => e.kind === "file" && open(e.path),
     onCopyPath: (e) => { copy(e.path, "Path"); },
   } : {
-    onOpen: (e) => e.kind === "file" && open(e.path),
+    onOpen: (e) => { if (e.kind === "file") void openAny(e.path); },
     onNewFile: (e) => newScript(into(e)),
     onNewFolder: (e) => newFolder(into(e)),
     onRename: (e) => rename(e.path),
@@ -661,6 +682,7 @@ export function App() {
 
   return (
     <div className="win frame">
+      <Morph app="julix" label="Julix" />
       <header className="bar">
         <span className="lk"><AppMark app="julix" size={26} idle={!running} label="Julix" /><span className="wm">Julix</span></span>
         <MenuBar commands={commands} menus={MENUS} groupTitles={{ theme: "Theme" }} />
@@ -701,7 +723,7 @@ export function App() {
           {example && <ExampleBanner name={example.name} folder={example.to && tilde(example.to, home)} cache={example.cache} onCopy={copyExample} />}
           <Split className={`top${hidden.f ? " fig-hidden" : ""}`} sized="end" size={hidden.f ? 38 : figW} defaultSize={figWidth()} min={320} otherMin={320}
             onSize={setFigW} onHidden={() => toggle("f", true)} label="Figure width">
-            <section className="panel ed" aria-label="Script">
+            <section className="panel ed" aria-label="Script" data-focus>
               <EditorTabs label="Open scripts" current={current} onShow={open} onClose={close} menu={tabItems}
                 tabs={strip.map((p) => ({ id: p, icon: busy?.path === p ? <Spinner size={12} label="Running" /> : undefined, dirty: p === current && draft !== null, pinned: pinned.has(p) }))}
                 onUnpin={(p) => setPinned((s) => new Set([...s].filter((x) => x !== p)))}>
@@ -756,7 +778,8 @@ export function App() {
       {search && <Search items={searchItems} scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]} placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"} onClose={() => setSearch(false)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
       {dialog === "settings" && <Settings app="Julix" page={settingsPage} onClose={() => setDialog(null)} pages={[
-        { id: "general", label: "General", icon: "a-settings", body: <><ThemeSetting theme={theme} onTheme={setTheme} /><ScaleSetting scale={scale} onScale={setScale} /></> },
+        { id: "general", label: "General", icon: "a-settings", body: <><ThemeSetting theme={theme} onTheme={setTheme} /><ScaleSetting scale={scale} onScale={setScale} />
+          <OpenSetting open={shared.open} keepMinutes={shared.keepMinutes} onOpen={(open) => setShared({ open })} onKeep={(keepMinutes) => setShared({ keepMinutes })} /></> },
         { id: "julix", label: "Julix", icon: "mark-julix", body: <JuliaSettings ws={ws} home={home} julia={julia} /> },
         { id: "editor", label: "Editor", icon: "file-code", body: <EditorSettingsPane settings={editor} onSettings={setEditor} lintNote="Julia's parser" file={editorFile} /> },
         ...(ws?.kind === "hub" ? [{ id: "hub", label: "Hub", icon: "mark-malachite" as const, body: <>
