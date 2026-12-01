@@ -378,6 +378,13 @@ export function App() {
   // only the shown tab can be unsaved (the rest were saved as they were left): before it closes, alone or with
   // its folder or hub, Unsaved asks: Save, Don't save, Cancel
   const dirty = !!current && draft !== null;
+  // and leaving the page (a reload, a morph, the window closing) asks while it is
+  useEffect(() => {
+    if (!dirty) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", ask);
+    return () => removeEventListener("beforeunload", ask);
+  }, [dirty]);
   const guard = (what: string | undefined, then: () => void) => (dirty ? setClosing({ what, then }) : then());
   const closeTabs = (paths: string[]) => {
     const go = () => {
@@ -542,18 +549,19 @@ export function App() {
     run: () => api.trash(p).then(() => { reload(); close(p); }, fail) });
   const into = (e?: FileEntry) => (!e ? "" : e.kind === "folder" ? e.path : folderOf(e.path));
   // a file another app opens (apps.toml opens, paperboat-ui#116): in that app, by a morph of this window or in a new
-  // one (Settings › General), once what is typed here is saved; Julix's own and unclaimed types open here
-  const openAny = (p: string) => {
+  // one (Settings › General), once what is typed here is saved; a save that fails keeps the window here (its toast
+  // says why). Julix's own and unclaimed types open here
+  const openAny = async (p: string) => {
     const owner = ownerOf(p, apps, "julix");
     if (!owner) return open(p);
-    saveNow();
+    if (current && draftRef.current !== null && !(await save(current, draftRef.current))) return;
     api.openIn(owner.name, p).then((r) => openElsewhere(r.url, { app: owner.name, label: owner.label, file: baseName(p) }, shared.open)).catch(fail);
   };
   const treeActions: FileActions = ro ? {   // an example: open and copy a path; no new, rename, duplicate, delete or move (drag)
     onOpen: (e) => e.kind === "file" && open(e.path),
     onCopyPath: (e) => { copy(e.path, "Path"); },
   } : {
-    onOpen: (e) => e.kind === "file" && openAny(e.path),
+    onOpen: (e) => { if (e.kind === "file") void openAny(e.path); },
     onNewFile: (e) => newScript(into(e)),
     onNewFolder: (e) => newFolder(into(e)),
     onRename: (e) => rename(e.path),
