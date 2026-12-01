@@ -6,7 +6,7 @@ import {
   About, AppMark, DebugDock, DEBUG_KEYS, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
-import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, orderTabs, tabMenu, useEditorSettings, type EditorPos } from "@paperboatlab/ui/editor";
+import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings } from "@paperboatlab/ui/editor";
 import { FileTree, fileIconFor, type FileActions, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
 import { AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, openElsewhere, ownerOf, recentFor, recentMenu, shell, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings } from "@paperboatlab/ui/workspace";
@@ -14,7 +14,7 @@ import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { api, config, listen, settingsIO, session as juliaSession, type Breakpoint, type DebugCommand, type Entry, type Figure, type HubInfo, type Output, type Paused, type Run, type Variable, type Workspace as Place } from "./api.ts";
+import { api, listen, settingsIO, session as juliaSession, type Breakpoint, type DebugCommand, type Entry, type Figure, type HubInfo, type Output, type Paused, type Run, type Variable, type Workspace as Place } from "./api.ts";
 import { cellAt, cells, type Cell } from "./cells.ts";
 import { Code } from "./Code.tsx";
 import { Console } from "./Console.tsx";
@@ -122,9 +122,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const setTheme = useCallback((t: Theme) => set("theme", t), [set]);
   const appTheme = useTheme(theme);
   useScale(shared.scale);
-  // the editor settings (theme, font, keys: Standard, Vim or Helix) in julix.toml, so every Julix window has them
-  // whatever its port; this browser's copy (julix.editor) paints the first frame and seeds a first file
-  const [editor, setEditor, editorFile] = useEditorSettings(config, "julix.editor");
+  // the editor settings (theme, font, keys: Standard, Vim or Helix): settings.json's, every app's and window's
+  const editor = useMemo(() => editorOf(shared), [shared]);
+  const setEditor = useCallback((next: EditorSettings) => { for (const [k, v] of Object.entries(editorPatch(next, editor))) set(k, v); }, [editor, set]);
   // what Julix works in: a folder, a hub, or nothing (the Start page); undefined till the server says
   const [info, setInfo] = useState<{ workspace: Place | null; home: string; version: string }>();
   const ws = info?.workspace ?? null;
@@ -767,7 +767,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       {dialog === "settings" && <Settings app="Julix" page={settingsPage} onClose={() => setDialog(null)} pages={[
         { id: "general", label: "General", icon: "a-settings", body: <GeneralSettings settings={shared} set={set} /> },
         { id: "julix", label: "Julix", icon: "mark-julix", body: <JuliaSettings ws={ws} home={home} julia={julia} /> },
-        { id: "editor", label: "Editor", icon: "file-code", body: <EditorSettingsPane settings={editor} onSettings={setEditor} lintNote="Julia's parser" file={editorFile} /> },
+        { id: "editor", label: "Editor", icon: "file-code", body: <EditorSettingsPane settings={editor} onSettings={setEditor} lintNote="Julia's parser" /> },
         ...(ws?.kind === "hub" ? [{ id: "hub", label: "Hub", icon: "mark-malachite" as const, body: <>
           <SettingsSection title="The hub">
             <SettingRow label="Name" hint="Julix keeps its scripts, data and figures here">

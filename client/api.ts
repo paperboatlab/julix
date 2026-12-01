@@ -1,6 +1,6 @@
 // The app server's API (server/main.ts), typed for the page.
 import type { Example } from "@paperboatlab/ui";
-import type { ConfigStore, Session } from "@paperboatlab/ui/editor";
+import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { HubPlace } from "@paperboatlab/ui/hub";
 import type { AppEntry, RecentStore, SettingsIO } from "@paperboatlab/ui/workspace";
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
@@ -61,8 +61,8 @@ export const api = {
   /** Another app's page on this workspace, at this file (`paperboat app open <app> <root> --no-open`). */
   openIn: (app: string, path: string) => call<{ url: string }>("POST", "/api/apps/open", { app, path }),
   /** julix.toml, the editor settings file: its path as shown and its text (null while there is none). */
+  /** julix.toml, where the editor settings were kept before settings.json: read once, to move them. */
   config: () => call<{ path: string; text: string | null }>("GET", "/api/config"),
-  setConfig: (text: string) => call("PUT", "/api/config", { text }),
   hubs: () => call<HubInfo[]>("GET", "/api/hubs"),
   hubNew: (name: string) => call<Workspace>("POST", "/api/hubs/new", { name }),
   hubInMalachite: (id: string) => call("POST", "/api/hubs/malachite", { id }),
@@ -121,10 +121,9 @@ export const settingsIO: SettingsIO = {
   get: () => call("GET", "/api/settings"),
   put: (patch) => call("PUT", "/api/settings", patch),
   watch: (on) => listen((e) => { if (e.type === "settings") on(e.settings); }),
+  // julix.toml's [editor] and [themes.*], what the user set there: moved into settings.json once
+  legacy: () => api.config().then((c) => editorFromToml(c.text)),
 };
-
-/** julix.toml as the kit's editor settings read and write it (useEditorSettings). */
-export const config: ConfigStore = { read: () => api.config(), write: (text) => api.setConfig(text).then(() => undefined) };
 
 /** The Julia session as the kit's editor and languages speak to it (paperboat-runtime/0 `lint`, `complete`),
  *  through the server. Pass it only while a session runs: without one the server has no answer. A completion

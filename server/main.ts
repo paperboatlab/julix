@@ -12,7 +12,7 @@ import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Examples, scratchFor, type ExampleInfo } from "./examples.ts";
 import { EXAMPLE_LOCKED, Folder, FolderError, hashOf, watchTree } from "./folder.ts";
 import { copyExample, examples, holds, hubs, installedApps, openExample, paperboat } from "./hubs.ts";
-import { forget, readConfigFile, recent, remember, settings, watchSettings, writeConfigFile } from "./store.ts";
+import { forget, readConfigFile, recent, remember, settings, watchSettings } from "./store.ts";
 import { PackageError } from "./packages.ts";
 import { Sessions, type Kind } from "./session.ts";
 import { Share } from "./share.ts";
@@ -179,8 +179,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           const s = await paperboat(["app", "open", app, folder.root, "--no-open"], 60_000).catch((e) => { throw new FolderError(e.message, 502); }) as { url: string };
           return send(res, 200, { url: `${s.url.replace(/\/?$/, "/")}?open=${encodeURIComponent(path.relative(folder.root, abs).split(path.sep).join("/"))}` });
         }
-        case "GET /api/config": return send(res, 200, readConfigFile());   // julix.toml: the editor settings (the kit's ConfigStore)
-        case "PUT /api/config": { writeConfigFile(str("text")); return send(res, 200, {}); }
+        case "GET /api/config": return send(res, 200, readConfigFile());   // julix.toml: the editor settings as kept before settings.json, read once to move them
         case "GET /api/hubs": {   // with what each holds, for Connect to a hub
           const list = await userHubs();
           return send(res, 200, list.map((h) => (h.missing ? h : { ...h, holds: holds(h.path) })));

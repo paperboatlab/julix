@@ -27,7 +27,7 @@
     "@codemirror/search": "^6.7.2",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
-    "@paperboatlab/ui": "github:paperboatlab/paperboat-ui#fa150a7fa5e0da46d4d1c2b973801fb47a6aa170",
+    "@paperboatlab/ui": "github:paperboatlab/paperboat-ui#ff551c76569250171c4e52f432f4285a55521be3",
     "@types/node": "^22.19.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

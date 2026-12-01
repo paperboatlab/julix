@@ -74,9 +74,3 @@ export function readConfigFile(): { path: string; text: string | null } {
   const shown = home && f.startsWith(home + path.sep) ? `~${f.slice(home.length)}` : f;
   try { return { path: shown, text: fs.readFileSync(f, "utf8") }; } catch { return { path: shown, text: null }; }
 }
-export function writeConfigFile(text: string) {
-  const f = configFile(), tmp = `${f}.${process.pid}.tmp`;
-  fs.mkdirSync(path.dirname(f), { recursive: true });
-  fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, f);
-}
