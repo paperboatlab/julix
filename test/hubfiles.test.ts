@@ -66,9 +66,18 @@ esac
     await page.goto(`${here}?morph=julix&back=${encodeURIComponent(JSON.stringify({ app: "simplicial", label: "Simplicial", url: `${there}/` }))}`);
     await page.getByRole("treeitem", { name: /a\.jl/ }).first().waitFor();
     assert.equal(page.url(), here, "the morph's words leave the address");
-    await page.locator("body").click({ position: { x: 5, y: 5 } });
+    // typed and unsaved: Back saves it first, as a morph does (no page's "leave?" on the way out)
+    let asked = 0;
+    page.on("dialog", (d) => { asked++; void d.accept(); });
+    await page.getByRole("treeitem", { name: /a\.jl/ }).first().click();
+    await page.locator(".cm-line").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" + 1");
+    await page.getByRole("treeitem", { name: /a\.jl/ }).first().focus();
     await page.keyboard.press("Alt+ArrowLeft");
     await page.waitForURL(`${there}/`, { timeout: 15_000 });
+    assert.equal(fs.readFileSync(path.join(ws, "a.jl"), "utf8"), "x = 1 + 1\n");
+    assert.equal(asked, 0, "no leave prompt");
   } finally {
     await browser.close();
     server.close(); simplicial.close();

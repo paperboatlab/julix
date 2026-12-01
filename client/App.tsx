@@ -672,7 +672,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
   return (
     <div className="win frame">
-      <Morph app="julix" label="Julix" />
+      <Morph app="julix" label="Julix" before={settle} />
       <header className="bar">
         <span className="lk"><AppMark app="julix" size={26} idle={!running} label="Julix" /><span className="wm">Julix</span></span>
         <MenuBar commands={commands} menus={MENUS} groupTitles={{ theme: "Theme" }} />
