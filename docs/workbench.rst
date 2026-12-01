@@ -106,6 +106,12 @@ Keyboard shortcuts
      - Close the script (in a Paperboat window; a browser keeps the key)
    * - :kbd:`Ctrl K`
      - Search the folder, or run a command
+   * - :kbd:`Ctrl Shift E`
+     - Show files: the Files panel, shown if hidden, the focus in it (also the folder key in the bar's well)
+   * - :kbd:`Alt A`
+     - Switch app…: the apps running on this folder or hub, and its recent files
+   * - :kbd:`Alt Left`
+     - Back to the app a morph came from (also the mouse's back button)
    * - :kbd:`Ctrl ,`
      - Settings
    * - :kbd:`Ctrl /`
