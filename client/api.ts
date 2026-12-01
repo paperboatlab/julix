@@ -128,6 +128,7 @@ export const settingsIO: SettingsIO = {
   watch: (on) => listen((e) => { if (e.type === "settings") on(e.settings); }),
   // julix.toml's [editor] and [themes.*], what the user set there: moved into settings.json once
   legacy: () => api.config().then((c) => editorFromToml(c.text)),
+  legacyName: "julix.toml",   // moved once, then never read again
 };
 
 /** The Julia session as the kit's editor and languages speak to it (paperboat-runtime/0 `lint`, `complete`),
