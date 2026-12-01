@@ -2,7 +2,7 @@
 import type { Example } from "@paperboatlab/ui";
 import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { HubPlace } from "@paperboatlab/ui/hub";
-import type { AppEntry, RecentStore, SettingsIO } from "@paperboatlab/ui/workspace";
+import type { AppEntry, RecentStore, AppSession, SettingsIO } from "@paperboatlab/ui/workspace";
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
 export type Kind = "file" | "cell" | "line" | "console";
 export type Output =
@@ -60,6 +60,8 @@ export const api = {
   apps: () => call<AppEntry[]>("GET", "/api/apps"),
   /** Another app's page on this workspace, at this file (`paperboat app open <app> <root> --no-open`). */
   openIn: (app: string, path: string) => call<{ url: string }>("POST", "/api/apps/open", { app, path }),
+  /** What runs now (`paperboat session list`): Switch app… keeps this workspace's. */
+  sessions: () => call<AppSession[]>("GET", "/api/sessions"),
   /** julix.toml, the editor settings file: its path as shown and its text (null while there is none). */
   /** julix.toml, where the editor settings were kept before settings.json: read once, to move them. */
   config: () => call<{ path: string; text: string | null }>("GET", "/api/config"),

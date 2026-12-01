@@ -9,7 +9,7 @@ import {
 import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings } from "@paperboatlab/ui/editor";
 import { FileTree, fileIconFor, type FileActions, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
-import { AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, openElsewhere, ownerOf, recentFor, recentMenu, shell, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings } from "@paperboatlab/ui/workspace";
+import { AppSwitcher, AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, focusFiles, hubCommands, openAnywhere, openElsewhere, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
@@ -41,7 +41,7 @@ const WRITES = new Set(["new", "folder", "rename", "dup", "trash"]);
 // an example's window (paperboat#75): read before anything rewrites the URL
 const opened = exampleFromUrl(location.search);
 /** Before the page reloads in another workspace: it is no longer the example's window. */
-const leaveExample = () => history.replaceState(null, "", location.pathname);
+const leaveExample = () => history.replaceState(history.state, "", location.pathname);   // history.state: the kit's Back
 /** The window as the Panels key sketches it: files, editor, figure, console, workspace. */
 const LAYOUT: Record<string, PaneRect> = { l: [4, 4, 10, 36], e: [16, 4, 16, 26], f: [34, 4, 12, 26], b: [16, 32, 30, 8], r: [48, 4, 12, 36] };
 type Ask = { title: string; label?: string; value?: string; danger?: boolean; ok: string; text?: string; run: (v: string) => void };
@@ -326,7 +326,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     if (!p) return;
     if (!/^(\/|~)/.test(p)) { open(p); return; }
     const rest = new URLSearchParams(location.search); rest.delete("open");   // the example's params stay
-    history.replaceState(null, "", `${location.pathname}${rest.size ? `?${rest}` : ""}`);
+    history.replaceState(history.state, "", `${location.pathname}${rest.size ? `?${rest}` : ""}`);
     switching.current = true;   // the server may move: this page reloads itself, not on the event
     api.workspace().then((was) => api.openPath(p).then((r) => {
       if (was.workspace?.root === r.workspace.root) { switching.current = false; open(r.path); return; }
@@ -538,12 +538,14 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // a file another app opens (apps.toml opens, paperboat-ui#116): in that app, by a morph of this window or in a new
   // one (Settings › General), once what is typed here is saved; a save that fails keeps the window here (its toast
   // says why). Julix's own and unclaimed types open here
-  const openAny = async (p: string) => {
-    const owner = ownerOf(p, apps, "julix");
-    if (!owner) return open(p);
-    if (current && draftRef.current !== null && !(await save(current, draftRef.current))) return;
-    api.openIn(owner.name, p).then((r) => openElsewhere(r.url, { app: owner.name, label: owner.label, file: baseName(p) }, shared.open)).catch(fail);
-  };
+  const settle = async () => !(current && draftRef.current !== null) || await save(current, draftRef.current);
+  const openAny = (p: string) => openAnywhere(p, { apps, self: "julix", here: open, openIn: api.openIn, mode: shared.open, before: settle }).catch(fail);
+  // the well's Files key (Show files): the panel shown, the tree focused; Switch app…: this workspace's running apps
+  // and recent files (paperboat-ui#129)
+  const showFiles = () => { toggle("l", false); focusFiles(); };
+  const [switcher, setSwitcher] = useState<SwitchItem[] | null>(null);
+  const openSwitcher = () => { if (ws) void api.sessions().catch(() => []).then((s) => setSwitcher(switchItems(s, recent, ws.root, "julix"))); };
+  const appLabels = Object.fromEntries(apps.map((a) => [a.name, a.label]));
   const treeActions: FileActions = ro ? {   // an example: open and copy a path; no new, rename, duplicate, delete or move (drag)
     onOpen: (e) => e.kind === "file" && open(e.path),
     onCopyPath: (e) => { copy(e.path, "Path"); },
@@ -621,6 +623,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "edit.redo", label: "Redo", menu: "edit", group: "history", shortcut: "Ctrl Shift Z", enabled: !!doc && !ro, why: ro ? LOCKED : "no script open", run: () => { const v = view(); if (v) redo(v); } },
     { id: "edit.find", label: "Find and replace…", menu: "edit", group: "find", shortcut: "Ctrl F", enabled: !!doc, why: "no script open", run: () => { const v = view(); if (v) openSearchPanel(v); } },
     ...editorKeyCommands(editor, setEditor),  // Editor keys: Standard, Vim, Helix (Settings › Editor › Keys)
+    ...hubCommands({ onFiles: showFiles, onSwitch: openSwitcher }).map((c) => ({ ...c, enabled: !!ws, why: "no folder open" })),
     { id: "view.search", label: "Search…", menu: "view", group: "search", shortcut: "Ctrl K", chord: SEARCH_CHORD, quiet: true, run: () => setSearch((x) => !x) },
     ...PANELS.map((p): Command => ({ id: `view.${p.name.toLowerCase()}`, label: p.name, menu: "view", group: "panels", shortcut: p.keys, chord: CHORDS[p.side], checked: !hidden[p.side], run: () => toggle(p.side) })),
     ...(["light", "dark", "system"] as Theme[]).map((t): Command => ({ id: `view.theme.${t}`, label: t[0].toUpperCase() + t.slice(1), menu: "view", group: "theme", checked: theme === t, run: () => setTheme(t) })),
@@ -669,12 +672,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
   return (
     <div className="win frame">
-      <Morph app="julix" label="Julix" />
+      <Morph app="julix" label="Julix" before={settle} />
       <header className="bar">
         <span className="lk"><AppMark app="julix" size={26} idle={!running} label="Julix" /><span className="wm">Julix</span></span>
         <MenuBar commands={commands} menus={MENUS} groupTitles={{ theme: "Theme" }} />
         {ws && <WorkspaceWell workspace={ws} home={home} recent={recentItems} hubs={hubs.map(kitHub)} opening={opener.opening} onOpenFolder={openFolder} onConnect={connect}
-          onClose={closeWorkspace} onSwitchHub={toHub} onNewHub={newHub} onUseFolder={openFolder}
+          onClose={closeWorkspace} onSwitchHub={toHub} onNewHub={newHub} onUseFolder={openFolder} onFiles={showFiles}
           onOpenInMalachite={hub && !hub.missing ? () => { api.hubInMalachite(hub.id).then(() => show({ title: `${hub.name} opens in Malachite`, state: "done" }), fail); } : undefined} />}
         <span className="bend">
           {!ws ? null : running
@@ -762,6 +765,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         </Panel>
       </main>}
 
+      {switcher && <AppSwitcher items={switcher} labels={appLabels} onClose={() => setSwitcher(null)} onFile={(p) => { setSwitcher(null); void openAny(p); }}
+        onApp={(it) => { setSwitcher(null); void settle().then(async (ok) => { if (ok) await openElsewhere(it.url, { app: it.app, label: appLabels[it.app] ?? it.app, file: it.file }, shared.open); }).catch(fail); }} />}
       {search && <Search items={searchItems} scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]} placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"} onClose={() => setSearch(false)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
       {dialog === "settings" && <Settings app="Julix" page={settingsPage} onClose={() => setDialog(null)} pages={[

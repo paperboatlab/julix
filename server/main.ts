@@ -170,7 +170,8 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         // a patch, the keys that changed: `paperboat settings set` merges it under the lock every app's writes share
         // (another app's keys stay; last writer wins per key); the kit's schema checks the values as the page reads them
         case "PUT /api/settings": return send(res, 200, await paperboat(["settings", "set"], 10_000, JSON.stringify(body)).catch((e) => { throw new FolderError(e.message, 502); }));
-        case "GET /api/apps": return send(res, 200, await installedApps());   // with the file types each opens (apps.toml opens)
+        case "GET /api/apps": return send(res, 200, await installedApps());
+        case "GET /api/sessions": return send(res, 200, await paperboat(["session", "list"]).catch(() => []));   // what runs now: Switch app… (paperboat-ui#129)   // with the file types each opens (apps.toml opens)
         case "POST /api/apps/open": {   // a file another app opens: its page on this workspace, at that file (morph mode)
           if (!folder || !ws) throw new FolderError("no folder open", 409);
           const app = str("app"), abs = folder.resolve(str("path"));
