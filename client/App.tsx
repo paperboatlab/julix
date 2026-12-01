@@ -3,18 +3,18 @@
 // keys); Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  About, AppMark, DebugDock, DEBUG_KEYS, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, OpenSetting, SettingRow, Settings, SettingsSection, ScaleSetting, ShortcutList, Spinner, Split, ThemeSetting, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, isScale, isTheme, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
-  type Command, type Credit, type Example, type Scale, type HelpProvider, type MenuEntry, type PaneRect, type SearchItem, type Theme,
+  About, AppMark, DebugDock, DEBUG_KEYS, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, orderTabs, tabMenu, useEditorSettings, type EditorPos } from "@paperboatlab/ui/editor";
 import { FileTree, fileIconFor, type FileActions, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
-import { AskOpen, Morph, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, openElsewhere, ownerOf, parseSettings, recentFor, recentMenu, shell, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type SharedSettings } from "@paperboatlab/ui/workspace";
+import { AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, openElsewhere, ownerOf, recentFor, recentMenu, shell, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type SharedSettings } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { api, config, listen, session as juliaSession, type Breakpoint, type DebugCommand, type Entry, type Figure, type HubInfo, type Output, type Paused, type Run, type Variable, type Workspace as Place } from "./api.ts";
+import { api, config, listen, settingsIO, session as juliaSession, type Breakpoint, type DebugCommand, type Entry, type Figure, type HubInfo, type Output, type Paused, type Run, type Variable, type Workspace as Place } from "./api.ts";
 import { cellAt, cells, type Cell } from "./cells.ts";
 import { Code } from "./Code.tsx";
 import { Console } from "./Console.tsx";
@@ -115,14 +115,13 @@ function Elapsed({ since }: { since?: string }) {
   return <span className="mono">{s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`}</span>;
 }
 
-export function App() {
-  // the theme every app starts in ($PAPERBOAT_HOME/settings.json; this browser's copy paints the first frame)
-  const [theme, setThemeHere] = useState<Theme>(() => readStored("paperboat.theme", isTheme) ?? "system");
-  const setTheme = useCallback((t: Theme) => { setThemeHere(t); api.setTheme(t).catch(() => {}); }, []);
+export function App({ settings: first }: { settings: SharedSettings }) {
+  // every app's settings ($PAPERBOAT_HOME/settings.json through the kit's schema), live: a change anywhere shows here
+  const [shared, set] = useSettings(settingsIO, first);
+  const theme = shared.theme;
+  const setTheme = useCallback((t: Theme) => set("theme", t), [set]);
   const appTheme = useTheme(theme);
-  const [scale, setScaleHere] = useState<Scale>(() => readStored("paperboat.scale", isScale) ?? 1);
-  const setScale = useCallback((s: Scale) => { setScaleHere(s); api.setScale(s).catch(() => {}); }, []);
-  useScale(scale);
+  useScale(shared.scale);
   // the editor settings (theme, font, keys: Standard, Vim or Helix) in julix.toml, so every Julix window has them
   // whatever its port; this browser's copy (julix.editor) paints the first frame and seeds a first file
   const [editor, setEditor, editorFile] = useEditorSettings(config, "julix.editor");
@@ -222,20 +221,8 @@ export function App() {
   const switching = useRef(false);   // this page moves the server to another folder: it reloads itself
   const opener = useOpening();   // a folder or hub on its way: Start, the well and Connect to a hub say so
 
-  useEffect(() => writeStored("paperboat.theme", theme), [theme]);
-  useEffect(() => writeStored("paperboat.scale", scale), [scale]);
-  // another app may change them: read again when the window comes back
-  // morph mode (paperboat-ui#116): how another app's file opens, and how long the app left keeps running
-  const [shared, setSharedHere] = useState<SharedSettings>(() => parseSettings(null));
   const [apps, setApps] = useState<AppEntry[]>([]);
   useEffect(() => { api.apps().then(setApps, () => {}); }, []);
-  const setShared = useCallback((c: Partial<Pick<SharedSettings, "open" | "keepMinutes">>) => { setSharedHere((s) => ({ ...s, ...c })); api.setShared(c).catch(() => {}); }, []);
-  useEffect(() => {
-    const read = () => api.settings().then((v) => { setThemeHere(v.theme); setScaleHere(v.scale); setSharedHere(parseSettings(v)); }, () => {});
-    read();
-    addEventListener("focus", read);
-    return () => removeEventListener("focus", read);
-  }, []);
   useEffect(() => writeStored("julix.panels", hidden), [hidden]);
   useEffect(() => writeStored("julix.pinned", [...pinned]), [pinned]);
   useEffect(() => writeStored("julix.tabs", current ? [current, ...tabs.filter((t) => t !== current)] : tabs), [tabs, current]);
@@ -778,8 +765,7 @@ export function App() {
       {search && <Search items={searchItems} scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]} placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"} onClose={() => setSearch(false)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
       {dialog === "settings" && <Settings app="Julix" page={settingsPage} onClose={() => setDialog(null)} pages={[
-        { id: "general", label: "General", icon: "a-settings", body: <><ThemeSetting theme={theme} onTheme={setTheme} /><ScaleSetting scale={scale} onScale={setScale} />
-          <OpenSetting open={shared.open} keepMinutes={shared.keepMinutes} onOpen={(open) => setShared({ open })} onKeep={(keepMinutes) => setShared({ keepMinutes })} /></> },
+        { id: "general", label: "General", icon: "a-settings", body: <GeneralSettings settings={shared} set={set} /> },
         { id: "julix", label: "Julix", icon: "mark-julix", body: <JuliaSettings ws={ws} home={home} julia={julia} /> },
         { id: "editor", label: "Editor", icon: "file-code", body: <EditorSettingsPane settings={editor} onSettings={setEditor} lintNote="Julia's parser" file={editorFile} /> },
         ...(ws?.kind === "hub" ? [{ id: "hub", label: "Hub", icon: "mark-malachite" as const, body: <>

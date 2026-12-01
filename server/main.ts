@@ -12,7 +12,7 @@ import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Examples, scratchFor, type ExampleInfo } from "./examples.ts";
 import { EXAMPLE_LOCKED, Folder, FolderError, hashOf, watchTree } from "./folder.ts";
 import { copyExample, examples, holds, hubs, installedApps, openExample, paperboat } from "./hubs.ts";
-import { forget, isKeepMinutes, isOpen, isScale, isTheme, readConfigFile, recent, remember, saveSettings, settings, writeConfigFile } from "./store.ts";
+import { forget, readConfigFile, recent, remember, saveSettings, settings, watchSettings, writeConfigFile } from "./store.ts";
 import { PackageError } from "./packages.ts";
 import { Sessions, type Kind } from "./session.ts";
 import { Share } from "./share.ts";
@@ -167,13 +167,8 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         }
         case "POST /api/recent/clear": { forget(); return send(res, 200, {}); }
         case "GET /api/settings": return send(res, 200, settings());
-        case "PUT /api/settings": {
-          const { theme, scale, open, keepMinutes } = body;   // any of them
-          if (theme !== undefined && !isTheme(theme)) throw new FolderError("theme is light, dark or system");
-          if (scale !== undefined && !isScale(scale)) throw new FolderError("scale is 0.75, 1 or 1.25");
-          if (open !== undefined && !isOpen(open)) throw new FolderError("open is morph or window");
-          if (keepMinutes !== undefined && !isKeepMinutes(keepMinutes)) throw new FolderError("keepMinutes is 0 to 1440");
-          saveSettings({ ...(theme !== undefined ? { theme } : {}), ...(scale !== undefined ? { scale } : {}), ...(open !== undefined ? { open } : {}), ...(keepMinutes !== undefined ? { keepMinutes } : {}) });
+        case "PUT /api/settings": {   // a patch: the keys that changed (the kit's schema checks them as the page reads them)
+          saveSettings(body);
           return send(res, 200, settings());
         }
         case "GET /api/apps": return send(res, 200, await installedApps());   // with the file types each opens (apps.toml opens)
@@ -308,8 +303,10 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
     }
   });
 
+  // settings.json changed (another app, the Launcher, another window): every page takes it at once
+  const unwatch = watchSettings(() => emit({ type: "settings", settings: settings() }));
   server.listen(port, "127.0.0.1");
-  server.on("close", () => { share?.close(); watcher?.close(); sessions ? sessions.close() : control.close(); for (const c of clients) c.end(); });
+  server.on("close", () => { unwatch(); share?.close(); watcher?.close(); sessions ? sessions.close() : control.close(); for (const c of clients) c.end(); });
   return { server, ready };
 }
 

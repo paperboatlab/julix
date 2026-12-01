@@ -1,8 +1,8 @@
 // The app server's API (server/main.ts), typed for the page.
-import type { Example, Scale, Theme } from "@paperboatlab/ui";
+import type { Example } from "@paperboatlab/ui";
 import type { ConfigStore, Session } from "@paperboatlab/ui/editor";
 import type { HubPlace } from "@paperboatlab/ui/hub";
-import type { AppEntry, OpenMode, RecentStore } from "@paperboatlab/ui/workspace";
+import type { AppEntry, RecentStore, SettingsIO } from "@paperboatlab/ui/workspace";
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
 export type Kind = "file" | "cell" | "line" | "console";
 export type Output =
@@ -56,11 +56,6 @@ export const api = {
   /** A file of the workspace opened: first in recent.json. */
   opened: (path: string) => call("POST", "/api/recent", { path }),
   clearRecent: () => call("POST", "/api/recent/clear", {}),
-  settings: () => call<{ theme: Theme; scale: Scale; open?: unknown; keepMinutes?: unknown }>("GET", "/api/settings"),
-  setTheme: (theme: Theme) => call("PUT", "/api/settings", { theme }),
-  setScale: (scale: Scale) => call("PUT", "/api/settings", { scale }),
-  /** Morph mode's settings (the kit's OpenSetting): how another app's file opens, how long the app left keeps running. */
-  setShared: (change: { open?: OpenMode; keepMinutes?: number }) => call("PUT", "/api/settings", change),
   /** The installed apps and the file types each opens (apps.toml `opens`). */
   apps: () => call<AppEntry[]>("GET", "/api/apps"),
   /** Another app's page on this workspace, at this file (`paperboat app open <app> <root> --no-open`). */
@@ -120,6 +115,13 @@ export function listen(on: (e: any) => void): () => void {
   es.onmessage = (m) => { try { on(JSON.parse(m.data)); } catch { /* not ours */ } };
   return () => es.close();
 }
+
+/** settings.json (every app's settings, the kit's schema), live: the server pushes it as it changes anywhere. */
+export const settingsIO: SettingsIO = {
+  get: () => call("GET", "/api/settings"),
+  put: (patch) => call("PUT", "/api/settings", patch),
+  watch: (on) => listen((e) => { if (e.type === "settings") on(e.settings); }),
+};
 
 /** julix.toml as the kit's editor settings read and write it (useEditorSettings). */
 export const config: ConfigStore = { read: () => api.config(), write: (text) => api.setConfig(text).then(() => undefined) };
