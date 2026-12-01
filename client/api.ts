@@ -2,7 +2,7 @@
 import type { Example, Scale, Theme } from "@paperboatlab/ui";
 import type { ConfigStore, Session } from "@paperboatlab/ui/editor";
 import type { HubPlace } from "@paperboatlab/ui/hub";
-import type { RecentStore } from "@paperboatlab/ui/workspace";
+import type { AppEntry, OpenMode, RecentStore } from "@paperboatlab/ui/workspace";
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
 export type Kind = "file" | "cell" | "line" | "console";
 export type Output =
@@ -56,9 +56,15 @@ export const api = {
   /** A file of the workspace opened: first in recent.json. */
   opened: (path: string) => call("POST", "/api/recent", { path }),
   clearRecent: () => call("POST", "/api/recent/clear", {}),
-  settings: () => call<{ theme: Theme; scale: Scale }>("GET", "/api/settings"),
+  settings: () => call<{ theme: Theme; scale: Scale; open?: unknown; keepMinutes?: unknown }>("GET", "/api/settings"),
   setTheme: (theme: Theme) => call("PUT", "/api/settings", { theme }),
   setScale: (scale: Scale) => call("PUT", "/api/settings", { scale }),
+  /** Morph mode's settings (the kit's OpenSetting): how another app's file opens, how long the app left keeps running. */
+  setShared: (change: { open?: OpenMode; keepMinutes?: number }) => call("PUT", "/api/settings", change),
+  /** The installed apps and the file types each opens (apps.toml `opens`). */
+  apps: () => call<AppEntry[]>("GET", "/api/apps"),
+  /** Another app's page on this workspace, at this file (`paperboat app open <app> <root> --no-open`). */
+  openIn: (app: string, path: string) => call<{ url: string }>("POST", "/api/apps/open", { app, path }),
   /** julix.toml, the editor settings file: its path as shown and its text (null while there is none). */
   config: () => call<{ path: string; text: string | null }>("GET", "/api/config"),
   setConfig: (text: string) => call("PUT", "/api/config", { text }),

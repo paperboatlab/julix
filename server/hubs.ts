@@ -83,3 +83,13 @@ export function holds(root: string): string {
   walk(root);
   return n === 1 ? "1 script" : `${n} scripts`;
 }
+
+/** The apps installed beside Julix (paperboat app list) with the file types each opens, asked at most every 10 s. */
+let appsSeen: { at: number; list: { name: string; label: string; opens: string[] }[] } | undefined;
+export async function installedApps() {
+  if (!appsSeen || Date.now() - appsSeen.at > 10_000) {
+    const all = (await paperboat(["app", "list"]).catch(() => [])) as { name: string; label: string; installed: unknown; opens?: string[] }[];
+    appsSeen = { at: Date.now(), list: all.filter((a) => a.installed).map((a) => ({ name: a.name, label: a.label, opens: a.opens ?? [] })) };
+  }
+  return appsSeen.list;
+}
