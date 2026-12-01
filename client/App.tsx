@@ -9,7 +9,7 @@ import {
 import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, orderTabs, tabMenu, useEditorSettings, type EditorPos } from "@paperboatlab/ui/editor";
 import { FileTree, fileIconFor, type FileActions, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
-import { AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, openElsewhere, ownerOf, recentFor, recentMenu, shell, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type SharedSettings } from "@paperboatlab/ui/workspace";
+import { AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, openElsewhere, ownerOf, recentFor, recentMenu, shell, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
@@ -115,9 +115,9 @@ function Elapsed({ since }: { since?: string }) {
   return <span className="mono">{s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`}</span>;
 }
 
-export function App({ settings: first }: { settings: SharedSettings }) {
+export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // every app's settings ($PAPERBOAT_HOME/settings.json through the kit's schema), live: a change anywhere shows here
-  const [shared, set] = useSettings(settingsIO, first);
+  const [shared, set] = useSettings(settingsIO, loaded);
   const theme = shared.theme;
   const setTheme = useCallback((t: Theme) => set("theme", t), [set]);
   const appTheme = useTheme(theme);

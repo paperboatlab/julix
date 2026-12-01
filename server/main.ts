@@ -12,7 +12,7 @@ import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Examples, scratchFor, type ExampleInfo } from "./examples.ts";
 import { EXAMPLE_LOCKED, Folder, FolderError, hashOf, watchTree } from "./folder.ts";
 import { copyExample, examples, holds, hubs, installedApps, openExample, paperboat } from "./hubs.ts";
-import { forget, readConfigFile, recent, remember, saveSettings, settings, watchSettings, writeConfigFile } from "./store.ts";
+import { forget, readConfigFile, recent, remember, settings, watchSettings, writeConfigFile } from "./store.ts";
 import { PackageError } from "./packages.ts";
 import { Sessions, type Kind } from "./session.ts";
 import { Share } from "./share.ts";
@@ -167,10 +167,9 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         }
         case "POST /api/recent/clear": { forget(); return send(res, 200, {}); }
         case "GET /api/settings": return send(res, 200, settings());
-        case "PUT /api/settings": {   // a patch: the keys that changed (the kit's schema checks them as the page reads them)
-          saveSettings(body);
-          return send(res, 200, settings());
-        }
+        // a patch, the keys that changed: `paperboat settings set` merges it under the lock every app's writes share
+        // (another app's keys stay; last writer wins per key); the kit's schema checks the values as the page reads them
+        case "PUT /api/settings": return send(res, 200, await paperboat(["settings", "set", JSON.stringify(body)]).catch((e) => { throw new FolderError(e.message, 502); }));
         case "GET /api/apps": return send(res, 200, await installedApps());   // with the file types each opens (apps.toml opens)
         case "POST /api/apps/open": {   // a file another app opens: its page on this workspace, at that file (morph mode)
           if (!folder || !ws) throw new FolderError("no folder open", 409);
