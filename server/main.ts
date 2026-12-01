@@ -169,7 +169,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         case "GET /api/settings": return send(res, 200, settings());
         // a patch, the keys that changed: `paperboat settings set` merges it under the lock every app's writes share
         // (another app's keys stay; last writer wins per key); the kit's schema checks the values as the page reads them
-        case "PUT /api/settings": return send(res, 200, await paperboat(["settings", "set", JSON.stringify(body)]).catch((e) => { throw new FolderError(e.message, 502); }));
+        case "PUT /api/settings": return send(res, 200, await paperboat(["settings", "set"], 10_000, JSON.stringify(body)).catch((e) => { throw new FolderError(e.message, 502); }));
         case "GET /api/apps": return send(res, 200, await installedApps());   // with the file types each opens (apps.toml opens)
         case "POST /api/apps/open": {   // a file another app opens: its page on this workspace, at that file (morph mode)
           if (!folder || !ws) throw new FolderError("no folder open", 409);
@@ -331,6 +331,12 @@ function file(req: http.IncomingMessage, res: http.ServerResponse, p: string) {
   let st: fs.Stats | undefined;
   try { st = abs.startsWith(DIST + path.sep) ? fs.statSync(abs) : undefined; } catch { /* no such file */ }
   if (!st?.isFile()) return send(res, 404, { error: "not found" });
+  // the page's first frame in the user's theme (a picked light or dark; system: the browser's own), before its script
+  if (rel === "index.html") {
+    const t = settings().theme, html = fs.readFileSync(abs, "utf8");
+    res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": "no-store" });
+    return res.end(t === "light" || t === "dark" ? html.replace(/<html\b/, `<html data-theme="${t}"`) : html);
+  }
   const etag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`;
   const hashed = /-[A-Z0-9]{8}\.\w+(\.map)?$/.test(rel);
   const head = { "content-type": TYPES[path.extname(abs)] ?? "application/octet-stream", etag,

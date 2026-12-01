@@ -13,15 +13,17 @@ export type HubInfo = { id: string; name: string; path: string; shown: string; p
 const PLACES = new Set<string>(["local", "google-drive", "onedrive", "dropbox", "icloud"]);
 
 /** `paperboat <args> --json` ($PAPERBOAT_BIN, else on PATH; no shell), its output parsed; rejects on any failure. */
-export function paperboat(args: string[], timeout = 10_000): Promise<unknown> {
+export function paperboat(args: string[], timeout = 10_000, input?: string): Promise<unknown> {
   return new Promise((resolve, reject) => {
-    execFile(process.env.PAPERBOAT_BIN || "paperboat", [...args, "--json"], { timeout, maxBuffer: 4 << 20 }, (err, out, errOut) => {
+    const p = execFile(process.env.PAPERBOAT_BIN || "paperboat", [...args, "--json"], { timeout, maxBuffer: 4 << 20 }, (err, out, errOut) => {
       if (err) {   // with --json the CLI says why as {error} on stdout
         let why: unknown; try { why = JSON.parse(out).error; } catch { /* not JSON */ }
         return reject(new Error(typeof why === "string" ? why : String(errOut).trim().split("\n").pop() || err.message));
       }
       try { resolve(JSON.parse(out)); } catch { reject(new Error(`paperboat ${args.join(" ")}: not JSON`)); }
     });
+    // a patch of any size on stdin (no argv limit); else nothing to read
+    if (input !== undefined) { p.stdin?.on("error", () => {}); p.stdin?.end(input); } else p.stdin?.end();
   });
 }
 

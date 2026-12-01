@@ -111,10 +111,15 @@ export const api = {
 
 /** Server-Sent Events: files, runs, variables, the session. Reconnects by itself (EventSource does). */
 export function listen(on: (e: any) => void): () => void {
-  const es = new EventSource("/events");
-  es.onmessage = (m) => { try { on(JSON.parse(m.data)); } catch { /* not ours */ } };
-  return () => es.close();
+  handlers.add(on);
+  if (!source) {   // one stream for the page, however many listen (a browser allows six to a host)
+    source = new EventSource("/events");
+    source.onmessage = (m) => { let e: unknown; try { e = JSON.parse(m.data); } catch { return; /* not ours */ } for (const h of handlers) h(e); };
+  }
+  return () => { handlers.delete(on); if (!handlers.size) { source?.close(); source = undefined; } };
 }
+let source: EventSource | undefined;
+const handlers = new Set<(e: any) => void>();
 
 /** settings.json (every app's settings, the kit's schema), live: the server pushes it as it changes anywhere. */
 export const settingsIO: SettingsIO = {

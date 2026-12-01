@@ -33,9 +33,12 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Julix's 
     const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
     const open = async (): Promise<Page> => {   // a window of its own (no storage shared with the others)
       const page = await (await browser.newContext()).newPage();
+      let streams = 0;
+      page.on("request", (q) => { if (new URL(q.url()).pathname === "/events") streams++; });
       await page.goto(url);
       await page.getByRole("treeitem", { name: /a\.jl/ }).or(page.getByText("a.jl", { exact: true })).first().click();
       await page.locator(".cm-content").waitFor();
+      assert.equal(streams, 1, "one /events stream per page, however many listen");
       return page;
     };
     const status = (page: Page) => page.locator(".cm-vim-panel").innerText().catch(() => "");
@@ -132,7 +135,7 @@ function settingsCli(tmp: string) {
 const fs = require("node:fs"), f = ${JSON.stringify(file)};
 if (process.argv[2] !== "settings") { console.log("[]"); process.exit(0); }
 let s = {}; try { s = JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
-for (const [k, v] of Object.entries(JSON.parse(process.argv[4] || "{}"))) s[k] = v;
+for (const [k, v] of Object.entries(JSON.parse(require("node:fs").readFileSync(0, "utf8") || "{}"))) s[k] = v;
 s.rev = (s.rev || 0) + 1;
 fs.mkdirSync(require("node:path").dirname(f), { recursive: true });
 fs.writeFileSync(f + ".tmp", JSON.stringify(s)); fs.renameSync(f + ".tmp", f);
