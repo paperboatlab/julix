@@ -127,6 +127,8 @@ const handlers = new Set<(e: any) => void>();
 export const settingsIO: SettingsIO = {
   get: () => call("GET", "/api/settings"),
   put: (patch) => call("PUT", "/api/settings", patch),
+  // the page going (a morph, a close): what is picked and not yet written, in a request that outlives the page
+  flush: (patch) => void fetch("/api/settings", { method: "PUT", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(patch) }).catch(() => {}),
   watch: (on) => listen((e) => { if (e.type === "settings") on(e.settings); }),
   // julix.toml's [editor] and [themes.*], what the user set there: moved into settings.json once
   legacy: () => api.config().then((c) => editorFromToml(c.text)),
