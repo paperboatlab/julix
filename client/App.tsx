@@ -1,10 +1,10 @@
 // Julix's page (agent-docs/rebrand/apps/julix, and apps/files for the one file workflow): one window, no rail.
-// The bar (mark, the menu bar, the workspace well, Run / Stop, the runtimes key, the Panels key, the window
-// keys); Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
+// The bar (mark, the menu bar, the workspace well, the runtimes key, the Panels key, the window keys); the run
+// notch (Run, Interrupt, a debug run's keys) in the middle bay's bottom edge; Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  About, AppMark, DebugDock, DEBUG_KEYS, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
-  type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type PaneRect, type SearchItem, type Theme,
+  About, AppMark, DEBUG_KEYS, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type NotchHandle, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings } from "@paperboatlab/ui/editor";
 import { FileTree, fileIconFor, type FileActions, type FileEntry } from "@paperboatlab/ui/files";
@@ -19,6 +19,7 @@ import { cellAt, cells, type Cell } from "./cells.ts";
 import { Code } from "./Code.tsx";
 import { Console } from "./Console.tsx";
 import { JuliaRuntimes, PACKAGES } from "./Keys.tsx";
+import { RunNotch } from "./RunNotch.tsx";
 import { Workspace, type FigureRef, type WorkspaceTab } from "./Workspace.tsx";
 import { Debug } from "./Debug.tsx";
 import { applyRun, type Result } from "./results.ts";
@@ -107,14 +108,6 @@ function Where({ cursor, cells }: { cursor: Cursor; cells: Cell[] }) {
   return <span>Ln {line}, Col {col}{cells.length > 1 && at >= 0 ? ` · cell ${at + 1} of ${cells.length}` : ""}</span>;
 }
 
-/** Seconds since a run started, ticking on its own so the whole page doesn't redraw. */
-function Elapsed({ since }: { since?: string }) {
-  const [, tick] = useState(0);
-  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 100); return () => clearInterval(t); }, []);
-  const s = since ? Math.max(0, (Date.now() - Date.parse(since)) / 1000) : 0;
-  return <span className="mono">{s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`}</span>;
-}
-
 export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // every app's settings ($PAPERBOAT_HOME/settings.json through the kit's schema), live: a change anywhere shows here
   const [shared, set] = useSettings(settingsIO, loaded);
@@ -181,6 +174,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [hidden, setHidden] = useState<Record<Side, boolean>>(() => readStored("julix.panels", isHidden) ?? { l: false, f: false, b: false, r: false });
   const [runs, setRuns] = useState<Run[]>([]);
   const [session, setSession] = useState<"stopped" | "starting" | "running">("stopped");
+  const [detail, setDetail] = useState<string>();   // what a starting session is doing (the run notch says precompiling)
   const [variables, setVariables] = useState<Variable[]>([]);
   const [figures, setFigures] = useState<Figure[]>([]);
   const [shown, setShown] = useState<FigureRef | null>(null);
@@ -232,6 +226,18 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     setTabs((t) => (t.includes(p) ? t : side ? [...t, p] : [p, ...t].slice(0, 12)));
     if (!side) setCurrent(p);
   }, []);
+  // a script's line (the run notch's error): its file shown, the cursor on the line
+  const showLine = useCallback((p: string, line: number) => {
+    open(p);
+    // shortcut: a file opened just now gets the cursor if it has loaded within 300 ms; else it shows from its start
+    setTimeout(() => {
+      const v = editorView();
+      if (!v || docRef.current?.path !== p || line > v.state.doc.lines) return;
+      const at = v.state.doc.line(line).from;
+      v.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
+      v.focus();
+    }, 300);
+  }, [open]);
   // a debug run waits (or goes on): the Debug tab shows, and the file it waits in
   const stopped = useCallback((p: Paused | null) => {
     setPaused(p);
@@ -301,7 +307,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     else if (e.type === "debug") stopped(e.paused as Paused | null);
     else if (e.type === "folder" && !switching.current) { leaveExample(); location.reload(); }   // another page moved the server to another workspace
     else if (e.type === "session") {
-      setSession(e.state); if (!e.detail) setPeekVersion((v) => v + 1);
+      setSession(e.state); setDetail(e.detail as string | undefined); if (!e.detail) setPeekVersion((v) => v + 1);
       // the session starts in the background as the folder opens (#43): one toast, working to its end; its packages
       // first, when the folder's deps volume lacks them: the detail follows Pkg's latest line
       if (e.state === "starting") {
@@ -474,6 +480,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const text = draft ?? doc?.text ?? "";   // as drawn: it follows typing once it pauses
   const debugging = runs.some((r) => r.debug && (r.state === "running" || r.state === "queued"));
   const command = useCallback((c: DebugCommand) => { api.debug(c).catch(fail); }, [fail]);
+  // the run notch: Kernel › Run controls opens or closes it, as Ctrl . does (hover, focus and its key open it too)
+  const notch = useRef<NotchHandle>(null);
   const run = useCallback((kind: "file" | "cell" | "line", code?: string, line = 1, debug = false) => {
     if (kind === "file" && paused && !debug) return command("continue");   // F5 while a debug run waits goes on
     if (!current || typeOf(current) !== "jl") return;   // as the Run key: off, and its hover says why
@@ -631,6 +639,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "kernel.cell", label: "Run cell", menu: "kernel", group: "run", shortcut: "Ctrl Enter", ...noScript, run: () => runCellAtCursor() },
     { id: "kernel.debug", label: current ? `Debug ${baseName(current)}` : "Start debugging", menu: "kernel", group: "run", shortcut: "Ctrl F5", ...noScript,
       ...(debugging ? { enabled: false, why: "a debug run is going" } : {}), run: () => run("file", undefined, 1, true) },
+    { id: "kernel.controls", label: "Run controls", menu: "kernel", group: "run", shortcut: "Ctrl .", chord: { key: ".", ctrl: true }, enabled: !!ws, why: "no folder open", run: () => notch.current?.toggle() },
     { id: "kernel.interrupt", label: "Interrupt", menu: "kernel", group: "session", icon: "debug-pause", enabled: running, why: "nothing is running", run: () => { api.interrupt().catch(fail); } },
     { id: "kernel.restart", label: "Restart the Julia session", menu: "kernel", group: "session", icon: "debug-restart", enabled: !!ws, why: "no folder open", run: () => { api.restart().catch(fail); } },
     { id: "kernel.runtimes", label: "Manage runtimes…", menu: "kernel", group: "packages", icon: "a-runtimes", run: () => { api.manageRuntimes().catch(fail); } },
@@ -680,11 +689,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           onClose={closeWorkspace} onSwitchHub={toHub} onNewHub={newHub} onUseFolder={openFolder} onFiles={showFiles}
           onOpenInMalachite={hub && !hub.missing ? () => { api.hubInMalachite(hub.id).then(() => show({ title: `${hub.name} opens in Malachite`, state: "done" }), fail); } : undefined} />}
         <span className="bend">
-          {!ws ? null : running
-            ? debugging
-              ? <Key busy onClick={() => command("stop")} title={`Stop debugging (${DEBUG_KEYS.stop})`}>{paused ? "paused" : <Elapsed since={now?.started} />}<Icon name="debug-stop" />Stop</Key>
-              : <Key busy onClick={() => api.interrupt().catch(fail)} title="Interrupt (Ctrl C in the console)"><Elapsed since={now?.started} /><Icon name="debug-stop" />Stop</Key>
-            : <Key kind="primary" icon="play" disabled={!isJl} onClick={() => run("file")} title={isJl ? `Run ${baseName(current!)} (F5)` : "Open a .jl script to run it"}>Run{isJl && <span className="runwhat">{baseName(current!)}</span>}</Key>}
           <JuliaRuntimes running={running} starting={session === "starting"} version={peekVersion} />
           <Notifications {...notes} />
           <PanelsKey panels={PANELS.map((p) => ({ id: p.side, label: p.name, keys: p.keys, shown: !hidden[p.side] }))} layout={LAYOUT} onToggle={(id) => toggle(id as Side)} />
@@ -722,9 +726,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               {bpAt && <div className="file-menu own gmenu" style={{ left: Math.min(bpAt.x, innerWidth - 290), top: Math.min(bpAt.y, innerHeight - 200) }}>
                 <Menu label={`${baseName(bpAt.path)}:${bpAt.line}: breakpoint`} items={bpItems(bpAt)} onClose={() => setBpAt(null)} /></div>}
               <div className="body">
-                {debugging && <DebugDock paused={!!paused} where={paused && `${baseName(paused.source)}:${paused.line}${paused.frames[0] ? ` · in ${paused.frames[0].name}` : ""}`}
-                  onContinue={() => command("continue")} onPause={() => command("pause")} onStepOver={() => command("over")} onStepInto={() => command("into")}
-                  onStepOut={() => command("out")} onStop={() => command("stop")} />}
                 {!current && <div className="empty-state"><div className="welcome"><AppMark app="julix" size={72} idle label="" /><p>Open a script, or make one. The examples open from Ctrl K: Open example.</p>
                   {!ro && <span><Key kind="primary" icon="new-file" onClick={() => newScript("")}>New script</Key></span>}</div></div>}
                 {doc && doc.path === current && (IMAGE.has(typeOf(doc.path))
@@ -753,6 +754,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             </Panel>
           </Split>
 
+          {/* the notch before the console in the tab order (its layer is fixed: where it sits is the bay's edge): the
+              console's line keeps Tab for completion */}
+          <RunNotch session={session} detail={detail} runs={runs} paused={paused} debugging={debugging} script={isJl ? current : null} runtime={julia && `julia ${julia.version}`}
+            onRun={() => run("file")} onCell={runCellAtCursor} onInterrupt={() => { api.interrupt().catch(fail); }} onRestart={() => { api.restart().catch(fail); }}
+            onRuntimes={() => { api.manageRuntimes().catch(fail); }} onDebug={command} onLine={showLine} handle={notch} />
           <Console runs={runs} running={running} state={session} hidden={hidden.b} onHidden={(h) => toggle("b", h)} onRun={runConsole}
             onFigure={(run, n) => { setShown({ run, n }); toggle("f", false); }} />
         </div>

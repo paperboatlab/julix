@@ -123,7 +123,9 @@ flowchart LR
   runtime and the project; Editor: `EditorSettingsPane`; Hub, in a hub; Shortcuts: `ShortcutList`), the `Start` page with no workspace, the one file workflow's
   dialogs (`AskOpen`, `ConnectHub`, our `OpenFile` / `SaveFile` over a hub, `TypedPath` in a browser,
   `Unsaved`), the system's dialogs through the Paperboat window's `shell()`, cards, the file menus, the tab strip with pinned
-  tabs (kit `EditorTabs`, `tabMenu`), the debug dock over the editor (kit `DebugDock`), the breakpoint gutter's menu),
+  tabs (kit `EditorTabs`, `tabMenu`), the breakpoint gutter's menu), `RunNotch.tsx` (the runner in the middle bay's bottom
+  edge, on the kit's `Notch` / `NotchKey`: at rest the session's state (`runNotch.ts` `peekOf`), open Run, Run cell,
+  Interrupt, Restart, the runtime and the last run, and a debug run's keys; Kernel › Run controls, Ctrl .),
   `Code.tsx` (the kit's Editor with Julix's cells and run keys, the running block's outline and spinner,
   the inline result chips, the breakpoint gutter and the line a debug run waits at), `Debug.tsx` (the
   Debug tab: Start debugging, call stack, locals, Watch, breakpoints; breakpoints and Watch kept in the browser), `cells.ts` (where cells start and end), `results.ts` (what each top-level line of a run made:

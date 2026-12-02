@@ -193,7 +193,9 @@ export class Sessions {
       };
       const { lease, rt } = await start().catch(() => start());
       rt.onClose = () => this.drop();
-      // warmed before it is ready: runs sent meanwhile wait for it (a warm-up that fails is only slower)
+      // warmed before it is ready: runs sent meanwhile wait for it (a warm-up that fails is only slower); loading
+      // JulixPlot (when the project has it) is what precompiles, the first time: the run notch says so
+      step("Precompiling");
       await rt.request("eval", { code: WARMUP, cell: "julix: warm-up" }).catch(() => {});
       await rt.request("variables").catch(() => {});
       this.error = undefined;
