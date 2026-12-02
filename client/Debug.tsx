@@ -1,7 +1,7 @@
 // The Debug tab (the Julix mockup's Workspace card): Start debugging; while a debug run waits, the
 // call stack (a frame shows its locals), Watch (expressions read in the frame) and every breakpoint (on or
 // off, a condition: Julia code read where it stops, remove). Stepping is the runtime's (paperboat
-// docs/runtime.md "Debugging"), its keys the debug dock's over the editor (App); the breakpoints are the page's, per file, sent with each debug run.
+// docs/runtime.md "Debugging"), its keys the run notch's (RunNotch.tsx); the breakpoints are the page's, per file, sent with each debug run.
 import { DEBUG_KEYS, Key, RemoveKey, Spinner, readStored, writeStored } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { useEffect, useState } from "react";

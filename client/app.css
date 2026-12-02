@@ -27,7 +27,7 @@ body { background: var(--surface-ground); color: var(--text); font: var(--size-s
 /* the script: the kit's EditorTabs, the editor; cells are drawn in Code.tsx */
 .panel.ed { flex: 1; min-width: 0; overflow: hidden; }
 .top > .panel { min-width: 0; }
-.ed .body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }   /* the debug dock floats at its bottom */
+.ed .body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
 .ed .body > .pb-editor { flex: 1; min-width: 0; }
 .ed .cm-line.cell-head { color: var(--text-muted); }
 .lnk { all: unset; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
@@ -147,9 +147,33 @@ button.drow.on { background: color-mix(in srgb, var(--accent) var(--tint), trans
 .dadd { margin: 4px 12px 0; height: 28px; }
 .dadd input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font: var(--size-2xs) var(--font-mono); color: var(--text); }
 .gmenu .menu { border-radius: var(--radius-md); }   /* the breakpoint gutter's menu: a file menu without its head */
-/* the debug dock in a narrow editor: its keys say only their icons (each keeps its title), where it is goes */
-.ed .body { container-type: inline-size; }
-@container (max-width: 620px) { .debug-dock .key { font-size: 0; gap: 0; padding-inline: 8px; } .debug-dock > .key.primary:first-child { min-width: 0; } .debug-dock .run-status { display: none; } }
+/* the run notch (RunNotch.tsx, on the kit's Notch, #95): the runner and a debug run's keys in the bay's bottom edge.
+   The console's screen keeps clear of it open (the kit's --notch-rise, less the gutter it rises through): the line
+   being typed is never under it */
+.cons .cbody { margin-bottom: max(8px, calc(var(--notch-rise, 40px) - var(--gutter))); }
+/* a morph (the kit's Morph) grows from and lands in the bay: the notch hides till it is done */
+body:has(> .morph) .notch { visibility: hidden; }
+.run-notch { display: contents; }
+.run-notch .sep { width: 1px; height: 18px; background: var(--line); flex: none; }
+.run-notch .runwhat { margin-left: 6px; }
+.rn-time, .rn-at { font: var(--size-xs) var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rn-time i, .rn-at i { font-style: normal; color: var(--text-muted); }
+.rn-rt { all: unset; flex: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--radius-round); font: var(--size-2xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
+.rn-rt:hover { background: var(--surface-sunken); color: var(--text); }
+.rn-rt:focus-visible { outline: 2px solid var(--focus); }
+.rn-rt i { font-style: normal; }
+.rn-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--accent); }
+.rn-dot.off { background: var(--line-strong); }
+.rn-dot.busy { animation: rn-pulse 1.2s ease-in-out infinite; }
+@keyframes rn-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .rn-dot.busy { animation: none; } }
+.rn-err { all: unset; min-width: 0; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--size-xs) var(--font-mono); color: var(--danger-text); }
+.rn-err:not(:disabled) { cursor: pointer; }
+.rn-err:not(:disabled):hover { text-decoration: underline; }
+.rn-err:focus-visible { outline: 2px solid var(--focus); }
+/* a narrow room (a 960 px window; the notch's room is its container): the runtime and the last run go first, then the keys' words */
+@container (max-width: 540px) { .run-notch .rn-wide { display: none; } }
+@container (max-width: 400px) { .run-notch .rn-word, .rn-at i { display: none; } .rn-err { max-width: 120px; } }
 /* the Start page: no side panels, so the bay keeps the gutter at both sides */
 .ws.start { padding: 0 var(--gutter); }
 .filesp .panel-body { display: flex; flex-direction: column; }
