@@ -174,6 +174,15 @@ body:has(> .morph) .notch { visibility: hidden; }
 /* a narrow room (a 960 px window; the notch's room is its container): the runtime and the last run go first, then the keys' words */
 @container (max-width: 540px) { .run-notch .rn-wide { display: none; } }
 @container (max-width: 400px) { .run-notch .rn-word, .rn-at i { display: none; } .rn-err { max-width: 120px; } }
+/* narrowest (960 px at 125 %: a room of about 136 px): the line and its time go, and the keys are the kit's small ones,
+   close together, so every key stays in view (the kit's notch is one row: what doesn't fit would scroll out of sight) */
+@container (max-width: 260px) {
+  .run-notch .rn-line { display: none; }
+  .notch-content:has(> .run-notch) { gap: 2px; padding: 3px; }
+  .run-notch .key { height: 24px; min-width: 24px; padding: 0 4px; justify-content: center; }
+  .run-notch .key.round { width: 24px; padding: 0; }
+  .run-notch .sep { margin: 0 2px; }
+}
 /* the Start page: no side panels, so the bay keeps the gutter at both sides */
 .ws.start { padding: 0 var(--gutter); }
 .filesp .panel-body { display: flex; flex-direction: column; }

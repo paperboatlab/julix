@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
+import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
 const daemon = process.env.PAPERBOATD ?? (process.env.PATH ?? "").split(path.delimiter).map((d) => path.join(d, "paperboatd")).find((p) => fs.existsSync(p));
@@ -35,15 +36,26 @@ test("the run notch runs, interrupts and steers a debug run (#95)", { skip, time
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
     const peek = page.locator(".notch-peek");
     const notch = page.locator(".notch");
+    // every word the key at rest says, however briefly (precompiling lasts as long as the session's warm-up)
+    await peek.waitFor();
+    await page.evaluate(() => {
+      const seen = ((window as { seen?: string[] }).seen = [] as string[]), el = document.querySelector(".notch")!;
+      new MutationObserver(() => seen.push(el.querySelector(".notch-peek")?.textContent?.trim() ?? "")).observe(el, { subtree: true, childList: true, characterData: true });
+    });
     const key = (name: RegExp) => notch.getByRole("button", { name });
     const titled = (t: string) => notch.locator(`button[title^="${t}"]`);
     const openScript = async (name: string) => {
       await page.getByRole("treeitem", { name: new RegExp(name.replace(".", "\\.")) }).first().click();
       await page.locator(".cm-content").filter({ hasText: name === "a.jl" ? "global x" : "rand()" }).waitFor();
     };
-    const open = async () => {   // Ctrl . (Kernel › Run controls) opens it with focus in; again closes it
-      if (await notch.getAttribute("data-open") === null) await page.keyboard.press("Control+.");
-      await notch.and(page.locator("[data-open]")).waitFor();
+    // Ctrl . (Kernel › Run controls) opens it with focus in, and again closes it: a press that met it just opening by
+    // itself (a pause opens it) closed it, so it goes again
+    const open = async () => {
+      for (let i = 0; i < 3; i++) {
+        if (await notch.getAttribute("data-open") === null) await page.keyboard.press("Control+.");
+        if (await notch.and(page.locator("[data-open]")).waitFor({ timeout: 3000 }).then(() => true, () => false)) return;
+      }
+      throw new Error("the run notch didn't open");
     };
 
     // the runner is the notch now: no Run key in the bar, no dock over the editor
@@ -57,6 +69,8 @@ test("the run notch runs, interrupts and steers a debug run (#95)", { skip, time
     await page.locator(".cbody pre", { hasText: /^60$/ }).waitFor({ timeout: 300_000 });
     await page.waitForFunction(() => /^\d+\.\d s$/.test(document.querySelector(".notch-peek")?.textContent?.trim() ?? ""));
     assert.equal(await peek.locator(".pb-icon").count(), 1);
+    // the first run waited for Julia: the key said so, and that it was precompiling (the session's warm-up)
+    assert.ok((await page.evaluate(() => (window as { seen?: string[] }).seen!)).includes("precompiling"), "precompiling at rest");
 
     // Interrupt: a run going shows the ring and its time; Interrupt stops it, ■ where it stopped, and Julia goes on
     await openScript("slow.jl");
@@ -86,6 +100,32 @@ test("the run notch runs, interrupts and steers a debug run (#95)", { skip, time
     await notch.and(page.locator("[data-open]")).waitFor();   // it opened on the pause
     assert.match(await notch.locator(".rn-at").innerText(), /^a\.jl:3/);
     assert.equal(await page.locator(".debug-dock").count(), 0);
+    // at 960×600 and 125 % (the bay's narrowest: a room of about 136 px) every debugger key shows: nothing scrolled away
+    const scale = (z: number) => page.evaluate((z) => {   // as the kit's applyScale does in a browser tab
+      document.documentElement.style.zoom = z === 1 ? "" : String(z);
+      document.documentElement.style.setProperty("--page-zoom", String(z));
+      dispatchEvent(new Event("resize"));
+    }, z);
+    await page.setViewportSize({ width: 960, height: 600 });
+    await scale(1.25);
+    await open();
+    await page.waitForTimeout(600);   // it widens after it rises
+    const fits = await notch.locator(".notch-content").evaluate((c) => {
+      const box = c.getBoundingClientRect();
+      return { scroll: c.scrollWidth - c.clientWidth, out: [...c.querySelectorAll<HTMLElement>(".key")].filter((k) => {
+        const r = k.getBoundingClientRect();
+        return r.left < box.left - 0.5 || r.right > box.right + 0.5;
+      }).map((k) => k.title || k.getAttribute("aria-label")) };
+    });
+    assert.deepEqual(fits, { scroll: 0, out: [] });
+    assert.equal(await notch.locator(".key").count(), 5);   // Continue, Step over, in, out, Stop
+    await scale(1);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // back to 1440: closed (Esc) and opened again (Ctrl .), so it is measured afresh with focus in
+    await page.keyboard.press("Escape");
+    await page.locator(".notch:not([data-open])").waitFor();
+    await open();
+    await page.waitForTimeout(600);
     // the Debug tab's locals: x is 0 at the first stop; Step over runs `global x += i` (the loop may stop at 3 again)
     const x = page.locator(".dbg .drow").filter({ has: page.locator("b", { hasText: /^x$/ }) }).locator("span");
     await x.filter({ hasText: /^0$/ }).waitFor();
@@ -100,10 +140,67 @@ test("the run notch runs, interrupts and steers a debug run (#95)", { skip, time
     await page.locator(".cin input").fill("y");
     await page.locator(".cin input").press("Enter");
     await page.locator(".cbody pre", { hasText: /^60$/ }).nth(1).waitFor({ timeout: 60_000 });
+
+    // a debug run stopped from the notch says stopped, not done
+    await page.locator(".cm-line").nth(2).click();
+    await page.keyboard.press("F9");
+    await page.keyboard.press("Control+F5");
+    await page.waitForFunction(() => document.querySelector(".notch-peek")?.textContent?.trim() === "line 3", null, { timeout: 120_000 });
+    await open();
+    await key(/^Stop debugging/).click();
+    await page.waitForFunction(() => /^\d+\.\d s$/.test(document.querySelector(".notch-peek")?.textContent?.trim() ?? ""), null, { timeout: 60_000 });
+    await open();
+    assert.match(await notch.locator(".rn-time").innerText(), /^stopped at /);
   } finally {
     await browser.close();
     server.closeAllConnections();   // the page's /events stream
     server.close();
     fs.rmSync(ws, { recursive: true, force: true });
+  }
+});
+
+// No Julia here: a Control on a socket nothing listens on, never started, and a stand-in `paperboat settings`
+const uiSkip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+test("Tab reaches the run notch before the console's line, which keeps Tab for completion (#95)", { skip: uiSkip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-notch-tab-")));
+  const ws = path.join(tmp, "ws"), cli = path.join(tmp, "paperboat");
+  fs.mkdirSync(ws);
+  fs.writeFileSync(path.join(ws, "a.jl"), SCRIPT);
+  fs.writeFileSync(cli, `#!/bin/sh\n[ "$1" = settings ] && echo '{"rev":1}' || echo '[]'\n`, { mode: 0o755 });
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.PAPERBOAT_BIN = cli;
+  const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    await ready;
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.getByRole("treeitem", { name: /a\.jl/ }).first().click();
+    await page.locator(".cm-content").filter({ hasText: "global x" }).waitFor();
+    // forward from the Figure panel's key (the script's editor keeps Tab to indent): the notch's key comes before the
+    // console's line, and focus coming in by Tab opens it and moves into it
+    await page.locator(".figp .hide-key").focus();
+    let at = "";
+    for (let i = 0; i < 40 && !/notch|cin/.test(at); i++) {
+      await page.keyboard.press("Tab");
+      at = await page.evaluate(() => (document.activeElement?.closest(".notch") ? "notch" : document.activeElement?.closest(".cin") ? "cin" : ""));
+    }
+    assert.equal(at, "notch");
+    await page.locator(".notch[data-open]").waitFor();
+    assert.match(await page.evaluate(() => document.activeElement?.getAttribute("title") ?? ""), /^Run a\.jl/);
+    // and on, out of it, to the console's line
+    for (let i = 0; i < 10 && at !== "cin"; i++) {
+      await page.keyboard.press("Tab");
+      at = await page.evaluate(() => (document.activeElement?.closest(".cin") ? "cin" : ""));
+    }
+    assert.equal(at, "cin");
+  } finally {
+    await browser.close();
+    server.closeAllConnections();
+    server.close();
+    Object.assign(process.env, env);
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k];
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

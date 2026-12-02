@@ -7,7 +7,7 @@ import { DEBUG_KEYS, Key, Notch, NotchKey, type NotchHandle } from "@paperboatla
 import { baseName } from "@paperboatlab/ui/workspace";
 import { useEffect, useState, type Ref } from "react";
 import type { DebugCommand, Paused, Run } from "./api.ts";
-import { errorLine, errorText, interrupted, lastRun, peekOf, seconds, type Session } from "./runNotch.ts";
+import { errorLine, errorText, lastRun, peekOf, seconds, stopped, type Session } from "./runNotch.ts";
 
 export type RunNotchProps = {
   session: Session;
@@ -50,7 +50,7 @@ export function RunNotch(p: RunNotchProps) {
   // cover the line being typed)
   const lead = p.runs.findLast((r) => r.kind !== "console" && r.state !== "queued")?.id;
   const openOn = p.paused ? `${p.paused.run}:${p.paused.line}:${p.paused.frames.length}` : lead;
-  const sep = <i className="sep" />;
+  const sep = <i className="sep" />, wideSep = <i className="sep rn-wide" />;   // rn-wide: gone with what follows it in a narrow room
   const runtime = (
     <button type="button" className="rn-rt rn-wide" title="The Julia session's runtime: Manage runtimes…" onClick={p.onRuntimes}>
       <span className={`rn-dot${p.session === "starting" ? " busy" : p.session === "stopped" ? " off" : ""}`} />
@@ -69,10 +69,10 @@ export function RunNotch(p: RunNotchProps) {
       {step("Step in", "debug-step-into", "into", DEBUG_KEYS.into)}
       {step("Step out", "debug-step-out", "out", DEBUG_KEYS.out)}
       <Key kind="quiet" round icon="debug-stop" label={`Stop debugging (${DEBUG_KEYS.stop})`} onClick={() => p.onDebug("stop")} />
-      {sep}
+      <i className="sep rn-line" />
       {p.paused
-        ? <span className="rn-at">{baseName(p.paused.source)}:{p.paused.line}{p.paused.frames[0] && <i> · in {p.paused.frames[0].name}</i>}</span>
-        : <span className="rn-time">{going?.started ? <Time ms={now - Date.parse(going.started)} /> : "starting"}</span>}
+        ? <span className="rn-at rn-line">{baseName(p.paused.source)}:{p.paused.line}{p.paused.frames[0] && <i> · in {p.paused.frames[0].name}</i>}</span>
+        : <span className="rn-time rn-line">{going?.started ? <Time ms={now - Date.parse(going.started)} /> : "starting"}</span>}
     </>;
   } else if (going) {
     keys = <>
@@ -80,10 +80,10 @@ export function RunNotch(p: RunNotchProps) {
       <span className="rn-time"><Time ms={now - Date.parse(going.started ?? "")} /><i className="rn-wide"> · {going.kind === "console" ? "console" : baseName(going.source)}</i></span>
       {sep}
       <Key kind="quiet" round icon="debug-restart" label="Restart the Julia session" onClick={p.onRestart} />
-      {sep}{runtime}
+      {wideSep}{runtime}
     </>;
   } else {
-    const failed = last?.state === "failed" && !interrupted(last), line = failed ? errorLine(last) : undefined;
+    const failed = last?.state === "failed" && !stopped(last), line = failed ? errorLine(last) : undefined;
     keys = <>
       <Key kind="primary" icon="play" disabled={!p.script} title={p.script ? `Run ${baseName(p.script)} (F5)${p.session === "starting" ? ": it waits for Julia" : ""}` : "Open a .jl script to run it"} onClick={p.onRun}>
         <span className="rn-word">Run</span>{p.script && <span className="runwhat rn-word">{baseName(p.script)}</span>}
@@ -92,10 +92,10 @@ export function RunNotch(p: RunNotchProps) {
       {sep}
       <Key kind="quiet" round icon="debug-pause" label="Interrupt (nothing is running)" disabled />
       <Key kind="quiet" round icon="debug-restart" label="Restart the Julia session" onClick={p.onRestart} />
-      {sep}{runtime}
+      {failed ? sep : wideSep}{runtime}
       {failed
         ? <button type="button" className="rn-err" title={errorText(last!)} disabled={!line} onClick={() => line && p.onLine(last!.source, line)}>{line ? `line ${line}: ` : ""}{errorText(last!)}</button>
-        : last && <span className="rn-time rn-wide">{interrupted(last) ? "interrupted at " : "last run "}<Time ms={last.ms ?? 0} /></span>}
+        : last && <span className="rn-time rn-wide">{stopped(last) ? "stopped at " : "last run "}<Time ms={last.ms ?? 0} /></span>}
     </>;
   }
   return (

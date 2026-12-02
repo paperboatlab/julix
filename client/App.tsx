@@ -754,11 +754,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             </Panel>
           </Split>
 
-          <Console runs={runs} running={running} state={session} hidden={hidden.b} onHidden={(h) => toggle("b", h)} onRun={runConsole}
-            onFigure={(run, n) => { setShown({ run, n }); toggle("f", false); }} />
+          {/* the notch before the console in the tab order (its layer is fixed: where it sits is the bay's edge): the
+              console's line keeps Tab for completion */}
           <RunNotch session={session} detail={detail} runs={runs} paused={paused} debugging={debugging} script={isJl ? current : null} runtime={julia && `julia ${julia.version}`}
             onRun={() => run("file")} onCell={runCellAtCursor} onInterrupt={() => { api.interrupt().catch(fail); }} onRestart={() => { api.restart().catch(fail); }}
             onRuntimes={() => { api.manageRuntimes().catch(fail); }} onDebug={command} onLine={showLine} handle={notch} />
+          <Console runs={runs} running={running} state={session} hidden={hidden.b} onHidden={(h) => toggle("b", h)} onRun={runConsole}
+            onFigure={(run, n) => { setShown({ run, n }); toggle("f", false); }} />
         </div>
 
         <Panel name="Workspace" count={julia ? `julia ${julia.version}` : session === "starting" ? "starting…" : ""} side="right" hidden={hidden.r} onHidden={(h) => toggle("r", h)} icon="a-variables" width={WORKSPACE_W}>
