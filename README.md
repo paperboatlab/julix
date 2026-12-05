@@ -20,7 +20,7 @@ Variables card, bindable to a block's settings). Next: JulixPlot.jl (interactive
 **Docs:** <https://paperboatlab.org/apps/julix/> (sources in [`docs/`](docs/))
 
 **Design:** [ARCHITECTURE.md](ARCHITECTURE.md) · **Look:** [@paperboatlab/ui](https://github.com/paperboatlab/paperboat-ui)
-and the rebrand mockup (`agent-docs/rebrand/apps/julix`)
+and the rebrand mockup (`UI kit and design system/files/rebrand/apps/julix` in the [design hub](https://github.com/cyyth/paperboat_design_documents))
 
 ## Layout
 
