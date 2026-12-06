@@ -1,5 +1,5 @@
 // The app server's API (server/main.ts), typed for the page.
-import type { Example } from "@paperboatlab/ui";
+import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { HubPlace } from "@paperboatlab/ui/hub";
 import type { AppEntry, RecentStore, AppSession, SettingsIO } from "@paperboatlab/ui/workspace";
@@ -29,8 +29,7 @@ export type Paused = { run: string; source: string; reason: string; line: number
 export type DebugCommand = "continue" | "over" | "into" | "out" | "pause" | "stop";
 export type Figure = { run: string; n: number; mime: string; source: string; kind: Kind; time: string; thumb?: boolean };
 export type Peek = {
-  sessions: { id: string; backend: string; state: string; uptime_s?: number; idle_s?: number; stats: { cpu_percent: number; memory_bytes: number } | null;
-    running: { source: string; kind: Kind; line: number; since?: string } | null }[];
+  sessions: (RuntimeSession & { running: { source: string; kind: Kind; line: number; since?: string } | null })[];
   julia: { name: string; version: string } | null;
 };
 
