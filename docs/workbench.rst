@@ -6,19 +6,21 @@ The window: the file tree, the editor, the console, the variables and the figure
 Files
 -----
 
-.. note:: Not written yet: the tree, new and rename, the trash.
+.. note:: Not written yet: the tree, new and rename.
 
-**Undo in Files.** A rename or move (F2, or dragging a row), a new script or folder, Duplicate and
-**Move to trash** are steps you can take back. Each says what it did in a note at the bottom right, with
-**Undo**; :kbd:`Ctrl Z` in the tree undoes the last one and :kbd:`Ctrl Shift Z` does it again. The tree's
-**⋯** menu names them ("Undo rename of fit.jl"), and so does **Edit › Undo** while the tree has the focus;
-in the editor, Edit › Undo is the script's own ("Undo typing"). A script open in a tab follows its rename,
-and what you typed in it is saved first. The last 50 steps are kept, for as long as the window is open.
+**Undo in Files.** A rename or move (:kbd:`F2`, or dragging a row), a new script or folder, Duplicate and
+**Move to trash** (:kbd:`Del` in the tree) are steps you can take back. Each says what it did in a note at
+the bottom right, with **Undo**; :kbd:`Ctrl Z` in the tree undoes the last one and :kbd:`Ctrl Shift Z`
+does it again. The tree's **⋯** menu names them ("Undo rename of fit.jl"), and so does **Edit › Undo**
+while the tree has the focus; in the editor, Edit › Undo is the script's own ("Undo typing"). A script
+open in a tab follows its rename, and what you typed in it is saved first. The last 50 steps are kept, for
+as long as the window is open.
 
 Move to trash doesn't ask: it can come back. A drag of a folder that holds over 100 files still asks
-first. Before an undo runs, the disk is checked. When something else took the old name, or the file is
-gone, it says why ("d.jl is there now · nothing changed") and changes nothing; a file changed since still
-moves, and the note says so.
+first. Undoing a new script or folder, or a Duplicate, puts it in the trash. Before an undo or redo runs,
+the disk is checked. When something else took the old name, or the file is gone, it says why ("d.jl is
+there now · nothing changed") and changes nothing; a file changed since still goes to the trash, and the
+note says so.
 
 **The trash.** **⋯ › Trash (n)…** lists what went to the trash, newest first, with where it was, when and
 which app: Restore puts it back (beside a newcomer that took its name, as "name (restored)"); Delete
@@ -136,6 +138,14 @@ Keyboard shortcuts
      - Save
    * - :kbd:`Ctrl Shift S`
      - Save as…
+   * - :kbd:`Ctrl Z`
+     - Undo: in the script, its own; in Files, the last step there (rename, move, new, Duplicate, Move to trash)
+   * - :kbd:`Ctrl Shift Z`
+     - Redo, the same way
+   * - :kbd:`F2`
+     - Rename the file or folder (in Files)
+   * - :kbd:`Del`
+     - Move to trash (in Files); it doesn't ask, :kbd:`Ctrl Z` brings it back
    * - :kbd:`Ctrl W`
      - Close the script (in a Paperboat window; a browser keeps the key)
    * - :kbd:`Ctrl K`
