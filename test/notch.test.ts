@@ -188,6 +188,9 @@ test("Tab reaches the run notch before the console's line, which keeps Tab for c
     }
     assert.equal(at, "notch");
     await page.locator(".notch[data-open]").waitFor();
+    // it opens first and moves focus in on the next frame (the kit's focus.toContent): wait for focus to leave the key
+    // at rest, then say where it went (still on the key after 5 s is a failure, with the key's title as the reason)
+    await page.waitForFunction(() => !document.activeElement?.classList.contains("notch-peek"), null, { timeout: 5000 }).catch(() => {});
     assert.match(await page.evaluate(() => document.activeElement?.getAttribute("title") ?? ""), /^Run a\.jl/);
     // and on, out of it, to the console's line
     for (let i = 0; i < 10 && at !== "cin"; i++) {
