@@ -13,7 +13,8 @@ runtime too.
 Your first script
 -----------------
 
-- Open a ``.jl`` from **Files**, or make a new one.
+- Open a ``.jl`` from **Files**, or make a new one. A click opens it in a preview tab (its name in
+  italic) that the next file you click replaces; a double click, or typing in it, keeps it open.
 - :kbd:`F5` runs the script, :kbd:`Ctrl Enter` the cell at the cursor (a cell starts at a ``##``
   line), :kbd:`Shift Enter` the line.
 - The console runs an expression in the same session.
