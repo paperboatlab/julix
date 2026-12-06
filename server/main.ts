@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Examples, scratchFor, type ExampleInfo } from "./examples.ts";
 import { EXAMPLE_LOCKED, Folder, FolderError, hashOf, watchTree } from "./folder.ts";
+import type { Stamp } from "@paperboatlab/ui/trash-server";
 import { copyExample, examples, holds, hubs, installedApps, openExample, paperboat } from "./hubs.ts";
 import { forget, readConfigFile, recent, remember, settings, watchSettings } from "./store.ts";
 import { PackageError } from "./packages.ts";
@@ -73,7 +74,8 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
     const r = root && fs.realpathSync(root);
     if (r !== (folder?.root ?? null)) {
       sessions?.restart(false); watcher?.close(); clearTimeout(timer); pending = new Set();
-      folder = r ? new Folder(r, { locked: (p) => known.locked(p), scratch: scratchFor }) : null;
+      folder = r ? new Folder(r, { locked: (p) => known.locked(p), scratch: scratchFor, hub: !!hub }) : null;
+      try { folder?.clearTrash(); } catch (e) { console.error(`julix: trash: ${(e as Error).message}`); }   // what it no longer keeps
       sessions = folder && new Sessions(folder, control, emit, { eager });
       watcher = folder && watch(folder.root);
       if (eager) sessions?.start();   // Julia starts now, in the background (#43)
@@ -232,11 +234,18 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           folder.write(q("path"), text, base);
           return send(res, 200, { hash: hashOf(text) });
         }
-        case "POST /api/new": return send(res, 200, { path: folder.create(str("path"), typeof body.text === "string" ? body.text : "") });
-        case "POST /api/mkdir": { folder.mkdir(str("path")); return send(res, 200, {}); }
-        case "POST /api/move": { folder.rename(str("from"), str("to")); return send(res, 200, {}); }
-        case "POST /api/copy": return send(res, 200, { path: folder.copyIn(str("from"), str("to")) });
-        case "POST /api/trash": { folder.trash(str("path")); return send(res, 200, {}); }
+        // a new file, folder or copy says what it left (`expect`), so undoing it can tell whether it changed since
+        case "POST /api/new": { const p = folder.create(str("path"), typeof body.text === "string" ? body.text : ""); return send(res, 200, { path: p, expect: folder.stamp(p) }); }
+        case "POST /api/mkdir": { folder.mkdir(str("path")); return send(res, 200, { path: str("path"), expect: folder.stamp(str("path")) }); }
+        case "POST /api/copy": { const p = folder.copyIn(str("from"), str("to")); return send(res, 200, { path: p, expect: folder.stamp(p) }); }
+        // undo in Files (paperboat-ui#205): checked on disk, a refusal is 404 (gone), 409 (in the way), 410 (not in the
+        // trash any more) or 403, and nothing changes; `expect` is the stamp the step left
+        case "POST /api/move": return send(res, 200, folder.rename(str("from"), str("to"), body.expect as Stamp | undefined));
+        case "POST /api/trash": return send(res, 200, folder.trash(str("path"), body.expect as Stamp | undefined));
+        case "GET /api/trash": return send(res, 200, { list: folder.trashed(), keep: folder.keep() });
+        case "POST /api/trash/restore": return send(res, 200, folder.restore(str("id"), typeof body.to === "string" ? body.to : undefined));
+        case "POST /api/trash/delete": { folder.purge(str("id")); return send(res, 200, {}); }
+        case "POST /api/trash/empty": { folder.purge(); return send(res, 200, {}); }
         case "POST /api/reveal": {   // the folder in the OS file manager (this server runs on the user's machine)
           const abs = folder.resolve(str("path")), d = fs.statSync(abs).isDirectory() ? abs : path.dirname(abs);
           spawn(process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open", [d], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();

@@ -2,6 +2,7 @@
 import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { HubPlace } from "@paperboatlab/ui/hub";
+import type { FileOpReason, FileOps, Stamp, TrashItem } from "@paperboatlab/ui/files";
 import { eventStream, httpSettingsIO, type AppEntry, type RecentStore, type AppSession } from "@paperboatlab/ui/workspace";
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
 export type Kind = "file" | "cell" | "line" | "console";
@@ -36,10 +37,12 @@ export type Peek = {
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({ error: r.statusText }));
-  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { status: r.status, reason: REASONS[r.status] });
   return j as T;
 }
 const q = encodeURIComponent;
+/** A refusal's status as undo in Files reads it (paperboat-ui#205): in the way, gone, not in the trash, not allowed. */
+const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 410: "trash-gone", 403: "refused" };
 
 export const api = {
   paperboat: () => call<{ version: string | null }>("GET", "/api/paperboat"),
@@ -80,11 +83,18 @@ export const api = {
   file: (p: string) => call<{ path: string; text: string; hash: string }>("GET", `/api/file?path=${q(p)}`),
   /** `base`: the hash of the text it was typed over; refused (409) when the file holds something else now. None: written whatever is there. */
   save: (p: string, text: string, base?: string) => call<{ hash: string }>("PUT", `/api/file?path=${q(p)}`, { text, ...(base ? { base } : {}) }),
-  create: (p: string, text = "") => call<{ path: string }>("POST", "/api/new", { path: p, text }),
-  mkdir: (p: string) => call("POST", "/api/mkdir", { path: p }),
-  move: (from: string, to: string) => call("POST", "/api/move", { from, to }),
-  copy: (from: string, to: string) => call<{ path: string }>("POST", "/api/copy", { from, to }),
-  trash: (p: string) => call("POST", "/api/trash", { path: p }),
+  // `expect`: the stamp a step left, so undoing it later is checked against the disk (paperboat-ui#205)
+  create: (p: string, text = "") => call<{ path: string; expect: Stamp }>("POST", "/api/new", { path: p, text }),
+  mkdir: (p: string) => call<{ path: string; expect: Stamp }>("POST", "/api/mkdir", { path: p }),
+  move: (from: string, to: string, expect?: Stamp) => call<{ expect: Stamp; changed: boolean }>("POST", "/api/move", { from, to, expect }),
+  copy: (from: string, to: string) => call<{ path: string; expect: Stamp }>("POST", "/api/copy", { from, to }),
+  trash: (p: string, expect?: Stamp) => call<{ id: string; path: string; changed: boolean }>("POST", "/api/trash", { path: p, expect }),
+  /** The trash, newest first; `keep`: how long it keeps things in ms (null: until emptied). */
+  trashed: () => call<{ list: TrashItem[]; keep: number | null }>("GET", "/api/trash"),
+  /** Back where it was, or to `to`; beside a newcomer as "name (restored)". */
+  restore: (id: string, to?: string) => call<{ path: string; expect: Stamp }>("POST", "/api/trash/restore", { id, to }),
+  purge: (id: string) => call("POST", "/api/trash/delete", { id }),
+  emptyTrash: () => call("POST", "/api/trash/empty", {}),
   reveal: (p: string) => call("POST", "/api/reveal", { path: p }),
   run: (kind: Kind, args: { path?: string; code?: string; line?: number; debug?: boolean; breakpoints?: Breakpoint[] }) => call<Run>("POST", "/api/run", { kind, ...args }),
   paused: () => call<{ paused: Paused | null }>("GET", "/api/debug"),
@@ -109,6 +119,9 @@ export const api = {
   figure: (f: { run: string; n: number }) => `/api/figure?run=${q(f.run)}&n=${f.n}`,
   thumb: (f: { run: string; n: number }) => `/api/figure?run=${q(f.run)}&n=${f.n}&thumb`,
 };
+
+/** Undo in Files' three operations, each checked on disk by the server. */
+export const fileOps: FileOps = { move: api.move, trash: api.trash, restore: api.restore };
 
 /** Server-Sent Events: files, runs, variables, the session; one stream for the page (the kit's eventStream). */
 export const listen = eventStream("/events");

@@ -112,7 +112,7 @@ body { background: var(--surface-ground); color: var(--text); font: var(--size-s
 /* Settings: a path in a row keeps its end, the name beside it keeps its width (as the kit's HubSettings) */
 .settings-page .set-row .sl { min-width: 160px; }
 .settings-page .well.path { min-width: 0; width: 260px; flex: 0 1 auto; max-width: 420px; overflow: hidden; white-space: nowrap; }
-.settings-page .well.path > span { overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+.settings-page .well.path > span { overflow: hidden; text-overflow: ellipsis; }
 
 /* the console's screen fills its panel */
 .cons > .panel-body { display: flex; flex-direction: column; }
@@ -182,3 +182,8 @@ button.drow.on { background: color-mix(in srgb, var(--accent) var(--tint), trans
 .ws.start { padding: 0 var(--gutter); }
 .filesp .panel-body { display: flex; flex-direction: column; }
 .filesp .panel-body > * { flex: none; }
+
+/* Files › ⋯ › Trash (n)…: the kit's list in a dialog of its width; the folder and how long it keeps, beside the title */
+.trash-dialog { width: min(520px, calc(100vw - 32px)); }
+.trash-dialog .dialog-aside { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trash-dialog .trash-list { max-height: 60vh; padding-bottom: 6px; }

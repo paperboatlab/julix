@@ -125,3 +125,54 @@ test("on macOS and Windows: fs.watch's recursive, the same paths left out", asyn
   assert.ok(seen.includes("sub/a.jl"), seen.join(", "));
   assert.deepEqual(seen.filter((p) => p.startsWith(".") || p.endsWith(".tmp")), []);
 });
+
+// Undo in Files (julix#118, paperboat-ui#205): the kit's trash format, a list that restores and deletes for good, and
+// moves checked on disk (a refusal changes nothing and says why, with the HTTP status the page reads its reason from)
+test("the trash: <trash>/<id>/<path> with trashed.json, listed newest first, restored where it was, deleted for good", () => {
+  const f = new Folder(tmp());
+  f.write("data/a.csv", "x"); f.write("b.jl", "b");
+  const a = f.trash("data/a.csv"), b = f.trash("b.jl");
+  assert.ok(fs.existsSync(path.join(f.root, ".julix", "trash", a.id, "trashed.json")));
+  assert.deepEqual(f.trashed().map((t) => [t.path, t.actor]), [["b.jl", "Julix"], ["data/a.csv", "Julix"]]);
+  assert.equal(f.restore(a.id).path, "data/a.csv");
+  assert.equal(f.read("data/a.csv"), "x");
+  f.purge(b.id);
+  assert.deepEqual(f.trashed(), []);
+  assert.throws(() => f.restore(b.id), (e: FolderError) => e.status === 410);
+});
+
+test("in a hub, the trash is the hub's (.malachite/trash), whichever app trashed it", () => {
+  const root = tmp();
+  fs.mkdirSync(path.join(root, ".malachite")); fs.writeFileSync(path.join(root, ".malachite", "hub.toml"), 'id = "h_x"\nkeep = "90d"\n');
+  const f = new Folder(root, { hub: true });
+  f.write("s.jl", "1");
+  const r = f.trash("s.jl");
+  assert.ok(fs.existsSync(path.join(f.root, ".malachite", "trash", r.id, "s.jl")));
+  assert.equal(fs.existsSync(path.join(f.root, ".julix", "trash")), false);
+});
+
+test("a checked move: a file in the way is 409, a file gone 404, the trash refused; nothing changes", () => {
+  const f = new Folder(tmp());
+  f.write("a.jl", "a"); f.write("b.jl", "b");
+  assert.throws(() => f.rename("a.jl", "b.jl"), (e: FolderError) => e.status === 409 && /b\.jl is there now/.test(e.message));
+  assert.throws(() => f.rename("gone.jl", "c.jl"), (e: FolderError) => e.status === 404);
+  assert.throws(() => f.rename("a.jl", ".julix/trash/a.jl"), (e: FolderError) => e.status === 403);
+  const r = f.rename("a.jl", "sub/a.jl");
+  assert.equal(f.read("sub/a.jl"), "a");
+  assert.equal(r.changed, false);
+  assert.equal(f.rename("sub/a.jl", "a.jl", { size: 99, mtime: 0 }).changed, true, "it changed since the step");
+});
+
+test("old trash leaves when the folder opens: 30 days in a plain folder, the hub's keep in a hub", () => {
+  const f = new Folder(tmp());
+  f.write("old.jl", "o"); f.write("new.jl", "n");
+  f.trash("old.jl", undefined, new Date(Date.now() - 40 * 86400_000)); f.trash("new.jl");
+  assert.equal(f.clearTrash(), 1);
+  assert.deepEqual(f.trashed().map((t) => t.path), ["new.jl"]);
+  const root = tmp();
+  fs.mkdirSync(path.join(root, ".malachite")); fs.writeFileSync(path.join(root, ".malachite", "hub.toml"), 'keep = "always"\n');
+  const h = new Folder(root, { hub: true });
+  h.write("old.jl", "o");
+  h.trash("old.jl", undefined, new Date(Date.now() - 400 * 86400_000));
+  assert.equal(h.clearTrash(), 0, "always: until you empty it");
+});
