@@ -150,13 +150,9 @@ button.drow.on { background: color-mix(in srgb, var(--accent) var(--tint), trans
    being typed is never under it */
 .cons .cbody { margin-bottom: max(8px, calc(var(--notch-rise, 40px) - var(--gutter))); }
 .run-notch { display: contents; }
-.run-notch .sep { width: 1px; height: 18px; background: var(--line); flex: none; }
 .run-notch .runwhat { margin-left: 6px; }
-.rn-time, .rn-at { font: var(--size-xs) var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rn-time i, .rn-at i { font-style: normal; color: var(--text-muted); }
-.rn-rt { all: unset; flex: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--radius-round); font: var(--size-2xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
-.rn-rt:hover { background: var(--surface-sunken); color: var(--text); }
-.rn-rt:focus-visible { outline: 2px solid var(--focus); }
+/* the runtime: the kit's NotchChip, round, with its dot */
+.notch-chip.rn-rt { display: inline-flex; align-items: center; gap: 6px; height: 26px; border-radius: var(--radius-round); }
 .rn-rt i { font-style: normal; }
 .rn-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--accent); }
 .rn-dot.off { background: var(--line-strong); }
@@ -167,18 +163,18 @@ button.drow.on { background: color-mix(in srgb, var(--accent) var(--tint), trans
 .rn-err:not(:disabled) { cursor: pointer; }
 .rn-err:not(:disabled):hover { text-decoration: underline; }
 .rn-err:focus-visible { outline: 2px solid var(--focus); }
-/* a narrow room (a 960 px window; the notch's room is its container): the runtime and the last run go first, then the keys' words */
-@container (max-width: 540px) { .run-notch .rn-wide { display: none; } }
-@container (max-width: 400px) { .run-notch .rn-word, .rn-at i { display: none; } .rn-err { max-width: 120px; } }
+/* a narrow room (a 960 px window; the kit's Notch `drops`, RunNotch.tsx DROPS: as few go as let it fit): the runtime and
+   the last run go first, then the keys' words */
+:where(.notch-content[data-drop~="wide"]) .run-notch .rn-wide { display: none; }
+:where(.notch-content[data-drop~="words"]) :is(.run-notch .rn-word, .rn-at i) { display: none; }
+:where(.notch-content[data-drop~="words"]) .rn-err { max-width: 120px; }
 /* narrowest (960 px at 125 %: a room of about 136 px): the line and its time go, and the keys are the kit's small ones,
    close together, so every key stays in view (the kit's notch is one row: what doesn't fit would scroll out of sight) */
-@container (max-width: 260px) {
-  .run-notch .rn-line { display: none; }
-  .notch-content:has(> .run-notch) { gap: 2px; padding: 3px; }
-  .run-notch .key { height: 24px; min-width: 24px; padding: 0 4px; justify-content: center; }
-  .run-notch .key.round { width: 24px; padding: 0; }
-  .run-notch .sep { margin: 0 2px; }
-}
+:where(.notch-content[data-drop~="tight"]) .run-notch .rn-line { display: none; }
+.notch-content[data-drop~="tight"] { gap: 2px; padding: 3px; }
+:where(.notch-content[data-drop~="tight"]) .run-notch .key { height: 24px; min-width: 24px; padding: 0 4px; justify-content: center; }
+:where(.notch-content[data-drop~="tight"]) .run-notch .key.round { width: 24px; padding: 0; }
+:where(.notch-content[data-drop~="tight"]) .run-notch .sep { margin: 0 2px; }
 /* the Start page: no side panels, so the bay keeps the gutter at both sides */
 .ws.start { padding: 0 var(--gutter); }
 .filesp .panel-body { display: flex; flex-direction: column; }

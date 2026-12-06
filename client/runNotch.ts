@@ -1,11 +1,9 @@
 // The run notch's words and its key visual (RunNotch.tsx, on the kit's Notch and NotchKey, #95), from the session and
 // its runs: no React and no kit at run time, so tested on its own. A Julia run has no known end: no ring that fills, no grabber.
-import type { IconName } from "@paperboatlab/ui";
+import type { NotchPeek } from "@paperboatlab/ui";
 import type { Paused, Run } from "./api.ts";
 
 export type Session = "stopped" | "starting" | "running";
-/** The key visual at rest: a glyph, or the full ring while a run goes; its words; danger: it failed. */
-export type Peek = { icon?: IconName; ring?: number; tone: "accent" | "danger"; text: string; unit?: string };
 
 /** A time in seconds as the notch says it: "3.4 s", "2 min 5 s". */
 export function seconds(ms: number): [string, string] {
@@ -39,7 +37,7 @@ export function errorText(r: Run) {
  * time; Julia starting (precompiling once its detail says so); else the last run: ✓ its time, ■ where it was
  * stopped, ⚠ in red at its line; none yet, ▶ Run.
  */
-export function peekOf({ session, detail, runs, paused, now }: { session: Session; detail?: string; runs: Run[]; paused: Paused | null; now: number }): Peek {
+export function peekOf({ session, detail, runs, paused, now }: { session: Session; detail?: string; runs: Run[]; paused: Paused | null; now: number }): NotchPeek {
   if (paused) return { icon: "debug-pause", tone: "accent", text: "line", unit: String(paused.line) };
   const going = runs.find((r) => r.state === "running");
   if (going) { const [t, u] = seconds(now - Date.parse(going.started ?? "")); return { ring: 1, tone: "accent", text: t, unit: u }; }
