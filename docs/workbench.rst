@@ -15,9 +15,10 @@ Files
 in the editor, Edit › Undo is the script's own ("Undo typing"). A script open in a tab follows its rename,
 and what you typed in it is saved first. The last 50 steps are kept, for as long as the window is open.
 
-Move to trash doesn't ask: it can come back. Before an undo runs, the disk is checked. When something
-else took the old name, or the file is gone, it says why ("d.jl is there now · nothing changed") and
-changes nothing; a file changed since still moves, and the note says so.
+Move to trash doesn't ask: it can come back. A drag of a folder that holds over 100 files still asks
+first. Before an undo runs, the disk is checked. When something else took the old name, or the file is
+gone, it says why ("d.jl is there now · nothing changed") and changes nothing; a file changed since still
+moves, and the note says so.
 
 **The trash.** **⋯ › Trash (n)…** lists what went to the trash, newest first, with where it was, when and
 which app: Restore puts it back (beside a newcomer that took its name, as "name (restored)"); Delete

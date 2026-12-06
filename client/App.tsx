@@ -610,6 +610,16 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const go = () => api.move(from, to).then((r) => { reload(); movedTo(from, to); step({ kind: "move", items: [{ from, to, expect: r.expect }] }); }, fail);
     void settled(from).then((ok) => { if (ok) void go(); });
   };
+  /** How many files a folder holds, by the tree the server sent. */
+  const filesIn = (p: string): number => {
+    const count = (e: Entry): number => (e.kind === "file" ? 1 : (e.children ?? []).reduce((n, c) => n + count(c), 0));
+    const find = (es: Entry[]): Entry | undefined => {
+      for (const e of es) { if (e.path === p) return e; if (e.children && p.startsWith(`${e.path}/`)) return find(e.children); }
+      return undefined;
+    };
+    const e = find(tree.files);
+    return e ? count(e) : 0;
+  };
   const rename = (p: string) => setAsk({ title: "Rename", label: "Path in the folder", value: p, ok: "Rename", run: (to) => moveFile(p, to) });
   // Move to trash: no question now, it comes back (Ctrl Z, the toast's Undo, Files › ⋯ › Trash)
   const trash = (p: string) => {
@@ -639,7 +649,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     onDuplicate: (e) => { api.copy(e.path, e.path).then((r) => { reload(); open(r.path); step({ kind: "copy", items: [{ path: r.path, expect: r.expect }], of: e.path }); }, fail); },
     onDelete: (e) => trash(e.path),
     onCopyPath: (e) => { copy(e.path, "Path"); },
-    onMove: (src, dst) => moveFile(src.path, `${dst ? `${into(dst)}/` : ""}${src.name}`),
+    onMove: (src, dst) => {
+      const to = `${dst ? `${into(dst)}/` : ""}${src.name}`;
+      // a folder of over 100 files asks first (the owner, 2026-12-06): a drag is easy to make by mistake
+      const n = src.kind === "folder" ? filesIn(src.path) : 0;
+      if (n <= 100 || to === src.path) return moveFile(src.path, to);
+      setAsk({ title: `Move ${src.name} to ${dst ? `${into(dst)}/` : "the top of the folder"}?`, note: `It holds ${n} files. Undo or Ctrl Z in Files brings it back.`, ok: "Move", run: () => moveFile(src.path, to) });
+    },
     onUndo: () => { void fileSteps.undo(); }, onRedo: () => { void fileSteps.redo(); },
   };
   // an example's: what would change it stays in the menu, off, saying why
