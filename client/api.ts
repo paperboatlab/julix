@@ -2,7 +2,7 @@
 import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { HubPlace } from "@paperboatlab/ui/hub";
-import type { AppEntry, RecentStore, AppSession, SettingsIO } from "@paperboatlab/ui/workspace";
+import { eventStream, httpSettingsIO, type AppEntry, type RecentStore, type AppSession } from "@paperboatlab/ui/workspace";
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
 export type Kind = "file" | "cell" | "line" | "console";
 export type Output =
@@ -110,29 +110,16 @@ export const api = {
   thumb: (f: { run: string; n: number }) => `/api/figure?run=${q(f.run)}&n=${f.n}&thumb`,
 };
 
-/** Server-Sent Events: files, runs, variables, the session. Reconnects by itself (EventSource does). */
-export function listen(on: (e: any) => void): () => void {
-  handlers.add(on);
-  if (!source) {   // one stream for the page, however many listen (a browser allows six to a host)
-    source = new EventSource("/events");
-    source.onmessage = (m) => { let e: unknown; try { e = JSON.parse(m.data); } catch { return; /* not ours */ } for (const h of handlers) h(e); };
-  }
-  return () => { handlers.delete(on); if (!handlers.size) { source?.close(); source = undefined; } };
-}
-let source: EventSource | undefined;
-const handlers = new Set<(e: any) => void>();
+/** Server-Sent Events: files, runs, variables, the session; one stream for the page (the kit's eventStream). */
+export const listen = eventStream("/events");
 
 /** settings.json (every app's settings, the kit's schema), live: the server pushes it as it changes anywhere. */
-export const settingsIO: SettingsIO = {
-  get: () => call("GET", "/api/settings"),
-  put: (patch) => call("PUT", "/api/settings", patch),
-  // the page going (a morph, a close): what is picked and not yet written, in a request that outlives the page
-  flush: (patch) => void fetch("/api/settings", { method: "PUT", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(patch) }).catch(() => {}),
-  watch: (on) => listen((e) => { if (e.type === "settings") on(e.settings); }),
+export const settingsIO = httpSettingsIO({
+  listen,
   // julix.toml's [editor] and [themes.*], what the user set there: moved into settings.json once
   legacy: () => api.config().then((c) => editorFromToml(c.text)),
   legacyName: "julix.toml",   // moved once, then never read again
-};
+});
 
 /** The Julia session as the kit's editor and languages speak to it (paperboat-runtime/0 `lint`, `complete`),
  *  through the server. Pass it only while a session runs: without one the server has no answer. A completion
