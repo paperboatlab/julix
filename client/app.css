@@ -149,8 +149,6 @@ button.drow.on { background: color-mix(in srgb, var(--accent) var(--tint), trans
    The console's screen keeps clear of it open (the kit's --notch-rise, less the gutter it rises through): the line
    being typed is never under it */
 .cons .cbody { margin-bottom: max(8px, calc(var(--notch-rise, 40px) - var(--gutter))); }
-/* a morph (the kit's Morph) grows from and lands in the bay: the notch hides till it is done */
-body:has(> .morph) .notch { visibility: hidden; }
 .run-notch { display: contents; }
 .run-notch .sep { width: 1px; height: 18px; background: var(--line); flex: none; }
 .run-notch .runwhat { margin-left: 6px; }
