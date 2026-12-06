@@ -2,7 +2,7 @@
 // find, themes, settings) with what is Julix's own: cells drawn (a rule above each `##` line, the cell at
 // the cursor tinted, never a bar beside it) and the run keys: Ctrl Enter the cell, Shift Enter the line or
 // selection, F5 the file, Ctrl S save.
-import { Editor, languageFor, type EditorPos, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
+import { Editor, languageFor, type DocStates, type EditorPos, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
 import { rgbHex, sampleColormap } from "@paperboatlab/ui/plot";
 import { Prec, RangeSet, RangeSetBuilder } from "@codemirror/state";
 import { Decoration, EditorView, GutterMarker, ViewPlugin, WidgetType, gutter, type DecorationSet, type KeyBinding, type ViewUpdate } from "@codemirror/view";
@@ -203,9 +203,10 @@ function debugging(bps: Breakpoint[], stop: number | undefined, toggle: (line: n
 
 export type Runner = { cell: (code: string, line: number) => void; line: (code: string, line: number) => void; file: () => void; save: () => void };
 
-/** One file per mount: the caller remounts (`key`) for another file or a copy changed on disk. */
-export function Code({ path, text, onChange, onPos, run, busy, results, variables, onFigure, breakpoints, onBreakpoint, onBreakpointMenu, stopAt, session, settings, appTheme, readOnly }: {
-  path: string; text: string; onChange: (t: string) => void; onPos: (p: EditorPos) => void; run: Runner;
+/** One file per mount: the caller remounts (`key`) for another file. With `states` (the window's), the file's undo,
+ *  cursor and scroll outlive the mount; a change on disk comes in with the kit's `reloadText`. */
+export function Code({ states, path, text, onChange, onPos, run, busy, results, variables, onFigure, breakpoints, onBreakpoint, onBreakpointMenu, stopAt, session, settings, appTheme, readOnly }: {
+  states?: DocStates; path: string; text: string; onChange: (t: string) => void; onPos: (p: EditorPos) => void; run: Runner;
   /** The lines a run of this file is running now. */
   busy?: { from: number; to: number };
   /** What this file's lines made when they last ran, and the session's variables to read them from. */
@@ -250,6 +251,6 @@ export function Code({ path, text, onChange, onPos, run, busy, results, variable
   [language, busy?.from, busy?.to, results, variables, breakpoints, stopAt]);
   return (
     <Editor value={text} onChange={onChange} onPos={onPos} language={language} session={language.runtime === "julia" ? session : undefined}
-      settings={settings} appTheme={appTheme} ariaLabel={path} keys={keys} extra={extra} readOnly={readOnly} />
+      settings={settings} appTheme={appTheme} ariaLabel={path} path={path} states={states} keys={keys} extra={extra} readOnly={readOnly} />
   );
 }

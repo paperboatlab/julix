@@ -8,10 +8,32 @@ Files
 
 .. note:: Not written yet: the tree, new and rename, the trash.
 
+**Undo in Files.** A rename or move (F2, or dragging a row), a new script or folder, Duplicate and
+**Move to trash** are steps you can take back. Each says what it did in a note at the bottom right, with
+**Undo**; :kbd:`Ctrl Z` in the tree undoes the last one and :kbd:`Ctrl Shift Z` does it again. The tree's
+**⋯** menu names them ("Undo rename of fit.jl"), and so does **Edit › Undo** while the tree has the focus;
+in the editor, Edit › Undo is the script's own ("Undo typing"). A script open in a tab follows its rename,
+and what you typed in it is saved first. The last 50 steps are kept, for as long as the window is open.
+
+Move to trash doesn't ask: it can come back. Before an undo runs, the disk is checked. When something
+else took the old name, or the file is gone, it says why ("d.jl is there now · nothing changed") and
+changes nothing; a file changed since still moves, and the note says so.
+
+**The trash.** **⋯ › Trash (n)…** lists what went to the trash, newest first, with where it was, when and
+which app: Restore puts it back (beside a newcomer that took its name, as "name (restored)"); Delete
+forever and Empty trash ask first. In a folder the trash is ``.julix/trash/``, kept 30 days; in a hub it
+is the hub's own, ``.malachite/trash/``, shared with Malachite and kept as long as the hub says (``keep``
+in ``hub.toml``). What is older goes when the folder opens. An example opened in place has none.
+
 Editor
 ------
 
 .. note:: Not written yet: cells (``##``), running a script, a cell or a line, errors in the margin.
+
+**Undo and redo.** Each script keeps its own undo (:kbd:`Ctrl Z`, :kbd:`Ctrl Shift Z`), its cursor and
+where it was scrolled while another script shows, for as long as the window is open; a renamed script keeps
+them. A script changed on disk while it is open (another editor, git) comes in at once as one more step:
+Ctrl Z goes back to what you had. One that went to the trash and came back starts afresh.
 
 Console
 -------

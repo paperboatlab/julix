@@ -6,15 +6,15 @@ import {
   About, AppMark, AskDialog, DEBUG_KEYS, formatBytes, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Ask, type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type NotchHandle, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
-import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings } from "@paperboatlab/ui/editor";
-import { extOf, FileTree, fileIconFor, mediaOf, type FileActions, type FileEntry } from "@paperboatlab/ui/files";
+import { DocStates, EditorSettingsPane, EditorTabs, afterClose, reloadText, editorKeyCommands, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings } from "@paperboatlab/ui/editor";
+import { extOf, FileTree, Trash, editUndoLabels, fileIconFor, fileStepMenu, mediaOf, undoFocus, useFileHistory, type FileActions, type FileEntry, type FileStep, type TrashItem } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
 import { AppSwitcher, AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, focusFiles, hubCommands, openAnywhere, openElsewhere, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { api, listen, settingsIO, session as juliaSession, type Breakpoint, type DebugCommand, type Entry, type Figure, type HubInfo, type Output, type Paused, type Run, type Variable, type Workspace as Place } from "./api.ts";
+import { api, fileOps, listen, settingsIO, session as juliaSession, type Breakpoint, type DebugCommand, type Entry, type Figure, type HubInfo, type Output, type Paused, type Run, type Variable, type Workspace as Place } from "./api.ts";
 import { cellAt, cells, type Cell } from "./cells.ts";
 import { Code } from "./Code.tsx";
 import { Console } from "./Console.tsx";
@@ -45,7 +45,7 @@ const opened = exampleFromUrl(location.search);
 const leaveExample = () => history.replaceState(history.state, "", location.pathname);   // history.state: the kit's Back
 /** The window as the Panels key sketches it: files, editor, figure, console, workspace. */
 const LAYOUT: Record<string, PaneRect> = { l: [4, 4, 10, 36], e: [16, 4, 16, 26], f: [34, 4, 12, 26], b: [16, 32, 30, 8], r: [48, 4, 12, 36] };
-type Doc = { path: string; text: string; hash: string; v: number };   // v: a new copy from disk (remounts the editor)
+type Doc = { path: string; text: string; hash: string };
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 const isHidden = (v: unknown): v is Record<Side, boolean> => !!v && typeof v === "object" && PANELS.every((p) => typeof (v as any)[p.side] === "boolean");
 const files = (es: Entry[]): string[] => es.flatMap((e) => (e.kind === "dir" ? files(e.children ?? []) : [e.path]));
@@ -69,6 +69,8 @@ const day = (ms: number) => {
   return d.toDateString() === new Date().toDateString() ? `today ${hm}` : `${d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })} ${hm}`;
 };
 /** The editor on the page (CodeMirror's view), for the Edit menu. */
+/** How long the trash keeps things, in words ("kept 30 days"). */
+const keptFor = (ms: number | null | undefined) => (ms === undefined ? undefined : ms === null ? "kept until emptied" : ms >= 365 * 86400_000 ? "kept a year" : `kept ${Math.round(ms / 86400_000)} days`);
 const editorView = () => { const el = document.querySelector<HTMLElement>(".ed .cm-editor"); return el ? EditorView.findFromDOM(el) : null; };
 /** The script's path in the workspace, when a whole path lies inside it. */
 const inside = (root: string, abs: string) => (abs.startsWith(`${root}/`) ? abs.slice(root.length + 1) : null);
@@ -145,9 +147,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // the open script changed on disk while it has unsaved changes here: what is on disk now, till the page asks which
   // stays; nothing saves or runs meanwhile. Esc (Not now) leaves the typing unsaved and the question `held`: the next
   // save or run asks again, and autosave waits for more typing (`askedAt`: when it last asked)
-  const [theirs, setTheirsHere] = useState<Omit<Doc, "v"> | null>(null);
-  const theirsRef = useRef(theirs), held = useRef<Omit<Doc, "v"> | null>(null), askedAt = useRef(0);
-  const setTheirs = useCallback((t: Omit<Doc, "v"> | null) => { theirsRef.current = t; held.current = null; if (t) askedAt.current = Date.now(); setTheirsHere(t); }, []);
+  const [theirs, setTheirsHere] = useState<Doc | null>(null);
+  const theirsRef = useRef(theirs), held = useRef<Doc | null>(null), askedAt = useRef(0);
+  const setTheirs = useCallback((t: Doc | null) => { theirsRef.current = t; held.current = null; if (t) askedAt.current = Date.now(); setTheirsHere(t); }, []);
   /** Whether a change on disk waits for an answer (asked again if Esc put it off). */
   const asking = useCallback(() => { if (held.current) setTheirs(held.current); return !!theirsRef.current; }, [setTheirs]);
   // what is typed and not yet saved: `draftRef` has it as typed; `draft`, what the page draws from it (the tab's
@@ -192,7 +194,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [peekVersion, setPeekVersion] = useState(0);
   const [search, setSearch] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
-  const [dialog, setDialog] = useState<"settings" | "about" | "help" | "hub" | "ask" | "open" | "save" | "folder" | "file" | "copy" | null>(null);
+  const [dialog, setDialog] = useState<"settings" | "about" | "help" | "hub" | "ask" | "open" | "save" | "folder" | "file" | "copy" | "trash" | null>(null);
   const [settingsPage, setSettingsPage] = useState<string>();   // the page Settings opens on (Help › Keyboard shortcuts: "shortcuts")
   const settings = (page?: string) => { setSettingsPage(page); setDialog("settings"); };
   // unsaved changes before a file (or the folder or hub holding it) closes: what closes, and what then
@@ -200,7 +202,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const notes = useToasts();
   const { toasts, show, dismiss, fail, copy } = notes;
   const currentRef = useRef(current);
-  const copies = useRef(0);
   const starting = useRef<number | null>(null);   // the "Starting Julia" toast, till the session is up or gave up
   // a session that didn't start: why, and Retry (one try each time it is pressed, never on a loop)
   const notStarted = useCallback((error: string, id: number | null) => show({ ...(id !== null ? { id } : {}), title: "Julia didn't start", detail: error, state: "failed",
@@ -259,12 +260,22 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     }, fail);
   }, [reload, reloadFigures, readHubs, readRecent, fail, stopped, notStarted, show]);
 
+  // the window's kept editor states (paperboat-ui#205): a script's undo, cursor and scroll while another shows
+  const [docStates] = useState(() => new DocStates());
+  /** The text on disk shown: a new file mounts with it; the one that shows takes it in place (the kit's
+   *  `reloadText`), as one step Ctrl Z takes back, and it isn't unsaved typing. */
+  const fromDisk = useCallback((d: Doc) => {
+    const v = editorView(), same = docRef.current?.path === d.path;
+    setDoc((o) => (o && o.path === d.path ? { ...o, text: d.text, hash: d.hash } : d));
+    if (same && v) reloadText(v, d.text);
+    putDraft(null);
+  }, [putDraft]);
   const load = useCallback((p: string | null) => {
     setTheirs(null);
     if (!p) { setDoc(null); return; }
-    api.file(p).then((d) => { if (currentRef.current === p) { setDoc({ ...d, v: ++copies.current }); putDraft(null); } }, (e) => { setDoc(null); fail(e); });
+    api.file(p).then((d) => { if (currentRef.current === p) fromDisk(d); }, (e) => { setDoc(null); fail(e); });
     if (!p.startsWith("@")) api.opened(p).catch(() => {});   // first in recent.json
-  }, [fail, putDraft]);
+  }, [fail, fromDisk]);
   useEffect(() => { if (ws) load(current); }, [ws, current, load]);
   /** The open script changed on disk: read again, and drawn again only when it differs from what the editor shows
    *  (our own save comes back as a change: the editor stays as it is, its undo and cursor too). With unsaved changes
@@ -272,11 +283,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const reread = useCallback((p: string) => {
     api.file(p).then((d) => {
       if (currentRef.current !== p) return;
-      if (draftRef.current === null) { setDoc((o) => (o && o.path === p && o.text === d.text ? o : { ...d, v: ++copies.current })); return; }
+      if (draftRef.current === null) { if (docRef.current?.text !== d.text) fromDisk(d); return; }
       if (d.text === draftRef.current) { putDraft(null); setDoc((o) => (o && o.path === p ? { ...o, text: d.text, hash: d.hash } : o)); }
       else if (d.text !== docRef.current?.text && !ours(d.text)) setTheirs(d);   // not our own save coming back
     }, () => {});
-  }, [putDraft, setTheirs]);
+  }, [putDraft, setTheirs, fromDisk]);
 
   // live: files (anyone's changes), runs, the variables, the session
   useEffect(() => listen((e) => {
@@ -517,6 +528,64 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const runConsole = useCallback((code: string) => { api.run("console", { code }).catch(fail); }, [fail]);
   const runCellAtCursor = () => { const c = cellAt(textNow(), cursor.get().line); if (c) run("cell", c.code, c.cell.from); };
 
+  // undo in Files (julix#118, paperboat-ui#205): a rename or move, a new script, folder or copy, and Move to trash are
+  // the window's steps; Ctrl Z in the tree, the toast's Undo and Edit › Undo (while Files has the focus) take them back,
+  // each checked on disk by the server (a refusal says why and changes nothing)
+  const under = (x: string, from: string) => x === from || x.startsWith(`${from}/`);
+  const moveIn = (x: string, from: string, to: string) => (under(x, from) ? to + x.slice(from.length) : x);
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+  /** What follows a move: tabs, pinned tabs, the shown file, the kept editor states. */
+  const movedTo = (from: string, to: string) => {
+    docStates.rename(from, to);
+    setTabs((t) => t.map((x) => moveIn(x, from, to)));
+    setPinned((s) => new Set([...s].map((x) => moveIn(x, from, to))));
+    if (currentRef.current && under(currentRef.current, from)) setCurrent(moveIn(currentRef.current, from, to));
+  };
+  /** What follows the trash: its tabs close (remembered, to open again if it comes back) and its kept states go. */
+  const wasOpen = useRef(new Set<string>());
+  const [trashVersion, setTrashVersion] = useState(0);
+  const trashedHere = (p: string) => {
+    const gone = tabsRef.current.filter((x) => under(x, p));
+    gone.forEach((x) => wasOpen.current.add(x));
+    docStates.drop(p);
+    if (gone.length) {
+      const next = afterClose(tabsRef.current, currentRef.current, gone);
+      setTabs(next.tabs); setCurrent(next.current);
+      setPinned((s) => new Set([...s].filter((x) => !gone.includes(x))));
+    }
+    setTrashVersion((n) => n + 1);
+  };
+  const restoredHere = (p: string) => {
+    setTrashVersion((n) => n + 1);
+    for (const x of [...wasOpen.current]) if (under(x, p)) { wasOpen.current.delete(x); open(x, x !== p); }
+  };
+  const fileSteps = useFileHistory(fileOps, {
+    show,
+    // what is typed in the shown script is saved before a step moves or trashes it
+    before: async () => { const c = currentRef.current, t = draftRef.current; if (c && t !== null) await save(c, t); },
+    follow: { moved: movedTo, trashed: trashedHere, restored: restoredHere, done: reload },
+  });
+  /** What is typed in the shown script saved first, when it is `p` or in it (a move or the trash takes it). */
+  const settled = async (p: string) => {
+    const c = currentRef.current, t = draftRef.current;
+    return !(c && t !== null && under(c, p)) || await save(c, t);
+  };
+  const step = (s: FileStep) => { fileSteps.record(s); show(fileSteps.toast(s)); };
+  useEffect(() => { fileSteps.clear(); wasOpen.current.clear(); }, [ws?.root]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // Edit › Undo follows the focus: Files' step while the tree had it last, else the script's
+  const [, setFocusIn] = useState(undoFocus());
+  useEffect(() => {
+    const f = () => queueMicrotask(() => setFocusIn(undoFocus()));
+    addEventListener("focusin", f);
+    return () => removeEventListener("focusin", f);
+  }, []);
+  const undoWords = editUndoLabels(fileSteps);
+  // the trash (Files › ⋯ › Trash (n)…): read as the folder opens and after every step
+  const [trashList, setTrashList] = useState<{ list: TrashItem[]; keep: number | null } | null>(null);
+  useEffect(() => { if (ws && !ro) api.trashed().then(setTrashList, () => setTrashList(null)); }, [ws, ro, trashVersion]);
+  const [filesMenu, setFilesMenu] = useState<{ x: number; y: number } | null>(null);
+
   // New script: in the workspace, a name; with none, where it goes (the system's dialog, or a typed path)
   const newScript = (dir = current && !current.startsWith("@") ? folderOf(current) : "") => {
     if (ro) { show({ title: `No new script in ${ws!.name}`, detail: `It is ${LOCKED}`, state: "failed" }); return; }
@@ -528,18 +597,25 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     }
     setAsk({
       title: "New script", label: "Name", value: "untitled.jl", ok: "Create",
-      run: (name) => api.create(dir ? `${dir}/${name.endsWith(".jl") ? name : `${name}.jl`}` : name.endsWith(".jl") ? name : `${name}.jl`, NEW_SCRIPT).then((r) => { reload(); open(r.path); }, fail),
+      run: (name) => api.create(dir ? `${dir}/${name.endsWith(".jl") ? name : `${name}.jl`}` : name.endsWith(".jl") ? name : `${name}.jl`, NEW_SCRIPT)
+        .then((r) => { reload(); open(r.path); step({ kind: "create", items: [{ path: r.path, expect: r.expect }] }); }, fail),
     });
   };
 
-  const newFolder = (dir: string) => setAsk({ title: "New folder", label: "Name", ok: "Create", run: (n) => api.mkdir(dir ? `${dir}/${n}` : n).then(reload, fail) });
-  const retab = (from: string, to: string) => {
-    setTabs((t) => t.map((x) => (x === from ? to : x))); if (current === from) setCurrent(to);
-    setPinned((s) => (s.has(from) ? new Set([...s].map((x) => (x === from ? to : x))) : s));
+  const newFolder = (dir: string) => setAsk({ title: "New folder", label: "Name", ok: "Create",
+    run: (n) => api.mkdir(dir ? `${dir}/${n}` : n).then((r) => { reload(); step({ kind: "create", items: [{ path: r.path, expect: r.expect }] }); }, fail) });
+  /** A move: the tabs follow (the kept editor states too: `fileSteps`' `moved`), and it is a step. */
+  const moveFile = (from: string, to: string) => {
+    if (to === from) return;
+    const go = () => api.move(from, to).then((r) => { reload(); movedTo(from, to); step({ kind: "move", items: [{ from, to, expect: r.expect }] }); }, fail);
+    void settled(from).then((ok) => { if (ok) void go(); });
   };
-  const rename = (p: string) => setAsk({ title: "Rename", label: "Path in the folder", value: p, ok: "Rename", run: (to) => to !== p && api.move(p, to).then(() => { reload(); retab(p, to); }, fail) });
-  const trash = (p: string) => setAsk({ title: `Move ${p} to the trash?`, danger: true, ok: "Move to trash", note: "It goes to .julix/trash in the folder, so it can come back.",
-    run: () => api.trash(p).then(() => { reload(); close(p); }, fail) });
+  const rename = (p: string) => setAsk({ title: "Rename", label: "Path in the folder", value: p, ok: "Rename", run: (to) => moveFile(p, to) });
+  // Move to trash: no question now, it comes back (Ctrl Z, the toast's Undo, Files › ⋯ › Trash)
+  const trash = (p: string) => {
+    const go = () => api.trash(p).then((r) => { trashedHere(p); reload(); step({ kind: "trash", items: [{ path: p, id: r.id }] }); }, fail);
+    void settled(p).then((ok) => { if (ok) void go(); });
+  };
   const into = (e?: FileEntry) => (!e ? "" : e.kind === "folder" ? e.path : folderOf(e.path));
   // a file another app opens (apps.toml opens, paperboat-ui#116): in that app, by a morph of this window or in a new
   // one (Settings › General), once what is typed here is saved; a save that fails keeps the window here (its toast
@@ -560,10 +636,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     onNewFile: (e) => newScript(into(e)),
     onNewFolder: (e) => newFolder(into(e)),
     onRename: (e) => rename(e.path),
-    onDuplicate: (e) => { api.copy(e.path, e.path).then((r) => { reload(); open(r.path); }, fail); },
+    onDuplicate: (e) => { api.copy(e.path, e.path).then((r) => { reload(); open(r.path); step({ kind: "copy", items: [{ path: r.path, expect: r.expect }], of: e.path }); }, fail); },
     onDelete: (e) => trash(e.path),
     onCopyPath: (e) => { copy(e.path, "Path"); },
-    onMove: (src, dst) => { const to = `${dst ? `${into(dst)}/` : ""}${src.name}`; if (to !== src.path) api.move(src.path, to).then(() => { reload(); retab(src.path, to); }, fail); },
+    onMove: (src, dst) => moveFile(src.path, `${dst ? `${into(dst)}/` : ""}${src.name}`),
+    onUndo: () => { void fileSteps.undo(); }, onRedo: () => { void fileSteps.redo(); },
   };
   // an example's: what would change it stays in the menu, off, saying why
   const menuFor = (e?: FileEntry): MenuEntry[] => {
@@ -625,8 +702,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       onNew: () => newScript(), onOpenFile: openFile, onOpenFolder: openFolder, onConnect: connect, onSave: saveNow, onSaveAs: saveAs,
       onCloseFile: () => { if (current) close(current); }, onCloseWorkspace: closeWorkspace, onSettings: () => settings(),
     }).map((c) => (ro && (c.id === "file.new" || c.id === "file.save") ? { ...c, enabled: false, why: LOCKED } : c)),
-    { id: "edit.undo", label: "Undo", menu: "edit", group: "history", shortcut: "Ctrl Z", enabled: !!doc && !ro, why: ro ? LOCKED : "no script open", run: () => { const v = view(); if (v) undo(v); } },
-    { id: "edit.redo", label: "Redo", menu: "edit", group: "history", shortcut: "Ctrl Shift Z", enabled: !!doc && !ro, why: ro ? LOCKED : "no script open", run: () => { const v = view(); if (v) redo(v); } },
+    // Files' step while the tree had the focus last ("Undo rename of fit.jl"), else the script's ("Undo typing")
+    undoWords.files
+      ? { id: "edit.undo", label: undoWords.undo, menu: "edit", group: "history", shortcut: "Ctrl Z", enabled: fileSteps.canUndo, why: "nothing to undo in Files", run: () => { void fileSteps.undo(); } }
+      : { id: "edit.undo", label: undoWords.undo, menu: "edit", group: "history", shortcut: "Ctrl Z", enabled: !!doc && !ro, why: ro ? LOCKED : "no script open", run: () => { const v = view(); if (v) undo(v); } },
+    undoWords.files
+      ? { id: "edit.redo", label: undoWords.redo, menu: "edit", group: "history", shortcut: "Ctrl Shift Z", enabled: fileSteps.canRedo, why: "nothing to redo in Files", run: () => { void fileSteps.redo(); } }
+      : { id: "edit.redo", label: undoWords.redo, menu: "edit", group: "history", shortcut: "Ctrl Shift Z", enabled: !!doc && !ro, why: ro ? LOCKED : "no script open", run: () => { const v = view(); if (v) redo(v); } },
     { id: "edit.find", label: "Find and replace…", menu: "edit", group: "find", shortcut: "Ctrl F", enabled: !!doc, why: "no script open", run: () => { const v = view(); if (v) openSearchPanel(v); } },
     ...editorKeyCommands(editor, setEditor),  // Editor keys: Standard, Vim, Helix (Settings › Editor › Keys)
     ...hubCommands({ onFiles: showFiles, onSwitch: openSwitcher }).map((c) => ({ ...c, enabled: !!ws, why: "no folder open" })),
@@ -705,7 +787,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       </section></div></main>}
       {ws && <main className="ws">
         <Panel name="Files" count={`${files(tree.files).length}`} side="left" hidden={hidden.l} onHidden={(h) => toggle("l", h)} icon="folder" width={FILES_W} className="filesp"
-          tools={ro ? undefined : <><Key size="sm" kind="quiet" round icon="new-file" label="New script (Ctrl N)" onClick={() => newScript("")} /><Key size="sm" kind="quiet" round icon="new-folder" label="New folder" onClick={() => newFolder("")} /></>}>
+          tools={ro ? undefined : <><Key size="sm" kind="quiet" round icon="new-file" label="New script (Ctrl N)" onClick={() => newScript("")} /><Key size="sm" kind="quiet" round icon="new-folder" label="New folder" onClick={() => newFolder("")} />
+            <Key size="sm" kind="quiet" round icon="kebab-vertical" label="More in Files" onClick={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setFilesMenu({ x: r.left, y: r.bottom + 4 }); }} /></>}>
           <FileTree entries={rows(tree.files)} active={current ?? undefined} actions={treeActions} menu={menuFor} ariaLabel="Files"
             labels={{ newFile: "New script", empty: "No files yet: make a script (Ctrl N), or open an example (Ctrl K)." }} />
           <div className="sfoot" title={ws.root}>{ws.kind === "hub" ? <><HubMark size={14} /><code>history kept by Malachite</code></> : <><FolderGlyph /><code>{tilde(ws.root, home)}</code></>}</div>
@@ -721,6 +804,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                 onUnpin={(p) => setPinned((s) => new Set([...s].filter((x) => x !== p)))}>
                 {isJl && <Key size="sm" kind="quiet" icon="play" onClick={runCellAtCursor} title="Run the cell at the cursor (Ctrl Enter)">Run cell</Key>}
               </EditorTabs>
+              {filesMenu && <div className="file-menu own gmenu" style={{ left: Math.min(filesMenu.x, innerWidth - 290), top: filesMenu.y }}>
+                <Menu label="Files" items={[...fileStepMenu(fileSteps), "-", { id: "files.trash", label: `Trash (${trashList?.list.length ?? 0})…`, icon: "trash", run: () => setDialog("trash") }]}
+                  onClose={() => setFilesMenu(null)} /></div>}
               {bpAt && <div className="file-menu own gmenu" style={{ left: Math.min(bpAt.x, innerWidth - 290), top: Math.min(bpAt.y, innerHeight - 200) }}>
                 <Menu label={`${baseName(bpAt.path)}:${bpAt.line}: breakpoint`} items={bpItems(bpAt)} onClose={() => setBpAt(null)} /></div>}
               <div className="body">
@@ -728,7 +814,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                   {!ro && <span><Key kind="primary" icon="new-file" onClick={() => newScript("")}>New script</Key></span>}</div></div>}
                 {doc && doc.path === current && (mediaOf(doc.path) === "image"
                   ? <p className="empty-state">An image: Julix edits scripts and text.</p>
-                  : <Code key={`${doc.path}:${doc.v}`} path={doc.path} text={textNow()} onChange={edited}
+                  : <Code key={doc.path} states={docStates} path={doc.path} text={textNow()} onChange={edited}
                       onPos={(p: EditorPos) => cursor.set({ line: p.line, col: p.col })} busy={busy?.path === doc.path ? busy : undefined} settings={editor}
                       breakpoints={bps[doc.path]} onBreakpoint={(l) => toggleBreakpoint(doc.path, l)}
                       onBreakpointMenu={(line, x, y) => setBpAt({ path: doc.path, line, x, y })} stopAt={paused?.source === doc.path ? paused.line : undefined}
@@ -809,11 +895,17 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         onSave={() => { const then = closing.then; setClosing(null); save(current, textNow()).then((ok) => ok && then()); }}
         onDiscard={() => { const then = closing.then; setClosing(null); putDraft(null); then(); }} />}
       {theirs && <Dialog title={`${baseName(theirs.path)} changed on disk`} wait onClose={() => { setTheirs(null); held.current = theirs; }}
-        actions={<><Key onClick={() => { putDraft(null); setDoc({ ...theirs, v: ++copies.current }); setTheirs(null); }}>Load from disk</Key>
+        actions={<><Key onClick={() => { putDraft(null); fromDisk(theirs); setTheirs(null); }}>Load from disk</Key>
           <Key onClick={() => { const t = draftRef.current; setTheirs(null); if (current && t !== null) save(current, t, true); }}>Keep mine</Key>
           {/* focused, not the kit's first key: it opens as someone types, and Enter or Space must lose nothing */}
           <Key shortcut="Esc" autoFocus onClick={() => { setTheirs(null); held.current = theirs; }}>Not now</Key></>}>
         <p>It was changed outside Julix while it has unsaved changes here. Load from disk drops yours; Keep mine saves yours over it. Not now saves neither: Julix asks again when you save or run.</p>
+      </Dialog>}
+      {dialog === "trash" && ws && <Dialog title="Trash" className="trash-dialog" aside={[tilde(ws.root, home), keptFor(trashList?.keep)].filter(Boolean).join(" · ")} onClose={() => setDialog(null)}>
+        <Trash list={trashList?.list ?? null}
+          onRestore={(t) => api.restore(t.id).then((r) => { reload(); restoredHere(r.path); setTrashVersion((n) => n + 1); }, fail)}
+          onDelete={(t) => api.purge(t.id).then(() => setTrashVersion((n) => n + 1), fail)}
+          onEmpty={() => api.emptyTrash().then(() => setTrashVersion((n) => n + 1), fail)} />
       </Dialog>}
       {dialog === "help" && <HelpWindow app="Julix" provider={help} commands={commands} onClose={() => setDialog(null)} />}
       {dialog === "about" && <AboutJulix version={info?.version ?? ""} julia={julia} onClose={() => setDialog(null)} />}
