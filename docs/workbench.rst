@@ -13,6 +13,16 @@ Editor
 
 .. note:: Not written yet: cells (``##``), running a script, a cell or a line, errors in the margin.
 
+**Preview tabs.** A script you only look at opens in a *preview* tab, its name in italic: a click or
+:kbd:`Enter` on it in Files, a file picked in search (:kbd:`Ctrl K`), a run's error line, a debug stop in
+another file. The next one opened that way takes its place, so browsing a folder leaves one tab, not
+twelve; with no preview, it opens right of the shown tab. A script already open just shows. The preview
+becomes a normal tab, where it is, when you type in it, double-click its tab or the file in Files, pin
+it, run it, or choose **Keep open** (the tab's menu, :kbd:`Ctrl K`, or :kbd:`Enter` on the shown preview
+tab). New script, Open file…, Open to the side and a file from Switch app… open kept. Up to twelve kept
+tabs stay open; past that the leftmost one that is neither pinned nor shown closes. **Settings › Editor ›
+Preview tabs** turns previews off.
+
 Console
 -------
 
@@ -68,7 +78,7 @@ once, there is no Save.
   other package is added and removed in Paperboat Launcher › **Runtimes** › **julia** › **Packages**, the
   one package manager for Julia (choose the folder there as the project).
 - **Editor**: the code's colours, font, size and line height; tab size, wrapping, autocomplete, closing
-  brackets and lint (Julia's parser); and the **Keys**: Standard, Vim or Helix. Vim and Helix show their
+  brackets and lint (Julia's parser); **Preview tabs** (on by default); and the **Keys**: Standard, Vim or Helix. Vim and Helix show their
   mode and the ``:`` line under the code, ``:w`` saves, and Julix's own keys (:kbd:`Ctrl Enter`,
   :kbd:`Shift Enter`, :kbd:`F5`, :kbd:`F1`…) still work in every mode. They are kept in ``julix.toml``
   (``~/.config/paperboat/``), so every Julix window has them; edit it by hand and Julix reads it again when

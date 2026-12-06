@@ -6,7 +6,7 @@ import {
   About, AppMark, AskDialog, DEBUG_KEYS, formatBytes, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Ask, type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type NotchHandle, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
-import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings } from "@paperboatlab/ui/editor";
+import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, keepCommand, keepTab, openTab, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings, type TabStrip } from "@paperboatlab/ui/editor";
 import { extOf, FileTree, fileIconFor, mediaOf, type FileActions, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
 import { AppSwitcher, AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, focusFiles, hubCommands, openAnywhere, openElsewhere, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
@@ -47,6 +47,10 @@ const leaveExample = () => history.replaceState(history.state, "", location.path
 const LAYOUT: Record<string, PaneRect> = { l: [4, 4, 10, 36], e: [16, 4, 16, 26], f: [34, 4, 12, 26], b: [16, 32, 30, 8], r: [48, 4, 12, 36] };
 type Doc = { path: string; text: string; hash: string; v: number };   // v: a new copy from disk (remounts the editor)
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+const isPath = (v: unknown): v is string | null => v === null || typeof v === "string";
+/** How a file opens: a look (a click in Files, search, a run's error, a debug stop) in the preview tab, a kept tab,
+ *  or kept beside the shown one without showing it (Open to the side). */
+type How = "look" | "keep" | "side";
 const isHidden = (v: unknown): v is Record<Side, boolean> => !!v && typeof v === "object" && PANELS.every((p) => typeof (v as any)[p.side] === "boolean");
 const files = (es: Entry[]): string[] => es.flatMap((e) => (e.kind === "dir" ? files(e.children ?? []) : [e.path]));
 const FILES_W = 250, WORKSPACE_W = 300;   // the side cards' widths (hidden, the kit's 38 px slim bar)
@@ -131,9 +135,15 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const readRecent = useCallback(() => api.recent().then((r) => setRecent(r.recent), () => {}), []);
   const [tree, setTree] = useState<{ files: Entry[] }>({ files: [] });
   const [examples, setExamples] = useState<Example[]>([]);   // Open example: in Ctrl K, read once (paperboat#72)
-  const [tabs, setTabs] = useState<string[]>(() => readStored("julix.tabs", isList) ?? []);
-  const [current, setCurrent] = useState<string | null>(() => readStored("julix.tabs", isList)?.[0] ?? null);
+  // the strip (the kit's openTab): its tabs in order, the shown one, and the preview a look opened (the hub's Preview
+  // tabs note). An older page kept the shown tab first in julix.tabs and no julix.current
+  const [{ tabs, current, preview }, setStrip] = useState<TabStrip>(() => {
+    const tabs = readStored("julix.tabs", isList) ?? [], at = readStored("julix.current", isPath), pv = readStored("julix.preview", isPath);
+    return { tabs, current: at !== undefined ? (at && tabs.includes(at) ? at : tabs[0] ?? null) : tabs[0] ?? null, preview: pv && tabs.includes(pv) ? pv : null };
+  });
   const [pinned, setPinned] = useState<Set<string>>(() => new Set(readStored("julix.pinned", isList) ?? []));
+  const pinnedRef = useRef(pinned);
+  pinnedRef.current = pinned;
   const [bpAt, setBpAt] = useState<{ path: string; line: number; x: number; y: number } | null>(null);   // the breakpoint gutter's right-click menu
   const [doc, setDoc] = useState<Doc | null>(null);
   const docRef = useRef(doc);
@@ -159,6 +169,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const putDraft = useCallback((t: string | null) => { clearTimeout(drawn.current); draftRef.current = t; setDraft(t); }, []);
   const edited = useCallback((t: string) => {
     typedAt.current = Date.now();
+    setStrip((s) => (s.current !== null && s.preview === s.current ? { ...s, preview: null } : s));   // the first edit keeps a preview
     const was = draftRef.current;
     draftRef.current = t;
     clearTimeout(drawn.current);
@@ -214,16 +225,24 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   useEffect(() => { api.apps().then(setApps, () => {}); }, []);
   useEffect(() => writeStored("julix.panels", hidden), [hidden]);
   useEffect(() => writeStored("julix.pinned", [...pinned]), [pinned]);
-  useEffect(() => writeStored("julix.tabs", current ? [current, ...tabs.filter((t) => t !== current)] : tabs), [tabs, current]);
+  useEffect(() => { writeStored("julix.tabs", tabs); writeStored("julix.current", current); writeStored("julix.preview", preview); }, [tabs, current, preview]);
   const toggle = useCallback((s: Side, h?: boolean) => setHidden((x) => ({ ...x, [s]: h ?? !x[s] })), []);
 
-  const open = useCallback((p: string, side = false) => {
-    setTabs((t) => (t.includes(p) ? t : side ? [...t, p] : [p, ...t].slice(0, 12)));
-    if (!side) setCurrent(p);
+  // Settings › Editor › Preview tabs: off, every open is kept
+  const looks = useRef(true);
+  looks.current = editor.previewTabs;
+  const open = useCallback((p: string, how: How = "keep") => {
+    setStrip((s) => {
+      // at most 12 kept tabs, the preview not counted; a pinned or the shown tab never goes (only the shown one is unsaved)
+      const next = openTab(s, p, { keep: how !== "look" || !looks.current, pinned: pinnedRef.current, limit: 12 });
+      return how === "side" ? { ...next, current: s.current } : next;
+    });
   }, []);
+  /** The preview becomes a normal tab, where it is: an edit, a double click, Pin, a run, Keep open. */
+  const keep = useCallback((p: string | null) => { if (p) setStrip((s) => keepTab(s, p)); }, []);
   // a script's line (the run notch's error): its file shown, the cursor on the line
   const showLine = useCallback((p: string, line: number) => {
-    open(p);
+    open(p, "look");
     // shortcut: a file opened just now gets the cursor if it has loaded within 300 ms; else it shows from its start
     setTimeout(() => {
       const v = editorView();
@@ -236,7 +255,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // a debug run waits (or goes on): the Debug tab shows, and the file it waits in
   const stopped = useCallback((p: Paused | null) => {
     setPaused(p);
-    if (p) { setWtab("debug"); setHidden((h) => (h.r ? { ...h, r: false } : h)); if (p.source !== currentRef.current) open(p.source); }
+    if (p) { setWtab("debug"); setHidden((h) => (h.r ? { ...h, r: false } : h)); if (p.source !== currentRef.current) open(p.source, "look"); }
   }, [open]);
   const reload = useCallback(() => api.tree().then(setTree, fail), [fail]);
   const reloadFigures = useCallback(() => api.figures().then((fs) => { setFigures(fs); setShown((s) => s ?? (fs[0] ? { run: fs[0].run, n: fs[0].n } : null)); }, () => {}), []);
@@ -250,7 +269,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       document.title = v.workspace ? `${v.workspace.name} · Julix` : "Julix";
       if (!v.workspace) return;
       // the tabs this browser kept belong to the workspace they were opened in
-      if (readStored("julix.root", (x): x is string => typeof x === "string") !== v.workspace.root) { setTabs([]); setCurrent(null); setPinned(new Set()); }
+      if (readStored("julix.root", (x): x is string => typeof x === "string") !== v.workspace.root) { setStrip({ tabs: [], current: null, preview: null }); setPinned(new Set()); }
       writeStored("julix.root", v.workspace.root);
       reload(); reloadFigures();
       api.variables().then(setVariables, () => {});
@@ -335,7 +354,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     switching.current = true;   // the server may move: this page reloads itself, not on the event
     api.workspace().then((was) => api.openPath(p).then((r) => {
       if (was.workspace?.root === r.workspace.root) { switching.current = false; open(r.path); return; }
-      writeStored("julix.root", r.workspace.root); writeStored("julix.tabs", [r.path]); writeStored("julix.pinned", []);
+      writeStored("julix.root", r.workspace.root); writeStored("julix.tabs", [r.path]); writeStored("julix.current", null); writeStored("julix.preview", null); writeStored("julix.pinned", []);
       leaveExample(); location.reload();
     })).catch((e) => { switching.current = false; fail(e); });
   }, [open, fail]);
@@ -381,7 +400,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const closeTabs = (paths: string[]) => {
     const go = () => {
       const next = afterClose(tabs, current, paths);
-      setTabs(next.tabs); setCurrent(next.current);
+      setStrip({ ...next, preview: preview && paths.includes(preview) ? null : preview });
       setPinned((s) => (paths.some((p) => s.has(p)) ? new Set([...s].filter((p) => !paths.includes(p))) : s));
     };
     if (current && paths.includes(current)) guard(undefined, go); else go();
@@ -397,7 +416,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       switching.current = true;
       const r = await go();
       const w = r && "path" in r ? r.workspace : r as Place | null;
-      writeStored("julix.root", w?.root ?? null); writeStored("julix.tabs", r && "path" in r ? [r.path] : []); writeStored("julix.pinned", []);
+      writeStored("julix.root", w?.root ?? null); writeStored("julix.tabs", r && "path" in r ? [r.path] : []); writeStored("julix.current", null); writeStored("julix.preview", null); writeStored("julix.pinned", []);
       leaveExample(); location.reload();
     };
     const run = () => (what ? opener.open(what, work) : work()).catch((e) => { switching.current = false; fail(e); });
@@ -487,10 +506,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     if (asking()) return;   // the script changed on disk: which text runs waits for the answer
     const now = draftRef.current ?? doc?.text ?? "";
     if (draftRef.current !== null) save(current, draftRef.current);
+    keep(current);   // a running file's tab (its spinner) stays
     const dbg = debug ? { debug: true, breakpoints: bps[current] ?? [] } : {};
     api.run(kind, kind === "file" ? { path: current, code: now, ...dbg } : { path: current, code, line, ...dbg }).catch(fail);
     setHidden((h) => (h.b ? { ...h, b: false } : h));
-  }, [current, doc, save, show, fail, paused, command, bps, asking]);
+  }, [current, doc, save, show, fail, paused, command, bps, asking, keep]);
   const setBreakpoints = useCallback((path: string, list: Breakpoint[]) => {
     setBps((m) => { const n = { ...m, [path]: list }; if (!list.length) delete n[path]; return n; });
     if (debugging) api.setBreakpoints(path, list).catch(() => {});   // the run that's going takes them at once
@@ -534,7 +554,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
   const newFolder = (dir: string) => setAsk({ title: "New folder", label: "Name", ok: "Create", run: (n) => api.mkdir(dir ? `${dir}/${n}` : n).then(reload, fail) });
   const retab = (from: string, to: string) => {
-    setTabs((t) => t.map((x) => (x === from ? to : x))); if (current === from) setCurrent(to);
+    const to_ = (x: string | null) => (x === from ? to : x);
+    setStrip((s) => ({ tabs: s.tabs.map((x) => (x === from ? to : x)), current: to_(s.current), preview: to_(s.preview) }));
     setPinned((s) => (s.has(from) ? new Set([...s].map((x) => (x === from ? to : x))) : s));
   };
   const rename = (p: string) => setAsk({ title: "Rename", label: "Path in the folder", value: p, ok: "Rename", run: (to) => to !== p && api.move(p, to).then(() => { reload(); retab(p, to); }, fail) });
@@ -545,7 +566,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // one (Settings › General), once what is typed here is saved; a save that fails keeps the window here (its toast
   // says why). Julix's own and unclaimed types open here
   const settle = async () => !(current && draftRef.current !== null) || await save(current, draftRef.current);
-  const openAny = (p: string) => openAnywhere(p, { apps, self: "julix", here: open, openIn: api.openIn, mode: shared.open, before: settle }).catch(fail);
+  const openAny = (p: string, how: How = "keep") => openAnywhere(p, { apps, self: "julix", here: (q) => open(q, how), openIn: api.openIn, mode: shared.open, before: settle }).catch(fail);
   // the well's Files key (Show files): the panel shown, the tree focused; Switch app…: this workspace's running apps
   // and recent files (paperboat-ui#129)
   const showFiles = () => { toggle("l", false); focusFiles(); };
@@ -553,10 +574,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const openSwitcher = () => { if (ws) void api.sessions().catch(() => []).then((s) => setSwitcher(switchItems(s, recent, ws.root, "julix"))); };
   const appLabels = Object.fromEntries(apps.map((a) => [a.name, a.label]));
   const treeActions: FileActions = ro ? {   // an example: open and copy a path; no new, rename, duplicate, delete or move (drag)
-    onOpen: (e) => e.kind === "file" && open(e.path),
+    onOpen: (e, by) => e.kind === "file" && open(e.path, by?.keep ? "keep" : "look"),
     onCopyPath: (e) => { copy(e.path, "Path"); },
   } : {
-    onOpen: (e) => { if (e.kind === "file") void openAny(e.path); },
+    onOpen: (e, by) => { if (e.kind === "file") void openAny(e.path, by?.keep ? "keep" : "look"); },
     onNewFile: (e) => newScript(into(e)),
     onNewFolder: (e) => newFolder(into(e)),
     onRename: (e) => rename(e.path),
@@ -579,8 +600,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     }
     const t = extOf(e.path), owner = ({ mo: "Articula", pst: "Simplicial", psf: "Simplicial", md: "Malachite" } as Record<string, string>)[t];
     return [
-      { id: "open", label: "Open", shortcut: "Enter", run: () => open(e.path) },
-      { id: "side", label: "Open to the side", run: () => open(e.path, true) },
+      { id: "open", label: "Open", shortcut: "Enter", run: () => open(e.path, "look") },
+      { id: "side", label: "Open to the side", run: () => open(e.path, "side") },
       ...(owner ? [{ id: "in", label: `Open in ${owner}`, icon: "link-external" as const, disabled: true, why: `${owner} isn't connected to Julix yet`, run: () => {} }] : []),
       ...(t === "jl" ? ["-" as const, { note: "Julix" }, { id: "run", label: "Run", icon: "play" as const, shortcut: "F5", run: () => runPath(e.path) }] : []),
       "-", { id: "rename", label: "Rename…", shortcut: "F2", run: () => rename(e.path) }, { id: "dup", label: "Duplicate", run: () => treeActions.onDuplicate!(e) },
@@ -594,12 +615,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const e: FileEntry = { path: p, name: baseName(p), kind: "file", depth: 0 };
     const file = menuFor(e).filter((m) => typeof m === "string" || !("id" in m) || !["open", "side", "in"].includes(m.id));
     while (file[0] === "-") file.shift();
-    return tabMenu(p, { tabs: strip, pinned, dirty: (t) => t === current && draft !== null }, {
-      close: closeTabs, file,
+    return tabMenu(p, { tabs: strip, pinned, preview, dirty: (t) => t === current && draft !== null }, {
+      close: closeTabs, file, keep,
       pin: (t, on) => setPinned((s) => { const n = new Set(s); if (on) n.add(t); else n.delete(t); return n; }),
     });
   };
-  const runPath = (p: string) => { open(p); api.run("file", { path: p }).catch(fail); setHidden((h) => ({ ...h, b: false })); };
+  const runPath = (p: string) => { open(p); keep(p); api.run("file", { path: p }).catch(fail); setHidden((h) => ({ ...h, b: false })); };
 
   // the run and debug keys (the editor has its own: Ctrl Enter, Shift Enter); every chord with Ctrl is the registry's
   useEffect(() => {
@@ -649,11 +670,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "help.manual", label: "Julix on GitHub", menu: "help", group: "docs", icon: "link-external", run: () => { window.open("https://github.com/paperboatlab/julix#readme", "_blank", "noopener"); } },
     { id: "help.about", label: "About Julix", menu: "help", group: "about", icon: "info", run: () => setDialog("about") },
     // Open example: <name>, only in Ctrl K: the CLI opens it where it is, in a new window with the example banner
+    keepCommand({ current, preview }, keep),   // Keep open, in Ctrl K only
     ...exampleCommands(examples, (id) => { api.openExample(id, opened ? opened.to ?? null : undefined).catch(fail); }),   // an example's window: its own folder
   ];
   useShortcuts(commands);
   const searchItems: SearchItem[] = [
-    ...files(tree.files).map((p): SearchItem => ({ id: `f:${p}`, label: baseName(p), detail: folderOf(p), group: "Files", scope: "Files", icon: extOf(p) === "jl" ? "file-code" : "file", run: () => open(p) })),
+    ...files(tree.files).map((p): SearchItem => ({ id: `f:${p}`, label: baseName(p), detail: folderOf(p), group: "Files", scope: "Files", icon: extOf(p) === "jl" ? "file-code" : "file", run: () => open(p, "look") })),
     ...variables.map((v): SearchItem => ({ id: `v:${v.name}`, label: v.name, detail: `${v.type} · ${v.summary.slice(0, 40)}`, group: "Variables", scope: "Variables", icon: "a-variables", run: () => { setWtab("vars"); toggle("r", false); } })),
     ...figures.map((f): SearchItem => ({ id: `g:${f.run}:${f.n}`, label: `Figure ${f.n}`, detail: `${baseName(f.source)} · ${f.time ? new Date(f.time).toTimeString().slice(0, 5) : ""}`, group: "Figures", scope: "Figures", icon: "file-media", run: () => { setShown({ run: f.run, n: f.n }); toggle("f", false); } })),
     ...commands.filter((c) => !c.quiet).map((c): SearchItem => {
@@ -716,8 +738,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           <Split className={`top${hidden.f ? " fig-hidden" : ""}`} sized="end" size={hidden.f ? 38 : figW} defaultSize={figWidth()} min={320} otherMin={320}
             onSize={setFigW} onHidden={() => toggle("f", true)} label="Figure width">
             <section className="panel ed" aria-label="Script" data-focus>
-              <EditorTabs label="Open scripts" current={current} onShow={open} onClose={close} menu={tabItems}
-                tabs={strip.map((p) => ({ id: p, icon: busy?.path === p ? <Spinner size={12} label="Running" /> : undefined, dirty: p === current && draft !== null, pinned: pinned.has(p) }))}
+              <EditorTabs label="Open scripts" current={current} onShow={(p) => open(p, "look")} onClose={close} menu={tabItems} onKeep={keep}
+                tabs={strip.map((p) => ({ id: p, icon: busy?.path === p ? <Spinner size={12} label="Running" /> : undefined, dirty: p === current && draft !== null, pinned: pinned.has(p), preview: p === preview }))}
                 onUnpin={(p) => setPinned((s) => new Set([...s].filter((x) => x !== p)))}>
                 {isJl && <Key size="sm" kind="quiet" icon="play" onClick={runCellAtCursor} title="Run the cell at the cursor (Ctrl Enter)">Run cell</Key>}
               </EditorTabs>
@@ -765,7 +787,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           <Workspace tab={wtab} onTab={setWtab} variables={variables} figures={figures} shown={shown} onCopy={copy} onError={fail}
             onShow={(f) => { setShown(f); toggle("f", false); }} paused={!!paused}
             debug={<Debug paused={paused} debugging={debugging} current={isJl ? current : null} breakpoints={bps} onStart={() => run("file", undefined, 1, true)}
-              onCommand={command} onBreakpoints={setBreakpoints} onOpen={(p) => open(p)} onError={fail} />} />
+              onCommand={command} onBreakpoints={setBreakpoints} onOpen={(p) => open(p, "look")} onError={fail} />} />
         </Panel>
       </main>}
 
