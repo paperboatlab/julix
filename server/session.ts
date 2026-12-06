@@ -10,6 +10,9 @@ import { Control, type Lease } from "./control.ts";
 import { Folder } from "./folder.ts";
 import { Runtime, RuntimeError } from "./runtime.ts";
 import { addJulixPlot, depsVolume, hasJulixPlot, instantiate, missing } from "./packages.ts";
+import { newsNote, packageNews, usedKinds } from "./changes.ts";
+
+const KINDS = usedKinds();
 
 export type Kind = "file" | "cell" | "line" | "console";
 /** A breakpoint in a file (paperboat docs/runtime.md "Debugging"): a line, and Julia code that must be true. */
@@ -154,6 +157,8 @@ export class Sessions {
     this.emit = emit;
     control.onEvent = (e) => {
       this.emit({ type: "runtime", event: e });
+      const news = packageNews(e, KINDS);   // a package of a kind Julix uses, installed or removed anywhere
+      if (news) this.emit({ ...news, ...newsNote(news) });
       if (e.event === "runtime.exited" || e.event === "runtime.failed") this.starting.get(String(e.lease))?.(new Error(`Julia stopped while starting${e.error ? `: ${e.error}` : ""}`));
       if ((e.event === "runtime.exited" || e.event === "runtime.failed") && this.session)
         this.session.then((s) => { if (s.lease.id === e.lease || s.lease.id === (e as any).id) this.drop(); }, () => {});
