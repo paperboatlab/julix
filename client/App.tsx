@@ -7,7 +7,7 @@ import {
   type Ask, type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type NotchHandle, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings } from "@paperboatlab/ui/editor";
-import { FileTree, fileIconFor, type FileActions, type FileEntry } from "@paperboatlab/ui/files";
+import { extOf, FileTree, fileIconFor, mediaOf, type FileActions, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
 import { AppSwitcher, AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, focusFiles, hubCommands, openAnywhere, openElsewhere, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
@@ -49,8 +49,6 @@ type Doc = { path: string; text: string; hash: string; v: number };   // v: a ne
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 const isHidden = (v: unknown): v is Record<Side, boolean> => !!v && typeof v === "object" && PANELS.every((p) => typeof (v as any)[p.side] === "boolean");
 const files = (es: Entry[]): string[] => es.flatMap((e) => (e.kind === "dir" ? files(e.children ?? []) : [e.path]));
-const typeOf = (p: string) => (p.includes(".") ? p.slice(p.lastIndexOf(".") + 1).toLowerCase() : "");
-const IMAGE = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg"]);
 const FILES_W = 250, WORKSPACE_W = 300;   // the side cards' widths (hidden, the kit's 38 px slim bar)
 /** The server's tree as the kit's FileTree takes it: one row per entry, its depth beside it. */
 const rows = (es: Entry[], depth = 0): FileEntry[] =>
@@ -486,7 +484,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const notch = useRef<NotchHandle>(null);
   const run = useCallback((kind: "file" | "cell" | "line", code?: string, line = 1, debug = false) => {
     if (kind === "file" && paused && !debug) return command("continue");   // F5 while a debug run waits goes on
-    if (!current || typeOf(current) !== "jl") return;   // as the Run key: off, and its hover says why
+    if (!current || extOf(current) !== "jl") return;   // as the Run key: off, and its hover says why
     if (asking()) return;   // the script changed on disk: which text runs waits for the answer
     const now = draftRef.current ?? doc?.text ?? "";
     if (draftRef.current !== null) save(current, draftRef.current);
@@ -581,7 +579,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         ...(e ? ["-" as const, { id: "rename", label: "Rename…", shortcut: "F2", run: () => rename(e.path) }, { id: "path", label: "Copy path", icon: "copy" as const, run: () => { copy(e.path, "Path"); } },
           { id: "reveal", label: "Reveal in file manager", run: () => { api.reveal(e.path).catch(fail); } }, "-" as const, { id: "trash", label: "Move to trash", icon: "trash" as const, shortcut: "Del", run: () => trash(e.path) }] : [])];
     }
-    const t = typeOf(e.path), owner = ({ mo: "Articula", pst: "Simplicial", psf: "Simplicial", md: "Malachite" } as Record<string, string>)[t];
+    const t = extOf(e.path), owner = ({ mo: "Articula", pst: "Simplicial", psf: "Simplicial", md: "Malachite" } as Record<string, string>)[t];
     return [
       { id: "open", label: "Open", shortcut: "Enter", run: () => open(e.path) },
       { id: "side", label: "Open to the side", run: () => open(e.path, true) },
@@ -622,7 +620,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
   // the command registry: the menu bar, the command search and the shortcuts read it (REBRAND "Menu bar")
   const view = editorView;
-  const noScript = { enabled: !!current && typeOf(current) === "jl", why: "open a .jl script first" };
+  const noScript = { enabled: !!current && extOf(current) === "jl", why: "open a .jl script first" };
   const commands: Command[] = [
     ...fileMenu({
       noun: "script", workspace: ws, file: !!current, hubs: hubs.length > 0, recent: recentItems,
@@ -657,7 +655,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   ];
   useShortcuts(commands);
   const searchItems: SearchItem[] = [
-    ...files(tree.files).map((p): SearchItem => ({ id: `f:${p}`, label: baseName(p), detail: folderOf(p), group: "Files", scope: "Files", icon: typeOf(p) === "jl" ? "file-code" : "file", run: () => open(p) })),
+    ...files(tree.files).map((p): SearchItem => ({ id: `f:${p}`, label: baseName(p), detail: folderOf(p), group: "Files", scope: "Files", icon: extOf(p) === "jl" ? "file-code" : "file", run: () => open(p) })),
     ...variables.map((v): SearchItem => ({ id: `v:${v.name}`, label: v.name, detail: `${v.type} · ${v.summary.slice(0, 40)}`, group: "Variables", scope: "Variables", icon: "a-variables", run: () => { setWtab("vars"); toggle("r", false); } })),
     ...figures.map((f): SearchItem => ({ id: `g:${f.run}:${f.n}`, label: `Figure ${f.n}`, detail: `${baseName(f.source)} · ${f.time ? new Date(f.time).toTimeString().slice(0, 5) : ""}`, group: "Figures", scope: "Figures", icon: "file-media", run: () => { setShown({ run: f.run, n: f.n }); toggle("f", false); } })),
     ...commands.filter((c) => !c.quiet).map((c): SearchItem => {
@@ -676,7 +674,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     page: (id) => api.helpPage(id).then((r) => ({ title: id, kind: "docstring", html: r.html || "<p>No docstring.</p>" }), () => null),
   }), []);
 
-  const isJl = !!current && typeOf(current) === "jl";
+  const isJl = !!current && extOf(current) === "jl";
   const scriptCells = useMemo(() => (isJl ? cells(text) : []), [isJl, text]);
   const shownFig = shown && figures.find((f) => f.run === shown.run && f.n === shown.n);
   const julia = runs.findLast((r) => r.runtime)?.runtime;
@@ -730,7 +728,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               <div className="body">
                 {!current && <div className="empty-state"><div className="welcome"><AppMark app="julix" size={72} idle label="" /><p>Open a script, or make one. The examples open from Ctrl K: Open example.</p>
                   {!ro && <span><Key kind="primary" icon="new-file" onClick={() => newScript("")}>New script</Key></span>}</div></div>}
-                {doc && doc.path === current && (IMAGE.has(typeOf(doc.path))
+                {doc && doc.path === current && (mediaOf(doc.path) === "image"
                   ? <p className="empty-state">An image: Julix edits scripts and text.</p>
                   : <Code key={`${doc.path}:${doc.v}`} path={doc.path} text={textNow()} onChange={edited}
                       onPos={(p: EditorPos) => cursor.set({ line: p.line, col: p.col })} busy={busy?.path === doc.path ? busy : undefined} settings={editor}
