@@ -198,8 +198,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // unsaved changes before a file (or the folder or hub holding it) closes: what closes, and what then
   const [closing, setClosing] = useState<{ what?: string; then: () => void } | null>(null);
   const notes = useToasts();
-  const { toasts, show, dismiss } = notes;
-  const fail = useCallback((e: unknown) => show({ title: "Couldn't do that", detail: String((e as Error).message ?? e), state: "failed" }), [show]);
+  const { toasts, show, dismiss, fail, copy } = notes;
   const currentRef = useRef(current);
   const copies = useRef(0);
   const starting = useRef<number | null>(null);   // the "Starting Julia" toast, till the session is up or gave up
@@ -532,7 +531,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       run: (name) => api.create(dir ? `${dir}/${name.endsWith(".jl") ? name : `${name}.jl`}` : name.endsWith(".jl") ? name : `${name}.jl`, NEW_SCRIPT).then((r) => { reload(); open(r.path); }, fail),
     });
   };
-  const copy = useCallback((t: string, what: string) => navigator.clipboard.writeText(t).then(() => show({ title: `${what} copied`, detail: t.length > 80 ? `${t.slice(0, 80)}…` : t, state: "done" }), fail), [show, fail]);
 
   const newFolder = (dir: string) => setAsk({ title: "New folder", label: "Name", ok: "Create", run: (n) => api.mkdir(dir ? `${dir}/${n}` : n).then(reload, fail) });
   const retab = (from: string, to: string) => {
