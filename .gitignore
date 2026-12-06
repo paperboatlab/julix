@@ -2,3 +2,7 @@ node_modules/
 dist/
 *.tmp
 .julix/
+
+# Agent instruction files stay local
+AGENTS.md
+CLAUDE.md
