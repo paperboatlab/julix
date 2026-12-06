@@ -304,6 +304,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       setRuns((rs) => rs.map((x) => (x.id === e.run ? { ...x, outputs: appended(x.outputs, e.outputs as Output[]) } : x)));
     } else if (e.type === "variables") setVariables(e.variables);
     else if (e.type === "figures") reloadFigures();
+    // a Julia package installed or removed anywhere (paperboat#258): ready in this session, no restart
+    else if (e.type === "packages") show({ title: String(e.title), detail: String(e.detail), state: "done" });
     else if (e.type === "debug") stopped(e.paused as Paused | null);
     else if (e.type === "folder" && !switching.current) { leaveExample(); location.reload(); }   // another page moved the server to another workspace
     else if (e.type === "session") {

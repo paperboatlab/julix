@@ -59,6 +59,11 @@ flowchart LR
   station resolves the flow's own variables first and these under the names left; closing the socket drops them.
   Every Julix window connects, so an empty list goes only to a station this one gave variables (julix#44), and a
   failing socket is left to close itself (closing it from `error` recursed until the server died, julix#51).
+- `server/changes.ts` (paperboat#258): paperboatd's `packages.changed` that touch a kind Julix uses (`PAPERBOAT_USES`,
+  which `paperboat app open` sets from apps.toml; `julia-package` otherwise; paperboat's `eventForApp` rule), sent to the
+  page as `packages` events with the toast's words. No restart: the julia runtime's load path has the user's
+  environment, so `using` finds a new package and completions follow. The server sets `PAPERBOAT_FROM=julix` when
+  `app open` didn't, so its own changes reach the Launcher's bell as from Julix.
 - `server/packages.ts`: the folder's packages before its first session, the platform's way (the CLI's recipe):
   an exec lease with the network for that step only. JulixPlot is added (a writable project) when `Project.toml`
   doesn't list it; otherwise what `Manifest.toml` records and the folder's deps volume lacks (paperboatd keeps one

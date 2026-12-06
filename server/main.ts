@@ -360,6 +360,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   // the example this server was started for (paperboat docs/apps.md): this server's alone, not passed on to what it starts
   const example = process.env.PAPERBOAT_EXAMPLE;
   delete process.env.PAPERBOAT_EXAMPLE;
+  // the package changes Julix makes through paperboat say so in the Launcher's bell (paperboat#258); `app open` sets it
+  process.env.PAPERBOAT_FROM ||= "julix";
   const { server } = serve(dir, port, undefined, new Share(), new Examples(examples, { id: example, folder: dir }), true);
   server.on("listening", () => console.log(`Julix${dir ? `: ${path.resolve(dir)}` : ""} on http://127.0.0.1:${port}/`));
   server.on("error", (e) => { console.error(`julix: ${e.message}`); process.exit(1); });
