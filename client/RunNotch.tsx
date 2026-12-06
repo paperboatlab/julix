@@ -3,9 +3,9 @@
 // Run controls or Ctrl ., a script's run starting, a debug run pausing): Run the script, Run cell, Interrupt, Restart,
 // the runtime and the last run; a debug run's keys while one goes (Continue, Step over, in, out, Stop and the line it
 // waits at; Pause while it runs on). Nothing sits on that edge to avoid.
-import { DEBUG_KEYS, Key, Notch, NotchKey, type NotchHandle } from "@paperboatlab/ui";
+import { DEBUG_KEYS, Key, Notch, NotchChip, NotchSep, NotchTime, useTicker, type NotchHandle } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { useEffect, useState, type Ref } from "react";
+import type { Ref } from "react";
 import type { DebugCommand, Paused, Run } from "./api.ts";
 import { errorLine, errorText, lastRun, peekOf, seconds, stopped, type Session } from "./runNotch.ts";
 
@@ -32,30 +32,27 @@ export type RunNotchProps = {
   handle?: Ref<NotchHandle>;
 };
 
-/** Ticks while a run goes, so the time moves without the page redrawing. */
-function useNow(on: boolean) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => { if (!on) return; const t = setInterval(() => setNow(Date.now()), 100); return () => clearInterval(t); }, [on]);
-  return on ? now : Date.now();
-}
+/** What a narrow room drops, in turn (the kit's Notch `drops`): the runtime and the last run, then the keys' words, then
+ *  the line and its time, with the keys the kit's small ones, close together, so every key stays in view. */
+const DROPS = ["wide", "words", "tight"];
 
 const Time = ({ ms }: { ms: number }) => { const [t, u] = seconds(ms); return <>{t}<i> {u}</i></>; };
 
 export function RunNotch(p: RunNotchProps) {
   const going = p.runs.find((r) => r.state === "running");
-  const now = useNow(!!going && !p.paused);
+  const now = useTicker(!!going && !p.paused);
   const peek = peekOf({ session: p.session, detail: p.detail, runs: p.runs, paused: p.paused, now });
   const last = lastRun(p.runs);
   // it opens as a script's run starts and as a debug run stops at a line; a console line leaves it closed (it would
   // cover the line being typed)
   const lead = p.runs.findLast((r) => r.kind !== "console" && r.state !== "queued")?.id;
   const openOn = p.paused ? `${p.paused.run}:${p.paused.line}:${p.paused.frames.length}` : lead;
-  const sep = <i className="sep" />, wideSep = <i className="sep rn-wide" />;   // rn-wide: gone with what follows it in a narrow room
+  const sep = <NotchSep />, wideSep = <NotchSep className="rn-wide" />;   // rn-wide: gone with what follows it in a narrow room
   const runtime = (
-    <button type="button" className="rn-rt rn-wide" title="The Julia session's runtime: Manage runtimes…" onClick={p.onRuntimes}>
+    <NotchChip className="rn-rt rn-wide" title="The Julia session's runtime: Manage runtimes…" onClick={p.onRuntimes}>
       <span className={`rn-dot${p.session === "starting" ? " busy" : p.session === "stopped" ? " off" : ""}`} />
       {p.runtime ?? "julia"}{p.session === "starting" && <i> · {p.detail ?? "starting"}</i>}
-    </button>
+    </NotchChip>
   );
   let keys;
   if (p.debugging) {
@@ -69,15 +66,15 @@ export function RunNotch(p: RunNotchProps) {
       {step("Step in", "debug-step-into", "into", DEBUG_KEYS.into)}
       {step("Step out", "debug-step-out", "out", DEBUG_KEYS.out)}
       <Key kind="quiet" round icon="debug-stop" label={`Stop debugging (${DEBUG_KEYS.stop})`} onClick={() => p.onDebug("stop")} />
-      <i className="sep rn-line" />
+      <NotchSep className="rn-line" />
       {p.paused
-        ? <span className="rn-at rn-line">{baseName(p.paused.source)}:{p.paused.line}{p.paused.frames[0] && <i> · in {p.paused.frames[0].name}</i>}</span>
-        : <span className="rn-time rn-line">{going?.started ? <Time ms={now - Date.parse(going.started)} /> : "starting"}</span>}
+        ? <NotchTime className="rn-at rn-line">{baseName(p.paused.source)}:{p.paused.line}{p.paused.frames[0] && <i> · in {p.paused.frames[0].name}</i>}</NotchTime>
+        : <NotchTime className="rn-time rn-line">{going?.started ? <Time ms={now - Date.parse(going.started)} /> : "starting"}</NotchTime>}
     </>;
   } else if (going) {
     keys = <>
       <Key kind="primary" icon="debug-stop" title="Interrupt (Ctrl C in the console)" onClick={p.onInterrupt}><span className="rn-word">Interrupt</span></Key>
-      <span className="rn-time"><Time ms={now - Date.parse(going.started ?? "")} /><i className="rn-wide"> · {going.kind === "console" ? "console" : baseName(going.source)}</i></span>
+      <NotchTime className="rn-time"><Time ms={now - Date.parse(going.started ?? "")} /><i className="rn-wide"> · {going.kind === "console" ? "console" : baseName(going.source)}</i></NotchTime>
       {sep}
       <Key kind="quiet" round icon="debug-restart" label="Restart the Julia session" onClick={p.onRestart} />
       {wideSep}{runtime}
@@ -95,12 +92,11 @@ export function RunNotch(p: RunNotchProps) {
       {failed ? sep : wideSep}{runtime}
       {failed
         ? <button type="button" className="rn-err" title={errorText(last!)} disabled={!line} onClick={() => line && p.onLine(last!.source, line)}>{line ? `line ${line}: ` : ""}{errorText(last!)}</button>
-        : last && <span className="rn-time rn-wide">{stopped(last) ? "stopped at " : "last run "}<Time ms={last.ms ?? 0} /></span>}
+        : last && <NotchTime className="rn-time rn-wide">{stopped(last) ? "stopped at " : "last run "}<Time ms={last.ms ?? 0} /></NotchTime>}
     </>;
   }
   return (
-    <Notch label="Run controls" shortcut={null} keys="Ctrl ." handle={p.handle} openOn={openOn}
-      peek={<NotchKey icon={peek.icon} ring={peek.ring} tone={peek.tone}>{peek.text}{peek.unit && <i> {peek.unit}</i>}</NotchKey>}>
+    <Notch label="Run controls" shortcut={null} keys="Ctrl ." handle={p.handle} openOn={openOn} peek={peek} drops={DROPS}>
       <span className="run-notch">{keys}</span>
     </Notch>
   );
