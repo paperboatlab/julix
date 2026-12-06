@@ -131,7 +131,8 @@ test("on macOS and Windows: fs.watch's recursive, the same paths left out", asyn
 test("the trash: <trash>/<id>/<path> with trashed.json, listed newest first, restored where it was, deleted for good", () => {
   const f = new Folder(tmp());
   f.write("data/a.csv", "x"); f.write("b.jl", "b");
-  const a = f.trash("data/a.csv"), b = f.trash("b.jl");
+  // a second apart: entries of one millisecond have the same time, and their order is then the folder's (the ids' random part)
+  const now = Date.now(), a = f.trash("data/a.csv", undefined, new Date(now - 1000)), b = f.trash("b.jl", undefined, new Date(now));
   assert.ok(fs.existsSync(path.join(f.root, ".julix", "trash", a.id, "trashed.json")));
   assert.deepEqual(f.trashed().map((t) => [t.path, t.actor]), [["b.jl", "Julix"], ["data/a.csv", "Julix"]]);
   assert.equal(f.restore(a.id).path, "data/a.csv");
