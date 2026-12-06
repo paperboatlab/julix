@@ -1,7 +1,8 @@
 // Package changes (paperboat#258): paperboatd passes on `packages.changed` after every install, update or remove,
 // wherever it was made (the Launcher, a terminal, another app). Julix acts on those that touch a kind it uses: no
-// restart, since the julia runtime's load path has the user's environment (`@paperboat`), so a new package works with
-// `using` in the running session, and completions are asked of the session each time. The page says what is ready.
+// restart for a new package, since the julia runtime's load path has the user's environment (`@paperboat`), so it works
+// with `using` in the running session, and completions are asked of the session each time. An update is different:
+// Julia keeps a module it loaded, so the new version takes effect after a session restart, which the page offers.
 
 /** The kinds Julix uses: PAPERBOAT_USES, which `paperboat app open` sets from apps.toml; julia packages otherwise. */
 export function usedKinds(env = process.env): string[] {
@@ -15,6 +16,9 @@ export type PackageNews = {
   /** What became ready, and what went, of the kinds Julix uses. */
   ready: { name: string; version: string }[];
   removed: { name: string; version: string }[];
+  /** Of those, the ones that moved to another version: a session that loaded the old one keeps it until it restarts
+   *  (Julia doesn't load a loaded module again). */
+  updated: { name: string; version: string; was: string }[];
   /** The package that brought them, and where the change was made (paperboat's `from`). */
   package: { name: string; version: string } | null;
   from: string;
@@ -24,18 +28,30 @@ export type PackageNews = {
 export function packageNews(e: Record<string, any>, kinds: string[]): PackageNews | null {
   if (e.event !== "packages.changed" || !Array.isArray(e.kinds) || !e.kinds.some((k: string) => kinds.includes(k))) return null;
   const mine = (l: unknown) => (Array.isArray(l) ? (l as Addon[]) : []).filter((a) => kinds.includes(a.kind)).map((a) => ({ name: a.name, version: a.version ?? "" }));
+  const added = mine(e.added), gone = mine(e.removed);
+  if (!added.length && !gone.length) return null;   // its kinds meet ours, but none of our add-ons came or went
+  const updated = added.flatMap((a) => gone.filter((g) => g.name === a.name && g.version !== a.version).map((g) => ({ ...a, was: g.version })));
+  const moved = new Set(updated.map((u) => u.name));
   const p = Array.isArray(e.packages) ? e.packages[0] : null;
-  return { type: "packages", ready: mine(e.added), removed: mine(e.removed), package: p ? { name: p.name, version: p.version ?? "" } : null, from: String(e.from ?? "") };
+  return { type: "packages", ready: added.filter((a) => !moved.has(a.name)), removed: gone.filter((g) => !moved.has(g.name)), updated,
+    package: p ? { name: p.name, version: p.version ?? "" } : null, from: String(e.from ?? "") };
 }
 
-/** The page's toast for it: "ControlSystems 1.10.2 is ready" · "from control 0.3.1 · completions refreshed". */
-export function newsNote(n: PackageNews): { title: string; detail: string } {
+/** The page's toast for it: a new package "ControlSystems 1.10.2 is ready" · "from control 0.3.1 · completions
+ *  refreshed"; an update takes effect after a session restart, which the page offers (`restart`). */
+export function newsNote(n: PackageNews): { title: string; detail: string; restart: boolean } {
   const by = n.package ? `from ${n.package.name}${n.package.version ? ` ${n.package.version}` : ""} · ` : "";
+  if (n.updated.length) {
+    const one = n.updated[0];
+    const title = n.updated.length === 1 ? `${one.name} updated to ${one.version}` : `${n.updated.length} Julia packages updated`;
+    return { title, restart: true,
+      detail: `${by}takes effect after a session restart; the running session keeps ${n.updated.map((u) => `${u.name} ${u.was}`).join(", ")} if it loaded it` };
+  }
   if (n.ready.length) {
     const one = n.ready[0];
     const title = n.ready.length === 1 ? `${one.name}${one.version ? ` ${one.version}` : ""} is ready` : `${n.ready.length} Julia packages are ready`;
-    return { title, detail: `${by}completions refreshed${n.ready.length > 1 ? `: ${n.ready.map((r) => r.name).join(", ")}` : ""}` };
+    return { title, restart: false, detail: `${by}completions refreshed${n.ready.length > 1 ? `: ${n.ready.map((r) => r.name).join(", ")}` : ""}` };
   }
   const gone = n.removed.map((r) => r.name).join(", ") || "Julia packages";
-  return { title: `${gone} removed`, detail: `${by}a running session keeps what it loaded until it restarts` };
+  return { title: `${gone} removed`, restart: false, detail: `${by}a running session keeps what it loaded until it restarts` };
 }

@@ -61,8 +61,9 @@ flowchart LR
   failing socket is left to close itself (closing it from `error` recursed until the server died, julix#51).
 - `server/changes.ts` (paperboat#258): paperboatd's `packages.changed` that touch a kind Julix uses (`PAPERBOAT_USES`,
   which `paperboat app open` sets from apps.toml; `julia-package` otherwise; paperboat's `eventForApp` rule), sent to the
-  page as `packages` events with the toast's words. No restart: the julia runtime's load path has the user's
-  environment, so `using` finds a new package and completions follow. The server sets `PAPERBOAT_FROM=julix` when
+  page as `packages` events with the toast's words. No restart for a new package: the julia runtime's load path has
+  the user's environment, so `using` finds it and completions follow. An update (the same name added and removed at
+  another version) takes effect after a session restart, which the toast offers (`restart`). The server sets `PAPERBOAT_FROM=julix` when
   `app open` didn't, so its own changes reach the Launcher's bell as from Julix.
 - `server/packages.ts`: the folder's packages before its first session, the platform's way (the CLI's recipe):
   an exec lease with the network for that step only. JulixPlot is added (a writable project) when `Project.toml`
