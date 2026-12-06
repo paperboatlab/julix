@@ -74,8 +74,6 @@ body { background: var(--surface-ground); color: var(--text); font: var(--size-s
 .frow b { font-weight: 500; display: block; } .frow small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 
 /* dialogs */
-.well.ask { height: 32px; } .well.ask input { flex: 1; background: none; border: 0; outline: 0; font: var(--size-sm) var(--font-mono); color: var(--text); }
-.well.ask em { font: normal var(--size-3xs) var(--font-sans); color: var(--text-muted); }
 
 /* the inspector's plot: the selected vector (Plot2D) or matrix (Heatmap) */
 .iplot { position: relative; height: 150px; border-radius: var(--radius-md); overflow: hidden; background: var(--surface-raised); border: 1px solid var(--line); }

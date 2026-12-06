@@ -3,8 +3,8 @@
 // notch (Run, Interrupt, a debug run's keys) in the middle bay's bottom edge; Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  About, AppMark, DEBUG_KEYS, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
-  type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type NotchHandle, type PaneRect, type SearchItem, type Theme,
+  About, AppMark, AskDialog, DEBUG_KEYS, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  type Ask, type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type NotchHandle, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings } from "@paperboatlab/ui/editor";
 import { FileTree, fileIconFor, type FileActions, type FileEntry } from "@paperboatlab/ui/files";
@@ -45,7 +45,6 @@ const opened = exampleFromUrl(location.search);
 const leaveExample = () => history.replaceState(history.state, "", location.pathname);   // history.state: the kit's Back
 /** The window as the Panels key sketches it: files, editor, figure, console, workspace. */
 const LAYOUT: Record<string, PaneRect> = { l: [4, 4, 10, 36], e: [16, 4, 16, 26], f: [34, 4, 12, 26], b: [16, 32, 30, 8], r: [48, 4, 12, 36] };
-type Ask = { title: string; label?: string; value?: string; danger?: boolean; ok: string; text?: string; run: (v: string) => void };
 type Doc = { path: string; text: string; hash: string; v: number };   // v: a new copy from disk (remounts the editor)
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 const isHidden = (v: unknown): v is Record<Side, boolean> => !!v && typeof v === "object" && PANELS.every((p) => typeof (v as any)[p.side] === "boolean");
@@ -505,7 +504,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const list = bps[path] ?? [], b = list.find((x) => x.line === line);
     const put = (n: Breakpoint) => setBreakpoints(path, [...list.filter((x) => x.line !== line), n].sort((p, q) => p.line - q.line));
     const condition = () => setAsk({ title: `Condition for ${baseName(path)}:${line}`, label: "Stop when (Julia)", value: b?.condition ?? "", ok: b?.condition ? "Change" : "Add",
-      text: "Julia code, read in the frame each time the line comes: it stops when this is true.",
+      note: "Julia code, read in the frame each time the line comes: it stops when this is true.",
       run: (c) => put({ ...(b ?? { line, enabled: true }), condition: c }) });
     return b
       ? [{ id: "bp-cond", label: b.condition ? "Edit condition…" : "Add condition…", run: condition },
@@ -540,7 +539,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     setPinned((s) => (s.has(from) ? new Set([...s].map((x) => (x === from ? to : x))) : s));
   };
   const rename = (p: string) => setAsk({ title: "Rename", label: "Path in the folder", value: p, ok: "Rename", run: (to) => to !== p && api.move(p, to).then(() => { reload(); retab(p, to); }, fail) });
-  const trash = (p: string) => setAsk({ title: `Move ${p} to the trash?`, danger: true, ok: "Move to trash", text: "It goes to .julix/trash in the folder, so it can come back.",
+  const trash = (p: string) => setAsk({ title: `Move ${p} to the trash?`, danger: true, ok: "Move to trash", note: "It goes to .julix/trash in the folder, so it can come back.",
     run: () => api.trash(p).then(() => { reload(); close(p); }, fail) });
   const into = (e?: FileEntry) => (!e ? "" : e.kind === "folder" ? e.path : folderOf(e.path));
   // a file another app opens (apps.toml opens, paperboat-ui#116): in that app, by a morph of this window or in a new
@@ -869,17 +868,5 @@ function AboutJulix({ version, julia, onClose }: { version: string; julia?: Run[
   return (
     <About app="julix" role="A Julia workbench" version={version} paperboat={paperboat} repo="paperboatlab/julix" credits={CREDITS} onClose={onClose}
       info={[julia ? `Julia ${julia.version}` : "Julia (starts with the first run)", julia?.backend, "paperboat-runtime/0"].filter(Boolean).join(" · ")} />
-  );
-}
-
-function AskDialog({ ask, onClose }: { ask: Ask; onClose: () => void }) {
-  const [v, setV] = useState(ask.value ?? "");
-  const go = () => { if (!ask.label || v.trim()) { ask.run(v.trim()); onClose(); } };
-  return (
-    <Dialog title={ask.title} onClose={onClose} actions={<><Key kind={ask.danger ? "danger" : "primary"} onClick={go}>{ask.ok}</Key><Key onClick={onClose}>Cancel</Key></>}>
-      {ask.label
-        ? <label className="well ask"><input autoFocus value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} aria-label={ask.label} /><em>{ask.label}</em></label>
-        : <p>{ask.text}</p>}
-    </Dialog>
   );
 }
