@@ -6,11 +6,17 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { FolderTrash, TrashError, stampOf, type Stamp, type TrashEntry } from "@paperboatlab/ui/trash-server";
 
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
 export class FolderError extends Error { readonly status: number; constructor(message: string, status = 400) { super(message); this.status = status; } }
 
 const HIDDEN = new Set([".julix", ".git", "node_modules", ".DS_Store"]);
+/** How long the trash keeps things: 30 days in a plain folder; in a hub, the hub's `keep` (null: until emptied). */
+const PLAIN_KEEP = 30 * 86400_000;
+const HUB_KEEP: Record<string, number | null> = { "90d": 90 * 86400_000, "1y": 365 * 86400_000, always: null };
+/** The kit's trash refusals as the folder's, with their HTTP status (404 gone, 409 in the way, 410 not in the trash). */
+const asFolder = <T>(f: () => T): T => { try { return f(); } catch (e) { if (e instanceof TrashError) throw new FolderError(e.message, e.status); throw e; } };
 
 /** An absolute path for `rel` inside `root`, or an error if it (or a symlink in it) leaves the root. */
 export function inside(root: string, rel: string): string {
@@ -48,16 +54,27 @@ export class Folder {
   readonly readOnly: boolean;
   /** Where Julix keeps what it makes (figures, the trash): `.julix/`, or a scratch folder for an example. */
   readonly data: string;
+  /** A Malachite hub: its trash is the hub's, shared by every app. */
+  readonly hub: boolean;
   private locked: (abs: string) => boolean;
+  /** The trash, in the format every app writes (the kit's trash-server): the hub's `.malachite/trash/` in a hub,
+   *  else `.julix/trash/` (or an example's scratch folder). */
+  private bin: FolderTrash;
 
-  /** `locked`: whether an absolute path is an example's (none: nothing is); `scratch`: an example's data folder. */
-  constructor(root: string, opts: { locked?: (abs: string) => boolean; scratch?: (root: string) => string } = {}) {
+  /** `locked`: whether an absolute path is an example's (none: nothing is); `scratch`: an example's data folder;
+   *  `hub`: the folder is a hub's. */
+  constructor(root: string, opts: { locked?: (abs: string) => boolean; scratch?: (root: string) => string; hub?: boolean } = {}) {
     this.root = fs.realpathSync(root);
     this.name = path.basename(this.root);
     this.locked = opts.locked ?? (() => false);
     this.readOnly = this.locked(this.root);
     this.data = this.readOnly && opts.scratch ? opts.scratch(this.root) : path.join(this.root, ".julix");
+    this.hub = !!opts.hub && !this.readOnly;
+    this.bin = new FolderTrash({ root: this.root, dir: this.hub ? path.join(this.root, ".malachite", "trash") : path.join(this.data, "trash"), actor: "Julix" });
   }
+
+  /** What a step left at `rel` (size and time, or a folder's entries), for undo in Files. */
+  stamp(rel: string): Stamp | undefined { return stampOf(this.resolve(rel)) ?? undefined; }
 
   /** The absolute path of a workspace path. */
   resolve(rel: string): string { return inside(this.root, rel); }
@@ -103,24 +120,51 @@ export class Folder {
 
   mkdir(rel: string) { fs.mkdirSync(this.writable(rel), { recursive: true }); }
 
-  rename(from: string, to: string) {
-    const a = this.writable(from), b = this.writable(to);
+  /** Moves a file or folder, checked on disk first (the kit's `FolderTrash.move`: never into the trash): a file in the
+   *  way is 409, a file gone 404, and nothing changes. `expect`: the stamp an undo step left; `changed` says what moves
+   *  differs from it (it still moves: nothing is lost). Returns the stamp it leaves. */
+  rename(from: string, to: string, expect?: Stamp): { expect: Stamp; changed: boolean } {
+    const a = this.writable(from);
+    this.writable(to);
     if (a === this.root) throw new FolderError("the folder itself can't move");
-    if (fs.existsSync(b)) throw new FolderError(`${to} exists`, 409);
-    fs.mkdirSync(path.dirname(b), { recursive: true });
-    fs.renameSync(a, b);
+    return asFolder(() => this.bin.move(from, to, expect));
   }
 
   /** Copies a file to a new one in the folder (Duplicate); returns the new path. */
   copyIn(from: string, to: string): string { this.writable(to); return this.create(to, this.read(from)); }
 
-  /** Move to trash: into `.julix/trash/<time>/`, so it can come back. */
-  trash(rel: string) {
+  /** Move to trash, so it can come back (`trashed()`, `restore`). `expect`: the stamp an undo step left (what
+   *  changed since still goes, and `changed` says so). */
+  trash(rel: string, expect?: Stamp, now?: Date): { id: string; path: string; changed: boolean } {
     const abs = this.writable(rel);
     if (abs === this.root) throw new FolderError("the folder itself can't go to the trash");
-    const dest = path.join(this.data, "trash", new Date().toISOString().replace(/[:.]/g, "-"), rel);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.renameSync(abs, dest);
+    return asFolder(() => this.bin.put(rel, { expect, now }));
+  }
+
+  /** What is in the trash, newest first (older `.julix/trash/<time>/` entries too). */
+  trashed(): TrashEntry[] { return this.bin.list(); }
+
+  /** Back where it was (or `to`); beside a newcomer as "name (restored)". An entry gone is 410. */
+  restore(id: string, to?: string): { path: string; expect: Stamp } {
+    if (to !== undefined) this.writable(to);
+    else this.writable("");
+    return asFolder(() => this.bin.restore(id, to));
+  }
+
+  /** Gone for good: one entry, or (no id) the whole trash. */
+  purge(id?: string) { this.writable(""); return asFolder(() => this.bin.purge(id)); }
+
+  /** How long the trash keeps things, in ms (null: until emptied): 30 days in a folder, the hub's `keep` in a hub. */
+  keep(): number | null {
+    if (!this.hub) return PLAIN_KEEP;
+    try { return HUB_KEEP[/^\s*keep\s*=\s*"([^"]*)"/m.exec(fs.readFileSync(path.join(this.root, ".malachite", "hub.toml"), "utf8"))?.[1] ?? "always"] ?? null; } catch { return null; }
+  }
+
+  /** What went to the trash longer ago than it keeps things leaves (when the folder opens). Returns how many. */
+  clearTrash(now = new Date()): number {
+    if (this.readOnly) return 0;
+    const keep = this.keep();
+    return keep === null ? 0 : this.bin.clear(keep, now);
   }
 }
 
