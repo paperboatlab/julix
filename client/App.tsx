@@ -3,7 +3,7 @@
 // notch (Run, Interrupt, a debug run's keys) in the middle bay's bottom edge; Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  About, AppMark, AskDialog, DEBUG_KEYS, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, AskDialog, DEBUG_KEYS, formatBytes, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Ask, type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type NotchHandle, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings } from "@paperboatlab/ui/editor";
@@ -70,7 +70,6 @@ const day = (ms: number) => {
   const d = new Date(ms), hm = d.toTimeString().slice(0, 5);
   return d.toDateString() === new Date().toDateString() ? `today ${hm}` : `${d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })} ${hm}`;
 };
-const size = (n: number) => (n < 1024 ? `${n} B` : n < 1 << 20 ? `${(n / 1024).toFixed(1)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`);
 /** The editor on the page (CodeMirror's view), for the Edit menu. */
 const editorView = () => { const el = document.querySelector<HTMLElement>(".ed .cm-editor"); return el ? EditorView.findFromDOM(el) : null; };
 /** The script's path in the workspace, when a whole path lies inside it. */
@@ -802,7 +801,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         onConnect={(id) => { setDialog(null); if (id !== ws?.hub) toHub(id); }} onNew={() => { setDialog(null); newHub(); }} />}
       {dialog === "ask" && <AskOpen what="a script" types={TYPES} hubs={hubs.length} onLocal={pickLocal} onConnect={connect} onClose={() => setDialog(null)} />}
       {dialog === "open" && <OpenFile what="a script" types={TYPES} kinds="Scripts" hub={pickHub} list={async () => rows(tree.files)} onClose={() => setDialog(null)}
-        describe={(e) => { const f = entryAt(tree.files, e.path); return f && <dl className="facts">{f.mtime && <><dt>changed</dt><dd>{day(f.mtime)}</dd></>}{f.size !== undefined && <><dt>size</dt><dd>{size(f.size)}</dd></>}</dl>; }}
+        describe={(e) => { const f = entryAt(tree.files, e.path); return f && <dl className="facts">{f.mtime && <><dt>changed</dt><dd>{day(f.mtime)}</dd></>}{f.size !== undefined && <><dt>size</dt><dd>{formatBytes(f.size)}</dd></>}</dl>; }}
         onOpen={(p) => { setDialog(null); open(p); }} />}
       {dialog === "save" && current && <SaveFile what={baseName(current)} types={TYPES} name={baseName(current).replace(/(\.\w+)?$/, "-v2$1")} hub={pickHub} list={async () => rows(tree.files)} onClose={() => setDialog(null)}
         onSave={(p) => { setDialog(null); if (p === current) save(current, textNow()); else api.save(p, textNow()).then(() => { reload(); open(p); }, fail); }} />}
