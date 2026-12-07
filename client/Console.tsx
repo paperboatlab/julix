@@ -7,6 +7,7 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { julia, type Completions } from "@paperboatlab/ui/editor";
 import { api, session, type Run } from "./api.ts";
 import { ours } from "./traceback.ts";
+import { completed } from "./complete.ts";
 
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
@@ -71,9 +72,8 @@ export function Console({ runs, running, state, hidden, onHidden, onFigure, onRu
     if (!r) { setHint("no completions"); return; }
     // one match, or what every match starts with, goes in; the rest are listed under the line
     const labels = r.options.map((o) => o.label);
-    const common = labels.reduce((a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return a.slice(0, i); });
-    const insert = labels.length === 1 ? labels[0] : common;
-    if (insert.length > r.to - r.from) setInput(input.slice(0, r.from) + insert + input.slice(r.to));
+    const next = completed(input, r.from, r.to, labels);
+    if (next !== null) setInput(next);
     setHint(labels.length > 1 ? labels.slice(0, 40).join("  ") + (labels.length > 40 ? `  … ${labels.length - 40} more` : "") : "");
   };
 
