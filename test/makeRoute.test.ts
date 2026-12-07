@@ -36,6 +36,7 @@ else if (a === "package" && b === "make") {
   if (args.includes("--dry-run")) {
     const kinds = [...new Set(rows.filter((r) => r.kind).map((r) => r.kind))];
     console.log(JSON.stringify({ name, folder, files: rows, there: false,
+      ...(name.startsWith("given-") ? { installed: { name, version: "2.0.0", source: "index:paperboat-index", hub: null } } : {}),
       addons: kinds.map((k) => ({ kind: k, name: k === "julia-package" ? "Mytools" : name, files: rows.filter((r) => r.kind === k).map((r) => r.file) })) }));
   } else {   // the manifest at 0.2.0, not the 0.1.0 make starts at today: the version is make's, never a literal (julix#127)
     fs.mkdirSync(folder, { recursive: true });
@@ -100,6 +101,10 @@ test("Make a package in a folder: the files something takes, what they become, m
     assert.deepEqual(dry.json.addons, [{ kind: "julia-package", name: "Mytools", files: [fit, plot] }]);
     assert.equal(dry.json.installed, null);
     assert.deepEqual((await post("/api/make/dry", { name: "control", files: ["src/fit.jl"] })).json.installed, { name: "control", version: "0.3.1", source: "index:paperboat-index" });
+    // a CLI whose dry run says `installed` itself (paperboat#375): passed through as it is, `package list` never asked
+    const lists = () => fs.readFileSync(said, "utf8").split("\n").filter((l) => l === "package list").length, before = lists();
+    assert.deepEqual((await post("/api/make/dry", { name: "given-one", files: ["src/fit.jl"] })).json.installed, { name: "given-one", version: "2.0.0", source: "index:paperboat-index", hub: null });
+    assert.equal(lists(), before, "package list not asked");
     assert.equal((await post("/api/make/dry", { name: "x", files: ["../outside.jl"] })).status, 400, "never a file outside the folder");
     assert.equal((await post("/api/make/plan", { name: "mytools", files: ["src/fit.jl"] })).status, 404, "the words are the kit's now");
 
