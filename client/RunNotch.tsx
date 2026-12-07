@@ -3,7 +3,7 @@
 // Run controls or Ctrl ., a script's run starting, a debug run pausing): Run the script, Run cell, Interrupt, Restart,
 // the runtime and the last run; a debug run's keys while one goes (Continue, Step over, in, out, Stop and the line it
 // waits at; Pause while it runs on). Nothing sits on that edge to avoid.
-import { DEBUG_KEYS, Key, Notch, NotchChip, NotchSep, NotchTime, useTicker, type NotchHandle } from "@paperboatlab/ui";
+import { DEBUG_KEYS, Key, Notch, NotchChip, NotchError, NotchSep, NotchTime, useTicker, type NotchHandle } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
 import type { Ref } from "react";
 import type { DebugCommand, Paused, Run } from "./api.ts";
@@ -91,7 +91,7 @@ export function RunNotch(p: RunNotchProps) {
       <Key kind="quiet" round icon="debug-restart" label="Restart the Julia session" onClick={p.onRestart} />
       {failed ? sep : wideSep}{runtime}
       {failed
-        ? <button type="button" className="rn-err" title={errorText(last!)} disabled={!line} onClick={() => line && p.onLine(last!.source, line)}>{line ? `line ${line}: ` : ""}{errorText(last!)}</button>
+        ? <NotchError className="rn-err" title={errorText(last!)} disabled={!line} onClick={() => line && p.onLine(last!.source, line)}>{line ? `line ${line}: ` : ""}{errorText(last!)}</NotchError>
         : last && <NotchTime className="rn-time rn-wide">{stopped(last) ? "stopped at " : "last run "}<Time ms={last.ms ?? 0} /></NotchTime>}
     </>;
   }

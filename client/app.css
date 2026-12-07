@@ -160,12 +160,9 @@ button.drow.on { background: color-mix(in srgb, var(--accent) var(--tint), trans
 .rn-dot.busy { animation: rn-pulse 1.2s ease-in-out infinite; }
 @keyframes rn-pulse { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .rn-dot.busy { animation: none; } }
-/* a failed run's error keeps 16 characters (all of a shorter one) while the runtime and the keys' words drop first; a length,
-   not a percentage of the content, so the content's own width counts it */
-.rn-err { all: unset; min-width: 16ch; min-width: calc-size(max-content, min(size, 16ch)); max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--size-xs) var(--font-mono); color: var(--danger-text); }
-.rn-err:not(:disabled) { cursor: pointer; }
-.rn-err:not(:disabled):hover { text-decoration: underline; }
-.rn-err:focus-visible { outline: 2px solid var(--focus); }
+/* a failed run's error is the kit's NotchError: it keeps 16 characters (all of a shorter one) until the last drop, tight;
+   how wide it may grow is Julix's */
+.rn-err { max-width: 300px; }
 /* a narrow room (a 960 px window; the kit's Notch `drops`, RunNotch.tsx DROPS: as few go as let it fit): the runtime and
    the last run go first, then the keys' words */
 :where(.notch-content[data-drop~="wide"]) .run-notch .rn-wide { display: none; }
@@ -174,7 +171,6 @@ button.drow.on { background: color-mix(in srgb, var(--accent) var(--tint), trans
 /* narrowest (960 px at 125 %: a room of about 136 px): the line and its time go, and the keys are the kit's small ones,
    close together, so every key stays in view (the kit's notch is one row: what doesn't fit would scroll out of sight) */
 :where(.notch-content[data-drop~="tight"]) .run-notch .rn-line { display: none; }
-:where(.notch-content[data-drop~="tight"]) .rn-err { min-width: 0; }  /* the last drop: only now does the error give way */
 .notch-content[data-drop~="tight"] { gap: 2px; padding: 3px; }
 :where(.notch-content[data-drop~="tight"]) .run-notch .key { height: 24px; min-width: 24px; padding: 0 4px; justify-content: center; }
 :where(.notch-content[data-drop~="tight"]) .run-notch .key.round { width: 24px; padding: 0; }
@@ -183,8 +179,3 @@ button.drow.on { background: color-mix(in srgb, var(--accent) var(--tint), trans
 .ws.start { padding: 0 var(--gutter); }
 .filesp .panel-body { display: flex; flex-direction: column; }
 .filesp .panel-body > * { flex: none; }
-
-/* Files › ⋯ › Trash (n)…: the kit's list in a dialog of its width; the folder and how long it keeps, beside the title */
-.trash-dialog { width: min(520px, calc(100vw - 32px)); }
-.trash-dialog .dialog-aside { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.trash-dialog .trash-list { max-height: 60vh; padding-bottom: 6px; }

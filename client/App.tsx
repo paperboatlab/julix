@@ -7,7 +7,7 @@ import {
   type Ask, type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type NotchHandle, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { DocStates, EditorSettingsPane, EditorTabs, afterClose, reloadText, editorKeyCommands, keepCommand, keepTab, openTab, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings, type TabStrip } from "@paperboatlab/ui/editor";
-import { extOf, FileTree, Trash, editUndoLabels, fileIconFor, fileStepMenu, mediaOf, undoFocus, useFileHistory, type FileActions, type FileEntry, type FileStep, type TrashItem } from "@paperboatlab/ui/files";
+import { extOf, FilesMoreKey, FileTree, TrashDialog, editUndoLabels, fileIconFor, fileStepMenu, trashMenuItem, mediaOf, undoFocus, useFileHistory, type FileActions, type FileEntry, type FileStep, type TrashItem } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
 import { MAKE_LABEL, makeItem } from "@paperboatlab/ui/packages";
 import { AppSwitcher, AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, focusFiles, hubCommands, openAnywhere, openElsewhere, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
@@ -76,8 +76,6 @@ const day = (ms: number) => {
   return d.toDateString() === new Date().toDateString() ? `today ${hm}` : `${d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })} ${hm}`;
 };
 /** The editor on the page (CodeMirror's view), for the Edit menu. */
-/** How long the trash keeps things, in words ("kept 30 days"). */
-const keptFor = (ms: number | null | undefined) => (ms === undefined ? undefined : ms === null ? "kept until emptied" : ms >= 365 * 86400_000 ? "kept a year" : `kept ${Math.round(ms / 86400_000)} days`);
 const editorView = () => { const el = document.querySelector<HTMLElement>(".ed .cm-editor"); return el ? EditorView.findFromDOM(el) : null; };
 /** The script's path in the workspace, when a whole path lies inside it. */
 const inside = (root: string, abs: string) => (abs.startsWith(`${root}/`) ? abs.slice(root.length + 1) : null);
@@ -606,7 +604,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // the trash (Files › ⋯ › Trash (n)…): read as the folder opens and after every step
   const [trashList, setTrashList] = useState<{ list: TrashItem[]; keep: number | null } | null>(null);
   useEffect(() => { if (ws && !ro) api.trashed().then(setTrashList, () => setTrashList(null)); }, [ws, ro, trashVersion]);
-  const [filesMenu, setFilesMenu] = useState<{ x: number; y: number } | null>(null);
   // Make a package from these… (julix#114): the files chosen in Files (Shift or Ctrl click), and the dialog's files
   const [chosenFiles, setChosenFiles] = useState<string[]>([]);
   const [making, setMaking] = useState<string[] | null>(null);
@@ -840,7 +837,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       {ws && <main className="ws">
         <Panel name="Files" count={`${files(tree.files).length}`} side="left" hidden={hidden.l} onHidden={(h) => toggle("l", h)} icon="folder" width={FILES_W} className="filesp"
           tools={ro ? undefined : <><Key size="sm" kind="quiet" round icon="new-file" label="New script (Ctrl N)" onClick={() => newScript("")} /><Key size="sm" kind="quiet" round icon="new-folder" label="New folder" onClick={() => newFolder("")} />
-            <Key size="sm" kind="quiet" round icon="kebab-vertical" label="More in Files" onClick={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setFilesMenu({ x: r.left, y: r.bottom + 4 }); }} /></>}>
+            <FilesMoreKey items={[...fileStepMenu(fileSteps), "-", trashMenuItem(trashList?.list.length ?? 0, () => setDialog("trash"))]} /></>}>
           <FileTree entries={rows(tree.files)} active={current ?? undefined} actions={treeActions} menu={menuFor} ariaLabel="Files"
             onSelect={(c) => setChosenFiles(c.filter((e) => e.kind === "file").map((e) => e.path))}
             labels={{ newFile: "New script", empty: "No files yet: make a script (Ctrl N), or open an example (Ctrl K)." }} />
@@ -857,9 +854,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                 onUnpin={(p) => setPinned((s) => new Set([...s].filter((x) => x !== p)))}>
                 {isJl && <Key size="sm" kind="quiet" icon="play" onClick={runCellAtCursor} title="Run the cell at the cursor (Ctrl Enter)">Run cell</Key>}
               </EditorTabs>
-              {filesMenu && <div className="file-menu own gmenu" style={{ left: Math.min(filesMenu.x, innerWidth - 290), top: filesMenu.y }}>
-                <Menu label="Files" items={[...fileStepMenu(fileSteps), "-", { id: "files.trash", label: `Trash (${trashList?.list.length ?? 0})…`, icon: "trash", run: () => setDialog("trash") }]}
-                  onClose={() => setFilesMenu(null)} /></div>}
               {bpAt && <div className="file-menu own gmenu" style={{ left: Math.min(bpAt.x, innerWidth - 290), top: Math.min(bpAt.y, innerHeight - 200) }}>
                 <Menu label={`${baseName(bpAt.path)}:${bpAt.line}: breakpoint`} items={bpItems(bpAt)} onClose={() => setBpAt(null)} /></div>}
               <div className="body">
@@ -958,12 +952,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           <Key shortcut="Esc" autoFocus onClick={() => { setTheirs(null); held.current = theirs; }}>Not now</Key></>}>
         <p>It was changed outside Julix while it has unsaved changes here. Load from disk drops yours; Keep mine saves yours over it. Not now saves neither: Julix asks again when you save or run.</p>
       </Dialog>}
-      {dialog === "trash" && ws && <Dialog title="Trash" className="trash-dialog" aside={[tilde(ws.root, home), keptFor(trashList?.keep)].filter(Boolean).join(" · ")} onClose={() => setDialog(null)}>
-        <Trash list={trashList?.list ?? null}
-          onRestore={(t) => api.restore(t.id).then((r) => { reload(); restoredHere(r.path); setTrashVersion((n) => n + 1); }, fail)}
-          onDelete={(t) => api.purge(t.id).then(() => setTrashVersion((n) => n + 1), fail)}
-          onEmpty={() => api.emptyTrash().then(() => setTrashVersion((n) => n + 1), fail)} />
-      </Dialog>}
+      {dialog === "trash" && ws && <TrashDialog where={tilde(ws.root, home)} keep={trashList?.keep} list={trashList?.list ?? null} onClose={() => setDialog(null)}
+        onRestore={(t) => api.restore(t.id).then((r) => { reload(); restoredHere(r.path); setTrashVersion((n) => n + 1); }, fail)}
+        onDelete={(t) => api.purge(t.id).then(() => setTrashVersion((n) => n + 1), fail)}
+        onEmpty={() => api.emptyTrash().then(() => setTrashVersion((n) => n + 1), fail)} />}
       {dialog === "help" && <HelpWindow app="Julix" provider={help} commands={commands} onClose={() => setDialog(null)} />}
       {dialog === "about" && <AboutJulix version={info?.version ?? ""} julia={julia} onClose={() => setDialog(null)} />}
       <Toasts toasts={toasts} onDismiss={dismiss} />

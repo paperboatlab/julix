@@ -132,6 +132,15 @@ test("undo history: a script keeps its steps across files and renames; Files' st
 
     // Files › ⋯ › Trash (1)…: the kit's list, b.jl in it; Restore brings it back
     await page.getByRole("button", { name: "More in Files" }).click();
+    await page.getByRole("menuitem", { name: /Trash \(1\)/ }).waitFor();
+    if (shots) {
+      await page.screenshot({ path: path.join(shots, "julix-files-more.png") });
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.waitForTimeout(800);   // the theme's cross-fade
+      await page.screenshot({ path: path.join(shots, "julix-files-more-dark.png") });
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.waitForTimeout(800);
+    }
     await page.getByRole("menuitem", { name: /Trash \(1\)/ }).click();
     await page.locator(".trash-row", { hasText: "b.jl" }).waitFor({ timeout: 4000 });
     await page.getByRole("dialog").getByText("kept 30 days").waitFor({ timeout: 4000 });
