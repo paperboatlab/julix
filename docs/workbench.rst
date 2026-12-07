@@ -60,7 +60,8 @@ click*. Folders are left out: choose the files in them. The Make a package dialo
 is picked. It runs ``paperboat package make``, which copies the files and never moves them. If it is
 refused, a note says why in make's own words, *nothing was written*, and the dialog stays. Otherwise the
 package is installed for you (``paperboat package install --from``) while a note says so, and then *mytools
-0.1.0 made · in Pump study/packages/mytools · installed for you · 1 add-on*, with **Show in Packages** (the
+0.1.0 made · in Pump study/packages/mytools · installed for you · 1 add-on* (the version make wrote, from its answer or
+the made package's manifest), with **Show in Packages** (the
 Launcher's Packages page) and **Save as .pbpkg…** (``paperboat package pack`` into a folder you pick, one
 file to share). With **Install it for me now** off, the note says only where it was made. An install
 refused after the make says *not installed* and why; the package stays where it was made. The dialog and its

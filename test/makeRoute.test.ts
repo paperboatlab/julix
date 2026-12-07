@@ -37,7 +37,11 @@ else if (a === "package" && b === "make") {
     const kinds = [...new Set(rows.filter((r) => r.kind).map((r) => r.kind))];
     console.log(JSON.stringify({ name, folder, files: rows, there: false,
       addons: kinds.map((k) => ({ kind: k, name: k === "julia-package" ? "Mytools" : name, files: rows.filter((r) => r.kind === k).map((r) => r.file) })) }));
-  } else { fs.mkdirSync(folder, { recursive: true }); console.log(JSON.stringify({ name, folder, files: files.length, hub: opt("--hub") ? "Pump study" : null })); }
+  } else {   // the manifest at 0.2.0, not the 0.1.0 make starts at today: the version is make's, never a literal (julix#127)
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, "paperboat-package.toml"), "paperboat-package = 1\\n\\n[package]\\nname        = \\"" + name + "\\"\\nversion     = \\"0.2.0\\"\\n");
+    console.log(JSON.stringify({ name, folder, files: files.length, hub: opt("--hub") ? "Pump study" : null, ...(opt("--hub") ? { version: "0.2.1" } : {}) }));
+  }
 } else if (a === "package" && b === "install") {
   if (opt("--from").includes("refused")) { console.log(JSON.stringify({ error: "Mytools uses Plots, which isn't installed" })); process.exit(2); }
   console.log(JSON.stringify({ name: path.basename(opt("--from")), version: "0.1.0", installed: [{ kind: "julia-package", name: "Mytools" }], pending: [], skipped: [] }));
@@ -103,7 +107,7 @@ test("Make a package in a folder: the files something takes, what they become, m
     const out = tmp("julix-make-out-");
     const made = await post("/api/make", { name: "mytools", files: ["src/fit.jl", "src/plot.jl"], licence: "MIT", where: "folder", folder: out });
     assert.equal(made.status, 200, JSON.stringify(made.json));
-    assert.deepEqual(made.json, { name: "mytools", version: "0.1.0", folder: path.join(out, "mytools"), shown: path.join(out, "mytools"), installed: null, why: null });
+    assert.deepEqual(made.json, { name: "mytools", version: "0.2.0", folder: path.join(out, "mytools"), shown: path.join(out, "mytools"), installed: null, why: null });
     let lines = fs.readFileSync(said, "utf8");
     assert.ok(lines.includes(`package make mytools ${path.join(dir, "src/fit.jl")} ${path.join(dir, "src/plot.jl")} --to ${out} --license MIT`), lines);
     assert.ok(!lines.includes("package install"), "installing is its own step");
@@ -159,7 +163,7 @@ test("Make a package in a hub: packages/<name> there through --hub, installed fr
     assert.ok(fs.readFileSync(said, "utf8").includes(`package make mytools ${path.join(dir, "src/fit.jl")} --hub ${dir} --dry-run`));
     const made = await post("/api/make", { name: "mytools", files: ["src/fit.jl"], licence: "MIT", where: "hub" });
     assert.equal(made.status, 200, JSON.stringify(made.json));
-    assert.deepEqual(made.json, { name: "mytools", version: "0.1.0", folder: path.join(dir, "packages", "mytools"), shown: "Pump study/packages/mytools", installed: null, why: null });
+    assert.deepEqual(made.json, { name: "mytools", version: "0.2.1", folder: path.join(dir, "packages", "mytools"), shown: "Pump study/packages/mytools", installed: null, why: null });
     assert.equal((await post("/api/make/install", { folder: made.json.folder })).status, 200);
     const lines = fs.readFileSync(said, "utf8");
     assert.ok(lines.includes(`package make mytools ${path.join(dir, "src/fit.jl")} --hub ${dir} --license MIT`), lines);

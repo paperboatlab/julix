@@ -77,7 +77,7 @@ flowchart LR
 - `server/make.ts` (julix#114, paperboat#259 P7): Make a package from these…, as Malachite's: the files something takes
   (each kind's `make` endings from `paperboat addon kinds`; a chosen folder stands for its files, `packages/` left out),
   the dry run as the kit takes it (`package make --dry-run`, `--hub` in a hub, with `installed`, `package list`'s
-  row of that name), the make (`--hub` in a hub, else `--to` a folder) and, as its own call, its install
+  row of that name), the make (`--hub` in a hub, else `--to` a folder; its version from make's answer, else the made manifest's: `madeVersion`) and, as its own call, its install
   (`package install --from`, `--hub` when made in this hub's `packages/`, the only folder `--hub` takes). Routes `/api/make/files|dry|install|pack` (install and pack take only a folder this server's make wrote), `POST
   /api/make`, `/api/launcher` with `page: "packages"` (Show in Packages). The page: Files chooses several rows (the
   kit's FileTree `onSelect`), its menu and a palette-only command (`menu: "files"`) open `client/MakePackage.tsx` (the
