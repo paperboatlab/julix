@@ -12,7 +12,7 @@ import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Examples, scratchFor, type ExampleInfo } from "./examples.ts";
 import { EXAMPLE_LOCKED, Folder, FolderError, hashOf, watchTree } from "./folder.ts";
 import type { Stamp } from "@paperboatlab/ui/trash-server";
-import { copyExample, examples, holds, hubs, installedApps, openExample, paperboat } from "./hubs.ts";
+import { copyExample, examples, holds, hubs, installedApps, installPackage, openExample, packagePlan, paperboat } from "./hubs.ts";
 import { forget, readConfigFile, recent, remember, settings, watchSettings } from "./store.ts";
 import { PackageError } from "./packages.ts";
 import { Sessions, type Kind } from "./session.ts";
@@ -223,13 +223,24 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           return send(res, 200, await paperboat(["package", "pack", from, "--to", to], 5 * 60_000).catch((e) => { throw new FolderError(e.message, 502); }));
         }
         case "GET /api/examples": return send(res, 200, await known.all());   // Open example: in Ctrl K (paperboat#72)
+        case "POST /api/examples/plan":   // the offer to install an example's package (paperboat#296): what it adds
+          return send(res, 200, await packagePlan(str("package")).catch((e) => { throw new FolderError(e.message, 502); }));
+        case "POST /api/examples/install": {   // Install and open: the package, then the list again (its examples, their root)
+          await installPackage(str("package")).catch((e) => { throw new FolderError(e.message, 502); });
+          await known.refresh();
+          return send(res, 200, await known.all());
+        }
         case "POST /api/examples/open": {   // in place; its Copy goes to `to` (an example's window passes its own on,
           // null: none), else this workspace's folder, if one is open (paperboat#75)
           // (an example open here is no place for one: its Copy then asks where)
           await known.ready;
           const to = !("to" in body) ? (ws?.readOnly ? undefined : ws?.root) : body.to == null ? undefined : absolute(str("to"));
           if (to && known.locked(to)) throw new FolderError(`${to} ${EXAMPLE_LOCKED}`, 403);
-          return send(res, 200, await openExample(str("id"), to).catch((e) => { throw new FolderError(e.message, 502); }));
+          const r = await openExample(str("id"), to).catch((e: Error & { extra?: { install?: unknown } }) => {
+            if (e.extra?.install) return { error: e.message, install: e.extra.install };   // a package's you don't have: the page offers it
+            throw new FolderError(e.message, 502);
+          });
+          return send(res, r && typeof r === "object" && "install" in r ? 409 : 200, r);
         }
         case "POST /api/examples/copy": {   // the banner's Copy: into `to`, the copy opened in a new window
           const to = absolute(str("to"));   // a whole path, so never an option

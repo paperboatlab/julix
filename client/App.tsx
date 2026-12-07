@@ -3,7 +3,7 @@
 // notch (Run, Interrupt, a debug run's keys) in the middle bay's bottom edge; Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  About, AppMark, AskDialog, DEBUG_KEYS, formatBytes, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, focusCommand, readStored, useFocusMode, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, AskDialog, DEBUG_KEYS, formatBytes, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleCommands, exampleFromUrl, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, focusCommand, readStored, useFocusMode, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Ask, type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type NotchHandle, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { DocStates, EditorSettingsPane, EditorTabs, afterClose, reloadText, editorKeyCommands, keepCommand, keepTab, openTab, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings, type TabStrip } from "@paperboatlab/ui/editor";
@@ -138,6 +138,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const readRecent = useCallback(() => api.recent().then((r) => setRecent(r.recent), () => {}), []);
   const [tree, setTree] = useState<{ files: Entry[] }>({ files: [] });
   const [examples, setExamples] = useState<Example[]>([]);   // Open example: in Ctrl K, read once (paperboat#72)
+  // the offer to install the package of an example you don't have (paperboat#296): which, and what the package adds
+  const [offer, setOffer] = useState<{ id: string; name: string; pkg: string; version?: string; index?: string; adds?: OfferedAddon[] } | null>(null);
   // the strip (the kit's openTab): its tabs in order, the shown one, and the preview a look opened (the hub's Preview
   // tabs note). An older page kept the shown tab first in julix.tabs and no julix.current
   const [{ tabs, current, preview }, setStrip] = useState<TabStrip>(() => {
@@ -453,6 +455,28 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const openFile = () => { if (ws?.kind === "hub") setDialog("open"); else if (hubs.length) { readHubs(); setDialog("ask"); } else pickLocal(); };
   const openFolder = () => {
     if (sh) sh.pickFolder("Open folder").then((p) => p && switchTo({ name: baseName(p), path: p }, () => api.workIn({ kind: "folder", path: p })), fail); else setDialog("folder");
+  };
+  // Open example: where it is, in a new window (paperboat example open). One of a package you don't have, from the
+  // indexes or a link, is offered first (paperboat#296, the kit's ExampleOffer: what the package adds, from its
+  // install's dry run); Install and open installs it as every install does, then opens it.
+  type Offer = NonNullable<typeof offer>;
+  const offerExample = (o: Offer) => {
+    setOffer(o);
+    const said = (adds: OfferedAddon[]) => setOffer((x) => (x && x.id === o.id ? { ...x, adds } : x));
+    api.examplePlan(o.pkg).then((plan) => said(offeredAddons(plan)), () => said([]));
+  };
+  const openExample = (id: string) => api.openExample(id, opened ? opened.to ?? null : undefined).then(() => {}, (e) => {
+    const i = installOffer(e);
+    if (!i) return fail(e);
+    offerExample({ id, name: examples.find((x) => x.id === id)?.name ?? id.split("/").pop()!, pkg: i.package, version: i.version || undefined });
+  });
+  const installAndOpen = (o: Offer) => {
+    const t = show({ title: `Installing ${o.pkg}`, detail: `for the example ${o.name}`, state: "working" });
+    api.installExamplePackage(o.pkg).then((list) => {
+      setExamples(list);
+      show({ id: t, title: `${o.pkg}${o.version ? ` ${o.version}` : ""} installed`, detail: `opening ${o.name}`, state: "done" });
+      return openExample(o.id);
+    }, (e) => show({ id: t, title: `${o.pkg} wasn't installed`, detail: (e as Error).message, state: "failed" }));
   };
   // the example banner's Copy: into the folder it was opened from, else one picked as Open folder… picks;
   // the CLI opens the copy in a new window
@@ -796,7 +820,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "help.about", label: "About Julix", menu: "help", group: "about", icon: "info", run: () => setDialog("about") },
     // Open example: <name>, only in Ctrl K: the CLI opens it where it is, in a new window with the example banner
     keepCommand({ current, preview }, keep),   // Keep open, in Ctrl K only
-    ...exampleCommands(examples, (id) => { api.openExample(id, opened ? opened.to ?? null : undefined).catch(fail); }),   // an example's window: its own folder
+    ...exampleCommands(examples, (id) => { void openExample(id); },   // an example's window: its own folder
+      (e) => offerExample({ id: e.id, name: e.name, pkg: e.package!, version: e.version ?? undefined, index: e.index })),
   ];
   useShortcuts(commands);
   const searchItems: SearchItem[] = [
@@ -804,11 +829,16 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     ...variables.map((v): SearchItem => ({ id: `v:${v.name}`, label: v.name, detail: `${v.type} · ${v.summary.slice(0, 40)}`, group: "Variables", scope: "Variables", icon: "a-variables", run: () => { setWtab("vars"); toggle("r", false); } })),
     ...figures.map((f): SearchItem => ({ id: `g:${f.run}:${f.n}`, label: `Figure ${f.n}`, detail: `${baseName(f.source)} · ${f.time ? new Date(f.time).toTimeString().slice(0, 5) : ""}`, group: "Figures", scope: "Figures", icon: "file-media", run: () => { setShown({ run: f.run, n: f.n }); toggle("f", false); } })),
     ...commands.filter((c) => !c.quiet).map((c): SearchItem => {
-      const g = c.menu === "help" ? "Help" : "Commands", on = typeof c.enabled === "function" ? c.enabled() : c.enabled ?? true;
+      const g = c.group === EXAMPLES_TO_INSTALL ? EXAMPLES_TO_INSTALL_LABEL : c.menu === "help" ? "Help" : "Commands", on = typeof c.enabled === "function" ? c.enabled() : c.enabled ?? true;
       return { id: c.id, label: c.menu === "view" && c.group === "theme" ? `Theme: ${c.label}` : c.menu === "view" && c.group === "panels" ? `${c.checked ? "Hide" : "Show"} ${c.label}` : c.label,
-        shortcut: c.shortcut, group: g, scope: g, icon: c.icon ?? "command", disabled: !on, why: c.why, ...(c.meta ? { detail: c.meta } : {}), run: c.run };
+        shortcut: c.shortcut, group: g, scope: g === EXAMPLES_TO_INSTALL_LABEL ? "Commands" : g, icon: c.icon ?? "command", disabled: !on, why: c.why, ...(c.meta ? { detail: c.meta } : {}), run: c.run };
     }),
   ];
+  // Ctrl K's line over the keys for an example of a package you don't have: what Enter does
+  const exampleFooter = (sel: SearchItem | undefined) => {
+    const e = sel?.group === EXAMPLES_TO_INSTALL_LABEL ? examples.find((x) => `example:${x.id}` === sel.id && x.source === "index") : undefined;
+    return e ? exampleLine(e) : undefined;
+  };
   // the hubs are read again as anything that shows them opens
   useEffect(() => { if (search || dialog === "settings") readHubs(); }, [search, dialog, readHubs]);
 
@@ -861,7 +891,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         </Panel>
 
         <div className="mid bay">
-          {example && <ExampleBanner name={example.name} folder={example.to && tilde(example.to, home)} cache={example.cache} onCopy={copyExample} />}
+          {example && <ExampleBanner name={example.name} pkg={examplePackage(examples.find((x) => x.id === example.id && x.source !== "index") ?? { package: null, version: null })} folder={example.to && tilde(example.to, home)} cache={example.cache} onCopy={copyExample} />}
           <Split className={`top${hidden.f ? " fig-hidden" : ""}`} sized="end" size={hidden.f ? 38 : figW} defaultSize={figWidth()} min={320} otherMin={320}
             onSize={setFigW} onHidden={() => toggle("f", true)} label="Figure width">
             <section className="panel ed" aria-label="Script" data-focus>
@@ -920,8 +950,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
       {switcher && <AppSwitcher items={switcher} labels={appLabels} onClose={() => setSwitcher(null)} onFile={(p) => { setSwitcher(null); void openAny(p); }}
         onApp={(it) => { setSwitcher(null); void settle().then(async (ok) => { if (ok) await openElsewhere(it.url, { app: it.app, label: appLabels[it.app] ?? it.app, file: it.file }, shared.open); }).catch(fail); }} />}
-      {search && <Search items={searchItems} scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]} placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"} onClose={() => setSearch(false)} />}
+      {search && <Search items={searchItems} footer={exampleFooter} scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]} placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"} onClose={() => setSearch(false)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
+      {offer && <ExampleOffer name={offer.name} pkg={offer.pkg} version={offer.version} index={offer.index} adds={offer.adds}
+        onInstall={() => installAndOpen(offer)} onClose={() => setOffer(null)} />}
       {making && ws && <MakePackage paths={making} root={ws.root} hub={ws.kind === "hub" && !ro ? ws.name : undefined} show={show} pickFolder={pickFolder}
         onMade={() => { void reload(); }} onClose={() => setMaking(null)} />}
       {askFolder && <TypedPath title={askFolder.title} onClose={() => { askFolder.done(null); setAskFolder(null); }}
