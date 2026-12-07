@@ -3,7 +3,7 @@
 // notch (Run, Interrupt, a debug run's keys) in the middle bay's bottom edge; Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  About, AppMark, AskDialog, DEBUG_KEYS, formatBytes, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, AskDialog, DEBUG_KEYS, formatBytes, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, exampleCommands, exampleFromUrl, focusCommand, readStored, useFocusMode, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Ask, type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type NotchHandle, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { DocStates, EditorSettingsPane, EditorTabs, afterClose, reloadText, editorKeyCommands, keepCommand, keepTab, openTab, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings, type TabStrip } from "@paperboatlab/ui/editor";
@@ -231,6 +231,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   useEffect(() => writeStored("julix.pinned", [...pinned]), [pinned]);
   useEffect(() => { writeStored("julix.tabs", tabs); writeStored("julix.current", current); writeStored("julix.preview", preview); }, [tabs, current, preview]);
   const toggle = useCallback((s: Side, h?: boolean) => setHidden((x) => ({ ...x, [s]: h ?? !x[s] })), []);
+  // Focus mode (Ctrl Shift Enter, View › Focus mode; paperboat-ui#67): Files, Figure, Console and Workspace collapse, the
+  // script stays; the same key opens them again as they were (their sizes are kept while collapsed)
+  const focusMode = useFocusMode({ hidden, onHidden: (h) => setHidden(h as Record<Side, boolean>), remember: "julix.focus" });
 
   // Settings › Editor › Preview tabs: off, every open is kept
   const looks = useRef(true);
@@ -771,6 +774,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     ...hubCommands({ onFiles: showFiles, onSwitch: openSwitcher }).map((c) => ({ ...c, enabled: !!ws, why: "no folder open" })),
     { id: "view.search", label: "Search…", menu: "view", group: "search", shortcut: "Ctrl K", chord: SEARCH_CHORD, quiet: true, run: () => setSearch((x) => !x) },
     ...PANELS.map((p): Command => ({ id: `view.${p.name.toLowerCase()}`, label: p.name, menu: "view", group: "panels", shortcut: p.keys, chord: CHORDS[p.side], checked: !hidden[p.side], run: () => toggle(p.side) })),
+    focusCommand({ on: focusMode.on, onToggle: focusMode.toggle }),
     ...(["light", "dark", "system"] as Theme[]).map((t): Command => ({ id: `view.theme.${t}`, label: t[0].toUpperCase() + t.slice(1), menu: "view", group: "theme", checked: theme === t, run: () => setTheme(t) })),
     { id: "kernel.run", label: current ? `Run ${baseName(current)}` : "Run the script", menu: "kernel", group: "run", shortcut: "F5", icon: "play", ...noScript, run: () => run("file") },
     { id: "kernel.cell", label: "Run cell", menu: "kernel", group: "run", shortcut: "Ctrl Enter", ...noScript, run: () => runCellAtCursor() },
