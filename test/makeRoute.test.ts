@@ -164,5 +164,11 @@ test("Make a package in a hub: packages/<name> there through --hub, installed fr
     const lines = fs.readFileSync(said, "utf8");
     assert.ok(lines.includes(`package make mytools ${path.join(dir, "src/fit.jl")} --hub ${dir} --license MIT`), lines);
     assert.ok(lines.includes(`package install --from ${path.join(dir, "packages", "mytools")} --hub ${dir}`), lines);
+    // a folder picked inside the hub but not its packages/: installed without --hub, which takes only <hub>/packages/
+    fs.mkdirSync(path.join(dir, "out"));
+    const inside = await post("/api/make", { name: "inside", files: ["src/fit.jl"], licence: "MIT", where: "folder", folder: path.join(dir, "out") });
+    assert.equal(inside.status, 200, JSON.stringify(inside.json));
+    assert.equal((await post("/api/make/install", { folder: inside.json.folder })).status, 200);
+    assert.ok(fs.readFileSync(said, "utf8").split("\n").includes(`package install --from ${path.join(dir, "out", "inside")}`), fs.readFileSync(said, "utf8"));
   });
 });

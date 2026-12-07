@@ -348,7 +348,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         }
         case "POST /api/make/install": {   // Install it for me now: from the hub when it was made in this one
           const from = madeFolder(str("folder"));
-          const hub = folder.hub && within(real(folder.root), from) ? folder.root : null;
+          const hub = folder.hub && within(path.join(real(folder.root), "packages"), from) ? folder.root : null;   // --hub takes only the hub's packages/
           return send(res, 200, { installed: await installMade(cli(30 * 60_000), from, hub) });
         }
         default: return send(res, 404, { error: `no ${req.method} ${url.pathname}` });
