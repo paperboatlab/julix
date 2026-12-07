@@ -89,10 +89,10 @@ else console.log("[]");
     await dlg.locator(".make-taken").waitFor({ state: "detached" });
     // Add files…: the folder's other files something takes (util.jl), unticked; notes.txt nothing takes, not offered
     await dlg.getByRole("button", { name: "Add files…" }).click();
-    const util = dlg.locator(".make-file", { hasText: "util.jl" });
+    const util = dlg.getByRole("group", { name: "Files" }).locator(".choice-row", { hasText: "util.jl" });
     await util.waitFor({ timeout: 5000 });
     assert.equal(await util.locator("input").isChecked(), false, "added unticked");
-    assert.equal(await dlg.locator(".make-file", { hasText: "notes.txt" }).count(), 0);
+    assert.equal(await dlg.getByRole("group", { name: "Files" }).locator(".choice-row", { hasText: "notes.txt" }).count(), 0);
     await dlg.getByText("Julia package · julia").waitFor({ timeout: 5000 });   // what it becomes
     await dlg.getByText("Mytools").first().waitFor();
     await dlg.getByText("In this hub: Pump study/packages/mytools").waitFor();
