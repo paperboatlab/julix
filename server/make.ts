@@ -35,7 +35,8 @@ export async function makeFiles(run: Run, list: string[], asked: Set<string> = n
 }
 
 /** `package make --dry-run`, as the kit's MakePackage takes it (MakeDry): each file and what takes it, the add-ons, and
- *  `installed`, the package of that name you have already (`package list`'s row; warned, never refused), else null. */
+ *  `installed`, the package of that name you have already (`package list`'s row; warned, never refused), else null:
+ *  the CLI's own since paperboat#375, asked of `package list` here for an older CLI. */
 export type Dry = {
   name: string; folder: string;
   files: { file: string; kind: string | null; label: string | null; by: string | null }[];
@@ -45,7 +46,8 @@ export type Dry = {
 
 /** What the chosen files become (`package make --dry-run`, in the hub when there is one); the kit words it. */
 export async function makeDry(run: Run, hub: string | null, name: string, abs: string[]): Promise<Dry> {
-  const dry: Dry = await run(["package", "make", name, ...abs, ...(hub ? ["--hub", hub] : []), "--dry-run"]);
+  const dry: Omit<Dry, "installed"> & { installed?: Dry["installed"] } = await run(["package", "make", name, ...abs, ...(hub ? ["--hub", hub] : []), "--dry-run"]);
+  if (dry.installed !== undefined) return { ...dry, installed: dry.installed };   // the CLI says it (paperboat#375); `package list` only for one older than that
   const have: { name: string }[] = await run(["package", "list"]).catch(() => []);
   return { ...dry, installed: (Array.isArray(have) ? have : []).find((p) => p.name === name) ?? null };
 }
