@@ -171,7 +171,9 @@ Keyboard shortcuts
    * - Key
      - Does
    * - :kbd:`F5`
-     - Run the script
+     - Run the script (Kernel › Run the script); while a debug run waits, Continue
+   * - :kbd:`Ctrl Shift Enter`
+     - Run the script, every cell (in the script; :kbd:`Cmd Shift Enter` on a Mac), as Malachite's Run all cells
    * - :kbd:`Ctrl Enter`
      - Run the cell at the cursor
    * - :kbd:`Shift Enter`
@@ -202,8 +204,8 @@ Keyboard shortcuts
      - Search the folder, or run a command
    * - :kbd:`Ctrl Shift E`
      - Show files: the Files panel, shown if hidden, the focus in it (also the folder key in the bar's well)
-   * - :kbd:`Ctrl Shift Enter`
-     - Focus mode (View › Focus mode; :kbd:`Cmd Shift Enter` on a Mac): Files, Figure, Console and Workspace collapse and the script takes the window; the same key opens them again as they were, sizes included. It works in the script too, in Standard, Vim and Helix keys, and :kbd:`Escape` doesn't leave it
+   * - :kbd:`Ctrl Shift F`
+     - Focus mode (View › Focus mode; :kbd:`Cmd Shift F` on a Mac): Files, Figure, Console and Workspace collapse and the script takes the window; the same key opens them again as they were, sizes included. It works in the script too, in Standard, Vim and Helix keys, and :kbd:`Escape` doesn't leave it
    * - :kbd:`Alt A`
      - Switch app…: the apps running on this folder or hub, and its recent files
    * - :kbd:`Alt Left`

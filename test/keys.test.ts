@@ -79,12 +79,15 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Julix's 
     await two.keyboard.press("Enter");
     await waitFor(() => fs.readFileSync(path.join(ws, "a.jl"), "utf8") === "yx = 1\n");
 
-    // Julix's keys go ahead of the mode: Ctrl Enter runs the cell, F1 opens the help, Escape closes it
+    // Julix's keys go ahead of the mode: Ctrl Enter runs the cell, Ctrl Shift Enter the script, F1 opens the help, Escape closes it
     // (caught here: the run would start Julia, which this test doesn't need)
     await two.route("**/api/run", (r) => r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"not in this test"}' }));
     const run = two.waitForRequest((r) => r.url().endsWith("/api/run") && r.method() === "POST");
     await two.keyboard.press("Control+Enter");
     assert.equal(JSON.parse((await run).postData() ?? "{}").kind, "cell");
+    const all = two.waitForRequest((r) => r.url().endsWith("/api/run") && r.method() === "POST");
+    await two.keyboard.press("Control+Shift+Enter");   // the whole script, every cell
+    assert.equal(JSON.parse((await all).postData() ?? "{}").kind, "file");
     await two.keyboard.press("F1");
     await two.getByRole("dialog").waitFor();
     await two.keyboard.press("Escape");

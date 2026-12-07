@@ -1,7 +1,7 @@
 // The script editor: @paperboatlab/ui's Editor (grammar, lint and completion through the Julia session,
 // find, themes, settings) with what is Julix's own: cells drawn (a rule above each `##` line, the cell at
 // the cursor tinted, never a bar beside it) and the run keys: Ctrl Enter the cell, Shift Enter the line or
-// selection, F5 the file, Ctrl S save.
+// selection, F5 or Ctrl Shift Enter the file (every cell), Ctrl S save.
 import { Editor, languageFor, type DocStates, type EditorPos, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
 import { rgbHex, sampleColormap } from "@paperboatlab/ui/plot";
 import { Prec, RangeSet, RangeSetBuilder } from "@codemirror/state";
@@ -236,6 +236,8 @@ export function Code({ states, path, text, onChange, onPos, run, busy, results, 
       if (l.number < v.state.doc.lines) v.dispatch({ selection: { anchor: v.state.doc.line(l.number + 1).from } });   // on to the next line, as a REPL user expects
       return true;
     } },
+    // Ctrl Shift Enter: the whole script, every cell (Malachite's Run all cells has the same key)
+    { key: "Mod-Shift-Enter", preventDefault: true, run: () => { r.current.file(); return true; } },
     { key: "F5", preventDefault: true, run: () => { r.current.file(); return true; } },
     { key: "F9", preventDefault: true, run: (v) => { bp.current?.(v.state.doc.lineAt(v.state.selection.main.head).number); return true; } },
     { key: "Mod-s", preventDefault: true, run: () => { r.current.save(); return true; } },
