@@ -53,6 +53,13 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
   known = new Examples(examples, { id: process.env.PAPERBOAT_EXAMPLE, folder: dir }), eager = false) {
   let ws: Workspace | null = null;
   let folder: Folder | null = null;
+  // the folders this server's make wrote, by their real path: Install it for me now and Save as .pbpkg… take only these,
+  // so the page installs or packs nothing but what it just made (as Simplicial's, Articula's and Malachite's servers)
+  const madeHere = new Set<string>();
+  const madeFolder = (p: string) => {
+    if (!path.isAbsolute(p) || !madeHere.has(real(p))) throw new FolderError(`${p} isn't a package made here`);
+    return real(p);
+  };
   let sessions: Sessions | null = null;
   const clients = new Set<http.ServerResponse>();
   const emit = (e: Record<string, unknown>) => {
@@ -208,7 +215,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           return send(res, 200, {});
         }
         case "POST /api/make/pack": {   // Save as .pbpkg… (`package pack`): a made package's folder, into a folder
-          const from = str("folder"), to = str("to");
+          const from = madeFolder(str("folder")), to = str("to");
           for (const f of [from, to]) if (!path.isAbsolute(f) || !fs.statSync(f, { throwIfNoEntry: false })?.isDirectory()) throw new FolderError(`${f} isn't a folder`);
           return send(res, 200, await paperboat(["package", "pack", from, "--to", to], 5 * 60_000).catch((e) => { throw new FolderError(e.message, 502); }));
         }
@@ -335,12 +342,13 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           const inHub = body.where === "hub", to = typeof body.folder === "string" ? body.folder : "";
           if (inHub && !hub) throw new FolderError("not in a hub: choose a folder");
           if (!inHub && (!path.isAbsolute(to) || !fs.statSync(to, { throwIfNoEntry: false })?.isDirectory())) throw new FolderError("which folder? one that is there");
-          return send(res, 200, await make(cli(5 * 60_000), { name, files: abs, licence, ...(inHub ? { hub: { root: folder.root, name: ws!.name } } : { folder: to }) }));
+          const made = await make(cli(5 * 60_000), { name, files: abs, licence, ...(inHub ? { hub: { root: folder.root, name: ws!.name } } : { folder: to }) });
+          madeHere.add(real(made.folder));
+          return send(res, 200, made);
         }
         case "POST /api/make/install": {   // Install it for me now: from the hub when it was made in this one
-          const from = str("folder");
-          if (!path.isAbsolute(from)) throw new FolderError(`${from} isn't a folder`);
-          const hub = folder.hub && within(folder.root, from) ? folder.root : null;
+          const from = madeFolder(str("folder"));
+          const hub = folder.hub && within(path.join(real(folder.root), "packages"), from) ? folder.root : null;   // --hub takes only the hub's packages/
           return send(res, 200, { installed: await installMade(cli(30 * 60_000), from, hub) });
         }
         default: return send(res, 404, { error: `no ${req.method} ${url.pathname}` });

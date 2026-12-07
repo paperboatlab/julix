@@ -113,7 +113,9 @@ test("Make a package in a folder: the files something takes, what they become, m
     assert.equal(inst.status, 200, JSON.stringify(inst.json));
     assert.deepEqual(inst.json, { installed: 1 });
     assert.ok(fs.readFileSync(said, "utf8").includes(`package install --from ${path.join(out, "mytools")}\n`));
-    const no = await post("/api/make/install", { folder: path.join(out, "refused") });
+    const half = await post("/api/make", { name: "refused-one", files: ["src/fit.jl"], licence: "MIT", where: "folder", folder: out });
+    assert.equal(half.status, 200, JSON.stringify(half.json));
+    const no = await post("/api/make/install", { folder: half.json.folder });
     assert.equal(no.status, 502);
     assert.match(no.json.error, /uses Plots, which isn't installed/);
 
@@ -127,6 +129,13 @@ test("Make a package in a folder: the files something takes, what they become, m
     assert.equal((await post("/api/make", { name: "My Tools", files: ["src/fit.jl"], licence: "MIT", where: "folder", folder: out })).status, 400);
     assert.equal((await post("/api/make", { name: "x", files: [], licence: "MIT", where: "folder", folder: out })).status, 400);
     assert.equal((await post("/api/make/install", { folder: "relative/x" })).status, 400);
+    // only a folder this server's make wrote is installed or packed from here (as Simplicial's, Articula's and
+    // Malachite's servers): another package's folder is refused, the CLI never asked
+    const other = tmp("julix-make-other-");
+    fs.writeFileSync(path.join(other, "paperboat-package.toml"), "paperboat-package = 1\n");
+    assert.equal((await post("/api/make/install", { folder: other })).status, 400);
+    assert.equal((await post("/api/make/pack", { folder: other, to: out })).status, 400);
+    assert.ok(!fs.readFileSync(said, "utf8").includes(other), "the CLI never asked");
 
     // Save as .pbpkg… and Show in Packages
     const packed = await post("/api/make/pack", { folder: path.join(out, "mytools"), to: out });
@@ -155,5 +164,11 @@ test("Make a package in a hub: packages/<name> there through --hub, installed fr
     const lines = fs.readFileSync(said, "utf8");
     assert.ok(lines.includes(`package make mytools ${path.join(dir, "src/fit.jl")} --hub ${dir} --license MIT`), lines);
     assert.ok(lines.includes(`package install --from ${path.join(dir, "packages", "mytools")} --hub ${dir}`), lines);
+    // a folder picked inside the hub but not its packages/: installed without --hub, which takes only <hub>/packages/
+    fs.mkdirSync(path.join(dir, "out"));
+    const inside = await post("/api/make", { name: "inside", files: ["src/fit.jl"], licence: "MIT", where: "folder", folder: path.join(dir, "out") });
+    assert.equal(inside.status, 200, JSON.stringify(inside.json));
+    assert.equal((await post("/api/make/install", { folder: inside.json.folder })).status, 200);
+    assert.ok(fs.readFileSync(said, "utf8").split("\n").includes(`package install --from ${path.join(dir, "out", "inside")}`), fs.readFileSync(said, "utf8"));
   });
 });
