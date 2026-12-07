@@ -28,6 +28,37 @@ forever and Empty trash ask first. In a folder the trash is ``.julix/trash/``, k
 is the hub's own, ``.malachite/trash/``, shared with Malachite and kept as long as the hub says (``keep``
 in ``hub.toml``). What is older goes when the folder opens. An example opened in place has none.
 
+**Choosing several files.** :kbd:`Ctrl` click (:kbd:`Cmd` on a Mac) adds a file or takes it away, and
+:kbd:`Shift` click takes every row from the last one pressed; :kbd:`Shift Up` and :kbd:`Shift Down` do the
+same from the keyboard, :kbd:`Ctrl Space` chooses the row with the focus, :kbd:`Ctrl A` every row, and
+:kbd:`Escape` lets them go. A plain click opens a script as before and chooses nothing more.
+
+**Make a package from these…** turns your scripts into a Julia package that anyone with Paperboat can
+``using``. Choose the ``.jl`` files in Files, open the menu on one of them (a right click) and choose
+**Make a package from these…**; it says how many files. The command search (:kbd:`Ctrl K`) has it too while
+files are chosen. The Make a package dialog shows:
+
+- each file and what takes it (``.jl`` files: *Julia package*). A file nothing takes is greyed ("nothing
+  takes .csv"); **Add files…** lists the folder's other files that something takes, ``.pss`` subsystems
+  among them;
+- **It becomes**: the Julia package, named after yours with each part capitalised (``my-tools`` is
+  ``MyTools``, ``mytools`` is ``Mytools``). It includes your files in their names' order and exports their
+  top-level functions;
+- **Name**, at 0.1.0, a-z, 0-9 and ``-``; it warns when a package of that name is installed from elsewhere;
+- **Licence**: MIT for code, CC-BY-4.0 for models and subsystems, both for a mix; you can change it. A
+  package you make is always free;
+- **Where**: in a hub, its ``packages/<name>``, added to the hub's ``hub.toml`` so it travels with the hub;
+  otherwise a folder you pick (the last one is remembered);
+- **Install it for me now**, on.
+
+**Make package** runs ``paperboat package make``, which copies the files and never moves them. If it is
+refused, a note says why in make's own words, *nothing was written*, and the dialog stays. Otherwise the
+package is installed for you (``paperboat package install --from``) while a note says so, and then *mytools
+0.1.0 made · in Pump study/packages/mytools · installed for you · 1 add-on*, with **Show in Packages** (the
+Launcher's Packages page) and **Save as .pbpkg…** (``paperboat package pack``, one file to share). An install
+refused after the make says *made, not installed* and why; the package stays where it was made. Once
+installed, ``using Mytools`` works in every folder.
+
 Editor
 ------
 
@@ -146,6 +177,8 @@ Keyboard shortcuts
      - Rename the file or folder (in Files)
    * - :kbd:`Del`
      - Move to trash (in Files); it doesn't ask, :kbd:`Ctrl Z` brings it back
+   * - :kbd:`Ctrl` click, :kbd:`Shift` click
+     - Choose several files in Files (also :kbd:`Shift Up`/:kbd:`Down`, :kbd:`Ctrl Space`, :kbd:`Ctrl A`; :kbd:`Escape` lets go): Make a package from these…
    * - :kbd:`Ctrl W`
      - Close the script (in a Paperboat window; a browser keeps the key)
    * - :kbd:`Ctrl K`

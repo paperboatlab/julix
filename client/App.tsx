@@ -24,6 +24,8 @@ import { Workspace, type FigureRef, type WorkspaceTab } from "./Workspace.tsx";
 import { Debug } from "./Debug.tsx";
 import { applyRun, type Result } from "./results.ts";
 import { FIGURE } from "./figure/mime.ts";
+import { MakePackage } from "./MakePackage.tsx";
+import { MAKE_LABEL, MAKE_WHY, makeItem } from "./makeWords.ts";
 // the figure code (and three.js, for 3D axes) loads with the first figure shown: most of the bundle, none of the start
 const FigurePane = lazy(() => import("./figure/Figure.tsx").then((m) => ({ default: m.Figure })));
 
@@ -604,6 +606,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [trashList, setTrashList] = useState<{ list: TrashItem[]; keep: number | null } | null>(null);
   useEffect(() => { if (ws && !ro) api.trashed().then(setTrashList, () => setTrashList(null)); }, [ws, ro, trashVersion]);
   const [filesMenu, setFilesMenu] = useState<{ x: number; y: number } | null>(null);
+  // Make a package from these… (julix#114): the files chosen in Files (Shift or Ctrl click), and the dialog's files
+  const [chosenFiles, setChosenFiles] = useState<string[]>([]);
+  const [making, setMaking] = useState<string[] | null>(null);
+  // a folder asked for by typing it (a browser has no folder dialog), and what waits on it
+  const [askFolder, setAskFolder] = useState<{ title: string; done: (p: string | null) => void } | null>(null);
+  useEffect(() => setChosenFiles([]), [ws?.root]);
+  const pickFolder = (title: string): Promise<string | null> => (sh ? sh.pickFolder(title) : new Promise((done) => setAskFolder({ title, done })));
 
   // New script: in the workspace, a name; with none, where it goes (the system's dialog, or a typed path)
   const newScript = (dir = current && !current.startsWith("@") ? folderOf(current) : "") => {
@@ -678,11 +687,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     onUndo: () => { void fileSteps.undo(); }, onRedo: () => { void fileSteps.redo(); },
   };
   // an example's: what would change it stays in the menu, off, saying why
-  const menuFor = (e?: FileEntry): MenuEntry[] => {
-    const items = menuItems(e);
+  const menuFor = (e?: FileEntry, chosen?: FileEntry[]): MenuEntry[] => {
+    const items = menuItems(e, chosen);
     return ro ? items.map((m) => (typeof m === "object" && "id" in m && WRITES.has(m.id) ? { ...m, disabled: true, why: LOCKED } : m)) : items;
   };
-  const menuItems = (e?: FileEntry): MenuEntry[] => {
+  const menuItems = (e?: FileEntry, chosen?: FileEntry[]): MenuEntry[] => {
     if (!e || e.kind === "folder") {
       const dir = into(e);
       return [{ id: "new", label: "New script here", shortcut: "Ctrl N", run: () => newScript(dir) }, { id: "folder", label: "New folder here", run: () => newFolder(dir) },
@@ -697,6 +706,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       ...(t === "jl" ? ["-" as const, { note: "Julix" }, { id: "run", label: "Run", icon: "play" as const, shortcut: "F5", run: () => runPath(e.path) }] : []),
       "-", { id: "rename", label: "Rename…", shortcut: "F2", run: () => rename(e.path) }, { id: "dup", label: "Duplicate", run: () => treeActions.onDuplicate!(e) },
       "-", { id: "path", label: "Copy path", icon: "copy", run: () => { copy(e.path, "Path"); } }, { id: "reveal", label: "Reveal in file manager", run: () => { api.reveal(e.path).catch(fail); } },
+      // a package of the chosen files, else of this one (make-package-p7-3a9f.html, section 2); the dialog greys what nothing takes
+      "-", makePackageItem((chosen ?? [e]).filter((c) => c.kind === "file").map((c) => c.path)),
       "-", { id: "trash", label: "Move to trash", icon: "trash", shortcut: "Del", run: () => trash(e.path) },
     ];
   };
@@ -711,6 +722,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       pin: (t, on) => setPinned((s) => { const n = new Set(s); if (on) n.add(t); else n.delete(t); return n; }),
     });
   };
+  const makePackageItem = (paths: string[]) => makeItem(paths, () => setMaking(paths));
   const runPath = (p: string) => { open(p); keep(p); api.run("file", { path: p }).catch(fail); setHidden((h) => ({ ...h, b: false })); };
 
   // the run and debug keys (the editor has its own: Ctrl Enter, Shift Enter); every chord with Ctrl is the registry's
@@ -758,6 +770,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "kernel.interrupt", label: "Interrupt", menu: "kernel", group: "session", icon: "debug-pause", enabled: running, why: "nothing is running", run: () => { api.interrupt().catch(fail); } },
     { id: "kernel.restart", label: "Restart the Julia session", menu: "kernel", group: "session", icon: "debug-restart", enabled: !!ws, why: "no folder open", run: () => { api.restart().catch(fail); } },
     { id: "kernel.runtimes", label: "Manage runtimes…", menu: "kernel", group: "packages", icon: "a-runtimes", run: () => { api.manageRuntimes().catch(fail); } },
+    // the command search's, not a menu's: the files are chosen in Files
+    { id: "files.makePackage", label: MAKE_LABEL, menu: "files", group: "files", icon: "package", enabled: !!ws && chosenFiles.length > 0, why: ws ? MAKE_WHY : "no folder open",
+      meta: chosenFiles.length ? `${chosenFiles.length} file${chosenFiles.length === 1 ? "" : "s"}` : undefined, run: () => setMaking(chosenFiles) },
     { id: "kernel.packages", label: "Julia packages…", menu: "kernel", group: "packages", icon: "package", enabled: false, why: PACKAGES, run: () => {} },
     { id: "help.docs", label: "Julia's docs", menu: "help", group: "docs", shortcut: "F1", icon: "question", run: () => setDialog("help") },
     // Ctrl / in the script is the editor's (comment the lines); everywhere else it opens Settings › Shortcuts
@@ -777,7 +792,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     ...commands.filter((c) => !c.quiet).map((c): SearchItem => {
       const g = c.menu === "help" ? "Help" : "Commands", on = typeof c.enabled === "function" ? c.enabled() : c.enabled ?? true;
       return { id: c.id, label: c.menu === "view" && c.group === "theme" ? `Theme: ${c.label}` : c.menu === "view" && c.group === "panels" ? `${c.checked ? "Hide" : "Show"} ${c.label}` : c.label,
-        shortcut: c.shortcut, group: g, scope: g, icon: c.icon ?? "command", disabled: !on, why: c.why, run: c.run };
+        shortcut: c.shortcut, group: g, scope: g, icon: c.icon ?? "command", disabled: !on, why: c.why, ...(c.meta ? { detail: c.meta } : {}), run: c.run };
     }),
   ];
   // the hubs are read again as anything that shows them opens
@@ -826,6 +841,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           tools={ro ? undefined : <><Key size="sm" kind="quiet" round icon="new-file" label="New script (Ctrl N)" onClick={() => newScript("")} /><Key size="sm" kind="quiet" round icon="new-folder" label="New folder" onClick={() => newFolder("")} />
             <Key size="sm" kind="quiet" round icon="kebab-vertical" label="More in Files" onClick={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setFilesMenu({ x: r.left, y: r.bottom + 4 }); }} /></>}>
           <FileTree entries={rows(tree.files)} active={current ?? undefined} actions={treeActions} menu={menuFor} ariaLabel="Files"
+            onSelect={(c) => setChosenFiles(c.filter((e) => e.kind === "file").map((e) => e.path))}
             labels={{ newFile: "New script", empty: "No files yet: make a script (Ctrl N), or open an example (Ctrl K)." }} />
           <div className="sfoot" title={ws.root}>{ws.kind === "hub" ? <><HubMark size={14} /><code>history kept by Malachite</code></> : <><FolderGlyph /><code>{tilde(ws.root, home)}</code></>}</div>
         </Panel>
@@ -895,6 +911,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         onApp={(it) => { setSwitcher(null); void settle().then(async (ok) => { if (ok) await openElsewhere(it.url, { app: it.app, label: appLabels[it.app] ?? it.app, file: it.file }, shared.open); }).catch(fail); }} />}
       {search && <Search items={searchItems} scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]} placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"} onClose={() => setSearch(false)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
+      {making && ws && <MakePackage paths={making} hub={ws.kind === "hub" && !ro ? ws.name : undefined} show={show} pickFolder={pickFolder}
+        onMade={() => { void reload(); }} onClose={() => setMaking(null)} />}
+      {askFolder && <TypedPath title={askFolder.title} onClose={() => { askFolder.done(null); setAskFolder(null); }}
+        onOpen={(p) => { askFolder.done(p); setAskFolder(null); }} />}
       {dialog === "settings" && <Settings app="Julix" page={settingsPage} onClose={() => setDialog(null)} pages={[
         { id: "general", label: "General", icon: "a-settings", body: <GeneralSettings settings={shared} set={set} /> },
         { id: "julix", label: "Julix", icon: "mark-julix", body: <JuliaSettings ws={ws} home={home} julia={julia} /> },
