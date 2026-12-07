@@ -202,6 +202,8 @@ Keyboard shortcuts
      - Search the folder, or run a command
    * - :kbd:`Ctrl Shift E`
      - Show files: the Files panel, shown if hidden, the focus in it (also the folder key in the bar's well)
+   * - :kbd:`Ctrl Shift Enter`
+     - Focus mode (View › Focus mode; :kbd:`Cmd Shift Enter` on a Mac): Files, Figure, Console and Workspace collapse and the script takes the window; the same key opens them again as they were, sizes included. It works in the script too, in Standard, Vim and Helix keys, and :kbd:`Escape` doesn't leave it
    * - :kbd:`Alt A`
      - Switch app…: the apps running on this folder or hub, and its recent files
    * - :kbd:`Alt Left`
