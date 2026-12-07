@@ -1,4 +1,5 @@
 // The app server's API (server/main.ts), typed for the page.
+import type { Made } from "../server/make.ts";
 import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { HubPlace } from "@paperboatlab/ui/hub";
@@ -72,6 +73,18 @@ export const api = {
   hubInMalachite: (id: string) => call("POST", "/api/hubs/malachite", { id }),
   /** Manage runtimes…: the Paperboat Launcher on Runtimes › julia. */
   manageRuntimes: () => call("POST", "/api/launcher", {}),
+  /** Make a package from these… (julix#114, server/make.ts): `paths` as chosen (taken or not), else the folder's files
+   *  something takes (Add files…). */
+  makeFiles: (paths?: string[]) => call<{ path: string; takes: string | null; kind: string | null }[]>("POST", "/api/make/files", paths ? { paths } : {}),
+  /** What the chosen files become, and where a package of that name is installed from already. */
+  makePlan: (name: string, files: string[]) => call<{ becomes: { goesTo: string; name: string; from: string }[]; taken: string | null }>("POST", "/api/make/plan", { name, files }),
+  makePackage: (o: { name: string; files: string[]; licence: string; where: "hub" | "folder"; folder?: string }) => call<Made>("POST", "/api/make", o),
+  /** Install it for me now: how many add-ons it installed. */
+  installMade: (folder: string) => call<{ installed: number }>("POST", "/api/make/install", { folder }),
+  /** Save as .pbpkg… (`package pack`): into that folder. */
+  packPackage: (folder: string, to: string) => call<{ file?: string }>("POST", "/api/make/pack", { folder, to }),
+  /** Show in Packages: the Launcher on its Packages page. */
+  showPackages: () => call("POST", "/api/launcher", { page: "packages" }),
   /** The examples for Ctrl K (`paperboat example list`); [] without Paperboat. */
   examples: () => call<Example[]>("GET", "/api/examples"),
   /** Open example: the CLI opens it where it is, in a new window with the example banner; its Copy goes to `to`, else this folder. */

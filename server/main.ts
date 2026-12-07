@@ -17,6 +17,7 @@ import { forget, readConfigFile, recent, remember, settings, watchSettings } fro
 import { PackageError } from "./packages.ts";
 import { Sessions, type Kind } from "./session.ts";
 import { Share } from "./share.ts";
+import { LICENCE, NAME, installMade, make, makeFiles, makePlan } from "./make.ts";
 
 export const DEFAULT_PORT = 30473;   // Julix's home port (paperboat/apps.toml); other folders get --port from the CLI (30500–30599)
 export const VERSION = "0.1.0";
@@ -33,6 +34,8 @@ export type Workspace = { kind: "folder" | "hub"; root: string; name: string; hu
 
 const within = (root: string, p: string) => p === root || p.startsWith(root + path.sep);
 const real = (p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+/** The CLI for Make a package (server/make.ts): its refusal in its own words, as a 502. */
+const cli = (timeout: number) => (args: string[]) => paperboat(args, timeout).catch((e) => { throw new FolderError(e.message, 502); });
 /** A path the page typed or the shell gave: absolute, `~` the home folder. */
 function absolute(p: string): string {
   if (typeof p !== "string" || !p.trim() || p.includes("\0")) throw new FolderError("bad path");
@@ -199,9 +202,15 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           await paperboat(["app", "open", "malachite", h.path], 60_000).catch((e) => { throw new FolderError(e.message, 502); });
           return send(res, 200, {});
         }
-        case "POST /api/launcher": {   // Manage runtimes…: the Launcher on Runtimes › julia (paperboat#69)
-          await paperboat(["launcher", "--page", "runtimes", "--runtime", "julia"]).catch((e) => { throw new FolderError(e.message, 502); });
+        case "POST /api/launcher": {   // Manage runtimes…: the Launcher on Runtimes › julia (paperboat#69); Show in Packages (julix#114)
+          const page = body.page === "packages" ? ["--page", "packages"] : ["--page", "runtimes", "--runtime", "julia"];
+          await paperboat(["launcher", ...page]).catch((e) => { throw new FolderError(e.message, 502); });
           return send(res, 200, {});
+        }
+        case "POST /api/make/pack": {   // Save as .pbpkg… (`package pack`): a made package's folder, into a folder
+          const from = str("folder"), to = str("to");
+          for (const f of [from, to]) if (!path.isAbsolute(f) || !fs.statSync(f, { throwIfNoEntry: false })?.isDirectory()) throw new FolderError(`${f} isn't a folder`);
+          return send(res, 200, await paperboat(["package", "pack", from, "--to", to], 5 * 60_000).catch((e) => { throw new FolderError(e.message, 502); }));
         }
         case "GET /api/examples": return send(res, 200, await known.all());   // Open example: in Ctrl K (paperboat#72)
         case "POST /api/examples/open": {   // in place; its Copy goes to `to` (an example's window passes its own on,
@@ -300,6 +309,40 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         }
         case "POST /api/figure/thumb": { sessions.saveThumb(str("run"), Number(body.n), str("png")); emit({ type: "figures" }); return send(res, 200, {}); }
         case "POST /api/figures/remove": { sessions.removeFigures(str("run")); return send(res, 200, {}); }
+        // Make a package from these… (julix#114; server/make.ts): the files something takes, what they become, the make, its install
+        case "POST /api/make/files": {
+          // the chosen ones (a folder: its files), each inside the folder, else refused; none: the folder's (Add files…)
+          const asked: string[] | undefined = Array.isArray(body.paths) ? body.paths.map(String) : undefined;
+          const flat = (es: ReturnType<Folder["tree"]>): string[] => es.flatMap((e) => (e.kind === "dir" ? flat(e.children ?? []) : [e.path]));
+          const chosen = new Set<string>(), list: string[] = [];
+          for (const p of asked ?? [""]) {
+            const abs = folder.resolve(p);
+            if (p && !fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory()) { chosen.add(p); list.push(p); }
+            else { const all = flat(folder.tree()); list.push(...(p ? all.filter((f) => f.startsWith(`${p}/`)) : all)); }
+          }
+          return send(res, 200, await makeFiles(cli(60_000), list, chosen));
+        }
+        case "POST /api/make/plan":
+        case "POST /api/make": {
+          const name = String(body.name ?? ""), files: string[] = Array.isArray(body.files) ? body.files.map(String) : [];
+          if (!NAME.test(name)) throw new FolderError(`${name} isn't a package name: a-z, 0-9 and -`);
+          if (!files.length) throw new FolderError("no files to make it from");
+          const abs = files.map((f) => folder!.resolve(f));
+          const hub = folder.hub ? folder.root : null;
+          if (url.pathname === "/api/make/plan") return send(res, 200, await makePlan(cli(60_000), hub, name, abs));
+          const licence = String(body.licence ?? "");
+          if (!LICENCE.test(licence)) throw new FolderError(`${licence} isn't a licence`);
+          const inHub = body.where === "hub", to = typeof body.folder === "string" ? body.folder : "";
+          if (inHub && !hub) throw new FolderError("not in a hub: choose a folder");
+          if (!inHub && (!path.isAbsolute(to) || !fs.statSync(to, { throwIfNoEntry: false })?.isDirectory())) throw new FolderError("which folder? one that is there");
+          return send(res, 200, await make(cli(5 * 60_000), { name, files: abs, licence, ...(inHub ? { hub: { root: folder.root, name: ws!.name } } : { folder: to }) }));
+        }
+        case "POST /api/make/install": {   // Install it for me now: from the hub when it was made in this one
+          const from = str("folder");
+          if (!path.isAbsolute(from)) throw new FolderError(`${from} isn't a folder`);
+          const hub = folder.hub && within(folder.root, from) ? folder.root : null;
+          return send(res, 200, { installed: await installMade(cli(30 * 60_000), from, hub) });
+        }
         default: return send(res, 404, { error: `no ${req.method} ${url.pathname}` });
       }
     } catch (e) {
