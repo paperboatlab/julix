@@ -76,12 +76,13 @@ flowchart LR
   `paperboat launcher --page runtimes --runtime julia`, paperboat#69).
 - `server/make.ts` (julix#114, paperboat#259 P7): Make a package from these…, as Malachite's: the files something takes
   (each kind's `make` endings from `paperboat addon kinds`; a chosen folder stands for its files, `packages/` left out),
-  what the chosen ones become (`package make --dry-run`, `--hub` in a hub) and whether the name is installed from
-  elsewhere (`package list`), the make (`--hub` in a hub, else `--to` a folder) and, as its own call, its install
-  (`package install --from`, `--hub` when made in this hub). Routes `/api/make/files|plan|install|pack`, `POST
+  the dry run as the kit takes it (`package make --dry-run`, `--hub` in a hub, with `installed`, `package list`'s
+  row of that name), the make (`--hub` in a hub, else `--to` a folder) and, as its own call, its install
+  (`package install --from`, `--hub` when made in this hub). Routes `/api/make/files|dry|install|pack`, `POST
   /api/make`, `/api/launcher` with `page: "packages"` (Show in Packages). The page: Files chooses several rows (the
   kit's FileTree `onSelect`), its menu and a palette-only command (`menu: "files"`) open `client/MakePackage.tsx` (the
-  kit's MakePackageDialog); its words are `client/makeWords.ts`, Simplicial's and Malachite's.
+  kit's MakePackage over Julix's calls, julix#126: the dry run, the name taken, Add files… from `/api/make/files`, the
+  make, the install, the toasts); Julix's own words are `client/makeWords.ts`.
 - `server/hubs.ts`: the hubs (paperboat#16), from `paperboat hub list --json` (`$PAPERBOAT_BIN` or on PATH, no
   shell), read when the page asks; a CLI that is missing or fails means no hubs, and the page says nothing
   about them (no Malachite, no hub). `holds` counts a hub's scripts for Connect to a hub. `.malachite/` is

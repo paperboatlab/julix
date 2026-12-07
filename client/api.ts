@@ -1,5 +1,6 @@
 // The app server's API (server/main.ts), typed for the page.
 import type { Made } from "../server/make.ts";
+import type { MakeDry } from "@paperboatlab/ui/packages";
 import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { HubPlace } from "@paperboatlab/ui/hub";
@@ -76,8 +77,9 @@ export const api = {
   /** Make a package from these… (julix#114, server/make.ts): `paths` as chosen (taken or not), else the folder's files
    *  something takes (Add files…). */
   makeFiles: (paths?: string[]) => call<{ path: string; takes: string | null; kind: string | null }[]>("POST", "/api/make/files", paths ? { paths } : {}),
-  /** What the chosen files become, and where a package of that name is installed from already. */
-  makePlan: (name: string, files: string[]) => call<{ becomes: { goesTo: string; name: string; from: string }[]; taken: string | null }>("POST", "/api/make/plan", { name, files }),
+  /** The dry run (`package make --dry-run`) as the kit's MakePackage takes it, with `installed`: the package of that
+   *  name you have already, else null. */
+  makeDry: (name: string, files: string[]) => call<MakeDry>("POST", "/api/make/dry", { name, files }),
   makePackage: (o: { name: string; files: string[]; licence: string; where: "hub" | "folder"; folder?: string }) => call<Made>("POST", "/api/make", o),
   /** Install it for me now: how many add-ons it installed. */
   installMade: (folder: string) => call<{ installed: number }>("POST", "/api/make/install", { folder }),

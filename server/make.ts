@@ -3,16 +3,13 @@
 // addon kinds`: paperboat knows no file types, each app and runtime declares its own); what the chosen ones become from
 // `package make --dry-run`; the make from `package make` (in a hub: `--hub`, which also adds the hub.toml entry; else
 // `--to` a folder), and `package install --from` it as a step of its own, so the page can say it is installing.
-// Nothing here writes a package itself.
-import path from "node:path";
+// Nothing here writes a package itself. What they become is worded by the kit's MakePackage, from the dry run (julix#126).
 
 /** The CLI, `--json` added (hubs.ts `paperboat`): its answer, or a throw in its words. */
 export type Run = (args: string[]) => Promise<any>;
 export type Kind = { kind: string; by: string; label: string; make?: string[] };
 /** A file as the dialog lists it: what takes it (its kind's label), or null (greyed: nothing takes it). */
 export type MakeFile = { path: string; takes: string | null; kind: string | null };
-/** One add-on it becomes, in the dialog's words: "Julia package · julia", "Mytools", "2 .jl". */
-export type Becomes = { goesTo: string; name: string; from: string };
 /** A make: where it went (`shown`: "Pump study/packages/mytools" in a hub, else the folder). `installed` and `why`
  *  are the page's to fill after the install (null here: Malachite's shape, so the words are the same). */
 export type Made = { name: string; version: string; folder: string; shown: string; installed: number | null; why: string | null };
@@ -25,20 +22,6 @@ export function kindOf(file: string, kinds: Kind[]): Kind | null {
   return best;
 }
 
-/** Who takes a kind, as the dialog says it: an app by its name (Simplicial), a runtime by its own (julia). */
-export function byWords(by: string): string {
-  const [what, name = ""] = by.split(" ");
-  return what === "app" ? name.charAt(0).toUpperCase() + name.slice(1) : what === "paperboat" ? "Paperboat" : name;
-}
-
-/** "fit.jl", "2 .jl", "3 files". */
-function fromWords(files: string[]): string {
-  const names = files.map((f) => path.basename(f));
-  if (names.length === 1) return names[0];
-  const ends = new Set(names.map((n) => path.extname(n)));
-  return ends.size === 1 && [...ends][0] ? `${names.length} ${[...ends][0]}` : `${names.length} files`;
-}
-
 /** The files to list, each with what takes it: of `list`, the ones something takes, and the ones in `asked` (chosen in
  *  Files) even when nothing does, greyed. Never a package already made (`packages/`). */
 export async function makeFiles(run: Run, list: string[], asked: Set<string> = new Set()): Promise<MakeFile[]> {
@@ -49,20 +32,20 @@ export async function makeFiles(run: Run, list: string[], asked: Set<string> = n
   }).filter((f) => asked.has(f.path) || f.kind).sort((a, b) => a.path.localeCompare(b.path));
 }
 
-type Dry = { files: { file: string; kind: string | null; label: string | null; by: string | null }[]; addons: { kind: string; name: string; files: string[] }[] };
+/** `package make --dry-run`, as the kit's MakePackage takes it (MakeDry): each file and what takes it, the add-ons, and
+ *  `installed`, the package of that name you have already (`package list`'s row; warned, never refused), else null. */
+export type Dry = {
+  name: string; folder: string;
+  files: { file: string; kind: string | null; label: string | null; by: string | null }[];
+  addons: { kind: string; name: string; files: string[] }[];
+  installed: { name: string; source?: string; hub?: string | null } | null;
+};
 
-/** What the chosen files become (`package make --dry-run`, in the hub when there is one), and where a package of that
- *  name is installed from already ("paperboat-index"), or null: warned, never refused. */
-export async function makePlan(run: Run, hub: string | null, name: string, abs: string[]): Promise<{ becomes: Becomes[]; taken: string | null }> {
+/** What the chosen files become (`package make --dry-run`, in the hub when there is one); the kit words it. */
+export async function makeDry(run: Run, hub: string | null, name: string, abs: string[]): Promise<Dry> {
   const dry: Dry = await run(["package", "make", name, ...abs, ...(hub ? ["--hub", hub] : []), "--dry-run"]);
-  const becomes = (dry.addons ?? []).map((a) => {
-    const row = dry.files.find((f) => f.kind === a.kind);
-    return { goesTo: `${row?.label ?? a.kind} · ${byWords(row?.by ?? "")}`, name: a.name, from: fromWords(a.files ?? []) };
-  });
-  const have: { name: string; source?: string }[] = await run(["package", "list"]).catch(() => []);
-  const same = (Array.isArray(have) ? have : []).find((p) => p.name === name);
-  const taken = same ? (/^index:(\S+)/.exec(same.source ?? "")?.[1] ?? same.source ?? "elsewhere") : null;
-  return { becomes, taken };
+  const have: { name: string }[] = await run(["package", "list"]).catch(() => []);
+  return { ...dry, installed: (Array.isArray(have) ? have : []).find((p) => p.name === name) ?? null };
 }
 
 /** The make: in the hub (`hub`: its root and name) or a folder. A make refused throws the CLI's words (nothing was

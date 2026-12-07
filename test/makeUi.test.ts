@@ -1,7 +1,9 @@
 // Make a package from these… in the page (julix#114; make-package-p7-3a9f.html, sections 2 and 3): two scripts chosen
 // in Files (a click, then Ctrl click), the command search's item and the menu's ("2 files") open the kit's Make dialog
 // with them; it says what they become (a Julia package), Where is the hub; Make package makes it there, installs it for
-// you, and the toast says so with Show in Packages. Needs the built page (npm run build) and a Chrome, as fileMenu.test.ts.
+// you, and the toast says so with Show in Packages. The dialog is the kit's MakePackage (julix#126): a name you have a
+// package of already is warned of, and Add files… offers the folder's other files something takes, unticked. Needs the
+// built page (npm run build) and a Chrome, as fileMenu.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -23,6 +25,7 @@ test("Make a package from these…: two scripts chosen in Files, made in the hub
   fs.writeFileSync(path.join(hub, "fit.jl"), "fit(x) = 2x\n");
   fs.writeFileSync(path.join(hub, "plot.jl"), "show_fit() = 1\n");
   fs.writeFileSync(path.join(hub, "notes.txt"), "a note\n");
+  fs.writeFileSync(path.join(hub, "util.jl"), "helper() = 3\n");
   fs.writeFileSync(cli, `#!/usr/bin/env node
 const fs = require("node:fs"), path = require("node:path"), args = process.argv.slice(2).filter((x) => x !== "--json");
 fs.appendFileSync(${JSON.stringify(said)}, args.join(" ") + "\\n");
@@ -30,6 +33,7 @@ const [a, b] = args, opt = (k) => args[args.indexOf(k) + 1];
 const files = args.slice(3).filter((x, i, all) => !x.startsWith("--") && !(all[i - 1] ?? "").startsWith("--"));
 if (a === "hub" && b === "list") console.log(JSON.stringify([{ id: "h_pump", name: "Pump study", path: ${JSON.stringify(hub)} }]));
 else if (a === "settings") console.log("{}");
+else if (a === "package" && b === "list") console.log(JSON.stringify([{ name: "control", version: "0.3.1", source: "index:paperboat-index" }]));
 else if (a === "addon" && b === "kinds") console.log(JSON.stringify([{ kind: "julia-package", by: "runtime julia", label: "Julia package", make: [".jl"] }]));
 else if (a === "package" && b === "make" && args.includes("--dry-run"))
   console.log(JSON.stringify({ name: args[2], folder: "x", there: false, files: files.map((f) => ({ file: f, kind: "julia-package", label: "Julia package", by: "runtime julia" })),
@@ -77,7 +81,18 @@ else console.log("[]");
     await dlg.getByText("From Julix: the scripts you selected.", { exact: false }).waitFor();
     await dlg.getByText("fit.jl").first().waitFor();
     await dlg.getByText("plot.jl").first().waitFor();
+    // a name you have a package of already: warned, from where it came; another name, no warning
+    await dlg.getByRole("textbox", { name: "Name" }).fill("control");
+    await dlg.getByText("A package named control is installed").waitFor({ timeout: 5000 });
+    assert.match(await dlg.locator(".make-taken").textContent() ?? "", /from paperboat-index/);
     await dlg.getByRole("textbox", { name: "Name" }).fill("mytools");
+    await dlg.locator(".make-taken").waitFor({ state: "detached" });
+    // Add files…: the folder's other files something takes (util.jl), unticked; notes.txt nothing takes, not offered
+    await dlg.getByRole("button", { name: "Add files…" }).click();
+    const util = dlg.locator(".make-file", { hasText: "util.jl" });
+    await util.waitFor({ timeout: 5000 });
+    assert.equal(await util.locator("input").isChecked(), false, "added unticked");
+    assert.equal(await dlg.locator(".make-file", { hasText: "notes.txt" }).count(), 0);
     await dlg.getByText("Julia package · julia").waitFor({ timeout: 5000 });   // what it becomes
     await dlg.getByText("Mytools").first().waitFor();
     await dlg.getByText("In this hub: Pump study/packages/mytools").waitFor();
