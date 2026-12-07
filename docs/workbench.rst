@@ -63,7 +63,8 @@ package is installed for you (``paperboat package install --from``) while a note
 0.1.0 made · in Pump study/packages/mytools · installed for you · 1 add-on*, with **Show in Packages** (the
 Launcher's Packages page) and **Save as .pbpkg…** (``paperboat package pack`` into a folder you pick, one
 file to share). With **Install it for me now** off, the note says only where it was made. An install
-refused after the make says *made, not installed* and why; the package stays where it was made. Each
+refused after the make says *not installed* and why; the package stays where it was made. The dialog and its
+notes are the same as in every Paperboat app. Each
 ``using`` in your files must be installed already, or the install is refused, naming it. The files are
 included in their names' order, so a file that uses another's function comes after it (``1-types.jl``,
 ``2-fit.jl``). Once installed, ``using Mytools`` works in every folder.

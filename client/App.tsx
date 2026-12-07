@@ -9,6 +9,7 @@ import {
 import { DocStates, EditorSettingsPane, EditorTabs, afterClose, reloadText, editorKeyCommands, keepCommand, keepTab, openTab, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings, type TabStrip } from "@paperboatlab/ui/editor";
 import { extOf, FileTree, Trash, editUndoLabels, fileIconFor, fileStepMenu, mediaOf, undoFocus, useFileHistory, type FileActions, type FileEntry, type FileStep, type TrashItem } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
+import { MAKE_LABEL, makeItem } from "@paperboatlab/ui/packages";
 import { AppSwitcher, AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, focusFiles, hubCommands, openAnywhere, openElsewhere, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
@@ -25,7 +26,7 @@ import { Debug } from "./Debug.tsx";
 import { applyRun, type Result } from "./results.ts";
 import { FIGURE } from "./figure/mime.ts";
 import { MakePackage } from "./MakePackage.tsx";
-import { MAKE_LABEL, MAKE_WHY, makeItem } from "./makeWords.ts";
+import { MAKE_WHY } from "./makeWords.ts";
 // the figure code (and three.js, for 3D axes) loads with the first figure shown: most of the bundle, none of the start
 const FigurePane = lazy(() => import("./figure/Figure.tsx").then((m) => ({ default: m.Figure })));
 
@@ -722,7 +723,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       pin: (t, on) => setPinned((s) => { const n = new Set(s); if (on) n.add(t); else n.delete(t); return n; }),
     });
   };
-  const makePackageItem = (paths: string[]) => makeItem(paths, () => setMaking(paths));
+  const makePackageItem = (paths: string[]) => makeItem(paths, () => setMaking(paths), MAKE_WHY);
   const runPath = (p: string) => { open(p); keep(p); api.run("file", { path: p }).catch(fail); setHidden((h) => ({ ...h, b: false })); };
 
   // the run and debug keys (the editor has its own: Ctrl Enter, Shift Enter); every chord with Ctrl is the registry's
@@ -911,7 +912,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         onApp={(it) => { setSwitcher(null); void settle().then(async (ok) => { if (ok) await openElsewhere(it.url, { app: it.app, label: appLabels[it.app] ?? it.app, file: it.file }, shared.open); }).catch(fail); }} />}
       {search && <Search items={searchItems} scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]} placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"} onClose={() => setSearch(false)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
-      {making && ws && <MakePackage paths={making} hub={ws.kind === "hub" && !ro ? ws.name : undefined} show={show} pickFolder={pickFolder}
+      {making && ws && <MakePackage paths={making} root={ws.root} hub={ws.kind === "hub" && !ro ? ws.name : undefined} show={show} pickFolder={pickFolder}
         onMade={() => { void reload(); }} onClose={() => setMaking(null)} />}
       {askFolder && <TypedPath title={askFolder.title} onClose={() => { askFolder.done(null); setAskFolder(null); }}
         onOpen={(p) => { askFolder.done(p); setAskFolder(null); }} />}

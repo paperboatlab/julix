@@ -87,11 +87,17 @@ test("Make a package in a folder: the files something takes, what they become, m
       { path: "src/fit.jl", takes: "Julia package", kind: "julia-package" }, { path: "src/plot.jl", takes: "Julia package", kind: "julia-package" }]);
     assert.equal((await post("/api/make/files", { paths: ["../outside.jl"] })).status, 400, "never a file outside the folder");
 
-    // what they become, and a name already installed from elsewhere (warned, not refused)
-    const plan = await post("/api/make/plan", { name: "mytools", files: ["src/fit.jl", "src/plot.jl"] });
-    assert.equal(plan.status, 200, JSON.stringify(plan.json));
-    assert.deepEqual(plan.json, { becomes: [{ goesTo: "Julia package · julia", name: "Mytools", from: "2 .jl" }], taken: null });
-    assert.equal((await post("/api/make/plan", { name: "control", files: ["src/fit.jl"] })).json.taken, "paperboat-index");
+    // the dry run, as the kit's MakePackage takes it (julix#126): the CLI's answer as it is, and `installed`, the
+    // package of that name you have (`package list`'s row; warned, never refused), else null
+    const dry = await post("/api/make/dry", { name: "mytools", files: ["src/fit.jl", "src/plot.jl"] });
+    assert.equal(dry.status, 200, JSON.stringify(dry.json));
+    const [fit, plot] = [path.join(dir, "src/fit.jl"), path.join(dir, "src/plot.jl")];
+    assert.deepEqual(dry.json.files, [{ file: fit, kind: "julia-package", label: "Julia package", by: "runtime julia" }, { file: plot, kind: "julia-package", label: "Julia package", by: "runtime julia" }]);
+    assert.deepEqual(dry.json.addons, [{ kind: "julia-package", name: "Mytools", files: [fit, plot] }]);
+    assert.equal(dry.json.installed, null);
+    assert.deepEqual((await post("/api/make/dry", { name: "control", files: ["src/fit.jl"] })).json.installed, { name: "control", version: "0.3.1", source: "index:paperboat-index" });
+    assert.equal((await post("/api/make/dry", { name: "x", files: ["../outside.jl"] })).status, 400, "never a file outside the folder");
+    assert.equal((await post("/api/make/plan", { name: "mytools", files: ["src/fit.jl"] })).status, 404, "the words are the kit's now");
 
     // made in a folder you pick: no install in the same call
     const out = tmp("julix-make-out-");
@@ -139,8 +145,8 @@ test("Make a package in a hub: packages/<name> there through --hub, installed fr
   write(dir, { ".malachite/hub.toml": 'id = "h_pump"\nname = "Pump study"\nschema = 3\n', "src/fit.jl": "fit(x) = 2x\n" });
   const { bin, said } = standIn(dir);
   await withServer(dir, bin, async (post) => {
-    const plan = await post("/api/make/plan", { name: "mytools", files: ["src/fit.jl"] });
-    assert.equal(plan.status, 200, JSON.stringify(plan.json));
+    const dry = await post("/api/make/dry", { name: "mytools", files: ["src/fit.jl"] });
+    assert.equal(dry.status, 200, JSON.stringify(dry.json));
     assert.ok(fs.readFileSync(said, "utf8").includes(`package make mytools ${path.join(dir, "src/fit.jl")} --hub ${dir} --dry-run`));
     const made = await post("/api/make", { name: "mytools", files: ["src/fit.jl"], licence: "MIT", where: "hub" });
     assert.equal(made.status, 200, JSON.stringify(made.json));

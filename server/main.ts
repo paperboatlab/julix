@@ -17,7 +17,7 @@ import { forget, readConfigFile, recent, remember, settings, watchSettings } fro
 import { PackageError } from "./packages.ts";
 import { Sessions, type Kind } from "./session.ts";
 import { Share } from "./share.ts";
-import { LICENCE, NAME, installMade, make, makeFiles, makePlan } from "./make.ts";
+import { LICENCE, NAME, installMade, make, makeDry, makeFiles } from "./make.ts";
 
 export const DEFAULT_PORT = 30473;   // Julix's home port (paperboat/apps.toml); other folders get --port from the CLI (30500–30599)
 export const VERSION = "0.1.0";
@@ -309,7 +309,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         }
         case "POST /api/figure/thumb": { sessions.saveThumb(str("run"), Number(body.n), str("png")); emit({ type: "figures" }); return send(res, 200, {}); }
         case "POST /api/figures/remove": { sessions.removeFigures(str("run")); return send(res, 200, {}); }
-        // Make a package from these… (julix#114; server/make.ts): the files something takes, what they become, the make, its install
+        // Make a package from these… (julix#114; server/make.ts): the files something takes, the dry run (the kit's MakePackage words it), the make, its install
         case "POST /api/make/files": {
           // the chosen ones (a folder: its files), each inside the folder, else refused; none: the folder's (Add files…)
           const asked: string[] | undefined = Array.isArray(body.paths) ? body.paths.map(String) : undefined;
@@ -322,14 +322,14 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           }
           return send(res, 200, await makeFiles(cli(60_000), list, chosen));
         }
-        case "POST /api/make/plan":
+        case "POST /api/make/dry":
         case "POST /api/make": {
           const name = String(body.name ?? ""), files: string[] = Array.isArray(body.files) ? body.files.map(String) : [];
           if (!NAME.test(name)) throw new FolderError(`${name} isn't a package name: a-z, 0-9 and -`);
           if (!files.length) throw new FolderError("no files to make it from");
           const abs = files.map((f) => folder!.resolve(f));
           const hub = folder.hub ? folder.root : null;
-          if (url.pathname === "/api/make/plan") return send(res, 200, await makePlan(cli(60_000), hub, name, abs));
+          if (url.pathname === "/api/make/dry") return send(res, 200, await makeDry(cli(60_000), hub, name, abs));
           const licence = String(body.licence ?? "");
           if (!LICENCE.test(licence)) throw new FolderError(`${licence} isn't a licence`);
           const inHub = body.where === "hub", to = typeof body.folder === "string" ? body.folder : "";
