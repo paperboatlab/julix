@@ -62,3 +62,22 @@ test("open a folder, a hub, a file from outside, close; recent shared", { skip: 
     for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }
 });
+
+// About › Version is the app's own (QA 0.4.0 N1: it said 0.1.0 for Julix 0.1.7): the server's version is package.json's
+test("the workspace's version is package.json's", { skip: process.platform === "win32" }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-ver-")));
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "pbhome"); process.env.PAPERBOAT_BIN = path.join(tmp, "none");
+  const { server, ready } = serve(null, 0);
+  try {
+    await new Promise((r) => server.once("listening", r));
+    await ready;
+    const r = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/api/workspace`);
+    const want = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+    assert.equal((await r.json()).version, want);
+  } finally {
+    server.close();
+    for (const [k, v] of Object.entries(env)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
