@@ -39,7 +39,7 @@ export type Peek = {
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({ error: r.statusText }));
-  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { status: r.status, reason: REASONS[r.status] });
+  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { status: r.status, reason: REASONS[r.status], ...(j.install ? { install: j.install } : {}) });
   return j as T;
 }
 const q = encodeURIComponent;
@@ -91,6 +91,10 @@ export const api = {
   examples: () => call<Example[]>("GET", "/api/examples"),
   /** Open example: the CLI opens it where it is, in a new window with the example banner; its Copy goes to `to`, else this folder. */
   openExample: (id: string, to?: string | null) => call("POST", "/api/examples/open", to === undefined ? { id } : { id, to }),
+  /** What installing an example's package would add (`package install --dry-run`), for the kit's ExampleOffer (paperboat#296). */
+  examplePlan: (pkg: string) => call<unknown>("POST", "/api/examples/plan", { package: pkg }),
+  /** Installs an example's package; the examples as they are then. */
+  installExamplePackage: (pkg: string) => call<Example[]>("POST", "/api/examples/install", { package: pkg }),
   /** The example banner's Copy: into `to`, the copy opened in a new window. */
   copyExample: (id: string, to: string) => call<{ path: string }>("POST", "/api/examples/copy", { id, to }),
   tree: () => call<{ files: Entry[] }>("GET", "/api/tree"),

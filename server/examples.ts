@@ -30,7 +30,8 @@ export class Examples {
   private readonly cache: string;
   private readonly opened?: { id: string; folder: string };
   /** Settles once the CLI has answered (or failed): every root is known then. */
-  readonly ready: Promise<void>;
+  ready: Promise<void>;
+  private readonly read: () => Promise<void>;
 
   constructor(load: () => Promise<Example[]> = examples, opened: { id?: string; folder?: string | null } = {}) {
     this.cache = real(path.join(paperboatHome(), "cache", "examples"));
@@ -44,12 +45,16 @@ export class Examples {
         if (id.length === 2 && path.isAbsolute(e.path) && parts.slice(-2).join("/") === e.id) add(path.dirname(path.dirname(e.path)));
       }
     };
-    this.ready = load().then((list) => {
+    this.read = () => load().then((list) => {
       this.list = list;
       const said = list.filter((e) => e.root && path.isAbsolute(e.root));
       if (said.length) for (const e of said) add(e.root!); else guess(list);
     }, () => guess([]));
+    this.ready = this.read();
   }
+
+  /** Reads the list again (a package just installed brings its examples, and their root); a root once known stays. */
+  refresh(): Promise<void> { this.ready = this.ready.then(this.read); return this.ready; }
 
   /** The examples the CLI listed (Ctrl K's Open example:). */
   async all(): Promise<Example[]> { await this.ready; return this.list; }
