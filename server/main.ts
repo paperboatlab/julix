@@ -20,7 +20,10 @@ import { Share } from "./share.ts";
 import { LICENCE, NAME, installMade, make, makeDry, makeFiles } from "./make.ts";
 
 export const DEFAULT_PORT = 30473;   // Julix's home port (paperboat/apps.toml); other folders get --port from the CLI (30500–30599)
-export const VERSION = "0.1.0";
+/** Julix's version: package.json's (the release ships it beside server/), so About says what is installed (QA 0.4.0 N1). */
+export const VERSION: string = (() => {
+  try { return JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version ?? "unknown"; } catch { return "unknown"; }
+})();
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".map": "application/json",
