@@ -35,8 +35,9 @@ same from the keyboard, :kbd:`Ctrl Space` chooses the row with the focus, :kbd:`
 
 **Make a package from these…** turns your scripts into a Julia package that anyone with Paperboat can
 ``using``. Choose the ``.jl`` files in Files, open the menu on one of them (a right click) and choose
-**Make a package from these…**; it says how many files. The command search (:kbd:`Ctrl K`) has it too while
-files are chosen. The Make a package dialog shows:
+**Make a package from these…**; it says how many files. The command search (:kbd:`Ctrl K`) has it too, but
+no menu in the bar; while no file is chosen it is greyed and says *choose files in Files first: Shift or Ctrl
+click*. Folders are left out: choose the files in them. The Make a package dialog shows:
 
 - each file and what takes it (``.jl`` files: *Julia package*). A file nothing takes is greyed ("nothing
   takes .csv"); **Add files…** lists the folder's other files that something takes, ``.pss`` subsystems
@@ -44,20 +45,28 @@ files are chosen. The Make a package dialog shows:
 - **It becomes**: the Julia package, named after yours with each part capitalised (``my-tools`` is
   ``MyTools``, ``mytools`` is ``Mytools``). It includes your files in their names' order and exports their
   top-level functions;
-- **Name**, at 0.1.0, a-z, 0-9 and ``-``; it warns when a package of that name is installed from elsewhere;
+- **Name**, at 0.1.0, a-z, 0-9 and ``-``; a name it can't take says why. A moment after your last key,
+  Julix asks ``paperboat package make --dry-run`` what the files become, and only the latest answer is
+  shown. A package of that name installed from elsewhere is a warning, not a refusal: pick another name,
+  or make it anyway and choose which to keep when it installs;
 - **Licence**: MIT for code, CC-BY-4.0 for models and subsystems, both for a mix; you can change it. A
   package you make is always free;
 - **Where**: in a hub, its ``packages/<name>``, added to the hub's ``hub.toml`` so it travels with the hub;
-  otherwise a folder you pick (the last one is remembered);
+  otherwise a folder you pick (the last one is remembered). In a browser you type its path. An example
+  opened in place, or a hub Julix may not write, offers a folder only;
 - **Install it for me now**, on.
 
-**Make package** runs ``paperboat package make``, which copies the files and never moves them. If it is
+**Make package** is greyed until a file is chosen, the name is one it takes and, outside the hub, a folder
+is picked. It runs ``paperboat package make``, which copies the files and never moves them. If it is
 refused, a note says why in make's own words, *nothing was written*, and the dialog stays. Otherwise the
 package is installed for you (``paperboat package install --from``) while a note says so, and then *mytools
 0.1.0 made · in Pump study/packages/mytools · installed for you · 1 add-on*, with **Show in Packages** (the
-Launcher's Packages page) and **Save as .pbpkg…** (``paperboat package pack``, one file to share). An install
-refused after the make says *made, not installed* and why; the package stays where it was made. Once
-installed, ``using Mytools`` works in every folder.
+Launcher's Packages page) and **Save as .pbpkg…** (``paperboat package pack`` into a folder you pick, one
+file to share). With **Install it for me now** off, the note says only where it was made. An install
+refused after the make says *made, not installed* and why; the package stays where it was made. Each
+``using`` in your files must be installed already, or the install is refused, naming it. The files are
+included in their names' order, so a file that uses another's function comes after it (``1-types.jl``,
+``2-fit.jl``). Once installed, ``using Mytools`` works in every folder.
 
 Editor
 ------
