@@ -78,7 +78,8 @@ Editor
 **Undo and redo.** Each script keeps its own undo (:kbd:`Ctrl Z`, :kbd:`Ctrl Shift Z`), its cursor and
 where it was scrolled while another script shows, for as long as the window is open; a renamed script keeps
 them. A script changed on disk while it is open (another editor, git) comes in at once as one more step:
-Ctrl Z goes back to what you had. One that went to the trash and came back starts afresh.
+Ctrl Z goes back to what you had. One that went to the trash and came back starts afresh. What you type is saved
+once you pause; show another script before that and it is saved as you leave it.
 
 **Preview tabs.** A script you only look at opens in a *preview* tab, its name in italic: a click or
 :kbd:`Enter` on it in Files, a file picked in search (:kbd:`Ctrl K`), a run's error line, a debug stop in
@@ -92,6 +93,10 @@ Preview tabs** turns previews off.
 
 Console
 -------
+
+:kbd:`Tab` completes the name before the cursor, and turns a LaTeX name into its symbol, as the editor does:
+``\pi`` then :kbd:`Tab` gives ``π``. With several matches, what they all start with goes in and the rest are
+listed under the line.
 
 .. note:: Not written yet: history, multi-line input, interrupting a run.
 

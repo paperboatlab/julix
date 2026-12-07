@@ -170,8 +170,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [draft, setDraft] = useState<string | null>(null);
   const typedAt = useRef(0), drawn = useRef<ReturnType<typeof setTimeout>>(undefined);
   const putDraft = useCallback((t: string | null) => { clearTimeout(drawn.current); draftRef.current = t; setDraft(t); }, []);
+  const draftOf = useRef<string | null>(null);   // the script the draft was typed in
   const edited = useCallback((t: string) => {
     typedAt.current = Date.now();
+    draftOf.current = currentRef.current;
     setStrip((s) => (s.current !== null && s.preview === s.current ? { ...s, preview: null } : s));   // the first edit keeps a preview
     const was = draftRef.current;
     draftRef.current = t;
@@ -504,6 +506,16 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     autosave.current = setTimeout(tick, 700);
     return () => clearTimeout(autosave.current);
   }, [draft, current, doc, save, closing, theirs]);
+
+  // another script shown before autosave's pause ran out: what was typed in the one left is saved now, never dropped
+  // with the draft when the next one loads (julix#135)
+  useEffect(() => {
+    const was = draftOf.current, t = draftRef.current;
+    if (!was || was === current || t === null || theirsRef.current) return;
+    draftOf.current = null;
+    clearTimeout(autosave.current);
+    void save(was, t);
+  }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The script's text now (what is typed, else what was read). */
   const textNow = () => draftRef.current ?? doc?.text ?? "";
