@@ -42,7 +42,8 @@ open, Julix asks where) and opens in its own window. Without Paperboat there are
 
 An example that came with a package shows the package's name beside it, in the search and on that line. The examples
 of packages you don't have yet are listed after the rest, under **Examples in packages to install**
-(``paperboat example list --app julix --index``, with Paperboat 0.5.0 or later). Opening one says what its package
+(``paperboat example list --app julix --index``, which
+`paperboat#427 <https://github.com/paperboatlab/paperboat/pull/427>`_ adds). Opening one says what its package
 adds and offers **Install and open**: the package installs as any install does, then the example opens.
 
 An example opened in place is read-only: the editor takes no typing, and Save, New script, New folder, Rename,
