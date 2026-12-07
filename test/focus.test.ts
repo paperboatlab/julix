@@ -1,4 +1,4 @@
-// End to end in a browser: focus mode (paperboat-ui#67). Ctrl Shift Enter in the script collapses Files, Figure, Console
+// End to end in a browser: focus mode (paperboat-ui#67). Ctrl Shift F in the script collapses Files, Figure, Console
 // and Workspace (the rail and the bar stay), View › Focus mode is checked, and the key never reaches the script (no
 // newline, no run: Julix's own Ctrl Enter and Shift Enter run code); the same key opens the panels again exactly as
 // they were, every one at the same place and size. Needs the built page (npm run build) and a Chrome or Chromium: set
@@ -22,7 +22,7 @@ const boxes = (page: Page) => page.evaluate(() => [...document.querySelectorAll(
   return { name: e.getAttribute("aria-label") ?? e.className, cls: e.className, x: r.x, y: r.y, w: r.width, h: r.height };
 })) as Promise<Box[]>;
 
-test("Ctrl Shift Enter: Files, Figure, Console and Workspace collapse, and come back as they were", { skip, timeout: 120_000 }, async () => {
+test("Ctrl Shift F: Files, Figure, Console and Workspace collapse, and come back as they were", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-focus-")));
   const ws = path.join(tmp, "ws");
   fs.mkdirSync(ws);
@@ -37,6 +37,9 @@ test("Ctrl Shift Enter: Files, Figure, Console and Workspace collapse, and come 
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 860 } })).newPage();
     const runs: string[] = [];
     await page.route("**/api/run", (r) => { runs.push(r.request().postData() ?? ""); return r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"not in this test"}' }); });
+    // every request that does something (any but a read), whatever command sent it
+    const sent: string[] = [];
+    page.on("request", (q) => { if (q.method() !== "GET") sent.push(`${q.method()} ${new URL(q.url()).pathname}`); });
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
     await page.getByRole("treeitem", { name: /a\.jl/ }).first().click();
     await page.locator(".cm-content").waitFor();
@@ -50,8 +53,9 @@ test("Ctrl Shift Enter: Files, Figure, Console and Workspace collapse, and come 
     const at = (bs: Box[], n: string) => bs.find((b) => b.name === n || b.name.startsWith(`${n} `))!;
     assert.ok(/\bhidden\b/.test(at(before, "Workspace").cls), "the Workspace hidden by hand");
     const text = await page.locator(".cm-content").innerText();
+    sent.length = 0;
 
-    await page.keyboard.press("Control+Shift+Enter");
+    await page.keyboard.press("Control+Shift+KeyF");
     await page.waitForTimeout(900);
     const on = await boxes(page);
     for (const n of ["Files", "Figure", "Workspace"]) assert.ok(/\bhidden\b/.test(at(on, n).cls) && at(on, n).w <= 40, `${n} collapsed to its slim bar`);
@@ -59,6 +63,8 @@ test("Ctrl Shift Enter: Files, Figure, Console and Workspace collapse, and come 
     assert.ok(at(on, "Script").w > at(before, "Script").w + 300, "the script takes the room");
     assert.equal(await page.locator(".cm-content").innerText(), text, "no newline in the script");
     assert.deepEqual(runs, [], "nothing ran");
+    assert.deepEqual(sent, [], "no command sent anything (no run, no save)");
+    assert.equal(await page.locator('[role="dialog"], [role="menu"], .cm-search').count(), 0, "no dialog, menu or search panel");
     assert.ok(await page.locator(".cm-content").evaluate((e) => e === document.activeElement || e.contains(document.activeElement)), "the focus stays in the script");
     if (process.env.PB_SHOTS) await page.screenshot({ path: path.join(process.env.PB_SHOTS, "julix-focus.png") });
 
@@ -69,7 +75,7 @@ test("Ctrl Shift Enter: Files, Figure, Console and Workspace collapse, and come 
     await page.keyboard.press("Escape");
     assert.ok(/\bhidden\b/.test(at(await boxes(page), "Files").cls), "Esc doesn't leave");
 
-    await page.keyboard.press("Control+Shift+Enter");
+    await page.keyboard.press("Control+Shift+KeyF");
     await page.waitForTimeout(900);
     const after = await boxes(page);
     assert.deepEqual(after.map((b) => [b.name, b.cls]), before.map((b) => [b.name, b.cls]), "the same panels open, the Workspace still hidden");
@@ -79,10 +85,22 @@ test("Ctrl Shift Enter: Files, Figure, Console and Workspace collapse, and come 
     assert.equal(await page.getByRole("menuitemcheckbox", { name: /^Focus mode/ }).getAttribute("aria-checked"), "false");
     await page.keyboard.press("Escape");
 
-    // Settings › Shortcuts lists it
+    // Ctrl Shift Enter is Run the script (every cell, as Malachite's Run all cells), not focus mode
+    await page.locator(".cm-line").last().click();
+    runs.length = 0;
+    await page.keyboard.press("Control+Shift+Enter");
+    await waitFor(() => runs.length === 1);
+    assert.equal(JSON.parse(runs[0]).kind, "file");
+    assert.equal(await page.locator(".cm-content").innerText(), text, "no newline in the script");
+    await page.waitForTimeout(900);
+    assert.deepEqual((await boxes(page)).map((b) => [b.name, b.cls]), before.map((b) => [b.name, b.cls]), "the panels as they were");
+
+    // Settings › Shortcuts lists both
     await page.keyboard.press("Control+Comma");
     await page.getByRole("dialog").getByText("Shortcuts", { exact: true }).click();
-    assert.match(await page.getByRole("dialog").innerText(), /Focus mode\s*Ctrl Shift Enter/);
+    const keys = await page.getByRole("dialog").innerText();
+    assert.match(keys, /Focus mode\s*Ctrl Shift F\b/);
+    assert.match(keys, /Run a\.jl\s*F5, Ctrl Shift Enter\b/);
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
@@ -106,4 +124,8 @@ fs.writeFileSync(f + ".tmp", JSON.stringify(s)); fs.renameSync(f + ".tmp", f);
 console.log(JSON.stringify(s));
 `, { mode: 0o755 });
   return cli;
+}
+
+async function waitFor(ok: () => boolean, ms = 5000) {
+  for (const end = Date.now() + ms; !ok(); await new Promise((r) => setTimeout(r, 50))) if (Date.now() > end) throw new Error("timed out");
 }

@@ -233,7 +233,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   useEffect(() => writeStored("julix.pinned", [...pinned]), [pinned]);
   useEffect(() => { writeStored("julix.tabs", tabs); writeStored("julix.current", current); writeStored("julix.preview", preview); }, [tabs, current, preview]);
   const toggle = useCallback((s: Side, h?: boolean) => setHidden((x) => ({ ...x, [s]: h ?? !x[s] })), []);
-  // Focus mode (Ctrl Shift Enter, View › Focus mode; paperboat-ui#67): Files, Figure, Console and Workspace collapse, the
+  // Focus mode (Ctrl Shift F, View › Focus mode; paperboat-ui#67): Files, Figure, Console and Workspace collapse, the
   // script stays; the same key opens them again as they were (their sizes are kept while collapsed)
   const focusMode = useFocusMode({ hidden, onHidden: (h) => setHidden(h as Record<Side, boolean>), remember: "julix.focus" });
 
@@ -800,7 +800,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     ...PANELS.map((p): Command => ({ id: `view.${p.name.toLowerCase()}`, label: p.name, menu: "view", group: "panels", shortcut: p.keys, chord: CHORDS[p.side], checked: !hidden[p.side], run: () => toggle(p.side) })),
     focusCommand({ on: focusMode.on, onToggle: focusMode.toggle }),
     ...(["light", "dark", "system"] as Theme[]).map((t): Command => ({ id: `view.theme.${t}`, label: t[0].toUpperCase() + t.slice(1), menu: "view", group: "theme", checked: theme === t, run: () => setTheme(t) })),
-    { id: "kernel.run", label: current ? `Run ${baseName(current)}` : "Run the script", menu: "kernel", group: "run", shortcut: "F5", icon: "play", ...noScript, run: () => run("file") },
+    { id: "kernel.run", label: current ? `Run ${baseName(current)}` : "Run the script", menu: "kernel", group: "run", shortcut: "F5, Ctrl Shift Enter", icon: "play", ...noScript, run: () => run("file") },
     { id: "kernel.cell", label: "Run cell", menu: "kernel", group: "run", shortcut: "Ctrl Enter", ...noScript, run: () => runCellAtCursor() },
     { id: "kernel.debug", label: current ? `Debug ${baseName(current)}` : "Start debugging", menu: "kernel", group: "run", shortcut: "Ctrl F5", ...noScript,
       ...(debugging ? { enabled: false, why: "a debug run is going" } : {}), run: () => run("file", undefined, 1, true) },
