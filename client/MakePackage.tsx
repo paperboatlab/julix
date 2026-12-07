@@ -18,9 +18,9 @@ export const julixMake: MakeCalls = {
   make: async ({ name, files, dry, to, license }) => {
     if (dry) return api.makeDry(name, files);
     const made = await api.makePackage({ name, files, licence: license ?? "", where: to ? "folder" : "hub", folder: to });
-    return { name: made.name, folder: made.folder } as MakeDry;  // what it became: the dry run's add-ons
+    return { name: made.name, folder: made.folder, version: made.version } as MakeDry;  // the dry run's add-ons; make's version
   },
-  install: async (folder) => void (await api.installMade(folder)),
+  install: async (folder) => (await api.installMade(folder)).installed,   // how many add-ons went in: the toast says it
   pack: async (folder, to) => (await api.packPackage(folder, to)).file ?? `in ${to}`,
   openPackages: async () => void (await api.showPackages()),
   others: async () => (await api.makeFiles()).filter((f) => f.takes).map((f) => f.path),

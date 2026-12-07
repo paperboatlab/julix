@@ -38,8 +38,9 @@ else if (a === "addon" && b === "kinds") console.log(JSON.stringify([{ kind: "ju
 else if (a === "package" && b === "make" && args.includes("--dry-run"))
   console.log(JSON.stringify({ name: args[2], folder: "x", there: false, files: files.map((f) => ({ file: f, kind: "julia-package", label: "Julia package", by: "runtime julia" })),
     addons: [{ kind: "julia-package", name: "Mytools", files }] }));
-else if (a === "package" && b === "make") console.log(JSON.stringify({ name: args[2], folder: path.join(opt("--hub"), "packages", args[2]), files: files.length, hub: "Pump study" }));
-else if (a === "package" && b === "install") console.log(JSON.stringify({ name: "mytools", version: "0.1.0", installed: [{ kind: "julia-package", name: "Mytools" }] }));
+else if (a === "package" && b === "make") console.log(JSON.stringify({ name: args[2], version: "0.2.0", folder: path.join(opt("--hub"), "packages", args[2]), files: files.length, hub: "Pump study" }));
+// the install skips its add-on, as paperboat 0.3.1 did (QA's B2): the toast says so, never the dry run's 1 add-on
+else if (a === "package" && b === "install") console.log(JSON.stringify({ name: "mytools", version: "0.2.0", installed: [], pending: [], skipped: [{ kind: "julia-package", name: "Mytools" }] }));
 else console.log("[]");
 `, { mode: 0o755 });
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
@@ -99,8 +100,8 @@ else console.log("[]");
     assert.equal(await dlg.getByText("code: MIT; free, always").count(), 1);
     await dlg.getByRole("button", { name: "Make package" }).click();
 
-    await page.getByText("mytools 0.1.0 made").first().waitFor({ timeout: 10_000 });
-    await page.getByText("in Pump study/packages/mytools · installed for you · 1 add-on").waitFor({ timeout: 10_000 });
+    await page.getByText("mytools 0.2.0 made").first().waitFor({ timeout: 10_000 });   // the version make's answer says
+    await page.getByText("in Pump study/packages/mytools · installed, but no add-on went in · paperboat package status mytools").waitFor({ timeout: 10_000 });
     await page.getByRole("button", { name: "Show in Packages" }).first().waitFor();
     const lines = fs.readFileSync(said, "utf8");
     assert.ok(lines.includes(`package make mytools ${path.join(hub, "fit.jl")} ${path.join(hub, "plot.jl")} --hub ${hub} --license MIT`), lines);
