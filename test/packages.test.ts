@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { hasJulixPlot, INSTANTIATE, latest, missing, parse, recipe, recorded, slug } from "../server/packages.ts";
+import { hasJulixPlot, installJulixPlotPackage, INSTANTIATE, latest, missing, parse, recipe, recorded, slug, userHasJulixPlot } from "../server/packages.ts";
 
 test("JulixPlot is added when the folder's project doesn't list it", () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "julix-"));
@@ -16,7 +16,7 @@ test("JulixPlot is added when the folder's project doesn't list it", () => {
 });
 
 test("JulixPlot comes from its repository, or a local checkout; the log says what's there", () => {
-  assert.match(recipe(), /PackageSpec\(url="https:\/\/github.com\/paperboatlab\/JulixPlot.jl"/);
+  assert.match(recipe(), /PackageSpec\(url="https:\/\/github.com\/paperboatlab\/JulixPlot.jl", rev="d7426c1c3104eb1ee28faadf6499cebfb0f0fe87"\)/);  // v0.2.0, as the julixplot package pins
   assert.match(recipe(true), /Pkg.develop\(path=joinpath\(ENV\["PAPERBOAT_PROJECT"\], ".julix", "JulixPlot.jl"\)\)/);
   assert.deepEqual(parse("noise\nPKG Plots 1.40.0\nPKG JulixPlot 0.2.0\nJULIX-DONE\n"), { packages: [{ name: "JulixPlot", version: "0.2.0" }, { name: "Plots", version: "1.40.0" }], done: true });
   assert.equal(parse("ERROR: …").done, false);
@@ -69,4 +69,34 @@ test("a fresh deps volume lacks what the Manifest records, JulixPlot included: i
   assert.match(INSTANTIATE, /Pkg\.instantiate\(\)/);
   assert.equal(latest("  Installing known registries\n\x1b[32m   Installed\x1b[39m Cairo ─ v1.1.1\nPKG Cairo 1.1.1\nJULIX-DONE\n"), "Installed Cairo ─ v1.1.1");
   fs.rmSync(d, { recursive: true }); fs.rmSync(deps, { recursive: true });
+});
+
+test("JulixPlot from the julixplot package: had or installed through paperboat; an older paperboat can't (paperboat#260)", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-pb-")), bin = path.join(dir, "paperboat"), said = path.join(dir, "args");
+  // a paperboat whose indexes have julixplot: the list says it once it is installed
+  fs.writeFileSync(bin, `#!/bin/sh
+echo "$*" >> "${said}"
+case "$*" in
+  "package list --json") [ -e "${dir}/have" ] && echo '[{"name":"julixplot","version":"0.2.0"}]' || echo '[]' ;;
+  "package install julixplot --json") [ -e "${dir}/old" ] && { echo '{"error":"no package julixplot in the indexes"}'; exit 2; }
+    : > "${dir}/have"; echo '{"installed":[]}' ;;
+  *) echo '{"error":"no"}'; exit 2 ;;
+esac
+`, { mode: 0o755 });
+  const was = process.env.PAPERBOAT_BIN;
+  process.env.PAPERBOAT_BIN = bin;
+  try {
+    assert.equal(await userHasJulixPlot(), false);
+    assert.equal(await installJulixPlotPackage(), true);
+    assert.equal(await userHasJulixPlot(), true);
+    assert.deepEqual(fs.readFileSync(said, "utf8").trim().split("\n"), ["package list --json", "package install julixplot --json", "package list --json"]);
+    fs.rmSync(path.join(dir, "have")); fs.writeFileSync(path.join(dir, "old"), "");
+    assert.equal(await installJulixPlotPackage(), false, "indexes without it: the project gets JulixPlot as before");
+    process.env.PAPERBOAT_BIN = path.join(dir, "no-paperboat");
+    assert.equal(await userHasJulixPlot(), false, "no paperboat: none");
+    assert.equal(await installJulixPlotPackage(), false);
+  } finally {
+    if (was === undefined) delete process.env.PAPERBOAT_BIN; else process.env.PAPERBOAT_BIN = was;
+    fs.rmSync(dir, { recursive: true });
+  }
 });

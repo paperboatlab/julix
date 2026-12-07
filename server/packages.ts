@@ -9,11 +9,36 @@ import fs from "node:fs";
 import path from "node:path";
 import { Control, type Lease } from "./control.ts";
 import { Folder } from "./folder.ts";
+import { paperboat } from "./hubs.ts";
 
 export type Package = { name: string; version: string };
 export class PackageError extends Error {}
 
-const JULIXPLOT = { url: "https://github.com/paperboatlab/JulixPlot.jl", rev: "main" };
+// The release the julixplot package pins (JulixPlot.jl v0.2.0, paperboat#260); a project gets it from here only on a
+// paperboat or indexes without that package
+const JULIXPLOT = { url: "https://github.com/paperboatlab/JulixPlot.jl", rev: "d7426c1c3104eb1ee28faadf6499cebfb0f0fe87" };
+
+/** Whether the user has the julixplot package: JulixPlot is then in every folder's sessions (paperboat's user
+ *  scope), and no project needs to list it. */
+export async function userHasJulixPlot(): Promise<boolean> {
+  try {
+    const list = await paperboat(["package", "list"], 30_000);
+    return Array.isArray(list) && list.some((p) => (p as { name?: unknown })?.name === "julixplot");
+  } catch {
+    return false;
+  }
+}
+
+/** Installs the julixplot package for the user (`paperboat package install julixplot`); false when this paperboat
+ *  can't (an older one, or indexes without it), and the folder's project gets JulixPlot as before. */
+export async function installJulixPlotPackage(): Promise<boolean> {
+  try {
+    await paperboat(["package", "install", "julixplot"], 30 * 60_000);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Whether the folder's project lists JulixPlot (whether it is installed is `missing`'s question). */
 export function hasJulixPlot(root: string): boolean {

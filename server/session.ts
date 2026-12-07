@@ -9,7 +9,7 @@ import path from "node:path";
 import { Control, type Lease } from "./control.ts";
 import { Folder } from "./folder.ts";
 import { Runtime, RuntimeError } from "./runtime.ts";
-import { addJulixPlot, depsVolume, hasJulixPlot, instantiate, missing } from "./packages.ts";
+import { addJulixPlot, depsVolume, hasJulixPlot, installJulixPlotPackage, instantiate, missing, userHasJulixPlot } from "./packages.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
 
 const KINDS = usedKinds();
@@ -174,8 +174,13 @@ export class Sessions {
       // doesn't list it (never to an example's: it runs as it is, with the packages it lists), else what the
       // Manifest records and the deps volume lacks instantiated (an example's too: into the deps volume, the
       // project read-only)
+      // JulixPlot comes from the julixplot package, for the user and every folder (paperboat#260); a project gets it
+      // itself only on a paperboat without that package, or with a JulixPlot checkout to develop (JULIXPLOT=<path>)
       const root = this.folder.root, step = (detail: string) => this.emit({ type: "session", state: "starting", detail });
-      if (!this.folder.readOnly && !hasJulixPlot(root)) { step("Adding JulixPlot"); await addJulixPlot(this.control, this.folder, step); }
+      const needs = !this.folder.readOnly && !hasJulixPlot(root);
+      const packaged = needs && !process.env.JULIXPLOT
+        && (await userHasJulixPlot() || (step("Installing JulixPlot"), await installJulixPlotPackage()));
+      if (needs && !packaged) { step("Adding JulixPlot"); await addJulixPlot(this.control, this.folder, step); }
       else {
         const lacking = missing(root, await depsVolume(this.control, root));
         if (lacking.length) {
