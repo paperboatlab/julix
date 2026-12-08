@@ -29,7 +29,7 @@ const page = (js: string, css: string) => `<!doctype html>
 const options: esbuild.BuildOptions = {
   entryPoints: [path.join(root, "client/main.tsx")],
   bundle: true, format: "esm", splitting: true, outdir: dist, jsx: "automatic", target: "es2022", minify: !watch, metafile: true,
-  entryNames: watch ? "[name]" : "[name]-[hash]", chunkNames: "chunks/[name]-[hash]",
+  entryNames: watch ? "[name]" : "[name]-[hash]", chunkNames: "[name]-[hash]",   // beside the entry: AppMark, in a chunk, finds marks/ beside itself (QA J1)
   sourcemap: true, loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" }, assetNames: "fonts/[name]-[hash]", logLevel: "warning",
 };
 /** index.html for a build: its entry's script and stylesheet, as esbuild named them. */
