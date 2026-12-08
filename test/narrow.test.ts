@@ -78,7 +78,7 @@ test("a narrow window: the side panels fold so the script keeps its width, and n
     assert.ok(over.w >= 290 && over.x < now.script.x + now.script.w, `the Workspace card lies over the script (${JSON.stringify(over)})`);
     assert.equal(now.script.w, c.script.w, "the script isn't squeezed");
     await shot("overlay-720");
-    await page.locator(".cm-line").last().click();
+    await page.locator(".cm-line").last().click({ position: { x: 8, y: 4 } });   // in the script, beside the card
     await settle();
     assert.equal(await page.locator(".panel.overlay").count(), 0, "a click in the script folds it again");
     // its key (Ctrl Alt B) opens it the same way, and again folds it

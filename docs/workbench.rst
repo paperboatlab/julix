@@ -10,6 +10,13 @@ collapses Files, Figure, Console and Workspace, and the script takes the window.
 again as they were, sizes included; opening each one by hand ends it too. The key works in the script as
 well, in Standard, Vim and Helix keys, and :kbd:`Escape` doesn't leave it.
 
+**A narrow window.** From 0.2.1, the script keeps at least 320 px: in a window too narrow for every open
+panel beside it, the panels fold to their slim bars, the Figure kept longest, then Files, then the Workspace
+(a panel opened again counts as the last opened, and is kept first). A folded panel opened again (its slim
+bar, its key or **View**) takes its place if it fits, folding the others, and otherwise lies over the script
+without squeezing it; a click in the script or :kbd:`Escape` folds it again. Widen the window and the panels
+come back as you left them.
+
 Files
 -----
 
