@@ -3,7 +3,7 @@
 // notch (Run, Interrupt, a debug run's keys) in the middle bay's bottom edge; Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  About, AppMark, AskDialog, HelpScope, helpAtFocus, formatBytes, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleFromUrl, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, AskDialog, useBarFit, HelpScope, helpAtFocus, formatBytes, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, SLIM_WIDTH, Spinner, Split, Toasts, WindowKeys, ExampleBanner, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleFromUrl, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Ask, type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type NotchHandle, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { DocStates, EditorSettingsPane, EditorTabs, afterClose, reloadText, keepTab, openTab, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings, type TabStrip } from "@paperboatlab/ui/editor";
@@ -52,7 +52,7 @@ const isPath = (v: unknown): v is string | null => v === null || typeof v === "s
 type How = "look" | "keep" | "side";
 const isHidden = (v: unknown): v is Record<Side, boolean> => !!v && typeof v === "object" && PANELS.every((p) => typeof (v as any)[p.side] === "boolean");
 const files = (es: Entry[]): string[] => es.flatMap((e) => (e.kind === "dir" ? files(e.children ?? []) : [e.path]));
-const FILES_W = 250, WORKSPACE_W = 300;   // the side cards' widths (hidden, the kit's 38 px slim bar)
+const FILES_W = 250, WORKSPACE_W = 300;   // the side cards' widths (hidden, the kit's slim bar, SLIM_WIDTH)
 // The script's minimum width: in a narrower window the side panels fold to their slim bars (the kit's usePanelFit),
 // the Figure kept longest, then Files; what the row takes besides: the bay's edges and padding, the Split's gutter
 const SCRIPT_MIN = 320, ROW_FIXED = 2 + 3 * 14;
@@ -201,7 +201,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // the figure pane's default: 45% of what Files and Workspace leave the editor and it (less the four 14 px
   // --gutter around and between), never so much the editor drops under its 320; the gutter to the editor sizes it
   const figWidth = () => {
-    const both = innerWidth - 4 * 14 - (hidden.l ? 38 : FILES_W) - (hidden.r ? 38 : WORKSPACE_W) - 14;
+    const both = innerWidth - 4 * 14 - (hidden.l ? SLIM_WIDTH : FILES_W) - (hidden.r ? SLIM_WIDTH : WORKSPACE_W) - 14;
     return Math.round(Math.max(320, Math.min(900, both * 0.45, both - 320)));
   };
   const [figW, setFigW] = useState(() => readStored("julix.figure", (v): v is number => typeof v === "number") ?? figWidth());
@@ -234,8 +234,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   useEffect(() => writeStored("julix.panels", hidden), [hidden]);
   useEffect(() => writeStored("julix.pinned", [...pinned]), [pinned]);
   useEffect(() => { writeStored("julix.tabs", tabs); writeStored("julix.current", current); writeStored("julix.preview", preview); }, [tabs, current, preview]);
-  const { set: setPanel, toggle: togglePanel } = fit;
-  const toggle = useCallback((s: Side, h?: boolean) => (h === undefined ? togglePanel(s) : setPanel(s, h)), [setPanel, togglePanel]);
+  const toggle = fit.toggle;   // a side panel shown or hidden (`hide`), or the other way round
   // Focus mode (Ctrl Shift F, View › Focus mode; paperboat-ui#67): Files, Figure, Console and Workspace collapse, the
   // script stays; the same key opens them again as they were (their sizes are kept while collapsed)
   const focusMode = useFocusMode({ hidden, onHidden: (h) => setHidden(h as Record<Side, boolean>), remember: "julix.focus" });
@@ -858,11 +857,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     } catch (e) { fail(e); }
   };
   const julia = runs.findLast((r) => r.runtime)?.runtime;
+  // in a window too narrow for the bar's keys: icons only (the kit's useBarFit; the menus one Menu key)
+  const bar = useBarFit();
 
   return (
     <div className="win frame">
       <Morph app="julix" label="Julix" before={settle} />
-      <header className="bar">
+      <header ref={bar} className="bar">
         <span className="lk"><AppMark app="julix" size={26} idle={!running} label="Julix" /><span className="wm">Julix</span></span>
         <MenuBar commands={commands} menus={MENUS} groupTitles={{ theme: "Theme" }} />
         {ws && <WorkspaceWell workspace={ws} home={home} recent={recentItems} hubs={hubs.map(kitHub)} opening={opener.opening} onOpenFolder={openFolder} onConnect={connect}
@@ -871,7 +872,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         <span className="bend">
           <JuliaRuntimes running={running} starting={session === "starting"} version={peekVersion} />
           <Notifications {...notes} />
-          <PanelsKey panels={PANELS.map((p) => ({ id: p.side, label: p.name, keys: p.keys, shown: fit.shown(p.side) }))} layout={LAYOUT} onToggle={(id) => toggle(id as Side)} />
+          <PanelsKey panels={PANELS.map((p) => ({ id: p.side, label: p.name, keys: p.keys, shown: fit.shown(p.side) }))} layout={LAYOUT} onToggle={toggle} />
           <WindowKeys />
         </span>
       </header>
@@ -886,7 +887,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           }} />
       </section></div></main>}
       {ws && <main className="ws">
-        <Panel help={HELP.files} name="Files" count={`${files(tree.files).length}`} side="left" hidden={laid.l} overlay={fit.overlay === "l"} onFold={() => fit.fold("l")} onHidden={(h) => toggle("l", h)} icon="folder" width={FILES_W} className="filesp"
+        <Panel help={HELP.files} name="Files" count={`${files(tree.files).length}`} side="left" {...fit.panel("l")} icon="folder" width={FILES_W} className="filesp"
           tools={ro ? undefined : <><Key size="sm" kind="quiet" round icon="new-file" label="New script (Ctrl N)" onClick={() => newScript("")} /><Key size="sm" kind="quiet" round icon="new-folder" label="New folder" onClick={() => newFolder("")} />
             <FilesMoreKey items={[...fileStepMenu(fileSteps), "-", trashMenuItem(trashList?.list.length ?? 0, () => setDialog("trash"))]} /></>}>
           <FileTree entries={rows(tree.files)} active={current ?? undefined} actions={treeActions} menu={menuFor} ariaLabel="Files"
@@ -897,7 +898,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
         <div className="mid bay">
           {example && <ExampleBanner name={example.name} pkg={examplePackage(examples.find((x) => x.id === example.id && x.source !== "index") ?? { package: null, version: null })} folder={example.to && tilde(example.to, home)} cache={example.cache} onCopy={copyExample} />}
-          <Split className={`top${laid.f ? " fig-hidden" : ""}`} sized="end" size={laid.f ? 38 : figW} defaultSize={figWidth()} min={320} otherMin={SCRIPT_MIN}
+          <Split className={`top${laid.f ? " fig-hidden" : ""}`} sized="end" size={laid.f ? SLIM_WIDTH : figW} defaultSize={figWidth()} min={320} otherMin={SCRIPT_MIN}
             onSize={setFigW} onHidden={() => toggle("f", true)} label="Figure width">
             <section className="panel ed" aria-label="Script" data-help={HELP.script} data-focus>
               <EditorTabs label="Open scripts" current={current} onShow={(p) => open(p, "look")} onClose={close} menu={tabItems} onKeep={keep}
@@ -926,7 +927,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               )}
             </section>
 
-            <Panel help={HELP.figure} name={shownFig ? `Figure ${shownFig.n}` : "Figure"} count={shownFig ? baseName(shownFig.source) : undefined} side="right" hidden={laid.f} overlay={fit.overlay === "f"} onFold={() => fit.fold("f")} onHidden={(h) => toggle("f", h)} icon="file-media" width={figW} className="figp"
+            <Panel help={HELP.figure} name={shownFig ? `Figure ${shownFig.n}` : "Figure"} count={shownFig ? baseName(shownFig.source) : undefined} side="right" {...fit.panel("f")} icon="file-media" width={figW} className="figp"
               tools={shownFig && <>
                 {shownFig.mime === FIGURE && <Key size="sm" kind="quiet" onClick={() => setResetSeq((n) => n + 1)} title="Back to the scripted view">Reset view</Key>}
                 <Key round size="sm" kind="quiet" icon="desktop-download" label="Save the figure… (SVG or PNG)" onClick={() => saveFigure(shownFig)} />
@@ -946,7 +947,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             onFigure={(run, n) => { setShown({ run, n }); toggle("f", false); }} />
         </div>
 
-        <Panel help={HELP.workspace} name="Workspace" count={julia ? `julia ${julia.version}` : session === "starting" ? "starting…" : ""} side="right" hidden={laid.r} overlay={fit.overlay === "r"} onFold={() => fit.fold("r")} onHidden={(h) => toggle("r", h)} icon="a-variables" width={WORKSPACE_W}>
+        <Panel help={HELP.workspace} name="Workspace" count={julia ? `julia ${julia.version}` : session === "starting" ? "starting…" : ""} side="right" {...fit.panel("r")} icon="a-variables" width={WORKSPACE_W}>
           <Workspace tab={wtab} onTab={setWtab} variables={variables} figures={figures} shown={shown} onCopy={copy} onError={fail}
             onShow={(f) => { setShown(f); toggle("f", false); }} paused={!!paused}
             debug={<Debug paused={paused} debugging={debugging} current={isJl ? current : null} breakpoints={bps} onStart={() => run("file", undefined, 1, true)}
