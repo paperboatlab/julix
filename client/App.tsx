@@ -10,7 +10,7 @@ import { DocStates, EditorSettingsPane, EditorTabs, afterClose, reloadText, keep
 import { extOf, FilesMoreKey, FileTree, TrashDialog, editUndoLabels, fileIconFor, fileStepMenu, trashMenuItem, mediaOf, undoFocus, useFileHistory, type FileActions, type FileEntry, type FileStep, type TrashItem } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
 import { makeItem } from "@paperboatlab/ui/packages";
-import { AppSwitcher, AskOpen, Morph, ServerGone, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, focusFiles, openAnywhere, openElsewhere, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
+import { AppSwitcher, AskOpen, Morph, ServerGone, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, focusFiles, openAnywhere, openInApp, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
@@ -706,7 +706,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const openSwitcher = () => { if (ws) void api.sessions().catch(() => []).then((s) => setSwitcher(switchItems(s, recent, ws.root, "julix"))); };
   const appLabels = Object.fromEntries(apps.map((a) => [a.name, a.label]));
   const treeActions: FileActions = ro ? {   // an example: open and copy a path; no new, rename, duplicate, delete or move (drag)
-    onOpen: (e, by) => e.kind === "file" && open(e.path, by?.keep ? "keep" : "look"),
+    // another app's file opens there, on the example as the example (QA of Morph mode, X1: it opened here as text)
+    onOpen: (e, by) => { if (e.kind === "file") void openAny(e.path, by?.keep ? "keep" : "look"); },
     onCopyPath: (e) => { copy(e.path, "Path"); },
   } : {
     onOpen: (e, by) => { if (e.kind === "file") void openAny(e.path, by?.keep ? "keep" : "look"); },
@@ -869,7 +870,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         <MenuBar commands={commands} menus={MENUS} groupTitles={{ theme: "Theme" }} />
         {ws && <WorkspaceWell workspace={ws} home={home} recent={recentItems} hubs={hubs.map(kitHub)} opening={opener.opening} onOpenFolder={openFolder} onConnect={connect}
           onClose={closeWorkspace} onSwitchHub={toHub} onNewHub={newHub} onUseFolder={openFolder} onFiles={showFiles}
-          onOpenInMalachite={hub && !hub.missing ? () => { api.hubInMalachite(hub.id).then(() => show(toast("julix.msg.hub-opens-in-malachite", { hub: hub.name })), fail); } : undefined} />}
+          onOpenInMalachite={hub && !hub.missing ? () => {
+            void openInApp({ app: "malachite", label: appLabels.malachite ?? "Malachite" }, () => api.hubInMalachite(hub.id), { mode: shared.open, before: settle, path: "" })
+              .then(() => { if (shared.open === "window") show(toast("julix.msg.hub-opens-in-malachite", { hub: hub.name })); }, fail);
+          } : undefined} />}
         <span className="bend">
           <JuliaRuntimes running={running} starting={session === "starting"} version={peekVersion} />
           <Notifications {...notes} />
@@ -956,8 +960,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         </Panel>
       </main>}
 
-      {switcher && <HelpScope id={HELP["app-switcher"]}><AppSwitcher items={switcher} labels={appLabels} onClose={() => setSwitcher(null)} onFile={(p) => { setSwitcher(null); void openAny(p); }}
-        onApp={(it) => { setSwitcher(null); void settle().then(async (ok) => { if (ok) await openElsewhere(it.url, { app: it.app, label: appLabels[it.app] ?? it.app, file: it.file }, shared.open); }).catch(fail); }} /></HelpScope>}
+      {switcher && <HelpScope id={HELP["app-switcher"]}><AppSwitcher items={switcher} example={ro} labels={appLabels} onClose={() => setSwitcher(null)} onFile={(p) => { setSwitcher(null); void openAny(p); }}
+        onApp={(it) => { setSwitcher(null); void openInApp({ app: it.app, label: appLabels[it.app] ?? it.app, file: it.file }, async () => ({ url: it.url }), { mode: shared.open, before: settle, path: "" }).catch(fail); }} /></HelpScope>}
       {search && <HelpScope id={HELP.search}><Search items={searchItems} footer={exampleFooter} scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]} placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"} onClose={() => setSearch(false)} /></HelpScope>}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
       {offer && <HelpScope id={HELP["example-offer"]}><ExampleOffer name={offer.name} pkg={offer.pkg} version={offer.version} index={offer.index} adds={offer.adds}

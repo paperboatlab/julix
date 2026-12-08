@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
+import { Examples } from "../server/examples.ts";
 import { serve } from "../server/main.ts";
 
 const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
@@ -67,6 +68,82 @@ esac
   } finally {
     await browser.close();
     server.close(); malachite.close();
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+/** A stand-in CLI that notes what it was asked, and a stand-in Malachite page. */
+async function standIns(tmp: string, hub?: string) {
+  const cli = path.join(tmp, "paperboat"), said = path.join(tmp, "said");
+  const malachite = http.createServer((_q, r) => r.end("<!doctype html><title>Malachite</title><p>Malachite</p>")).listen(0, "127.0.0.1");
+  await new Promise((r) => malachite.once("listening", r));
+  const there = `http://127.0.0.1:${(malachite.address() as { port: number }).port}`;
+  fs.writeFileSync(cli, `#!/bin/sh
+echo "$@" >> ${said}
+case "$1 $2" in
+  "app list") echo '[{"name":"malachite","label":"Malachite","installed":{},"opens":["md"]},{"name":"julix","label":"Julix","installed":{},"opens":["jl"]}]' ;;
+  "hub list") echo '${hub ? JSON.stringify([{ id: "h_lab", name: "Lab", path: hub }]) : "[]"}' ;;
+  "app open") echo '{"url":"${there}"}' ;;
+  *) echo '{}' ;;
+esac
+`, { mode: 0o755 });
+  return { cli, said: () => fs.readFileSync(said, "utf8"), there, malachite };
+}
+
+test("in an example, a .md clicked in Files morphs into Malachite on the example (QA of Morph mode, X1)", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-morph-ex-")));
+  const ex = path.join(tmp, "examples", "julix", "01-numerics");
+  fs.mkdirSync(ex, { recursive: true });
+  fs.writeFileSync(path.join(ex, "example.toml"), 'kind = "julix"\napp = "julix"\nname = "01 Numerics"\n');
+  fs.writeFileSync(path.join(ex, "fit.jl"), "x = 1\n");
+  fs.writeFileSync(path.join(ex, "README.md"), "# Numerics\n");
+  const s = await standIns(tmp);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = s.cli;
+  // as `paperboat example open julix/01-numerics` starts it: read-only, on the example's own folder
+  const { server, ready } = serve(ex, 0, undefined, null, new Examples(async () => [], { id: "julix/01-numerics", folder: ex }));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    await ready;
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.getByRole("treeitem", { name: /README\.md/ }).first().click();
+    await page.waitForURL((u) => u.href.startsWith(`${s.there}/?open=README.md&morph=`), { timeout: 15_000 });
+    assert.match(s.said(), new RegExp(`app open malachite ${ex} --no-open`), "Malachite on the example's own folder");
+  } finally {
+    await browser.close();
+    server.close(); s.malachite.close();
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("the hub well's Open in Malachite morphs this window; the CLI opens no window of its own (QA of Morph mode, B3)", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-morph-hub-")));
+  const hub = path.join(tmp, "lab");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_lab"\nname = "Lab"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "fit.jl"), "x = 1\n");
+  const s = await standIns(tmp, hub);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = s.cli;
+  const { server, ready } = serve(hub, 0);
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    await ready;
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.locator(".ws-well").click();
+    await page.getByRole("menuitem", { name: /Open in Malachite/ }).click();
+    await page.waitForURL((u) => u.href.startsWith(`${s.there}/?morph=malachite`), { timeout: 15_000 });
+    assert.match(s.said(), new RegExp(`app open malachite ${hub} --no-open`));
+    assert.doesNotMatch(s.said(), new RegExp(`app open malachite ${hub}\\n`), "never a window the CLI opens");
+  } finally {
+    await browser.close();
+    server.close(); s.malachite.close();
     for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
   }

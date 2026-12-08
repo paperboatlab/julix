@@ -222,11 +222,12 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           const made = await paperboat(["hub", "new", name]).catch((e) => { throw cliFailed(e); }) as { id: string; path: string };
           return send(res, 200, workIn(made.path, { id: made.id, name }));
         }
-        case "POST /api/hubs/malachite": {   // Open in Malachite: the CLI opens it (a Paperboat window, else the browser)
+        case "POST /api/hubs/malachite": {   // Open in Malachite: its page on the hub; the page morphs or opens a window as
+          // the setting says (the kit's openInApp), never a window the CLI opens (QA of Morph mode, B3; articula#175)
           const h = (await hubs()).find((x) => x.id === str("id") && !x.missing);
           if (!h) throw new FolderError(say("julix.msg.hub-unknown"), 404);
-          await paperboat(["app", "open", "malachite", h.path], 60_000).catch((e) => { throw cliFailed(e); });
-          return send(res, 200, {});
+          const s = await paperboat(["app", "open", "malachite", h.path, "--no-open"], 60_000).catch((e) => { throw cliFailed(e); }) as { url: string };
+          return send(res, 200, { url: s.url });
         }
         case "POST /api/launcher": {   // Manage runtimes…: the Launcher on Runtimes › julia (paperboat#69); Show in Packages (julix#114)
           const page = body.page === "packages" ? ["--page", "packages"] : ["--page", "runtimes", "--runtime", "julia"];
