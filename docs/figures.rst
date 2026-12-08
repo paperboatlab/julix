@@ -6,7 +6,7 @@ What the code shows as SVG or PNG becomes a figure, kept per run.
 Saving a figure
 ---------------
 
-The Figure panel's **Save** key (at the right of its header, beside the hide key) saves the figure shown.
+From 0.3.0, the Figure panel's **Save** key (at the right of its header, beside the hide key) saves the figure shown.
 The save dialog opens in the folder you opened, with the figure's name, for example ``plot-figure-2.svg``.
 For an example, it opens in your Documents folder, since an example is never written. Choose SVG or PNG by
 the file's extension. A name with no extension gets the first format offered.
