@@ -64,6 +64,9 @@ export const sessionLease = (f: Pick<Folder, "root" | "readOnly">) => ({
 
 /** How many JulixPlot figures a session keeps to save as SVG (the newest; an older one saves as PNG, as drawn). */
 export const KEPT = 20;
+/** And at most this many bytes of them, together (`Base.summarysize`): a figure of millions of points is a copy of them
+ *  each, and the session's memory is limited (4g). One larger than this isn't kept; the oldest go first. */
+export const KEPT_BYTES = 512 * 2 ** 20;
 
 /** What a session keeps of its JulixPlot figures, to save one as SVG (or PNG from JulixPlot itself) later: the runtime
  *  sends a figure as its scene (paperboat docs/runtime.md "Figures"), and JulixPlot draws SVG only from the figure.
@@ -76,7 +79,8 @@ export const KEEP = `isdefined(Main, :JulixKeep) || Core.eval(Main, :(module Jul
 using Base64
 const FIGURE = MIME"application/vnd.paperboat.figure+json"()
 const LIMIT = ${KEPT}
-const KEPT = Tuple{Int, String, Any}[]
+const BUDGET = ${KEPT_BYTES}   # bytes, all copies together: the session has a memory limit (4g)
+const KEPT = Tuple{Int, String, Any, Int}[]
 const SEQ = Ref(0)
 function plotlib(x)   # the JulixPlot module a figure's type is from (its own, or a module's inside it), else another
     m = parentmodule(typeof(x))
@@ -92,8 +96,12 @@ function keep(x)
     try
         P = plotlib(x)
         fig = x isa P.FigureAxisPlot ? x.figure : x
-        push!(KEPT, (SEQ[], P.figure_id(fig), deepcopy(fig)))
-        length(KEPT) > LIMIT && popfirst!(KEPT)
+        size = Base.summarysize(fig)
+        size > BUDGET && return SEQ[]   # too large to keep a copy of: it saves as PNG
+        push!(KEPT, (SEQ[], P.figure_id(fig), deepcopy(fig), size))
+        while length(KEPT) > LIMIT || sum(k -> k[4], KEPT) > BUDGET
+            popfirst!(KEPT)
+        end
     catch
     end
     return SEQ[]
@@ -589,7 +597,7 @@ end;`, "help", true);
     if (file.endsWith(".png")) return { formats: ["png"] };
     if (this.kept.has(`${run}/${n}`)) return { formats: ["svg", "png"] };
     return { formats: ["png"], why: this.session
-      ? `Only the ${KEPT} newest figures save as SVG; run the script again to save this one as SVG`
+      ? `Only the ${KEPT} newest figures, ${KEPT_BYTES / 2 ** 20} MB together, save as SVG; run the script again to save this one as SVG`
       : "SVG needs the figure from the running session; run the script again to save it as SVG" };
   }
 
@@ -605,6 +613,7 @@ end;`, "help", true);
       let out = "";
       await s.rt.request("eval", { code: `Main.JulixKeep.render(${k.seq}, ${jl(k.id)}, :${format})`, cell: "julix: save a figure" },
         (note) => { if (note.type === "stream" && note.name === "stdout") out += note.text; });
+      if (!out) this.kept.delete(`${run}/${n}`);   // the session didn't keep it (too large, or dropped for the budget): PNG only now
       return out ? Buffer.from(out, "base64") : null;
     });
     this.queue = draw.catch(() => {});

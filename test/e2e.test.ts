@@ -312,7 +312,8 @@ test("a JulixPlot figure saves as SVG and PNG from the session, as it was shown;
   const s = new Sessions(folder, new Control(), () => {});
   // JulixPlot's part of it: a figure that shows as the figure MIME with its id, and draws itself as SVG or PNG
   const JP = `module JulixPlot
-mutable struct Figure; serial::Int; label::String; end
+mutable struct Figure; serial::Int; label::String; data::Vector{Float64}; end
+Figure(serial, label) = Figure(serial, label, Float64[])
 struct FigureAxisPlot; figure::Figure; end
 figure_id(f::Figure) = "figure-$(f.serial)"
 render(f::Figure; format = :png) = format === :svg ? Vector{UInt8}("<svg><title>$(f.label)</title></svg>") : UInt8[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, length(f.label)]
@@ -343,10 +344,22 @@ JulixPlot.Figure(3, "last")`));
     const many = await done(s.run("file", "many.jl", "for i in 1:20; display(JulixPlot.Figure(100 + i, string(i))); end"));
     assert.equal(many.state, "done", JSON.stringify(many.outputs));
     assert.deepEqual(s.formats(r.id, 3).formats, ["png"]);
-    assert.match(s.formats(r.id, 3).why ?? "", /Only the 20 newest figures save as SVG/);
+    assert.match(s.formats(r.id, 3).why ?? "", /Only the 20 newest figures, 512 MB together, save as SVG/);
     assert.equal(await s.figureBytes(r.id, 3, "svg"), null);
     assert.equal(await svg(many.id, 1), "<svg><title>1</title></svg>");
     assert.equal(await svg(many.id, 20), "<svg><title>20</title></svg>");
+    // the bytes they take, together, are limited too (KEPT_BYTES): one larger isn't kept, and the oldest go first
+    const big = await done(s.run("file", "big.jl", 'display(JulixPlot.Figure(200, "big", zeros(80 * 2^20))); GC.gc()'));
+    assert.equal(big.state, "done", JSON.stringify(big.outputs));
+    assert.equal(await s.figureBytes(big.id, 1, "svg"), null);   // 640 MB: not kept
+    assert.deepEqual(s.formats(big.id, 1).formats, ["png"]);      // and now the server knows: PNG, and why
+    assert.match(s.formats(big.id, 1).why ?? "", /512 MB together/);
+    assert.equal(await svg(many.id, 20), "<svg><title>20</title></svg>");   // nothing else went for it
+    const two = await done(s.run("file", "two.jl", 'for i in 1:2; display(JulixPlot.Figure(300 + i, "mid$i", zeros(36 * 2^20))); end; GC.gc()'));
+    assert.equal(two.state, "done", JSON.stringify(two.outputs));
+    assert.equal(await svg(two.id, 2), "<svg><title>mid2</title></svg>");
+    assert.equal(await s.figureBytes(two.id, 1, "svg"), null);   // 288 MB each: the first went for the second
+    assert.equal(await s.figureBytes(many.id, 20, "svg"), null);   // and every older one before it
     // a restart: none kept, PNG only (the page's drawing)
     s.restart();
     assert.deepEqual(s.formats(many.id, 20).formats, ["png"]);

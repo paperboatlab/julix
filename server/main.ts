@@ -343,7 +343,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           // a JulixPlot figure no longer kept: the PNG the page drew (its canvases), checked to be one
           if (!bytes && format === "png" && typeof body.png === "string") bytes = Buffer.from(body.png, "base64");
           if (!bytes || (format === "png" && bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a"))
-            throw new FolderError("This figure couldn't be drawn to save; run the script again", 409);
+            throw new FolderError(sessions.formats(run, n).why ?? "This figure couldn't be drawn to save; run the script again", 409);
           fs.mkdirSync(path.dirname(abs), { recursive: true });
           const tmp = `${abs}.${process.pid}.tmp`;
           fs.writeFileSync(tmp, bytes);

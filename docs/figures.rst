@@ -13,7 +13,7 @@ the file's extension. A name with no extension gets the first format offered.
 
 - A figure your code showed as SVG or PNG (Plots.jl, CairoMakie…) saves as it came: an SVG as SVG, a PNG as PNG.
 - A JulixPlot figure saves as SVG or PNG, drawn by JulixPlot as the script drew it (the same as
-  ``save("figure.svg", fig)``), not with your pan or zoom. The running session keeps the 20 newest figures for this.
+  ``save("figure.svg", fig)``), not with your pan or zoom. The running session keeps the 20 newest figures for this, up to 512 MB together; a larger one saves as PNG.
   An older one, or one from before a restart, saves as PNG only, as the panel draws it, and the
   notification says why. Run the script again to save it as SVG.
 

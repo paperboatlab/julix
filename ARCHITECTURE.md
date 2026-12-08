@@ -47,7 +47,7 @@ flowchart LR
   buffers; `<n>.thumb.png` its preview, which the page sends once it has drawn the figure, since the
   runtime sends a scene and never an image). To save a JulixPlot figure as SVG later, the session keeps a copy of
   each one shown (`KEEP`: Julia's `Main.JulixKeep`, a display above the runtime's that `deepcopy`s each JulixPlot
-  figure and passes it on, plus `keep(ans)` for a run's last value; the newest `KEPT` = 20, no render until Save),
+  figure and passes it on, plus `keep(ans)` for a run's last value; the newest `KEPT` = 20 within `KEPT_BYTES` = 512 MB together, by `Base.summarysize`, no render until Save),
   matched to its figure by the count of figures shown and the scene's `id`. `formats` says what a figure saves as
   (an image figure: its own format; a kept JulixPlot figure: SVG or PNG drawn by JulixPlot; else PNG, as the page
   drew it, and why), `figureBytes` draws a kept one in the session. A restart keeps none. Variables are asked after each run, before the run reports
