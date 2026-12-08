@@ -61,7 +61,7 @@
     {
       "id": "julix.dialog.server-gone",
       "kind": "dialog",
-      "title": "Julix stopped (another took its place)"
+      "title": "Julix stopped"
     },
     {
       "id": "julix.dialog.new-script",

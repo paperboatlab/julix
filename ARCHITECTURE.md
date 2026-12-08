@@ -163,11 +163,13 @@ flowchart LR
   kit dialog through `HelpScope`), and F1 opens `https://paperboatlab.org/docs/julix/<docs>/help/<id>.html` for the one
   around the focus (the kit's `helpIdAt`); in the script's text, or with nothing focused, F1 is Help with Julia's docs.
   F1's entry (`help.docs`' `keyDoes`) says both, in Settings › Shortcuts and `keys.json`.
-  `<docs>` is the server's `docs` (`/api/workspace`): a release's version (`scripts/pack.sh` writes it into the
-  package.json it ships when the commit is the tag), else `next`. `shared/messages.ts` is the message catalogue, run by
+  `<docs>` is the server's `docs` (`/api/workspace`): a release's version (`scripts/pack.sh` writes the kit's `docsVersion` into the
+  package.json it ships), else `next`. `shared/messages.ts` is the message catalogue, run by
   the page and the server alike: every toast and notice the page shows (`toast(id, values)`) and every refusal the
   server sends (`FolderError`, `ControlError`, `PackageError`, the packages news: `say(id, values)`, sent as
-  `{error, id}`), each with what it means and what to do; a toast of one has Learn more on its page. The window is in the
+  `{error, id}`), each with what it means and what to do; a toast of one has Learn more on its page. Julix declares the ids and the
+  messages; the behaviour is the kit's: `appDocs` (`HELP`, `docsAt`, `toast`, F1's `f1`) and `catalogue` (`say`, which the
+  server runs too, from `@paperboatlab/ui/messages-server`). The window is in the
   kit's `DocsScope` (`docsAt()`), so the kit's own toasts (Files' undo history, Make a package, a failure) link to their
   entries in Julix's docs too.
   `client/commands.ts` is the command registry (`julixCommands`), pure, so `npm run docs:export`
