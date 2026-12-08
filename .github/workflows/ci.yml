@@ -41,3 +41,14 @@ jobs:
         env:
           PAPERBOATD: ${{ runner.temp }}/deps/pb/usr/bin/paperboatd
           SIMPLICIAL_STATION: ${{ runner.temp }}/deps/simplicial/bin/paperboat-scratchpad
+
+  # the release tarball, packed as a tag packs it and started from it alone (no checkout or node_modules above it): a
+  # server import the tarball doesn't ship fails a pull request, not a tag (Malachite v0.2.0 didn't start: malachite#257)
+  tarball:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build
+      - run: scripts/sandbox.sh -- scripts/pack-check.sh "$(scripts/pack.sh "$RUNNER_TEMP/pack")"
