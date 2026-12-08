@@ -18,26 +18,36 @@ export class PackageError extends Error {}
 // paperboat or indexes without that package
 const JULIXPLOT = { url: "https://github.com/paperboatlab/JulixPlot.jl", rev: "d7426c1c3104eb1ee28faadf6499cebfb0f0fe87" };
 
-/** Whether the user has the julixplot package: JulixPlot is then in every folder's sessions (paperboat's user
- *  scope), and no project needs to list it. */
+/** Whether the user has JulixPlot from the julixplot package: its julia-package add-on is recorded, owned by the
+ *  package (then it is in every folder's sessions, paperboat's user scope, and no project needs to list it). A
+ *  julixplot whose add-on was skipped (a paperboat before #260) brought nothing: the name alone isn't JulixPlot. */
 export async function userHasJulixPlot(): Promise<boolean> {
   try {
-    const list = await paperboat(["package", "list"], 30_000);
-    return Array.isArray(list) && list.some((p) => (p as { name?: unknown })?.name === "julixplot");
+    const list = await paperboat(["addon", "list", "julia-package"], 30_000);
+    return Array.isArray(list) && list.some((a) => a?.name === "JulixPlot" && a?.owner === "julixplot" && (a?.state ?? "installed") === "installed");
   } catch {
     return false;
   }
 }
 
-/** Installs the julixplot package for the user (`paperboat package install julixplot`); false when this paperboat
- *  can't (an older one, or indexes without it), and the folder's project gets JulixPlot as before. */
+/** Installs the julixplot package for the user (`paperboat package install julixplot`), only when it brings JulixPlot;
+ *  false when this paperboat can't, and the folder's project gets JulixPlot as before. Nothing is attempted that is
+ *  expected to fail: a failed install is an error in the Launcher (julix#151's QA), and indexes without julixplot are
+ *  a miss Julix expects. So the indexes are searched first (read-only, quiet on a miss), and the dry run must say
+ *  JulixPlot's add-on installs (an older paperboat skips a git julia-package). */
 export async function installJulixPlotPackage(): Promise<boolean> {
   try {
+    const found = await paperboat(["package", "search", "julixplot"], 60_000);
+    const listed = Array.isArray(found) && found.some((p) => p?.name === "julixplot" && !p?.shadowed
+      && Array.isArray(p?.addons) && p.addons.some((a: { kind?: unknown; name?: unknown }) => a?.kind === "julia-package" && a?.name === "JulixPlot"));
+    if (!listed) return false;
+    const plan = await paperboat(["package", "install", "julixplot", "--dry-run"], 5 * 60_000) as { addons?: { name?: unknown; state?: unknown }[] };
+    if (!plan?.addons?.some((a) => a?.name === "JulixPlot" && a?.state === "install")) return false;
     await paperboat(["package", "install", "julixplot"], 30 * 60_000);
-    return true;
   } catch {
     return false;
   }
+  return userHasJulixPlot();
 }
 
 /** Whether the folder's project lists JulixPlot (whether it is installed is `missing`'s question). */

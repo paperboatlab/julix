@@ -175,7 +175,8 @@ export class Sessions {
       // Manifest records and the deps volume lacks instantiated (an example's too: into the deps volume, the
       // project read-only)
       // JulixPlot comes from the julixplot package, for the user and every folder (paperboat#260); a project gets it
-      // itself only on a paperboat without that package, or with a JulixPlot checkout to develop (JULIXPLOT=<path>)
+      // itself only on a paperboat or indexes without that package (or one that wouldn't bring JulixPlot: nothing is
+      // attempted then, julix#151's QA), or with a JulixPlot checkout to develop (JULIXPLOT=<path>)
       const root = this.folder.root, step = (detail: string) => this.emit({ type: "session", state: "starting", detail });
       const needs = !this.folder.readOnly && !hasJulixPlot(root);
       const packaged = needs && !process.env.JULIXPLOT
