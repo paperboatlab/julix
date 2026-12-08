@@ -203,6 +203,7 @@
       "mac": "F1",
       "command": "help.docs",
       "label": "Julia's docs",
+      "does": "In the script: Julia's docs. On a panel or dialog: its page in the Interface reference. With nothing focused: Julia's docs",
       "menu": "Help",
       "where": "window"
     },

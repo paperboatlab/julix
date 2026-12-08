@@ -3,7 +3,7 @@
 // notch (Run, Interrupt, a debug run's keys) in the middle bay's bottom edge; Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  About, AppMark, AskDialog, useBarFit, HelpScope, helpAtFocus, formatBytes, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, SLIM_WIDTH, Spinner, Split, Toasts, WindowKeys, ExampleBanner, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleFromUrl, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, AskDialog, useBarFit, DocsScope, HelpScope, formatBytes, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, SLIM_WIDTH, Spinner, Split, Toasts, WindowKeys, ExampleBanner, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleFromUrl, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Ask, type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type NotchHandle, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { DocStates, EditorSettingsPane, EditorTabs, afterClose, reloadText, keepTab, openTab, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings, type TabStrip } from "@paperboatlab/ui/editor";
@@ -29,7 +29,7 @@ import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
 import { MakePackage } from "./MakePackage.tsx";
 import { EDITOR_KEYS, MENUS, PANELS, julixCommands, type Side } from "./commands.ts";
 import { MAKE_WHY } from "./makeWords.ts";
-import { HELP, docsAt, docsUrl, keepsF1, setDocsVersion, toast } from "./help.ts";
+import { HELP, docsAt, docsUrl, f1, setDocsVersion, toast } from "./help.ts";
 import { say } from "../shared/messages.ts";
 // the figure code (and three.js, for 3D axes) loads with the first figure shown: most of the bundle, none of the start
 const FigurePane = lazy(() => import("./figure/Figure.tsx").then((m) => ({ default: m.Figure })));
@@ -777,7 +777,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       // focused, Help with Julia's docs
       if (e.key === "F1") {
         e.preventDefault();
-        helpAtFocus(docsAt(), () => setDialog("help"), keepsF1);
+        f1(() => setDialog("help"));
       }
     };
     addEventListener("keydown", on);
@@ -861,6 +861,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const bar = useBarFit();
 
   return (
+    <DocsScope docs={docsAt()}>{/* the kit's own toasts link Learn more to Julix's docs */}
     <div className="win frame">
       <Morph app="julix" label="Julix" before={settle} />
       <header ref={bar} className="bar">
@@ -1016,8 +1017,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       {dialog === "help" && <HelpScope id={HELP.help}><HelpWindow app="Julix" provider={help} commands={commands} onClose={() => setDialog(null)} /></HelpScope>}
       {dialog === "about" && <HelpScope id={HELP.about}><AboutJulix version={info?.version ?? ""} julia={julia} onClose={() => setDialog(null)} /></HelpScope>}
       <Toasts toasts={toasts} onDismiss={dismiss} />
-      <ServerGone app="Julix" />
+      <HelpScope id={HELP["server-gone"]}><ServerGone app="Julix" /></HelpScope>
     </div>
+    </DocsScope>
   );
 }
 

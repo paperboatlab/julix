@@ -81,10 +81,17 @@ test("docs/export is as the code makes it, and holds every id", () => {
   const keys = JSON.parse(fs.readFileSync(path.join(dir, "keys.json"), "utf8")).keys as { keys: string; command: string; where: string; from?: string }[];
   assert.ok(keys.some((k) => k.keys === "F9" && k.command === "kernel.bp" && k.where === "editor"));
   assert.ok(keys.some((k) => k.keys === "Ctrl ," && k.command === "file.settings" && k.from === "kit"));
+  // F1's entry says what it does in both places: Julia's docs in the script, the Interface reference on a panel or dialog
+  const f1 = keys.find((k) => k.keys === "F1") as { does?: string } | undefined;
+  assert.match(f1?.does ?? "", /In the script: Julia's docs\./);
+  assert.match(f1?.does ?? "", /On a panel or dialog: its page in the Interface reference/);
   const commands = JSON.parse(fs.readFileSync(path.join(dir, "commands.json"), "utf8")).commands as { id: string; label: string; when?: string }[];
   assert.deepEqual(commands.find((c) => c.id === "kernel.run"), { id: "kernel.run", label: "Run the script", menu: ["Kernel"], keys: ["F5", "Ctrl Shift Enter"], when: "a .jl script is open" });
   assert.ok(!commands.some((c) => c.id === "view.search" || c.id.startsWith("example:")), "not the quiet ones, not one per example");
-  const settings = JSON.parse(fs.readFileSync(path.join(dir, "settings.json"), "utf8")).settings as { key: string }[];
+  const settings = JSON.parse(fs.readFileSync(path.join(dir, "settings.json"), "utf8")).settings as { key: string; values?: unknown[]; range?: unknown }[];
+  // the editor's size is what Settings › Editor offers (the kit's one list), not a range it doesn't
+  const size = settings.find((s) => s.key === "editor.fontSize");
+  assert.deepEqual([size?.values, size?.range], [[11, 12, 12.5, 13, 14, 15, 16], undefined]);
   assert.ok(settings.some((s) => s.key === "editor.keymap") && !settings.some((s) => s.key.startsWith("malachite.")));
   const messages = JSON.parse(fs.readFileSync(path.join(dir, "messages.json"), "utf8")).messages as { id: string; from: string }[];
   assert.ok(messages.some((m) => m.from === "server") && messages.some((m) => m.from === "page") && messages.some((m) => m.from === "kit"));
