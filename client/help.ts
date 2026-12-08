@@ -2,7 +2,7 @@
 // id; F1 with the focus in one opens its page in the docs' Interface reference, and a message's Learn more its entry in
 // Messages, both at the docs of the version running (`next` for a build that isn't a release: the server's `docs`).
 // `npm run docs:export` writes INTERFACE and the catalogue (shared/messages.ts) to docs/export/help-ids.json.
-import { helpUrl, messageToast, type ToastNews } from "@paperboatlab/ui";
+import { helpUrl, messageToast, type DocsAt, type ToastNews } from "@paperboatlab/ui";
 import type { HelpEntry } from "@paperboatlab/ui/export";
 import { messageSpec, type MessageId } from "../shared/messages.ts";
 
@@ -52,11 +52,14 @@ let docs = "next";
 export const setDocsVersion = (v: string | undefined) => { docs = v || "next"; };
 export const docsVersion = () => docs;
 
+/** Julix's docs, at this version: what F1 (the kit's helpAtFocus) and Learn more open. */
+export const docsAt = (): DocsAt => ({ app: APP, version: docs });
+
 /** The docs' page for a help id, at this version's docs. */
 export const docsUrl = (id: string) => helpUrl(APP, docs, id);
 
 /** A catalogue message as a toast, its words filled in and Learn more on its page. */
-export const toast = (id: MessageId, params: Record<string, string | number> = {}): ToastNews => messageToast(messageSpec(id), params, { app: APP, version: docs });
+export const toast = (id: MessageId, params: Record<string, string | number> = {}): ToastNews => messageToast(messageSpec(id), params, docsAt());
 
 /** F1 in the script's text stays Julia's docs (Help): the editor and the console's line ask Julia, not the docs. */
 export const keepsF1 = (el: Element) => !!el.closest(".cm-editor");

@@ -154,8 +154,6 @@ export const MESSAGES = msg([
   { id: "julix.msg.figure-unknown", level: "error", from: "server", title: "no such figure", meaning: "The figure is gone: a restart or a newer run cleared it.", fix: "Run the script again." },
 
   // ── Make a package ──
-  { id: "julix.msg.make-files-unreadable", level: "error", from: "page", title: "Can't read the files", detail: "{error}", params: { error: "why" },
-    meaning: "Make a package from these… couldn't read the chosen files.", fix: "Check they are still there, then try again." },
   { id: "julix.msg.package-name", level: "error", from: "server", title: "{name} isn't a package name: a-z, 0-9 and -", params: { name: "the name typed" },
     meaning: "A package's name is lower-case letters, digits and dashes.", fix: "Change the name." },
   { id: "julix.msg.no-files-to-make", level: "error", from: "server", title: "no files to make it from", meaning: "A package needs at least one file.", fix: "Choose files in Files first." },
