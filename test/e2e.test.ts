@@ -281,6 +281,31 @@ test("an example's lease is read-only: a write into it by absolute path is refus
   }
 });
 
+test("a script writes into the folder the user opened: beside itself, as the user (the owner, 2026-12-08)", { skip: !daemon && "no paperboatd", timeout: 600_000 }, async () => {
+  const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "julix-e2e-")));
+  fs.writeFileSync(path.join(folder.root, "Project.toml"), '[deps]\nJulixPlot = "00000000-0000-0000-0000-000000000000"\n');   // no JulixPlot to add
+  fs.mkdirSync(path.join(folder.root, "sub"));
+  const control = new Control();
+  const s = new Sessions(folder, control, () => {});
+  try {
+    // what `save("figure.svg", fig)` and a CSV do: a relative name, in the script's folder
+    const r = await done(s.run("file", "sub/plot.jl", 'write("figure.svg", "<svg/>"); mkpath("out"); write(joinpath("out", "data.csv"), "a,b\\n1,2\\n")'));
+    assert.equal(r.state, "done", JSON.stringify(r.outputs));
+    const lease = (await control.call<Lease[]>("ps")).find((l) => l.owner === `julix:${folder.root}`);
+    assert.ok(lease, "the session's lease");
+    assert.notEqual(lease.readonly, true);
+    for (const f of ["sub/figure.svg", "sub/out", "sub/out/data.csv"]) {
+      const st = fs.statSync(path.join(folder.root, f));
+      assert.equal(st.uid, process.getuid?.(), `${f} is the user's (${lease.backend})`);
+      assert.equal(st.gid, process.getgid?.(), `${f}'s group is the user's (${lease.backend})`);
+    }
+    assert.equal(fs.readFileSync(path.join(folder.root, "sub", "out", "data.csv"), "utf8"), "a,b\n1,2\n");
+  } finally {
+    s.close();
+    fs.rmSync(folder.root, { recursive: true, force: true });
+  }
+});
+
 test("an eager session starts as the folder opens, warmed; a run sent meanwhile waits queued (#43)", { skip: !daemon && "no paperboatd", timeout: 600_000 }, async () => {
   const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "julix-e2e-warm-")));
   fs.writeFileSync(path.join(folder.root, "Project.toml"), '[deps]\nJulixPlot = "a0581f93-fa5f-40d4-84b8-c56ea884187e"\n');   // listed: no install for this test

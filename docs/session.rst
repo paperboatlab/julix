@@ -5,6 +5,11 @@ Julix holds one Julia session per folder, on a lease from ``paperboatd``: the ru
 container and pulls its image the first time. Run without the Launcher, Julix finds ``paperboatd`` on
 ``PATH`` (the ``paperboat-cli`` package) or at ``$PAPERBOATD``.
 
+The lease mounts the folder read-write: what a script writes there (``save("figure.svg", fig)``, a CSV) lands
+beside it and belongs to you. In the Launcher's Running panel, the lease shows *+ writable project*. The container
+keeps everything else locked down: no network and a read-only system. An example's lease mounts the example
+read-only.
+
 A package installed while Julix is open
 ---------------------------------------
 

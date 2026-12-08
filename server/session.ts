@@ -52,7 +52,15 @@ export const FIGURE = "application/vnd.paperboat.figure+json";
 const IMAGES = [FIGURE, "image/svg+xml", "image/png"] as const;
 const EXT: Record<string, string> = { [FIGURE]: "json", "image/svg+xml": "svg", "image/png": "png" };
 const MIME_OF: Record<string, string> = Object.fromEntries(Object.entries(EXT).map(([m, e]) => [e, m]));
-const OWNER = (f: Folder) => `julix:${f.root}`;
+const OWNER = (f: Pick<Folder, "root">) => `julix:${f.root}`;
+
+/** The session's lease. The folder the user opened is theirs: its scripts write into it (`save("figure.svg", fig)`, a
+ *  CSV), as the user, beside the script (`policy.writable_project`, as Articula's omc asks; the owner, 2026-12-08).
+ *  An example opened in place is read-only instead (`readonly`, paperboat#85). */
+export const sessionLease = (f: Pick<Folder, "root" | "readOnly">) => ({
+  runtime: "julia", mode: "session", project: f.root, owner: OWNER(f),
+  ...(f.readOnly ? { readonly: true } : { policy: { writable_project: true } }),
+});
 
 /** What a new session runs before it says it is ready (#43), so the first run doesn't pay Julia's compile time:
  *  JulixPlot loaded (not bound: the script's own `using` stays the one that brings its names) and a figure drawn
@@ -194,8 +202,7 @@ export class Sessions {
         // an example's project is read-only (paperboat#85): paperboatd keeps the runtime from writing into it on every
         // backend (:ro in a container, Landlock natively), so a write by absolute path fails too; an older paperboatd
         // ignores it, and the scratch copy (enter) still keeps relative writes out of the example
-        const lease = await this.control.call<Lease>("acquire", { runtime: "julia", mode: "session", project: this.folder.root, owner: OWNER(this.folder),
-          ...(this.folder.readOnly ? { readonly: true } : {}) });
+        const lease = await this.control.call<Lease>("acquire", sessionLease(this.folder));
         if (lease.state === "failed") throw new Error(lease.error ?? "Julia failed to start");
         const ended = new Promise<never>((_, reject) => this.starting.set(lease.id, reject));
         try { return { lease, rt: await Promise.race([Runtime.connect(path.join(lease.ipc, "runtime.sock"), 120_000), ended]) }; }

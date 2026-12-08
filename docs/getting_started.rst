@@ -31,6 +31,11 @@ a folder it opens on the Start page; **File › Open folder…** (:kbd:`Ctrl Shi
 and switches at any time, without a restart. ``/?open=<path>`` opens a file: a path in the folder, or a
 whole path, which brings its folder along.
 
+A script writes into the folder you opened, as you: a figure saved with ``save("figure.svg", fig)``, or a CSV
+it writes, lands beside the script, where you find it, and the file is yours. Code runs in its file's folder, so a
+plain name such as ``"figure.svg"`` means that folder. The rest stays as it was: Julia has no network. An example
+opened in place is the exception: it stays read-only (below).
+
 .. note:: Not written yet: what the session can see outside the folder.
 
 The examples
