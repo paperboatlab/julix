@@ -3,6 +3,7 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Figure as FigureRef } from "../api.ts";
 import { FigureView } from "./FigureView.tsx";
+import { stagePng } from "./save.ts";
 import { unpackScene, type FigureScene } from "./scene.ts";
 
 import { FIGURE } from "./mime.ts";
@@ -19,18 +20,8 @@ export function readFigure(json: { scene?: Record<string, unknown>; buffers?: st
 
 /** The figure as drawn, small: its canvases composed where they sit, on the figure's own paper. */
 function preview(stage: HTMLElement): string | null {
-  const box = stage.getBoundingClientRect(), canvases = [...stage.querySelectorAll("canvas")];
-  if (!box.width || !canvases.length) return null;
-  const scale = Math.min(1, 216 / box.width), out = document.createElement("canvas");
-  out.width = Math.round(box.width * scale); out.height = Math.round(box.height * scale);
-  const g = out.getContext("2d")!;
-  g.fillStyle = getComputedStyle(stage.querySelector(".pb-paper-light, .pb-paper-dark, [style*=background]") ?? stage).backgroundColor || "#fff";
-  g.fillRect(0, 0, out.width, out.height);
-  for (const c of canvases) {
-    const r = c.getBoundingClientRect();
-    if (r.width && r.height) g.drawImage(c, (r.left - box.left) * scale, (r.top - box.top) * scale, r.width * scale, r.height * scale);
-  }
-  return out.toDataURL("image/png").slice("data:image/png;base64,".length);
+  const w = stage.getBoundingClientRect().width;
+  return w ? stagePng(stage, Math.min(1, 216 / w)) : null;
 }
 
 /** A figure that throws while drawn (a 3D axis with no WebGL context) fails here, alone: the page stays. */
