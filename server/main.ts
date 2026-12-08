@@ -10,7 +10,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Examples, scratchFor, type ExampleInfo } from "./examples.ts";
-import { EXAMPLE_LOCKED, Folder, FolderError, hashOf, watchTree } from "./folder.ts";
+import { Folder, FolderError, exampleLocked, hashOf, watchTree } from "./folder.ts";
+import { say, type MessageId } from "../shared/messages.ts";
 import type { Stamp } from "@paperboatlab/ui/trash-server";
 import { copyExample, examples, holds, hubs, installedApps, installPackage, openExample, packagePlan, paperboat } from "./hubs.ts";
 import { forget, readConfigFile, recent, remember, settings, watchSettings } from "./store.ts";
@@ -23,6 +24,11 @@ export const DEFAULT_PORT = 30473;   // Julix's home port (paperboat/apps.toml);
 /** Julix's version: package.json's (the release ships it beside server/), so About says what is installed (QA 0.4.0 N1). */
 export const VERSION: string = (() => {
   try { return JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version ?? "unknown"; } catch { return "unknown"; }
+})();
+/** The version of the docs F1 and Learn more open: a release's own (scripts/pack.sh writes `docs` into the
+ *  package.json it ships, when the commit is the release's tag), else "next": a checkout or a build of main. */
+export const DOCS_VERSION: string = (() => {
+  try { const v = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).docs; return typeof v === "string" && v ? v : "next"; } catch { return "next"; }
 })();
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const TYPES: Record<string, string> = {
@@ -38,15 +44,19 @@ export type Workspace = { kind: "folder" | "hub"; root: string; name: string; hu
 const within = (root: string, p: string) => p === root || p.startsWith(root + path.sep);
 const real = (p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 /** The CLI for Make a package (server/make.ts): its refusal in its own words, as a 502. */
-const cli = (timeout: number) => (args: string[]) => paperboat(args, timeout).catch((e) => { throw new FolderError(e.message, 502); });
+const cli = (timeout: number) => (args: string[]) => paperboat(args, timeout).catch((e) => { throw cliFailed(e); });
+/** A paperboat command's refusal, in its own words (hubs, examples, packages, settings, the Launcher), as a 502. */
+const cliFailed = (e: unknown) => new FolderError(say("julix.msg.paperboat-failed", { error: String((e as Error)?.message ?? e) }), 502);
+/** A refusal's body: the words and the catalogue's id, which the page's Learn more opens. */
+const refusal = (s: { id: MessageId; title: string }) => ({ error: s.title, id: s.id });
 /** The user's documents folder (XDG's, else ~/Documents): where an example's figure is saved by default. */
 export const documents = () => process.env.XDG_DOCUMENTS_DIR || path.join(os.homedir(), "Documents");
 
 /** A path the page typed or the shell gave: absolute, `~` the home folder. */
 function absolute(p: string): string {
-  if (typeof p !== "string" || !p.trim() || p.includes("\0")) throw new FolderError("bad path");
+  if (typeof p !== "string" || !p.trim() || p.includes("\0")) throw new FolderError(say("julix.msg.bad-path"));
   const t = p.trim().replace(/^~(?=$|[\\/])/, os.homedir());
-  if (!path.isAbsolute(t)) throw new FolderError("a whole path: from / or ~");
+  if (!path.isAbsolute(t)) throw new FolderError(say("julix.msg.whole-path"));
   return path.resolve(t);
 }
 
@@ -63,7 +73,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
   // so the page installs or packs nothing but what it just made (as Simplicial's, Articula's and Malachite's servers)
   const madeHere = new Set<string>();
   const madeFolder = (p: string) => {
-    if (!path.isAbsolute(p) || !madeHere.has(real(p))) throw new FolderError(`${p} isn't a package made here`);
+    if (!path.isAbsolute(p) || !madeHere.has(real(p))) throw new FolderError(say("julix.msg.not-made-here", { path: p }));
     return real(p);
   };
   let sessions: Sessions | null = null;
@@ -111,7 +121,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
    *  `.malachite/`, or an old hub's `hub.toml`) waits for the hub list: the CLI takes seconds to answer. */
   const openFolder = async (p: string) => {
     const abs = real(absolute(p));
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) throw new FolderError(`no folder ${p}`, 404);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) throw new FolderError(say("julix.msg.no-folder", { path: p }), 404);
     await known.ready;   // whether it is an example's (read-only) is known before it opens
     const hubLike = fs.existsSync(path.join(abs, ".malachite")) || fs.existsSync(path.join(abs, "hub.toml"));
     const h = hubLike ? (await userHubs()).find((x) => !x.missing && real(x.path) === abs) : undefined;
@@ -121,7 +131,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
    *  hub (when a known hub holds it) or its folder. Returns its path in the workspace. */
   const openFile = async (p: string) => {
     const abs = real(absolute(p));
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new FolderError(`no file ${p}`, 404);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new FolderError(say("julix.msg.no-file", { path: p }), 404);
     if (!folder || !within(folder.root, abs)) {
       const h = await hubOf(abs);
       workIn(h ? h.path : path.dirname(abs), h);
@@ -141,8 +151,8 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     try {
-      if (!hosts().includes(req.headers.host ?? "")) return send(res, 421, { error: "wrong host" });
-      if (req.method !== "GET" && req.headers.origin && !hosts().some((h) => req.headers.origin === `http://${h}`)) return send(res, 403, { error: "wrong origin" });
+      if (!hosts().includes(req.headers.host ?? "")) return send(res, 421, refusal(say("julix.msg.bad-request", { why: "wrong host" })));
+      if (req.method !== "GET" && req.headers.origin && !hosts().some((h) => req.headers.origin === `http://${h}`)) return send(res, 403, refusal(say("julix.msg.bad-request", { why: "wrong origin" })));
       if (!url.pathname.startsWith("/api/") && url.pathname !== "/events") return file(req, res, url.pathname);
       if (url.pathname === "/events") {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
@@ -151,25 +161,25 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         req.on("close", () => clients.delete(res));
         return;
       }
-      const q = (k: string) => { const v = url.searchParams.get(k); if (v === null) throw new FolderError(`missing ${k}`); return v; };
+      const q = (k: string) => { const v = url.searchParams.get(k); if (v === null) throw new FolderError(say("julix.msg.bad-request", { why: `missing ${k}` })); return v; };
       const body = req.method === "GET" ? {} : await json(req);
-      const str = (k: string) => { const v = body[k]; if (typeof v !== "string") throw new FolderError(`missing ${k}`); return v; };
+      const str = (k: string) => { const v = body[k]; if (typeof v !== "string") throw new FolderError(say("julix.msg.bad-request", { why: `missing ${k}` })); return v; };
       switch (`${req.method} ${url.pathname}`) {   // what works with no workspace (the Start page)
-        case "GET /api/workspace": { await ready; return send(res, 200, { workspace: ws, home: os.homedir(), documents: documents(), version: VERSION, session: sessions?.state ?? "stopped", ...(sessions?.error ? { error: sessions.error } : {}) }); }
+        case "GET /api/workspace": { await ready; return send(res, 200, { workspace: ws, home: os.homedir(), documents: documents(), version: VERSION, docs: DOCS_VERSION, session: sessions?.state ?? "stopped", ...(sessions?.error ? { error: sessions.error } : {}) }); }
         case "POST /api/workspace": {   // { kind: "folder", path } | { kind: "hub", id } | { kind: null }: Close
           if (body.kind === "folder") return send(res, 200, await openFolder(str("path")));
           if (body.kind !== "hub") return send(res, 200, workIn(null));
           const h = (await userHubs()).find((x) => x.id === str("id"));
-          if (!h) throw new FolderError("no such hub", 404);
-          if (h.missing) throw new FolderError(`can't find ${h.name}'s folder (${h.shown})`, 410);
+          if (!h) throw new FolderError(say("julix.msg.hub-unknown"), 404);
+          if (h.missing) throw new FolderError(say("julix.msg.hub-missing", { name: h.name, path: h.shown }), 410);
           return send(res, 200, workIn(h.path, h));
         }
         case "POST /api/open": return send(res, 200, await openFile(str("path")));   // a file by its whole path (the shell's, or typed)
         case "POST /api/saveas": {   // { path, text, new? }: a file written by its whole path, then opened (new: never over one)
           const abs = absolute(str("path"));
           await known.ready;
-          if (known.locked(abs)) throw new FolderError(`${str("path")} ${EXAMPLE_LOCKED}`, 403);
-          if (body.new === true && fs.existsSync(abs)) throw new FolderError(`${str("path")} exists`, 409);
+          if (known.locked(abs)) throw exampleLocked(str("path"));
+          if (body.new === true && fs.existsSync(abs)) throw new FolderError(say("julix.msg.exists", { path: str("path") }), 409);
           fs.mkdirSync(path.dirname(abs), { recursive: true });
           const tmp = `${abs}.${process.pid}.tmp`;
           fs.writeFileSync(tmp, str("text"));
@@ -178,7 +188,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         }
         case "GET /api/recent": { await known.ready; return send(res, 200, { version: 1, recent: recent().filter((e) => !known.locked(e.path)) }); }
         case "POST /api/recent": {   // a file of the workspace opened in the editor
-          if (!folder) throw new FolderError("no folder open", 409);
+          if (!folder) throw new FolderError(say("julix.msg.no-folder-open"), 409);
           const abs = folder.resolve(str("path"));
           if (!folder.readOnly && !known.locked(abs)) remember({ kind: "file", path: abs, hub: ws?.hub });
           return send(res, 200, {});
@@ -187,15 +197,15 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         case "GET /api/settings": return send(res, 200, settings());
         // a patch, the keys that changed: `paperboat settings set` merges it under the lock every app's writes share
         // (another app's keys stay; last writer wins per key); the kit's schema checks the values as the page reads them
-        case "PUT /api/settings": return send(res, 200, await paperboat(["settings", "set"], 10_000, JSON.stringify(body)).catch((e) => { throw new FolderError(e.message, 502); }));
+        case "PUT /api/settings": return send(res, 200, await paperboat(["settings", "set"], 10_000, JSON.stringify(body)).catch((e) => { throw cliFailed(e); }));
         case "GET /api/apps": return send(res, 200, await installedApps());
         case "GET /api/sessions": return send(res, 200, await paperboat(["session", "list"]).catch(() => []));   // what runs now: Switch app… (paperboat-ui#129)   // with the file types each opens (apps.toml opens)
         case "POST /api/apps/open": {   // a file another app opens: its page on this workspace, at that file (morph mode)
-          if (!folder || !ws) throw new FolderError("no folder open", 409);
+          if (!folder || !ws) throw new FolderError(say("julix.msg.no-folder-open"), 409);
           const app = str("app"), abs = folder.resolve(str("path"));
-          if (!(await installedApps()).some((a) => a.name === app)) throw new FolderError(`${app} is not installed · paperboat app install ${app}`, 409);
-          if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new FolderError(`no file ${str("path")}`, 404);
-          const s = await paperboat(["app", "open", app, folder.root, "--no-open"], 60_000).catch((e) => { throw new FolderError(e.message, 502); }) as { url: string };
+          if (!(await installedApps()).some((a) => a.name === app)) throw new FolderError(say("julix.msg.app-not-installed", { app }), 409);
+          if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new FolderError(say("julix.msg.no-file", { path: str("path") }), 404);
+          const s = await paperboat(["app", "open", app, folder.root, "--no-open"], 60_000).catch((e) => { throw cliFailed(e); }) as { url: string };
           return send(res, 200, { url: `${s.url.replace(/\/?$/, "/")}?open=${encodeURIComponent(path.relative(folder.root, abs).split(path.sep).join("/"))}` });
         }
         case "GET /api/config": return send(res, 200, readConfigFile());   // julix.toml: the editor settings as kept before settings.json, read once to move them
@@ -205,31 +215,31 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         }
         case "POST /api/hubs/new": {   // New hub…: Malachite makes it (paperboat hub new), Julix works in it
           const name = str("name").trim();
-          if (!name || /[\\/"]/.test(name)) throw new FolderError("a hub's name has no / \\ or quotes");
-          const made = await paperboat(["hub", "new", name]).catch((e) => { throw new FolderError(e.message, 502); }) as { id: string; path: string };
+          if (!name || /[\\/"]/.test(name)) throw new FolderError(say("julix.msg.hub-name"));
+          const made = await paperboat(["hub", "new", name]).catch((e) => { throw cliFailed(e); }) as { id: string; path: string };
           return send(res, 200, workIn(made.path, { id: made.id, name }));
         }
         case "POST /api/hubs/malachite": {   // Open in Malachite: the CLI opens it (a Paperboat window, else the browser)
           const h = (await hubs()).find((x) => x.id === str("id") && !x.missing);
-          if (!h) throw new FolderError("no such hub", 404);
-          await paperboat(["app", "open", "malachite", h.path], 60_000).catch((e) => { throw new FolderError(e.message, 502); });
+          if (!h) throw new FolderError(say("julix.msg.hub-unknown"), 404);
+          await paperboat(["app", "open", "malachite", h.path], 60_000).catch((e) => { throw cliFailed(e); });
           return send(res, 200, {});
         }
         case "POST /api/launcher": {   // Manage runtimes…: the Launcher on Runtimes › julia (paperboat#69); Show in Packages (julix#114)
           const page = body.page === "packages" ? ["--page", "packages"] : ["--page", "runtimes", "--runtime", "julia"];
-          await paperboat(["launcher", ...page]).catch((e) => { throw new FolderError(e.message, 502); });
+          await paperboat(["launcher", ...page]).catch((e) => { throw cliFailed(e); });
           return send(res, 200, {});
         }
         case "POST /api/make/pack": {   // Save as .pbpkg… (`package pack`): a made package's folder, into a folder
           const from = madeFolder(str("folder")), to = str("to");
-          for (const f of [from, to]) if (!path.isAbsolute(f) || !fs.statSync(f, { throwIfNoEntry: false })?.isDirectory()) throw new FolderError(`${f} isn't a folder`);
-          return send(res, 200, await paperboat(["package", "pack", from, "--to", to], 5 * 60_000).catch((e) => { throw new FolderError(e.message, 502); }));
+          for (const f of [from, to]) if (!path.isAbsolute(f) || !fs.statSync(f, { throwIfNoEntry: false })?.isDirectory()) throw new FolderError(say("julix.msg.not-a-folder", { path: f }));
+          return send(res, 200, await paperboat(["package", "pack", from, "--to", to], 5 * 60_000).catch((e) => { throw cliFailed(e); }));
         }
         case "GET /api/examples": return send(res, 200, await known.all());   // Open example: in Ctrl K (paperboat#72)
         case "POST /api/examples/plan":   // the offer to install an example's package (paperboat#296): what it adds
-          return send(res, 200, await packagePlan(str("package")).catch((e) => { throw new FolderError(e.message, 502); }));
+          return send(res, 200, await packagePlan(str("package")).catch((e) => { throw cliFailed(e); }));
         case "POST /api/examples/install": {   // Install and open: the package, then the list again (its examples, their root)
-          await installPackage(str("package")).catch((e) => { throw new FolderError(e.message, 502); });
+          await installPackage(str("package")).catch((e) => { throw cliFailed(e); });
           await known.refresh();
           return send(res, 200, await known.all());
         }
@@ -238,18 +248,18 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           // (an example open here is no place for one: its Copy then asks where)
           await known.ready;
           const to = !("to" in body) ? (ws?.readOnly ? undefined : ws?.root) : body.to == null ? undefined : absolute(str("to"));
-          if (to && known.locked(to)) throw new FolderError(`${to} ${EXAMPLE_LOCKED}`, 403);
+          if (to && known.locked(to)) throw exampleLocked(to);
           const r = await openExample(str("id"), to).catch((e: Error & { extra?: { install?: unknown } }) => {
             if (e.extra?.install) return { error: e.message, install: e.extra.install };   // a package's you don't have: the page offers it
-            throw new FolderError(e.message, 502);
+            throw cliFailed(e);
           });
           return send(res, r && typeof r === "object" && "install" in r ? 409 : 200, r);
         }
         case "POST /api/examples/copy": {   // the banner's Copy: into `to`, the copy opened in a new window
           const to = absolute(str("to"));   // a whole path, so never an option
           await known.ready;
-          if (known.locked(to)) throw new FolderError(`${str("to")} ${EXAMPLE_LOCKED}`, 403);   // a copy goes outside the examples
-          return send(res, 200, await copyExample(str("id"), to).catch((e) => { throw new FolderError(e.message, 502); }));
+          if (known.locked(to)) throw exampleLocked(str("to"));   // a copy goes outside the examples
+          return send(res, 200, await copyExample(str("id"), to).catch((e) => { throw cliFailed(e); }));
         }
         case "GET /api/paperboat": return send(res, 200, { version: await paperboatVersion() });
         case "GET /api/runtimes": {   // the runtimes key: this workspace's session, or only whether Julia is there
@@ -258,7 +268,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           return send(res, 200, { sessions: [], julia: list.runtimes.find((r) => r.name === "julia" && r.modes.includes("session")) ?? null });
         }
       }
-      if (!folder || !sessions) throw new FolderError("no folder open: open one first", 409);
+      if (!folder || !sessions) throw new FolderError(say("julix.msg.no-folder-open"), 409);
       switch (`${req.method} ${url.pathname}`) {
         case "GET /api/tree": return send(res, 200, { files: folder.tree() });
         case "GET /api/file": { const text = folder.read(q("path")); return send(res, 200, { path: q("path"), text, hash: hashOf(text) }); }
@@ -286,7 +296,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         }
         case "POST /api/run": {
           const kind = str("kind") as Kind;
-          if (!KINDS.has(kind)) throw new FolderError("kind is file, cell, line or console");
+          if (!KINDS.has(kind)) throw new FolderError(say("julix.msg.bad-request", { why: "kind is file, cell, line or console" }));
           const source = kind === "console" ? "console" : str("path");
           if (source !== "console") folder.resolve(source);   // a path the page names stays in the folder
           const code = kind === "file" && typeof body.code !== "string" ? folder.read(source) : str("code");
@@ -297,7 +307,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         case "GET /api/debug": return send(res, 200, { paused: sessions.paused ?? null });
         case "POST /api/debug": {
           const command = str("command");
-          if (!DEBUG.has(command)) throw new FolderError(`command is one of ${[...DEBUG].join(", ")}`);
+          if (!DEBUG.has(command)) throw new FolderError(say("julix.msg.bad-request", { why: `command is one of ${[...DEBUG].join(", ")}` }));
           const args: Record<string, unknown> = {};
           if (command === "breakpoints") { args.file = str("file"); args.breakpoints = breakpoints(body.breakpoints); }
           if (command === "locals" || command === "eval") args.frame = Number(body.frame);
@@ -311,14 +321,14 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         case "GET /api/runs": return send(res, 200, sessions.runs);
         case "POST /api/session": {   // the editor's and console's lint and completion; nothing else reaches the session this way
           const op = str("op");
-          if (op !== "lint" && op !== "complete") throw new FolderError("op is lint or complete");
+          if (op !== "lint" && op !== "complete") throw new FolderError(say("julix.msg.bad-request", { why: "op is lint or complete" }));
           return send(res, 200, { result: await sessions.ask(op, body.args && typeof body.args === "object" ? body.args : {}) });
         }
         case "GET /api/values": return send(res, 200, await sessions.values(q("name")));
         case "PUT /api/values": {   // the variable editor: the same name, new numbers
           const v = body.value;
           const ok = (x: unknown) => typeof x === "number" || x === null;   // JSON has no Inf or NaN: null stands for NaN
-          if (!(ok(v) || (Array.isArray(v) && v.every((r) => ok(r) || (Array.isArray(r) && r.every(ok)))))) throw new FolderError("value is a number, a list or a list of rows");
+          if (!(ok(v) || (Array.isArray(v) && v.every((r) => ok(r) || (Array.isArray(r) && r.every(ok)))))) throw new FolderError(say("julix.msg.bad-request", { why: "value is a number, a list or a list of rows" }));
           await sessions.setValues(str("name"), JSON.parse(JSON.stringify(v), (_k, x) => (x === null ? NaN : x)));
           return send(res, 200, {});
         }
@@ -334,16 +344,16 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         case "GET /api/figure/formats": return send(res, 200, sessions.formats(q("run"), Number(q("n"))));
         case "POST /api/figure/save": {   // { run, n, path, png? }: a figure written by Julix (never by Julia), so an example's saves too
           const abs = absolute(str("path")), format = path.extname(abs).slice(1).toLowerCase();
-          if (format !== "svg" && format !== "png") throw new FolderError("a figure saves as .svg or .png");
+          if (format !== "svg" && format !== "png") throw new FolderError(say("julix.msg.figure-ending"));
           await known.ready;
-          if (known.locked(abs)) throw new FolderError(`${str("path")} ${EXAMPLE_LOCKED}`, 403);
+          if (known.locked(abs)) throw exampleLocked(str("path"));
           const run = str("run"), n = Number(body.n), offered = sessions.formats(run, n);
-          if (!offered.formats.includes(format)) throw new FolderError(offered.why ?? `This figure saves as ${offered.formats.join(" or ").toUpperCase()}`, 409);
+          if (!offered.formats.includes(format)) throw new FolderError(offered.why && offered.whyId ? { id: offered.whyId, title: offered.why } : say("julix.msg.figure-formats", { formats: offered.formats.join(" or ").toUpperCase() }), 409);
           let bytes = await sessions.figureBytes(run, n, format);
           // a JulixPlot figure no longer kept: the PNG the page drew (its canvases), checked to be one
           if (!bytes && format === "png" && typeof body.png === "string") bytes = Buffer.from(body.png, "base64");
           if (!bytes || (format === "png" && bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a"))
-            throw new FolderError(sessions.formats(run, n).why ?? "This figure couldn't be drawn to save; run the script again", 409);
+            { const f = sessions.formats(run, n); throw new FolderError(f.why && f.whyId ? { id: f.whyId, title: f.why } : say("julix.msg.figure-not-drawn"), 409); }
           fs.mkdirSync(path.dirname(abs), { recursive: true });
           const tmp = `${abs}.${process.pid}.tmp`;
           fs.writeFileSync(tmp, bytes);
@@ -368,16 +378,16 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         case "POST /api/make/dry":
         case "POST /api/make": {
           const name = String(body.name ?? ""), files: string[] = Array.isArray(body.files) ? body.files.map(String) : [];
-          if (!NAME.test(name)) throw new FolderError(`${name} isn't a package name: a-z, 0-9 and -`);
-          if (!files.length) throw new FolderError("no files to make it from");
+          if (!NAME.test(name)) throw new FolderError(say("julix.msg.package-name", { name }));
+          if (!files.length) throw new FolderError(say("julix.msg.no-files-to-make"));
           const abs = files.map((f) => folder!.resolve(f));
           const hub = folder.hub ? folder.root : null;
           if (url.pathname === "/api/make/dry") return send(res, 200, await makeDry(cli(60_000), hub, name, abs));
           const licence = String(body.licence ?? "");
-          if (!LICENCE.test(licence)) throw new FolderError(`${licence} isn't a licence`);
+          if (!LICENCE.test(licence)) throw new FolderError(say("julix.msg.not-a-licence", { licence }));
           const inHub = body.where === "hub", to = typeof body.folder === "string" ? body.folder : "";
-          if (inHub && !hub) throw new FolderError("not in a hub: choose a folder");
-          if (!inHub && (!path.isAbsolute(to) || !fs.statSync(to, { throwIfNoEntry: false })?.isDirectory())) throw new FolderError("which folder? one that is there");
+          if (inHub && !hub) throw new FolderError(say("julix.msg.not-in-hub"));
+          if (!inHub && (!path.isAbsolute(to) || !fs.statSync(to, { throwIfNoEntry: false })?.isDirectory())) throw new FolderError(say("julix.msg.which-folder"));
           const made = await make(cli(5 * 60_000), { name, files: abs, licence, ...(inHub ? { hub: { root: folder.root, name: ws!.name } } : { folder: to }) });
           madeHere.add(real(made.folder));
           return send(res, 200, made);
@@ -387,12 +397,12 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           const hub = folder.hub && within(path.join(real(folder.root), "packages"), from) ? folder.root : null;   // --hub takes only the hub's packages/
           return send(res, 200, { installed: await installMade(cli(30 * 60_000), from, hub) });
         }
-        default: return send(res, 404, { error: `no ${req.method} ${url.pathname}` });
+        default: return send(res, 404, refusal(say("julix.msg.bad-request", { why: `no ${req.method} ${url.pathname}` })));
       }
     } catch (e) {
-      if (e instanceof FolderError) return send(res, e.status, { error: e.message });
-      if (e instanceof ControlError) return send(res, 503, { error: e.message });
-      if (e instanceof PackageError) return send(res, 422, { error: e.message });
+      if (e instanceof FolderError) return send(res, e.status, { error: e.message, id: e.id });
+      if (e instanceof ControlError) return send(res, 503, { error: e.message, id: e.id });
+      if (e instanceof PackageError) return send(res, 422, { error: e.message, id: e.id });
       console.error(e);
       return send(res, 500, { error: String((e as Error).message ?? e) });
     }
@@ -414,8 +424,8 @@ function json(req: http.IncomingMessage): Promise<any> {
   return new Promise((resolve, reject) => {
     let s = "";
     req.setEncoding("utf8");
-    req.on("data", (d) => { s += d; if (s.length > 32 << 20) { reject(new FolderError("too large", 413)); req.destroy(); } });
-    req.on("end", () => { try { const v = s ? JSON.parse(s) : {}; resolve(v && typeof v === "object" ? v : {}); } catch { reject(new FolderError("bad JSON")); } });
+    req.on("data", (d) => { s += d; if (s.length > 32 << 20) { reject(new FolderError(say("julix.msg.bad-request", { why: "too large" }), 413)); req.destroy(); } });
+    req.on("end", () => { try { const v = s ? JSON.parse(s) : {}; resolve(v && typeof v === "object" ? v : {}); } catch { reject(new FolderError(say("julix.msg.bad-request", { why: "bad JSON" }))); } });
     req.on("error", reject);
   });
 }
@@ -427,7 +437,7 @@ function file(req: http.IncomingMessage, res: http.ServerResponse, p: string) {
   const abs = path.resolve(DIST, rel);
   let st: fs.Stats | undefined;
   try { st = abs.startsWith(DIST + path.sep) ? fs.statSync(abs) : undefined; } catch { /* no such file */ }
-  if (!st?.isFile()) return send(res, 404, { error: "not found" });
+  if (!st?.isFile()) return send(res, 404, refusal(say("julix.msg.file-not-found", { path: rel })));
   // the page's first frame in the user's theme (a picked light or dark; system: the browser's own), before its script
   if (rel === "index.html") {
     const t = settings().theme, html = fs.readFileSync(abs, "utf8");

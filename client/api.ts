@@ -5,6 +5,7 @@ import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { HubPlace } from "@paperboatlab/ui/hub";
 import type { FileOpReason, FileOps, Stamp, TrashItem } from "@paperboatlab/ui/files";
+import { docsUrl } from "./help.ts";
 import { eventStream, httpSettingsIO, type AppEntry, type RecentStore, type AppSession } from "@paperboatlab/ui/workspace";
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
 export type Kind = "file" | "cell" | "line" | "console";
@@ -39,7 +40,8 @@ export type Peek = {
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({ error: r.statusText }));
-  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { status: r.status, reason: REASONS[r.status], ...(j.install ? { install: j.install } : {}) });
+  // a refusal names its catalogue message (shared/messages.ts): its toast offers Learn more on the docs' page
+  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { status: r.status, reason: REASONS[r.status], ...(j.id ? { id: j.id, help: docsUrl(j.id) } : {}), ...(j.install ? { install: j.install } : {}) });
   return j as T;
 }
 const q = encodeURIComponent;
@@ -49,7 +51,7 @@ const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 41
 export const api = {
   paperboat: () => call<{ version: string | null }>("GET", "/api/paperboat"),
   /** `error`: why the folder's session didn't start (Retry is `startSession`). */
-  workspace: () => call<{ workspace: Workspace | null; home: string; documents?: string; version: string; session: "stopped" | "starting" | "running"; error?: string }>("GET", "/api/workspace"),
+  workspace: () => call<{ workspace: Workspace | null; home: string; documents?: string; version: string; docs?: string; session: "stopped" | "starting" | "running"; error?: string }>("GET", "/api/workspace"),
   /** Work in a folder (a whole path) or a hub (its id); null: Close, back to Start. */
   workIn: (to: { kind: "folder"; path: string } | { kind: "hub"; id: string } | { kind: null }) => call<Workspace | null>("POST", "/api/workspace", to),
   /** A file by its whole path: from outside the workspace, the workspace switches to its folder or hub. */

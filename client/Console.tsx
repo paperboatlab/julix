@@ -8,6 +8,7 @@ import { julia, type Completions } from "@paperboatlab/ui/editor";
 import { api, session, type Run } from "./api.ts";
 import { ours } from "./traceback.ts";
 import { completed } from "./complete.ts";
+import { HELP } from "./help.ts";
 
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
@@ -78,7 +79,7 @@ export function Console({ runs, running, state, hidden, onHidden, onFigure, onRu
   };
 
   return (
-    <Panel name="Console" side="bottom" hidden={hidden} onHidden={onHidden} className="cons" count={runs.length ? `${runs.length} runs` : "julia"}>
+    <Panel help={HELP.console} name="Console" side="bottom" hidden={hidden} onHidden={onHidden} className="cons" count={runs.length ? `${runs.length} runs` : "julia"}>
       <div className="cbody" inert={hidden || undefined} onClick={() => getSelection()?.isCollapsed && field.current?.focus()}>
         <div className="clines">
           {runs.length === 0 && <div className="d">{state === "starting" ? "Julia is starting: F5 runs the open script, or type below; runs wait for it."

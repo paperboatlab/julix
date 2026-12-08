@@ -4,7 +4,7 @@
 // of already warned of, Add files… (the folder's other files something takes, unticked), the make into the hub's
 // packages/<name> or a folder, Install it for me now, and one toast with Show in Packages and Save as .pbpkg….
 // Julix gives its words (makeWords.ts) and its server's calls.
-import type { useToasts } from "@paperboatlab/ui";
+import { kitToast, type useToasts } from "@paperboatlab/ui";
 import { MakePackage as KitMakePackage, type MakeCalls, type MakeDry } from "@paperboatlab/ui/packages";
 import { useEffect, useState } from "react";
 import { api } from "./api.ts";
@@ -43,7 +43,7 @@ export function MakePackage({ paths, root, hub, show, pickFolder, onMade, onClos
   // a folder chosen stands for its files something takes; a file, itself (greyed when nothing takes it)
   const [files, setFiles] = useState<string[] | null>(null);
   useEffect(() => {
-    api.makeFiles(paths).then((r) => setFiles(r.map((f) => f.path)), (e) => { show({ title: "Can't read the files", detail: words(e), state: "failed" }); onClose(); });
+    api.makeFiles(paths).then((r) => setFiles(r.map((f) => f.path)), (e) => { show(kitToast("kit.msg.make-files-unreadable", { error: words(e) })); onClose(); });
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!files) return null;
   return (

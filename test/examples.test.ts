@@ -37,12 +37,12 @@ esac
     };
     assert.deepEqual(await call("GET", "/api/examples"), { status: 200, json: [ENTRY] });
     assert.deepEqual(await call("POST", "/api/examples/open", { id: "julix/01-matrices" }), { status: 200, json: { ...ENTRY, session: "s1" } });
-    assert.deepEqual(await call("POST", "/api/examples/open", { id: "julix/nope" }), { status: 502, json: { error: "no example; paperboat example list shows them" } });
+    assert.deepEqual(await call("POST", "/api/examples/open", { id: "julix/nope" }), { status: 502, json: { error: "no example; paperboat example list shows them", id: "julix.msg.paperboat-failed" } });
     assert.equal((await call("POST", "/api/examples/open", { id: "--app" })).status, 502);   // never passed on as an option
     // the banner's Copy: into a whole folder, the CLI's words when it can't
     assert.deepEqual(await call("POST", "/api/examples/copy", { id: "julix/01-matrices", to: work }), { status: 200, json: COPY });
     assert.deepEqual(await call("POST", "/api/examples/copy", { id: "julix/01-matrices", to: "/there" }),
-      { status: 502, json: { error: "/there/01-matrices is there already; copy it to another folder" } });
+      { status: 502, json: { error: "/there/01-matrices is there already; copy it to another folder", id: "julix.msg.paperboat-failed" } });
     for (const to of ["--open", "-x", "work", "", 7]) assert.equal((await call("POST", "/api/examples/copy", { id: "julix/01-matrices", to })).status, 400);   // never reaches the CLI
     assert.equal((await call("POST", "/api/examples/copy", { id: "--open", to: work })).status, 502);
     // with a folder open, the example's Copy goes there

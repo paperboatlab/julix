@@ -3,6 +3,7 @@
 // restart for a new package, since the julia runtime's load path has the user's environment (`@paperboat`), so it works
 // with `using` in the running session, and completions are asked of the session each time. An update is different:
 // Julia keeps a module it loaded, so the new version takes effect after a session restart, which the page offers.
+import { say, type MessageId, type Said } from "../shared/messages.ts";
 
 /** The kinds Julix uses: PAPERBOAT_USES, which `paperboat app open` sets from apps.toml; julia packages otherwise. */
 export function usedKinds(env = process.env): string[] {
@@ -39,19 +40,18 @@ export function packageNews(e: Record<string, any>, kinds: string[]): PackageNew
 
 /** The page's toast for it: a new package "ControlSystems 1.10.2 is ready" · "from control 0.3.1 · completions
  *  refreshed"; an update takes effect after a session restart, which the page offers (`restart`). */
-export function newsNote(n: PackageNews): { title: string; detail: string; restart: boolean } {
+export function newsNote(n: PackageNews): { id: MessageId; title: string; detail: string; restart: boolean } {
   const by = n.package ? `from ${n.package.name}${n.package.version ? ` ${n.package.version}` : ""} · ` : "";
+  const note = (s: Said, restart: boolean) => ({ id: s.id, title: s.title, detail: s.detail ?? "", restart });
   if (n.updated.length) {
-    const one = n.updated[0];
-    const title = n.updated.length === 1 ? `${one.name} updated to ${one.version}` : `${n.updated.length} Julia packages updated`;
-    return { title, restart: true,
-      detail: `${by}takes effect after a session restart; the running session keeps ${n.updated.map((u) => `${u.name} ${u.was}`).join(", ")} if it loaded it` };
+    const one = n.updated[0], kept = n.updated.map((u) => `${u.name} ${u.was}`).join(", ");
+    return note(n.updated.length === 1 ? say("julix.msg.package-updated", { name: one.name, version: one.version, by, kept })
+      : say("julix.msg.packages-updated", { count: n.updated.length, by, kept }), true);
   }
   if (n.ready.length) {
     const one = n.ready[0];
-    const title = n.ready.length === 1 ? `${one.name}${one.version ? ` ${one.version}` : ""} is ready` : `${n.ready.length} Julia packages are ready`;
-    return { title, restart: false, detail: `${by}completions refreshed${n.ready.length > 1 ? `: ${n.ready.map((r) => r.name).join(", ")}` : ""}` };
+    return note(n.ready.length === 1 ? say("julix.msg.package-ready", { name: `${one.name}${one.version ? ` ${one.version}` : ""}`, by })
+      : say("julix.msg.packages-ready", { count: n.ready.length, by, names: n.ready.map((r) => r.name).join(", ") }), false);
   }
-  const gone = n.removed.map((r) => r.name).join(", ") || "Julia packages";
-  return { title: `${gone} removed`, restart: false, detail: `${by}a running session keeps what it loaded until it restarts` };
+  return note(say("julix.msg.packages-removed", { names: n.removed.map((r) => r.name).join(", ") || "Julia packages", by }), false);
 }

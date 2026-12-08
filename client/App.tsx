@@ -3,14 +3,14 @@
 // notch (Run, Interrupt, a debug run's keys) in the middle bay's bottom edge; Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  About, AppMark, AskDialog, DEBUG_KEYS, formatBytes, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, SEARCH_CHORD, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleCommands, exampleFromUrl, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, focusCommand, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, AskDialog, HelpScope, helpAtFocus, formatBytes, Dialog, HelpWindow, Icon, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Search, GeneralSettings, SettingRow, Settings, SettingsSection, ShortcutList, Spinner, Split, Toasts, WindowKeys, ExampleBanner, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleFromUrl, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Ask, type Command, type Credit, type Example, type HelpProvider, type MenuEntry, type NotchHandle, type PaneRect, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
-import { DocStates, EditorSettingsPane, EditorTabs, afterClose, reloadText, editorKeyCommands, keepCommand, keepTab, openTab, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings, type TabStrip } from "@paperboatlab/ui/editor";
+import { DocStates, EditorSettingsPane, EditorTabs, afterClose, reloadText, keepTab, openTab, orderTabs, tabMenu, editorOf, editorPatch, type EditorPos, type EditorSettings, type TabStrip } from "@paperboatlab/ui/editor";
 import { extOf, FilesMoreKey, FileTree, TrashDialog, editUndoLabels, fileIconFor, fileStepMenu, trashMenuItem, mediaOf, undoFocus, useFileHistory, type FileActions, type FileEntry, type FileStep, type TrashItem } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
-import { MAKE_LABEL, makeItem } from "@paperboatlab/ui/packages";
-import { AppSwitcher, AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu, focusFiles, hubCommands, openAnywhere, openElsewhere, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
+import { makeItem } from "@paperboatlab/ui/packages";
+import { AppSwitcher, AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, focusFiles, openAnywhere, openElsewhere, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
@@ -27,18 +27,13 @@ import { applyRun, type Result } from "./results.ts";
 import { FIGURE } from "./figure/mime.ts";
 import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
 import { MakePackage } from "./MakePackage.tsx";
+import { EDITOR_KEYS, MENUS, PANELS, julixCommands, type Side } from "./commands.ts";
 import { MAKE_WHY } from "./makeWords.ts";
+import { HELP, docsAt, docsUrl, keepsF1, setDocsVersion, toast } from "./help.ts";
+import { say } from "../shared/messages.ts";
 // the figure code (and three.js, for 3D axes) loads with the first figure shown: most of the bundle, none of the start
 const FigurePane = lazy(() => import("./figure/Figure.tsx").then((m) => ({ default: m.Figure })));
 
-type Side = "l" | "f" | "b" | "r";
-const PANELS: { side: Side; name: string; keys: string }[] = [
-  { side: "l", name: "Files", keys: "Ctrl B" }, { side: "f", name: "Figure", keys: "Ctrl Alt F" },
-  { side: "b", name: "Console", keys: "Ctrl J" }, { side: "r", name: "Workspace", keys: "Ctrl Alt B" },
-];
-const CHORDS: Record<Side, Command["chord"]> = { l: { key: "b", ctrl: true }, f: { key: "f", ctrl: true, alt: true }, b: { key: "j", ctrl: true }, r: { key: "b", ctrl: true, alt: true } };
-/** The menu bar (REBRAND "Menu bar"): File, Edit, View, Julix's own Kernel, Help. */
-const MENUS = [{ id: "file", label: "File" }, { id: "edit", label: "Edit" }, { id: "view", label: "View" }, { id: "kernel", label: "Kernel" }, { id: "help", label: "Help" }];
 /** What Julix opens: the pickers' types. */
 const TYPES = ["jl", "mx"];
 /** The file menu's entries that change the folder: off in an example. */
@@ -227,7 +222,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const currentRef = useRef(current);
   const starting = useRef<number | null>(null);   // the "Starting Julia" toast, till the session is up or gave up
   // a session that didn't start: why, and Retry (one try each time it is pressed, never on a loop)
-  const notStarted = useCallback((error: string, id: number | null) => show({ ...(id !== null ? { id } : {}), title: "Julia didn't start", detail: error, state: "failed",
+  const notStarted = useCallback((error: string, id: number | null) => show({ ...(id !== null ? { id } : {}), ...toast("julix.msg.julia-not-started", { error }),
     actions: [{ label: "Retry", primary: true, run: () => { api.startSession().catch(fail); } }] }), [show, fail]);
   const unsaved = useRef(new Map<string, number>());   // a file that failed to save: its toast, till a save goes through
   currentRef.current = current;
@@ -279,9 +274,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   useEffect(() => {
     readHubs(); readRecent(); api.examples().then(setExamples, () => {});
     api.workspace().then((v) => {
-      setInfo(v); setSession(v.session);
+      setDocsVersion(v.docs); setInfo(v); setSession(v.session);
       // the server starts the folder's session as it opens (#43): this page may come while it starts, or after it failed
-      if (v.session === "starting") starting.current ??= show({ title: "Starting Julia", detail: "runs wait for it", state: "working" });
+      if (v.session === "starting") starting.current ??= show({ ...toast("julix.msg.julia-starting"), state: "working" });
       else if (v.error) notStarted(v.error, null);
       document.title = v.workspace ? `${v.workspace.name} · Julix` : "Julix";
       if (!v.workspace) return;
@@ -347,7 +342,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     else if (e.type === "figures") reloadFigures();
     // a Julia package installed or removed anywhere (paperboat#258): a new one is ready in this session, no restart; an
     // update takes effect after a session restart, offered here
-    else if (e.type === "packages") show({ title: String(e.title), detail: String(e.detail), state: "done",
+    else if (e.type === "packages") show({ title: String(e.title), detail: String(e.detail), state: "done", ...(e.id ? { help: docsUrl(String(e.id)) } : {}),
       actions: e.restart ? [{ label: "Restart session", primary: true, run: () => { api.restart().catch(fail); } }, { label: "Later", run: () => {} }] : undefined });
     else if (e.type === "debug") stopped(e.paused as Paused | null);
     else if (e.type === "folder" && !switching.current) { leaveExample(); location.reload(); }   // another page moved the server to another workspace
@@ -356,13 +351,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       // the session starts in the background as the folder opens (#43): one toast, working to its end; its packages
       // first, when the folder's deps volume lacks them: the detail follows Pkg's latest line
       if (e.state === "starting") {
-        const detail = (e.detail as string | undefined) ?? "runs wait for it";
-        if (starting.current === null) starting.current = show({ title: "Starting Julia", detail, state: "working" });
-        else if (e.detail) show({ id: starting.current, title: "Starting Julia", detail, state: "working" });
+        const said = e.detail ? toast("julix.msg.julia-preparing", { step: String(e.detail) }) : toast("julix.msg.julia-starting");
+        if (starting.current === null) starting.current = show({ ...said, state: "working" });
+        else if (e.detail) show({ id: starting.current, ...said, state: "working" });
       }
-      else if (e.state === "running" && starting.current !== null) { show({ id: starting.current, title: "Julia is ready", state: "done" }); starting.current = null; }
+      else if (e.state === "running" && starting.current !== null) { show({ id: starting.current, ...toast("julix.msg.julia-ready") }); starting.current = null; }
       else if (e.state === "stopped" && e.error) { notStarted(e.error, starting.current); starting.current = null; }
-      else if (starting.current !== null) { show({ id: starting.current, title: "Julia stopped", state: "done" }); starting.current = null; }
+      else if (starting.current !== null) { show({ id: starting.current, ...toast("julix.msg.julia-stopped") }); starting.current = null; }
     }
   }), [reload, reloadFigures, reread, show, notStarted]);
 
@@ -387,7 +382,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   }, [open, fail]);
   /** `over`: Keep mine, written whatever is on disk; else only over the text it was typed over (the server checks). */
   const save = useCallback(async (p: string, text: string, over = false) => {
-    if (ro) { show({ title: `${baseName(p)} is an example`, detail: "Copy it (the banner above) to change it", state: "failed" }); return false; }
+    if (ro) { show(toast("julix.msg.example-no-save", { name: baseName(p) })); return false; }
     if (!over && asking()) return false;   // the page asks which stays first
     const id = unsaved.current.get(p);
     try {
@@ -403,13 +398,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       if (hash === undefined) return false;
       saved.current = text;
       if (draftRef.current === text) putDraft(null); setDoc((d) => (d && d.path === p ? { ...d, text, hash } : d));
-      if (id !== undefined) { unsaved.current.delete(p); show({ id, title: `${baseName(p)} saved`, state: "done" }); }
+      if (id !== undefined) { unsaved.current.delete(p); show({ id, ...toast("julix.msg.saved", { name: baseName(p) }) }); }
       return true;
     } catch (e) {
       // changed again, from elsewhere, while it retried: ask which stays
       if ((e as { status?: number }).status === 409) { api.file(p).then((d) => currentRef.current === p && setTheirs(d), () => {}); return false; }
       // autosave retries on the next pause; one toast per file, not one per try
-      unsaved.current.set(p, show({ id, title: `Couldn't save ${baseName(p)}`, detail: `${(e as Error).message ?? e} · the text stays in the editor`, state: "failed" }));
+      unsaved.current.set(p, show({ id, ...toast("julix.msg.save-failed", { name: baseName(p), error: String((e as Error).message ?? e) }) }));
       return false;
     }
   }, [show, ro, putDraft, setTheirs, asking]);
@@ -479,16 +474,16 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     offerExample({ id, name: examples.find((x) => x.id === id)?.name ?? id.split("/").pop()!, pkg: i.package, version: i.version || undefined });
   });
   const installAndOpen = (o: Offer) => {
-    const t = show({ title: `Installing ${o.pkg}`, detail: `for the example ${o.name}`, state: "working" });
+    const t = show({ ...toast("julix.msg.example-package-installing", { package: o.pkg, example: o.name }), state: "working" });
     api.installExamplePackage(o.pkg).then((list) => {
       setExamples(list);
-      show({ id: t, title: `${o.pkg}${o.version ? ` ${o.version}` : ""} installed`, detail: `opening ${o.name}`, state: "done" });
+      show({ id: t, ...toast("julix.msg.example-package-installed", { package: `${o.pkg}${o.version ? ` ${o.version}` : ""}`, example: o.name }) });
       return openExample(o.id);
-    }, (e) => show({ id: t, title: `${o.pkg} wasn't installed`, detail: (e as Error).message, state: "failed" }));
+    }, (e) => show({ id: t, ...toast("julix.msg.example-package-failed", { package: o.pkg, error: (e as Error).message }) }));
   };
   // the example banner's Copy: into the folder it was opened from, else one picked as Open folder… picks;
   // the CLI opens the copy in a new window
-  const copyTo = (to: string) => api.copyExample(example!.id, to).then((r) => show({ title: `Copied to ${tilde(r.path, home)}`, state: "done" }), fail);
+  const copyTo = (to: string) => api.copyExample(example!.id, to).then((r) => show(toast("julix.msg.example-copied", { path: tilde(r.path, home) })), fail);
   const copyExample = () => {
     if (example?.to) copyTo(example.to);
     else if (sh) sh.pickFolder("Copy the example to").then((p) => { if (p) copyTo(p); }, fail); else setDialog("copy");
@@ -496,7 +491,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const connect = () => { readHubs(); setDialog("hub"); };
   const toHub = (id: string) => switchTo({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, () => api.workIn({ kind: "hub", id }));
   const closeWorkspace = () => switchTo(null, () => api.workIn({ kind: null }));
-  const newHub = () => setAsk({ title: "New hub", label: "Name", ok: "Create", run: (n) => switchTo({ name: n }, () => api.hubNew(n)) });
+  const newHub = () => setAsk({ help: HELP["new-hub"], title: "New hub", label: "Name", ok: "Create", run: (n) => switchTo({ name: n }, () => api.hubNew(n)) });
   const openRecent = (e: RecentEntry) => {
     if (e.kind === "file") openAbs(e.path);
     else if (e.kind === "hub" && e.hub && hubs.some((h) => h.id === e.hub)) toHub(e.hub);   // by its id: a moved hub is found
@@ -518,7 +513,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     if (sh) {
       sh.pickSave(baseName(current), TYPES, "Save as").then((p) => {
         const rel = p && ws && inside(ws.root, p);
-        if (rel && ro) show({ title: `Not into ${ws!.name}`, detail: `It is ${LOCKED}; save it somewhere else`, state: "failed" });
+        if (rel && ro) show(toast("julix.msg.save-as-into-example", { folder: ws!.name }));
         else if (rel === current) save(current, body);   // onto itself: a save, which asks over a change on disk
         else if (rel) api.save(rel, body).then(() => { reload(); open(rel); }, fail);
         else if (p) switchTo(null, () => api.saveAs(p, body), false);   // the old file keeps what it had on disk
@@ -582,7 +577,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const bpItems = ({ path, line }: { path: string; line: number }): MenuEntry[] => {
     const list = bps[path] ?? [], b = list.find((x) => x.line === line);
     const put = (n: Breakpoint) => setBreakpoints(path, [...list.filter((x) => x.line !== line), n].sort((p, q) => p.line - q.line));
-    const condition = () => setAsk({ title: `Condition for ${baseName(path)}:${line}`, label: "Stop when (Julia)", value: b?.condition ?? "", ok: b?.condition ? "Change" : "Add",
+    const condition = () => setAsk({ help: HELP["breakpoint-condition"], title: `Condition for ${baseName(path)}:${line}`, label: "Stop when (Julia)", value: b?.condition ?? "", ok: b?.condition ? "Change" : "Add",
       note: "Julia code, read in the frame each time the line comes: it stops when this is true.",
       run: (c) => put({ ...(b ?? { line, enabled: true }), condition: c }) });
     return b
@@ -661,21 +656,21 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
   // New script: in the workspace, a name; with none, where it goes (the system's dialog, or a typed path)
   const newScript = (dir = current && !current.startsWith("@") ? folderOf(current) : "") => {
-    if (ro) { show({ title: `No new script in ${ws!.name}`, detail: `It is ${LOCKED}`, state: "failed" }); return; }
+    if (ro) { show(toast("julix.msg.new-script-in-example", { folder: ws!.name })); return; }
     if (!ws) {
       if (sh) sh.pickSave("untitled.jl", ["jl"], "New script").then((p) => p && switchTo(null, () => api.saveAs(p, NEW_SCRIPT)), fail);
-      else setAsk({ title: "New script", label: "Whole path", value: `${home ? "~" : ""}/untitled.jl`, ok: "Create",
+      else setAsk({ help: HELP["new-script"], title: "New script", label: "Whole path", value: `${home ? "~" : ""}/untitled.jl`, ok: "Create",
         run: (p) => switchTo(null, () => api.saveAs(home && /^~(\/|$)/.test(p) ? home + p.slice(1) : p, NEW_SCRIPT, true)) });
       return;
     }
     setAsk({
-      title: "New script", label: "Name", value: "untitled.jl", ok: "Create",
+      help: HELP["new-script"], title: "New script", label: "Name", value: "untitled.jl", ok: "Create",
       run: (name) => api.create(dir ? `${dir}/${name.endsWith(".jl") ? name : `${name}.jl`}` : name.endsWith(".jl") ? name : `${name}.jl`, NEW_SCRIPT)
         .then((r) => { reload(); open(r.path); step({ kind: "create", items: [{ path: r.path, expect: r.expect }] }); }, fail),
     });
   };
 
-  const newFolder = (dir: string) => setAsk({ title: "New folder", label: "Name", ok: "Create",
+  const newFolder = (dir: string) => setAsk({ help: HELP["new-folder"], title: "New folder", label: "Name", ok: "Create",
     run: (n) => api.mkdir(dir ? `${dir}/${n}` : n).then((r) => { reload(); step({ kind: "create", items: [{ path: r.path, expect: r.expect }] }); }, fail) });
   /** A move: the tabs follow (the kept editor states too: `fileSteps`' `moved`), and it is a step. */
   const moveFile = (from: string, to: string) => {
@@ -693,7 +688,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const e = find(tree.files);
     return e ? count(e) : 0;
   };
-  const rename = (p: string) => setAsk({ title: "Rename", label: "Path in the folder", value: p, ok: "Rename", run: (to) => moveFile(p, to) });
+  const rename = (p: string) => setAsk({ help: HELP.rename, title: "Rename", label: "Path in the folder", value: p, ok: "Rename", run: (to) => moveFile(p, to) });
   // Move to trash: no question now, it comes back (Ctrl Z, the toast's Undo, Files › ⋯ › Trash)
   const trash = (p: string) => {
     const go = () => api.trash(p).then((r) => { trashedHere(p); reload(); step({ kind: "trash", items: [{ path: p, id: r.id }] }); }, fail);
@@ -727,7 +722,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       // a folder of over 100 files asks first (the owner, 2026-12-06): a drag is easy to make by mistake
       const n = src.kind === "folder" ? filesIn(src.path) : 0;
       if (n <= 100 || to === src.path) return moveFile(src.path, to);
-      setAsk({ title: `Move ${src.name} to ${dst ? `${into(dst)}/` : "the top of the folder"}?`, note: `It holds ${n} files. Undo or Ctrl Z in Files brings it back.`, ok: "Move", run: () => moveFile(src.path, to) });
+      setAsk({ help: HELP["move-folder"], title: `Move ${src.name} to ${dst ? `${into(dst)}/` : "the top of the folder"}?`, note: `It holds ${n} files. Undo or Ctrl Z in Files brings it back.`, ok: "Move", run: () => moveFile(src.path, to) });
     },
     onUndo: () => { void fileSteps.undo(); }, onRedo: () => { void fileSteps.redo(); },
   };
@@ -779,7 +774,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       if (e.key === "F6" && debugging && !paused) { e.preventDefault(); command("pause"); return; }
       if (paused && (e.key === "F10" || e.key === "F11")) { e.preventDefault(); command(e.key === "F10" ? "over" : e.shiftKey ? "out" : "into"); return; }
       if (e.key === "F5" && !e.defaultPrevented) { e.preventDefault(); run("file"); return; }
-      if (e.key === "F1") { e.preventDefault(); setDialog("help"); }
+      // F1: the docs' page of the panel or dialog with the focus (its help id); in the script's text, or with nothing
+      // focused, Help with Julia's docs
+      if (e.key === "F1") {
+        e.preventDefault();
+        helpAtFocus(docsAt(), () => setDialog("help"), keepsF1);
+      }
     };
     addEventListener("keydown", on);
     return () => removeEventListener("keydown", on);
@@ -787,50 +787,28 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
   // the command registry: the menu bar, the command search and the shortcuts read it (REBRAND "Menu bar")
   const view = editorView;
-  const noScript = { enabled: !!current && extOf(current) === "jl", why: "open a .jl script first" };
-  const commands: Command[] = [
-    ...fileMenu({
-      noun: "script", workspace: ws, file: !!current, hubs: hubs.length > 0, recent: recentItems,
-      onNew: () => newScript(), onOpenFile: openFile, onOpenFolder: openFolder, onConnect: connect, onSave: saveNow, onSaveAs: saveAs,
-      onCloseFile: () => { if (current) close(current); }, onCloseWorkspace: closeWorkspace, onSettings: () => settings(),
-    }).map((c) => (ro && (c.id === "file.new" || c.id === "file.save") ? { ...c, enabled: false, why: LOCKED } : c)),
-    // Files' step while the tree had the focus last ("Undo rename of fit.jl"), else the script's ("Undo typing")
-    undoWords.files
-      ? { id: "edit.undo", label: undoWords.undo, menu: "edit", group: "history", shortcut: "Ctrl Z", enabled: fileSteps.canUndo, why: "nothing to undo in Files", run: () => { void fileSteps.undo(); } }
-      : { id: "edit.undo", label: undoWords.undo, menu: "edit", group: "history", shortcut: "Ctrl Z", enabled: !!doc && !ro, why: ro ? LOCKED : "no script open", run: () => { const v = view(); if (v) undo(v); } },
-    undoWords.files
-      ? { id: "edit.redo", label: undoWords.redo, menu: "edit", group: "history", shortcut: "Ctrl Shift Z", enabled: fileSteps.canRedo, why: "nothing to redo in Files", run: () => { void fileSteps.redo(); } }
-      : { id: "edit.redo", label: undoWords.redo, menu: "edit", group: "history", shortcut: "Ctrl Shift Z", enabled: !!doc && !ro, why: ro ? LOCKED : "no script open", run: () => { const v = view(); if (v) redo(v); } },
-    { id: "edit.find", label: "Find and replace…", menu: "edit", group: "find", shortcut: "Ctrl F", enabled: !!doc, why: "no script open", run: () => { const v = view(); if (v) openSearchPanel(v); } },
-    ...editorKeyCommands(editor, setEditor),  // Editor keys: Standard, Vim, Helix (Settings › Editor › Keys)
-    ...hubCommands({ onFiles: showFiles, onSwitch: openSwitcher }).map((c) => ({ ...c, enabled: !!ws, why: "no folder open" })),
-    { id: "view.search", label: "Search…", menu: "view", group: "search", shortcut: "Ctrl K", chord: SEARCH_CHORD, quiet: true, run: () => setSearch((x) => !x) },
-    ...PANELS.map((p): Command => ({ id: `view.${p.name.toLowerCase()}`, label: p.name, menu: "view", group: "panels", shortcut: p.keys, chord: CHORDS[p.side], checked: fit.shown(p.side), run: () => toggle(p.side) })),
-    focusCommand({ on: focusMode.on, onToggle: focusMode.toggle }),
-    ...(["light", "dark", "system"] as Theme[]).map((t): Command => ({ id: `view.theme.${t}`, label: t[0].toUpperCase() + t.slice(1), menu: "view", group: "theme", checked: theme === t, run: () => setTheme(t) })),
-    { id: "kernel.run", label: current ? `Run ${baseName(current)}` : "Run the script", menu: "kernel", group: "run", shortcut: "F5, Ctrl Shift Enter", icon: "play", ...noScript, run: () => run("file") },
-    { id: "kernel.cell", label: "Run cell", menu: "kernel", group: "run", shortcut: "Ctrl Enter", ...noScript, run: () => runCellAtCursor() },
-    { id: "kernel.debug", label: current ? `Debug ${baseName(current)}` : "Start debugging", menu: "kernel", group: "run", shortcut: "Ctrl F5", ...noScript,
-      ...(debugging ? { enabled: false, why: "a debug run is going" } : {}), run: () => run("file", undefined, 1, true) },
-    { id: "kernel.controls", label: "Run controls", menu: "kernel", group: "run", shortcut: "Ctrl .", chord: { key: ".", ctrl: true }, enabled: !!ws, why: "no folder open", run: () => notch.current?.toggle() },
-    { id: "kernel.interrupt", label: "Interrupt", menu: "kernel", group: "session", icon: "debug-pause", enabled: running, why: "nothing is running", run: () => { api.interrupt().catch(fail); } },
-    { id: "kernel.restart", label: "Restart the Julia session", menu: "kernel", group: "session", icon: "debug-restart", enabled: !!ws, why: "no folder open", run: () => { api.restart().catch(fail); } },
-    { id: "kernel.runtimes", label: "Manage runtimes…", menu: "kernel", group: "packages", icon: "a-runtimes", run: () => { api.manageRuntimes().catch(fail); } },
-    // the command search's, not a menu's: the files are chosen in Files
-    { id: "files.makePackage", label: MAKE_LABEL, menu: "files", group: "files", icon: "package", enabled: !!ws && chosenFiles.length > 0, why: ws ? MAKE_WHY : "no folder open",
-      meta: chosenFiles.length ? `${chosenFiles.length} file${chosenFiles.length === 1 ? "" : "s"}` : undefined, run: () => setMaking(chosenFiles) },
-    { id: "kernel.packages", label: "Julia packages…", menu: "kernel", group: "packages", icon: "package", enabled: false, why: PACKAGES, run: () => {} },
-    { id: "help.docs", label: "Julia's docs", menu: "help", group: "docs", shortcut: "F1", icon: "question", run: () => setDialog("help") },
-    // Ctrl / in the script is the editor's (comment the lines); everywhere else it opens Settings › Shortcuts
-    { id: "help.shortcuts", label: "Keyboard shortcuts", menu: "help", group: "docs", shortcut: "Ctrl /", chord: { key: "/", ctrl: true }, icon: "keys",
-      run: () => { if (!document.activeElement?.closest('.cm-content[contenteditable="true"]')) settings("shortcuts"); } },
-    { id: "help.manual", label: "Julix on GitHub", menu: "help", group: "docs", icon: "link-external", run: () => { window.open("https://github.com/paperboatlab/julix#readme", "_blank", "noopener"); } },
-    { id: "help.about", label: "About Julix", menu: "help", group: "about", icon: "info", run: () => setDialog("about") },
-    // Open example: <name>, only in Ctrl K: the CLI opens it where it is, in a new window with the example banner
-    keepCommand({ current, preview }, keep),   // Keep open, in Ctrl K only
-    ...exampleCommands(examples, (id) => { void openExample(id); },   // an example's window: its own folder
-      (e) => offerExample({ id: e.id, name: e.name, pkg: e.package!, version: e.version ?? undefined, index: e.index })),
-  ];
+  const commands: Command[] = julixCommands({
+    ws, ro, current, preview, doc: !!doc, hubs: hubs.length > 0, recent: recentItems,
+    undo: { files: !!undoWords.files, undo: undoWords.undo, redo: undoWords.redo, canUndo: fileSteps.canUndo, canRedo: fileSteps.canRedo },
+    editor, setEditor, shown: fit.shown, focus: { on: focusMode.on, onToggle: focusMode.toggle }, theme,
+    running, debugging, chosen: chosenFiles.length, examples,
+    on: {
+      newScript: () => newScript(), openFile, openFolder, connect, save: saveNow, saveAs,
+      closeFile: () => { if (current) close(current); }, closeWorkspace, settings,
+      undoFiles: () => { void fileSteps.undo(); }, redoFiles: () => { void fileSteps.redo(); },
+      undoScript: () => { const v = view(); if (v) undo(v); }, redoScript: () => { const v = view(); if (v) redo(v); },
+      find: () => { const v = view(); if (v) openSearchPanel(v); },
+      files: showFiles, switchApp: openSwitcher, search: () => setSearch((x) => !x), toggle: (s) => toggle(s), setTheme,
+      run: () => run("file"), cell: () => runCellAtCursor(), debug: () => run("file", undefined, 1, true), controls: () => notch.current?.toggle(),
+      interrupt: () => { api.interrupt().catch(fail); }, restart: () => { api.restart().catch(fail); }, runtimes: () => { api.manageRuntimes().catch(fail); },
+      make: () => setMaking(chosenFiles), help: () => setDialog("help"),
+      // Ctrl / in the script is the editor's (comment the lines); everywhere else it opens Settings › Shortcuts
+      shortcuts: () => { if (!document.activeElement?.closest('.cm-content[contenteditable="true"]')) settings("shortcuts"); },
+      manual: () => { window.open("https://github.com/paperboatlab/julix#readme", "_blank", "noopener"); }, about: () => setDialog("about"), keep: (p) => keep(p),
+      openExample: (id) => { void openExample(id); },   // an example's window: its own folder
+      offerExample: (e) => offerExample({ id: e.id, name: e.name, pkg: e.package!, version: e.version ?? undefined, index: e.index }),
+    },
+  });
   useShortcuts(commands);
   const searchItems: SearchItem[] = [
     ...files(tree.files).map((p): SearchItem => ({ id: `f:${p}`, label: baseName(p), detail: folderOf(p), group: "Files", scope: "Files", icon: extOf(p) === "jl" ? "file-code" : "file", run: () => open(p, "look") })),
@@ -869,14 +847,14 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       const suggested = `${dir.replace(/[\\/]+$/, "")}/${figureStem(f.source, f.n)}.${formats[0]}`;
       const write = async (chosen: string) => {
         const t = saveTarget(home && /^~(\/|$)/.test(chosen) ? home + chosen.slice(1) : chosen, formats);
-        if ("refused" in t) return show({ title: `Not saved as ${t.refused.toUpperCase()}`, detail: why ?? `This figure saves as ${formats.join(" or ").toUpperCase()}`, state: "failed" });
+        if ("refused" in t) return show(toast("julix.msg.figure-format-refused", { format: t.refused.toUpperCase(), why: why ?? say("julix.msg.figure-formats", { formats: formats.join(" or ").toUpperCase() }).title }));
         const stage = f.mime === FIGURE && t.format === "png" && !formats.includes("svg") ? document.querySelector<HTMLElement>(".figp .figstage") : null;
         const png = stage ? stagePng(stage) ?? undefined : undefined;
         const r = await api.saveFigure(f.run, f.n, t.path, png);
-        show({ title: `Saved ${baseName(r.path)}`, detail: why ?? tilde(r.path, home), state: "done" });
+        show(toast("julix.msg.figure-saved", { name: baseName(r.path), where: why ?? tilde(r.path, home) }));
       };
       if (sh) { const p = await sh.pickSave(suggested, formats, "Save the figure"); if (p) await write(p); }
-      else setAsk({ title: "Save the figure", label: "Whole path", value: tilde(suggested, home), ok: "Save", run: (p) => { write(p).catch(fail); } });
+      else setAsk({ help: HELP["save-figure"], title: "Save the figure", label: "Whole path", value: tilde(suggested, home), ok: "Save", run: (p) => { write(p).catch(fail); } });
     } catch (e) { fail(e); }
   };
   const julia = runs.findLast((r) => r.runtime)?.runtime;
@@ -889,7 +867,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         <MenuBar commands={commands} menus={MENUS} groupTitles={{ theme: "Theme" }} />
         {ws && <WorkspaceWell workspace={ws} home={home} recent={recentItems} hubs={hubs.map(kitHub)} opening={opener.opening} onOpenFolder={openFolder} onConnect={connect}
           onClose={closeWorkspace} onSwitchHub={toHub} onNewHub={newHub} onUseFolder={openFolder} onFiles={showFiles}
-          onOpenInMalachite={hub && !hub.missing ? () => { api.hubInMalachite(hub.id).then(() => show({ title: `${hub.name} opens in Malachite`, state: "done" }), fail); } : undefined} />}
+          onOpenInMalachite={hub && !hub.missing ? () => { api.hubInMalachite(hub.id).then(() => show(toast("julix.msg.hub-opens-in-malachite", { hub: hub.name })), fail); } : undefined} />}
         <span className="bend">
           <JuliaRuntimes running={running} starting={session === "starting"} version={peekVersion} />
           <Notifications {...notes} />
@@ -898,7 +876,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         </span>
       </header>
 
-      {info && !ws && <main className="ws start"><div className="mid bay"><section className="panel start-card">
+      {info && !ws && <main className="ws start"><div className="mid bay"><section className="panel start-card" data-help={HELP.start}>
         <Start app="Julix" noun="script" nouns="scripts" hubs={hubs.length > 0} recent={recent} home={home} opening={opener.opening} onOpenFolder={openFolder} onOpenFile={openFile}
           onNew={() => newScript()} onConnect={connect} onRecent={openRecent} onDrop={(e) => {
             // a Paperboat window gives a dropped file's path; a browser can't say where it lives: type it
@@ -908,7 +886,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           }} />
       </section></div></main>}
       {ws && <main className="ws">
-        <Panel name="Files" count={`${files(tree.files).length}`} side="left" hidden={laid.l} overlay={fit.overlay === "l"} onFold={() => fit.fold("l")} onHidden={(h) => toggle("l", h)} icon="folder" width={FILES_W} className="filesp"
+        <Panel help={HELP.files} name="Files" count={`${files(tree.files).length}`} side="left" hidden={laid.l} overlay={fit.overlay === "l"} onFold={() => fit.fold("l")} onHidden={(h) => toggle("l", h)} icon="folder" width={FILES_W} className="filesp"
           tools={ro ? undefined : <><Key size="sm" kind="quiet" round icon="new-file" label="New script (Ctrl N)" onClick={() => newScript("")} /><Key size="sm" kind="quiet" round icon="new-folder" label="New folder" onClick={() => newFolder("")} />
             <FilesMoreKey items={[...fileStepMenu(fileSteps), "-", trashMenuItem(trashList?.list.length ?? 0, () => setDialog("trash"))]} /></>}>
           <FileTree entries={rows(tree.files)} active={current ?? undefined} actions={treeActions} menu={menuFor} ariaLabel="Files"
@@ -921,7 +899,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           {example && <ExampleBanner name={example.name} pkg={examplePackage(examples.find((x) => x.id === example.id && x.source !== "index") ?? { package: null, version: null })} folder={example.to && tilde(example.to, home)} cache={example.cache} onCopy={copyExample} />}
           <Split className={`top${laid.f ? " fig-hidden" : ""}`} sized="end" size={laid.f ? 38 : figW} defaultSize={figWidth()} min={320} otherMin={SCRIPT_MIN}
             onSize={setFigW} onHidden={() => toggle("f", true)} label="Figure width">
-            <section className="panel ed" aria-label="Script" data-focus>
+            <section className="panel ed" aria-label="Script" data-help={HELP.script} data-focus>
               <EditorTabs label="Open scripts" current={current} onShow={(p) => open(p, "look")} onClose={close} menu={tabItems} onKeep={keep}
                 tabs={strip.map((p) => ({ id: p, icon: busy?.path === p ? <Spinner size={12} label="Running" /> : undefined, dirty: p === current && draft !== null, pinned: pinned.has(p), preview: p === preview }))}
                 onUnpin={(p) => setPinned((s) => new Set([...s].filter((x) => x !== p)))}>
@@ -948,7 +926,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               )}
             </section>
 
-            <Panel name={shownFig ? `Figure ${shownFig.n}` : "Figure"} count={shownFig ? baseName(shownFig.source) : undefined} side="right" hidden={laid.f} overlay={fit.overlay === "f"} onFold={() => fit.fold("f")} onHidden={(h) => toggle("f", h)} icon="file-media" width={figW} className="figp"
+            <Panel help={HELP.figure} name={shownFig ? `Figure ${shownFig.n}` : "Figure"} count={shownFig ? baseName(shownFig.source) : undefined} side="right" hidden={laid.f} overlay={fit.overlay === "f"} onFold={() => fit.fold("f")} onHidden={(h) => toggle("f", h)} icon="file-media" width={figW} className="figp"
               tools={shownFig && <>
                 {shownFig.mime === FIGURE && <Key size="sm" kind="quiet" onClick={() => setResetSeq((n) => n + 1)} title="Back to the scripted view">Reset view</Key>}
                 <Key round size="sm" kind="quiet" icon="desktop-download" label="Save the figure… (SVG or PNG)" onClick={() => saveFigure(shownFig)} />
@@ -968,7 +946,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             onFigure={(run, n) => { setShown({ run, n }); toggle("f", false); }} />
         </div>
 
-        <Panel name="Workspace" count={julia ? `julia ${julia.version}` : session === "starting" ? "starting…" : ""} side="right" hidden={laid.r} overlay={fit.overlay === "r"} onFold={() => fit.fold("r")} onHidden={(h) => toggle("r", h)} icon="a-variables" width={WORKSPACE_W}>
+        <Panel help={HELP.workspace} name="Workspace" count={julia ? `julia ${julia.version}` : session === "starting" ? "starting…" : ""} side="right" hidden={laid.r} overlay={fit.overlay === "r"} onFold={() => fit.fold("r")} onHidden={(h) => toggle("r", h)} icon="a-variables" width={WORKSPACE_W}>
           <Workspace tab={wtab} onTab={setWtab} variables={variables} figures={figures} shown={shown} onCopy={copy} onError={fail}
             onShow={(f) => { setShown(f); toggle("f", false); }} paused={!!paused}
             debug={<Debug paused={paused} debugging={debugging} current={isJl ? current : null} breakpoints={bps} onStart={() => run("file", undefined, 1, true)}
@@ -976,17 +954,17 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         </Panel>
       </main>}
 
-      {switcher && <AppSwitcher items={switcher} labels={appLabels} onClose={() => setSwitcher(null)} onFile={(p) => { setSwitcher(null); void openAny(p); }}
-        onApp={(it) => { setSwitcher(null); void settle().then(async (ok) => { if (ok) await openElsewhere(it.url, { app: it.app, label: appLabels[it.app] ?? it.app, file: it.file }, shared.open); }).catch(fail); }} />}
-      {search && <Search items={searchItems} footer={exampleFooter} scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]} placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"} onClose={() => setSearch(false)} />}
+      {switcher && <HelpScope id={HELP["app-switcher"]}><AppSwitcher items={switcher} labels={appLabels} onClose={() => setSwitcher(null)} onFile={(p) => { setSwitcher(null); void openAny(p); }}
+        onApp={(it) => { setSwitcher(null); void settle().then(async (ok) => { if (ok) await openElsewhere(it.url, { app: it.app, label: appLabels[it.app] ?? it.app, file: it.file }, shared.open); }).catch(fail); }} /></HelpScope>}
+      {search && <HelpScope id={HELP.search}><Search items={searchItems} footer={exampleFooter} scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]} placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"} onClose={() => setSearch(false)} /></HelpScope>}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
-      {offer && <ExampleOffer name={offer.name} pkg={offer.pkg} version={offer.version} index={offer.index} adds={offer.adds}
-        onInstall={() => installAndOpen(offer)} onClose={() => setOffer(null)} />}
-      {making && ws && <MakePackage paths={making} root={ws.root} hub={ws.kind === "hub" && !ro ? ws.name : undefined} show={show} pickFolder={pickFolder}
-        onMade={() => { void reload(); }} onClose={() => setMaking(null)} />}
-      {askFolder && <TypedPath title={askFolder.title} onClose={() => { askFolder.done(null); setAskFolder(null); }}
-        onOpen={(p) => { askFolder.done(p); setAskFolder(null); }} />}
-      {dialog === "settings" && <Settings app="Julix" page={settingsPage} onClose={() => setDialog(null)} pages={[
+      {offer && <HelpScope id={HELP["example-offer"]}><ExampleOffer name={offer.name} pkg={offer.pkg} version={offer.version} index={offer.index} adds={offer.adds}
+        onInstall={() => installAndOpen(offer)} onClose={() => setOffer(null)} /></HelpScope>}
+      {making && ws && <HelpScope id={HELP["make-package"]}><MakePackage paths={making} root={ws.root} hub={ws.kind === "hub" && !ro ? ws.name : undefined} show={show} pickFolder={pickFolder}
+        onMade={() => { void reload(); }} onClose={() => setMaking(null)} /></HelpScope>}
+      {askFolder && <HelpScope id={HELP["typed-path"]}><TypedPath title={askFolder.title} onClose={() => { askFolder.done(null); setAskFolder(null); }}
+        onOpen={(p) => { askFolder.done(p); setAskFolder(null); }} /></HelpScope>}
+      {dialog === "settings" && <HelpScope id={HELP.settings}><Settings app="Julix" page={settingsPage} onClose={() => setDialog(null)} pages={[
         { id: "general", label: "General", icon: "a-settings", body: <GeneralSettings settings={shared} set={set} /> },
         { id: "julix", label: "Julix", icon: "mark-julix", body: <JuliaSettings ws={ws} home={home} julia={julia} /> },
         { id: "editor", label: "Editor", icon: "file-code", body: <EditorSettingsPane settings={editor} onSettings={setEditor} lintNote="Julia's parser" /> },
@@ -1005,52 +983,41 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           <p className="settings-note">The hub's own settings (its author, history, what it leaves out) are set in Malachite.</p>
         </> }] : []),
         { id: "shortcuts", label: "Shortcuts", icon: "keys", body: <ShortcutList commands={[...commands, ...EDITOR_KEYS]} menus={MENUS} /> },
-      ]} />}
-      {dialog === "hub" && <ConnectHub app="Julix" hubs={hubs.map(kitHub)} opening={opener.opening} onClose={() => setDialog(null)}
-        onConnect={(id) => { setDialog(null); if (id !== ws?.hub) toHub(id); }} onNew={() => { setDialog(null); newHub(); }} />}
-      {dialog === "ask" && <AskOpen what="a script" types={TYPES} hubs={hubs.length} onLocal={pickLocal} onConnect={connect} onClose={() => setDialog(null)} />}
-      {dialog === "open" && <OpenFile what="a script" types={TYPES} kinds="Scripts" hub={pickHub} list={async () => rows(tree.files)} onClose={() => setDialog(null)}
+      ]} /></HelpScope>}
+      {dialog === "hub" && <HelpScope id={HELP["connect-hub"]}><ConnectHub app="Julix" hubs={hubs.map(kitHub)} opening={opener.opening} onClose={() => setDialog(null)}
+        onConnect={(id) => { setDialog(null); if (id !== ws?.hub) toHub(id); }} onNew={() => { setDialog(null); newHub(); }} /></HelpScope>}
+      {dialog === "ask" && <HelpScope id={HELP["open-file"]}><AskOpen what="a script" types={TYPES} hubs={hubs.length} onLocal={pickLocal} onConnect={connect} onClose={() => setDialog(null)} /></HelpScope>}
+      {dialog === "open" && <HelpScope id={HELP["open-from-hub"]}><OpenFile what="a script" types={TYPES} kinds="Scripts" hub={pickHub} list={async () => rows(tree.files)} onClose={() => setDialog(null)}
         describe={(e) => { const f = entryAt(tree.files, e.path); return f && <dl className="facts">{f.mtime && <><dt>changed</dt><dd>{day(f.mtime)}</dd></>}{f.size !== undefined && <><dt>size</dt><dd>{formatBytes(f.size)}</dd></>}</dl>; }}
-        onOpen={(p) => { setDialog(null); open(p); }} />}
-      {dialog === "save" && current && <SaveFile what={baseName(current)} types={TYPES} name={baseName(current).replace(/(\.\w+)?$/, "-v2$1")} hub={pickHub} list={async () => rows(tree.files)} onClose={() => setDialog(null)}
-        onSave={(p) => { setDialog(null); if (p === current) save(current, textNow()); else api.save(p, textNow()).then(() => { reload(); open(p); }, fail); }} />}
-      {dialog === "folder" && <TypedPath title="Open folder" onClose={() => setDialog(null)}
-        onOpen={(p) => { setDialog(null); switchTo({ name: baseName(p), path: p }, () => api.workIn({ kind: "folder", path: p })); }} />}
-      {dialog === "copy" && <TypedPath title="Copy the example to" onClose={() => setDialog(null)} onOpen={(p) => { setDialog(null); copyTo(p); }} />}
-      {dialog === "file" && <TypedPath title="Open a local file" what="file" onClose={() => setDialog(null)} onOpen={(p) => { setDialog(null); openAbs(p); }} />}
-      {closing && current && <Unsaved name={baseName(current)} closing={closing.what} onClose={() => setClosing(null)}
+        onOpen={(p) => { setDialog(null); open(p); }} /></HelpScope>}
+      {dialog === "save" && current && <HelpScope id={HELP["save-to-hub"]}><SaveFile what={baseName(current)} types={TYPES} name={baseName(current).replace(/(\.\w+)?$/, "-v2$1")} hub={pickHub} list={async () => rows(tree.files)} onClose={() => setDialog(null)}
+        onSave={(p) => { setDialog(null); if (p === current) save(current, textNow()); else api.save(p, textNow()).then(() => { reload(); open(p); }, fail); }} /></HelpScope>}
+      <HelpScope id={HELP["typed-path"]}>
+        {dialog === "folder" && <TypedPath title="Open folder" onClose={() => setDialog(null)}
+          onOpen={(p) => { setDialog(null); switchTo({ name: baseName(p), path: p }, () => api.workIn({ kind: "folder", path: p })); }} />}
+        {dialog === "copy" && <TypedPath title="Copy the example to" onClose={() => setDialog(null)} onOpen={(p) => { setDialog(null); copyTo(p); }} />}
+        {dialog === "file" && <TypedPath title="Open a local file" what="file" onClose={() => setDialog(null)} onOpen={(p) => { setDialog(null); openAbs(p); }} />}
+      </HelpScope>
+      {closing && current && <HelpScope id={HELP.unsaved}><Unsaved name={baseName(current)} closing={closing.what} onClose={() => setClosing(null)}
         onSave={() => { const then = closing.then; setClosing(null); save(current, textNow()).then((ok) => ok && then()); }}
-        onDiscard={() => { const then = closing.then; setClosing(null); putDraft(null); then(); }} />}
-      {theirs && <Dialog title={`${baseName(theirs.path)} changed on disk`} wait onClose={() => { setTheirs(null); held.current = theirs; }}
+        onDiscard={() => { const then = closing.then; setClosing(null); putDraft(null); then(); }} /></HelpScope>}
+      {theirs && <Dialog help={HELP["changed-on-disk"]} title={`${baseName(theirs.path)} changed on disk`} wait onClose={() => { setTheirs(null); held.current = theirs; }}
         actions={<><Key onClick={() => { putDraft(null); fromDisk(theirs); setTheirs(null); }}>Load from disk</Key>
           <Key onClick={() => { const t = draftRef.current; setTheirs(null); if (current && t !== null) save(current, t, true); }}>Keep mine</Key>
           {/* focused, not the kit's first key: it opens as someone types, and Enter or Space must lose nothing */}
           <Key shortcut="Esc" autoFocus onClick={() => { setTheirs(null); held.current = theirs; }}>Not now</Key></>}>
         <p>It was changed outside Julix while it has unsaved changes here. Load from disk drops yours; Keep mine saves yours over it. Not now saves neither: Julix asks again when you save or run.</p>
       </Dialog>}
-      {dialog === "trash" && ws && <TrashDialog where={tilde(ws.root, home)} keep={trashList?.keep} list={trashList?.list ?? null} onClose={() => setDialog(null)}
+      {dialog === "trash" && ws && <HelpScope id={HELP.trash}><TrashDialog where={tilde(ws.root, home)} keep={trashList?.keep} list={trashList?.list ?? null} onClose={() => setDialog(null)}
         onRestore={(t) => api.restore(t.id).then((r) => { reload(); restoredHere(r.path); setTrashVersion((n) => n + 1); }, fail)}
         onDelete={(t) => api.purge(t.id).then(() => setTrashVersion((n) => n + 1), fail)}
-        onEmpty={() => api.emptyTrash().then(() => setTrashVersion((n) => n + 1), fail)} />}
-      {dialog === "help" && <HelpWindow app="Julix" provider={help} commands={commands} onClose={() => setDialog(null)} />}
-      {dialog === "about" && <AboutJulix version={info?.version ?? ""} julia={julia} onClose={() => setDialog(null)} />}
+        onEmpty={() => api.emptyTrash().then(() => setTrashVersion((n) => n + 1), fail)} /></HelpScope>}
+      {dialog === "help" && <HelpScope id={HELP.help}><HelpWindow app="Julix" provider={help} commands={commands} onClose={() => setDialog(null)} /></HelpScope>}
+      {dialog === "about" && <HelpScope id={HELP.about}><AboutJulix version={info?.version ?? ""} julia={julia} onClose={() => setDialog(null)} /></HelpScope>}
       <Toasts toasts={toasts} onDismiss={dismiss} />
     </div>
   );
 }
-
-/** The keys the script and a debug run answer that no menu holds: the Shortcuts page lists them with the menus'. */
-const EDITOR_KEYS: Command[] = ([
-  ["edit.comment", "Comment or uncomment lines", "edit", "Ctrl /"],
-  ["kernel.line", "Run line or selection", "kernel", "Shift Enter"],
-  ["kernel.bp", "Toggle breakpoint", "kernel", "F9"],
-  ["kernel.continue", "Continue (a debug run waits)", "kernel", DEBUG_KEYS.continue],
-  ["kernel.pause", "Pause debugging", "kernel", DEBUG_KEYS.pause],
-  ["kernel.over", "Step over", "kernel", DEBUG_KEYS.over],
-  ["kernel.into", "Step into", "kernel", DEBUG_KEYS.into],
-  ["kernel.out", "Step out", "kernel", DEBUG_KEYS.out],
-  ["kernel.stop", "Stop debugging", "kernel", DEBUG_KEYS.stop],
-] as const).map(([id, label, menu, shortcut]) => ({ id, label, menu, group: "keys", shortcut, run: () => {} }));
 
 /** Settings › Julix: the Julia it runs on and the project it uses. Julix has no Julia settings of its own yet: paperboatd
  *  picks the runtime, and the folder is the project. */

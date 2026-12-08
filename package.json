@@ -20,14 +20,15 @@
     "dev": "node scripts/build.ts --watch",
     "start": "node server/main.ts",
     "typecheck": "tsc --noEmit",
-    "test": "scripts/sandbox.sh -- nice -n 15 node --test --test-concurrency=2 test/*.test.ts"
+    "test": "scripts/sandbox.sh -- nice -n 15 node --test --test-concurrency=2 test/*.test.ts",
+    "docs:export": "node scripts/docs-export.ts"
   },
   "devDependencies": {
     "@codemirror/commands": "^6.11.1",
     "@codemirror/search": "^6.7.2",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
-    "@paperboatlab/ui": "github:paperboatlab/paperboat-ui#cba567079e31900e7f7f0f59fb86c1a26dfc2b1e",
+    "@paperboatlab/ui": "github:paperboatlab/paperboat-ui#77d9b15038fd89ce173b931412ca88aa3a639a12",
     "@types/node": "^22.19.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

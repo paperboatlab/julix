@@ -7,6 +7,7 @@ import { DEBUG_KEYS, Key, Notch, NotchChip, NotchError, NotchSep, NotchTime, use
 import { baseName } from "@paperboatlab/ui/workspace";
 import type { Ref } from "react";
 import type { DebugCommand, Paused, Run } from "./api.ts";
+import { HELP } from "./help.ts";
 import { errorLine, errorText, lastRun, peekOf, seconds, stopped, type Session } from "./runNotch.ts";
 
 export type RunNotchProps = {
@@ -96,7 +97,7 @@ export function RunNotch(p: RunNotchProps) {
     </>;
   }
   return (
-    <Notch label="Run controls" shortcut={null} keys="Ctrl ." handle={p.handle} openOn={openOn} peek={peek} drops={DROPS}>
+    <Notch help={HELP["run-notch"]} label="Run controls" shortcut={null} keys="Ctrl ." handle={p.handle} openOn={openOn} peek={peek} drops={DROPS}>
       <span className="run-notch">{keys}</span>
     </Notch>
   );

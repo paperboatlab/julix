@@ -158,6 +158,18 @@ flowchart LR
   editor lints and completes through; a completion sends the statement at the cursor, not the whole script: the kit's editor cuts it).
   What is typed is in `App`'s `draftRef`; the page redraws from it when the script becomes unsaved or typing
   pauses, and the cursor reaches only the editor's footer, so a key redraws the editor alone.
+- Help ids, messages and the docs export (paperboat-ui `docs/export.md`): `client/help.ts` names every panel, page and
+  dialog (`INTERFACE`, `HELP.<name>`, in window order): the kit's `Panel`, `Notch` and `Dialog` take it as `data-help` (a
+  kit dialog through `HelpScope`), and F1 opens `https://paperboatlab.org/docs/julix/<docs>/help/<id>.html` for the one
+  around the focus (the kit's `helpIdAt`); in the script's text, or with nothing focused, F1 is Help with Julia's docs.
+  `<docs>` is the server's `docs` (`/api/workspace`): a release's version (`scripts/pack.sh` writes it into the
+  package.json it ships when the commit is the tag), else `next`. `shared/messages.ts` is the message catalogue, run by
+  the page and the server alike: every toast and notice the page shows (`toast(id, values)`) and every refusal the
+  server sends (`FolderError`, `ControlError`, `PackageError`, the packages news: `say(id, values)`, sent as
+  `{error, id}`), each with what it means and what to do; a toast of one has Learn more on its page.
+  `client/commands.ts` is the command registry (`julixCommands`), pure, so `npm run docs:export`
+  (`scripts/docs-export.ts`) writes the keys, the Ctrl K commands, the settings, the messages and the help ids to
+  `docs/export/` from the code (committed; CI fails when it is stale), where the docs build reads them.
 - `client/figure/`: loaded with the first figure shown (`scripts/build.ts` splits the bundle: this and three.js
   are most of it). `Figure.tsx` (a figure file: a JulixPlot scene to FigureView, else its image; a figure that
   throws while drawn, as a 3D axis with no WebGL context does, fails in the pane with a message, the page stays),

@@ -5,9 +5,10 @@
 import { RuntimesKey, sessionRuntime, useRuntimesPeek, type Runtime } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { api } from "./api.ts";
+import { say } from "../shared/messages.ts";
 
-/** Where the folder's Julia packages are managed: one package manager for Julia, the platform's (paperboat#50). */
-export const PACKAGES = "Packages are managed in Paperboat Launcher › Runtimes › julia";
+import { PACKAGES } from "./commands.ts";
+export { PACKAGES };
 
 
 export function JuliaRuntimes({ running, starting, version }: { running: boolean; starting: boolean; version: number }) {
@@ -20,7 +21,7 @@ export function JuliaRuntimes({ running, starting, version }: { running: boolean
     : { id: "jl", name, lang: "julia", state: "off" }];
   return (
     <RuntimesKey scope="this folder" runtimes={rows} count={peek?.sessions.length} live={running || starting}
-      error={error || (peek && !peek.julia && !s ? "paperboatd has no Julia runtime with a session mode." : undefined)}
+      error={error || (peek && !peek.julia && !s ? say("julix.msg.no-julia-runtime").title : undefined)}
       onOpenChange={onOpenChange}
       footer={() => <span>This folder is the Julia project. {PACKAGES}.</span>} />
   );

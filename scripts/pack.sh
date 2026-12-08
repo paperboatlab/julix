@@ -11,7 +11,11 @@ v=$(node -p 'require("./package.json").version')
 top=$out/julix-$v
 rm -rf "$top" "$top.tar.gz"
 mkdir -p "$top"
-cp -r bin server dist package.json LICENSE README.md "$top/"
+cp -r bin server shared dist package.json LICENSE README.md "$top/"
+# the docs F1 and Learn more open (server/main.ts DOCS_VERSION): this release's, when the commit is its tag; else next (main's docs)
+tag=$([ "${GITHUB_REF_TYPE:-}" = tag ] && echo "$GITHUB_REF_NAME" || git describe --exact-match --tags HEAD 2>/dev/null || true)
+docs=next; [ "${tag%%-*}" = "v$v" ] && docs=$v
+node -e 'const f=process.argv[1], p=JSON.parse(require("fs").readFileSync(f,"utf8")); p.docs=process.argv[2]; require("fs").writeFileSync(f, JSON.stringify(p, null, 2) + "\n")' "$top/package.json" "$docs"
 cp node_modules/@paperboatlab/ui/src/marks/julix/icon.png "$top/icon.png"  # the desktop entry's icon (paperboat app install)
 kit=$top/node_modules/@paperboatlab/ui
 mkdir -p "$kit/src"
