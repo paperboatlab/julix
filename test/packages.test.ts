@@ -71,32 +71,67 @@ test("a fresh deps volume lacks what the Manifest records, JulixPlot included: i
   fs.rmSync(d, { recursive: true }); fs.rmSync(deps, { recursive: true });
 });
 
-test("JulixPlot from the julixplot package: had or installed through paperboat; an older paperboat can't (paperboat#260)", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-pb-")), bin = path.join(dir, "paperboat"), said = path.join(dir, "args");
-  // a paperboat whose indexes have julixplot: the list says it once it is installed
+// A stand-in paperboat (PAPERBOAT_BIN): `index` has julixplot in its indexes, `addon` makes its install bring the
+// JulixPlot add-on (a paperboat with pb#260), `planned` makes only its dry run say so, `have`/`brought` are what an
+// install left. It logs what it was asked.
+async function withPaperboat(states: string[], run: (said: () => string[], dir: string) => Promise<void>) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-pb-")), bin = path.join(dir, "paperboat"), log = path.join(dir, "args");
+  for (const s of states) fs.writeFileSync(path.join(dir, s), "");
   fs.writeFileSync(bin, `#!/bin/sh
-echo "$*" >> "${said}"
+echo "$*" >> "${log}"
+on() { [ -e "${dir}/$1" ]; }
 case "$*" in
-  "package list --json") [ -e "${dir}/have" ] && echo '[{"name":"julixplot","version":"0.2.0"}]' || echo '[]' ;;
-  "package install julixplot --json") [ -e "${dir}/old" ] && { echo '{"error":"no package julixplot in the indexes"}'; exit 2; }
-    : > "${dir}/have"; echo '{"installed":[]}' ;;
+  "package search julixplot --json") on index && echo '[{"name":"julixplot","version":"0.2.0","shadowed":false,"addons":[{"kind":"julia-package","name":"JulixPlot"}]}]' || echo '[]' ;;
+  "package install julixplot --dry-run --json") on index || { echo '{"error":"no package julixplot in the indexes"}'; exit 2; }
+    { on addon || on planned; } && st=install || st=skipped; echo '{"name":"julixplot","addons":[{"kind":"julia-package","name":"JulixPlot","state":"'$st'"}]}' ;;
+  "package install julixplot --json") on index || { echo '{"error":"no package julixplot in the indexes"}'; exit 2; }
+    : > "${dir}/have"; on addon && : > "${dir}/brought"; echo '{"name":"julixplot","installed":[]}' ;;
+  "addon list julia-package --json") on brought && echo '[{"kind":"julia-package","name":"JulixPlot","owner":"julixplot","state":"installed"}]' || echo '[]' ;;
+  "package list --json") on have && echo '[{"name":"julixplot","version":"0.2.0"}]' || echo '[]' ;;
   *) echo '{"error":"no"}'; exit 2 ;;
 esac
 `, { mode: 0o755 });
   const was = process.env.PAPERBOAT_BIN;
   process.env.PAPERBOAT_BIN = bin;
   try {
-    assert.equal(await userHasJulixPlot(), false);
-    assert.equal(await installJulixPlotPackage(), true);
-    assert.equal(await userHasJulixPlot(), true);
-    assert.deepEqual(fs.readFileSync(said, "utf8").trim().split("\n"), ["package list --json", "package install julixplot --json", "package list --json"]);
-    fs.rmSync(path.join(dir, "have")); fs.writeFileSync(path.join(dir, "old"), "");
-    assert.equal(await installJulixPlotPackage(), false, "indexes without it: the project gets JulixPlot as before");
-    process.env.PAPERBOAT_BIN = path.join(dir, "no-paperboat");
-    assert.equal(await userHasJulixPlot(), false, "no paperboat: none");
-    assert.equal(await installJulixPlotPackage(), false);
+    await run(() => (fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n") : []), dir);
   } finally {
     if (was === undefined) delete process.env.PAPERBOAT_BIN; else process.env.PAPERBOAT_BIN = was;
     fs.rmSync(dir, { recursive: true });
   }
+}
+
+test("JulixPlot from the julixplot package: installed through paperboat when the indexes have it (paperboat#260)", async () => {
+  await withPaperboat(["index", "addon"], async (said) => {
+    assert.equal(await userHasJulixPlot(), false);
+    assert.equal(await installJulixPlotPackage(), true);
+    assert.equal(await userHasJulixPlot(), true);
+    assert.deepEqual(said(), ["addon list julia-package --json", "package search julixplot --json", "package install julixplot --dry-run --json",
+      "package install julixplot --json", "addon list julia-package --json", "addon list julia-package --json"]);
+  });
+  await withPaperboat([], async () => {
+    process.env.PAPERBOAT_BIN += "-none";
+    assert.equal(await userHasJulixPlot(), false, "no paperboat: none");
+    assert.equal(await installJulixPlotPackage(), false);
+  });
+});
+
+// QA of julix#151, B2: an install that fails raises an error in the Launcher, once per folder, for a miss Julix expects
+test("indexes without julixplot: no install is attempted, so the Launcher shows no error (julix#151 B2)", async () => {
+  await withPaperboat([], async (said) => {
+    assert.equal(await installJulixPlotPackage(), false, "the project gets JulixPlot as before");
+    assert.deepEqual(said(), ["package search julixplot --json"]);
+  });
+});
+
+// QA of julix#151, B1: a julixplot package whose JulixPlot add-on was skipped (a paperboat before pb#260) brought nothing
+test("a julixplot package without its JulixPlot add-on isn't JulixPlot: the project gets it (julix#151 B1)", async () => {
+  await withPaperboat(["index", "have"], async (said) => {
+    assert.equal(await userHasJulixPlot(), false, "the package by name, its add-on skipped");
+    assert.equal(await installJulixPlotPackage(), false, "a paperboat that would skip the add-on: not installed");
+    assert.ok(!said().includes("package install julixplot --json"));
+  });
+  await withPaperboat(["index", "planned"], async () => {
+    assert.equal(await installJulixPlotPackage(), false, "an install that exits 0 without the add-on: the result is checked, not the exit");
+  });
 });
