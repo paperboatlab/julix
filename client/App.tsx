@@ -908,7 +908,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           }} />
       </section></div></main>}
       {ws && <main className="ws">
-        <Panel name="Files" count={`${files(tree.files).length}`} side="left" hidden={laid.l} overlay={fit.overlay === "l"} onHidden={(h) => toggle("l", h)} icon="folder" width={FILES_W} className="filesp"
+        <Panel name="Files" count={`${files(tree.files).length}`} side="left" hidden={laid.l} overlay={fit.overlay === "l"} onFold={() => fit.fold("l")} onHidden={(h) => toggle("l", h)} icon="folder" width={FILES_W} className="filesp"
           tools={ro ? undefined : <><Key size="sm" kind="quiet" round icon="new-file" label="New script (Ctrl N)" onClick={() => newScript("")} /><Key size="sm" kind="quiet" round icon="new-folder" label="New folder" onClick={() => newFolder("")} />
             <FilesMoreKey items={[...fileStepMenu(fileSteps), "-", trashMenuItem(trashList?.list.length ?? 0, () => setDialog("trash"))]} /></>}>
           <FileTree entries={rows(tree.files)} active={current ?? undefined} actions={treeActions} menu={menuFor} ariaLabel="Files"
@@ -948,7 +948,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               )}
             </section>
 
-            <Panel name={shownFig ? `Figure ${shownFig.n}` : "Figure"} count={shownFig ? baseName(shownFig.source) : undefined} side="right" hidden={laid.f} overlay={fit.overlay === "f"} onHidden={(h) => toggle("f", h)} icon="file-media" width={figW} className="figp"
+            <Panel name={shownFig ? `Figure ${shownFig.n}` : "Figure"} count={shownFig ? baseName(shownFig.source) : undefined} side="right" hidden={laid.f} overlay={fit.overlay === "f"} onFold={() => fit.fold("f")} onHidden={(h) => toggle("f", h)} icon="file-media" width={figW} className="figp"
               tools={shownFig && <>
                 {shownFig.mime === FIGURE && <Key size="sm" kind="quiet" onClick={() => setResetSeq((n) => n + 1)} title="Back to the scripted view">Reset view</Key>}
                 <Key round size="sm" kind="quiet" icon="desktop-download" label="Save the figure… (SVG or PNG)" onClick={() => saveFigure(shownFig)} />
@@ -968,7 +968,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             onFigure={(run, n) => { setShown({ run, n }); toggle("f", false); }} />
         </div>
 
-        <Panel name="Workspace" count={julia ? `julia ${julia.version}` : session === "starting" ? "starting…" : ""} side="right" hidden={laid.r} overlay={fit.overlay === "r"} onHidden={(h) => toggle("r", h)} icon="a-variables" width={WORKSPACE_W}>
+        <Panel name="Workspace" count={julia ? `julia ${julia.version}` : session === "starting" ? "starting…" : ""} side="right" hidden={laid.r} overlay={fit.overlay === "r"} onFold={() => fit.fold("r")} onHidden={(h) => toggle("r", h)} icon="a-variables" width={WORKSPACE_W}>
           <Workspace tab={wtab} onTab={setWtab} variables={variables} figures={figures} shown={shown} onCopy={copy} onError={fail}
             onShow={(f) => { setShown(f); toggle("f", false); }} paused={!!paused}
             debug={<Debug paused={paused} debugging={debugging} current={isJl ? current : null} breakpoints={bps} onStart={() => run("file", undefined, 1, true)}
