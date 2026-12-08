@@ -10,7 +10,7 @@ collapses Files, Figure, Console and Workspace, and the script takes the window.
 again as they were, sizes included; opening each one by hand ends it too. The key works in the script as
 well, in Standard, Vim and Helix keys, and :kbd:`Escape` doesn't leave it.
 
-**A narrow window.** From 0.2.1, the script keeps at least 320 px: in a window too narrow for every open
+**A narrow window.** From 0.3.0, the script keeps at least 320 px: in a window too narrow for every open
 panel beside it, the panels fold to their slim bars, the Figure kept longest, then Files, then the Workspace
 (a panel opened again counts as the last opened, and is kept first). A folded panel opened again (its slim
 bar, its key or **View**) takes its place if it fits, folding the others, and otherwise lies over the script
@@ -165,12 +165,12 @@ once, there is no Save.
   project needn't list it. Julix installs it only when your indexes have it (``paperboat package search
   julixplot``) and the install would bring JulixPlot, so a Paperboat or indexes without it show no error; and it
   counts it only when JulixPlot is there (``paperboat addon list julia-package``). Otherwise Julix adds JulixPlot to the
-  project itself, at the release the package pins (JulixPlot.jl v0.2.0). To install it yourself, for every folder:
-  ``paperboat package install julixplot``, from paperboat-index once its ``julixplot`` entry is published (with
-  Paperboat 0.5.0); until then, or from its repository at a release, ``paperboat addon add julia-package
-  https://github.com/paperboatlab/JulixPlot.jl@v0.2.0`` (Paperboat 0.5.0 or later: the repository at that tag's
-  commit). JulixPlot isn't in Julia's General registry, so ``paperboat package add julia JulixPlot`` by name fails;
-  once your indexes have ``julixplot`` it says to install that package instead. A project that lists JulixPlot gets
+  project itself, at the release the package pins (JulixPlot.jl v0.2.0). To install it yourself, for every folder,
+  from its repository at a release: ``paperboat package add julia https://github.com/paperboatlab/JulixPlot.jl@v0.2.0``
+  (Paperboat 0.5.0 or later: the repository at that tag's commit; ``paperboat addon add julia-package …`` is the same).
+  Installing it by name, ``paperboat package install julixplot``, comes later, once paperboat-index publishes its
+  ``julixplot`` entry. JulixPlot isn't in Julia's General registry, so ``paperboat package add julia JulixPlot`` by
+  name fails; once your indexes have ``julixplot`` it says to install that package instead. A project that lists JulixPlot gets
   what its ``Manifest.toml`` records when Paperboat doesn't have it yet (an example's pinned JulixPlot); every
   other package is added and removed in Paperboat Launcher › **Runtimes** › **julia** › **Packages**, the
   one package manager for Julia (choose the folder there as the project).
