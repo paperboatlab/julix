@@ -1,0 +1,72 @@
+Release notes
+=============
+
+What changed in each release of Julix, newest first. Every release on
+`GitHub <https://github.com/paperboatlab/julix/releases>`_ has the full list.
+
+Not released yet
+----------------
+
+On ``main`` after 0.3.0:
+
+- **F1 opens these docs** on a panel or a dialog, at the section of what has the focus, and a notification's
+  **Learn more** opens its entry in :doc:`reference/messages`; in the script's text, F1 still opens Julia's docs
+  (julix#171). See :doc:`reference/interface`.
+- **A narrow window**: the bar's keys show their icons only, and the menus fold into one key (julix#169).
+- **A window whose server another took the place of** says so (julix#167).
+
+0.3.0
+-----
+
+8 December 2026. Tested on Paperboat 0.5.0.
+
+- **Scripts write into the folder you opened** (julix#158): ``save("figure.svg", fig)`` lands beside the script, also
+  when the session runs in a container. Examples stay read-only. See :doc:`guides/write-files`.
+- **The Figure panel's Save** (julix#162): SVG or PNG, through the system's save dialog in a Paperboat window. See
+  :doc:`guides/save-a-figure`.
+- **Narrow windows** (julix#164, #165): the script keeps 320 px; Files, the Figure and the Workspace fold to their slim
+  bars when they don't fit, and come back as they were. See :doc:`guides/arrange-the-window`.
+- **How to install JulixPlot yourself**, in Settings › Julix (julix#163).
+
+0.2.0
+-----
+
+8 December 2026. Needs Paperboat 0.4.0.
+
+- **Packages, as Paperboat installs them**: a Julia package installed anywhere is ready in the open session, with no
+  restart. **Make a package from these…** for ``.jl`` files chosen in Files, and the examples of packages in
+  :kbd:`Ctrl K`, with the offer to install. See :doc:`guides/use-a-package` and :doc:`guides/make-a-package`.
+- **JulixPlot through Paperboat**: a folder's first session installs it from the ``julixplot`` package when the
+  indexes have one, else pins JulixPlot at v0.2.0.
+- **Undo history and a trash**: scripts keep their own undo, Files' steps undo, and deleted files go to the trash.
+  **Preview tabs**: a click in Files looks, a double click or an edit keeps. See :doc:`guides/manage-files`.
+- **Focus mode**, :kbd:`Ctrl Shift F`.
+- **Run keys as in the other apps**: :kbd:`Ctrl Enter` runs a cell, :kbd:`Ctrl Shift Enter` or :kbd:`F5` the script,
+  :kbd:`Shift Enter` the line or the selection.
+- Fixes: About says Julix's own version; ``\pi`` :kbd:`Tab` completes; JulixPlot no longer shows an error in every new
+  folder.
+
+0.1.1 to 0.1.7
+--------------
+
+1 to 3 December 2026.
+
+- 0.1.7: the interface in the body face; the Figure panel slides.
+- 0.1.6: Schibsted Grotesk for the interface, IBM Plex Mono for code.
+- 0.1.5: a press on a Files menu item runs it.
+- 0.1.4: **the run controls**: the runner and the debugger's keys in the script's bottom edge (julix#96).
+- 0.1.3: the Files key in the well, **Switch app…** (:kbd:`Alt A`), and back through a morph.
+- 0.1.2: Settings in every app's ``settings.json``, live; ``julix.toml`` moved once.
+- 0.1.1: other apps' files open in their app, in this window (a morph) or a new one.
+
+0.1.0
+-----
+
+30 November 2026. The first stable release: a Julia workbench.
+
+- **Running**: a file, a cell (``##``) or a line, in a Julia session that starts as the folder opens.
+- **Results**: the variables in the Workspace, JulixPlot figures you can turn and export, and a console that stays
+  a REPL.
+- **Debugging**: breakpoints, stepping and the call stack.
+- ``clear()`` empties the session mid-script, and ``clc()`` clears the console.
+- **Paperboat**: it opens a hub's ``.jl`` files from Malachite, and shares its variables with Simplicial.

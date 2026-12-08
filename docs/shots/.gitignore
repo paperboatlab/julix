@@ -1,0 +1,5 @@
+# what a capture keeps beside the scene: the raw pair, the marks and the anchors (take.sh moves the images out)
+*.raw.png
+*.marks.json
+*.anchors.json
+*.webp
