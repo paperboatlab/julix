@@ -89,7 +89,7 @@ The open scripts and the editor.
 - **The editor**: Julia with its colours, completion and lint from the session. A rule marks each ``##`` line; the
   cell at the cursor is tinted. The lines a run takes are outlined, with a spinner. After a run, a line that assigned
   a value shows it at its right end; **→ figure** shows the figure it drew. Left of the line numbers, the breakpoints;
-  the line a debug run waits at is tinted.
+  an arrow marks the line a debug run waits at.
 - **The foot**: the line, the column and the cell (*cell 3 of 10*), and the run keys.
 
 Each script keeps its own undo, cursor and scroll while another shows. What you type is saved once you pause. A

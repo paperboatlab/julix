@@ -5,7 +5,7 @@ Stop a script at a line and look at its variables there.
 
 1. Click just left of a line number, or put the cursor on the line and press :kbd:`F9`. A dot marks the breakpoint.
 2. Press :kbd:`Ctrl F5`, or choose **Kernel › Debug** with the script's name.
-3. When the run stops at the breakpoint, the line is tinted, the **Workspace** shows its **Debug** tab and the run
+3. When the run stops at the breakpoint, an arrow beside the line number marks it, the **Workspace** shows its **Debug** tab and the run
    controls show the step keys.
 4. Step with the keys: :kbd:`F10` steps over, :kbd:`F11` into, :kbd:`Shift F11` out, :kbd:`F5` continues to the
    next breakpoint, :kbd:`Shift F5` stops.
@@ -15,11 +15,11 @@ it to go to its line. **Watch** reads the expressions you add there in the frame
 
 .. figure:: ../_static/shots/julix-debug-a-script-paused-light.webp
    :class: only-light
-   :alt: A debug run paused at a breakpoint in gauss_newton: the line tinted in the script, the step keys in the run controls, and the Debug tab with the call stack and the frame's locals.
+   :alt: A debug run paused at a breakpoint in gauss_newton: an arrow at line 27 of the script, the step keys in the run controls, and the Debug tab with the call stack and the frame's locals.
 
 .. figure:: ../_static/shots/julix-debug-a-script-paused-dark.webp
    :class: only-dark
-   :alt: A debug run paused at a breakpoint in gauss_newton: the line tinted in the script, the step keys in the run controls, and the Debug tab with the call stack and the frame's locals.
+   :alt: A debug run paused at a breakpoint in gauss_newton: an arrow at line 27 of the script, the step keys in the run controls, and the Debug tab with the call stack and the frame's locals.
 
 Variations
 ----------

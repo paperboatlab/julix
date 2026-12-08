@@ -34,7 +34,8 @@ export PAPERBOAT_HOME=$sb/home PAPERBOAT_RUNTIME_DIR=/run/user/$(id -u)/pb-docs
 export PATH=$sb/pb/usr/bin:\$PATH PAPERBOATD=$sb/pb/usr/bin/paperboatd
 END
 . $sb/env.sh && mkdir -p $PAPERBOAT_RUNTIME_DIR && paperboat app install julix@0.3.0
-printf '#!/bin/sh\n. %s/env.sh\nexec %s/home/apps/julix/bin/julix "$@"\n' $sb $sb > $sb/julix && chmod +x $sb/julix
+# a capture starts with nothing opened before: recent.json goes each launch
+printf '#!/bin/sh\n. %s/env.sh\nrm -f "$PAPERBOAT_HOME/recent.json"\nexec %s/home/apps/julix/bin/julix "$@"\n' $sb $sb > $sb/julix && chmod +x $sb/julix
 SHOTS_JULIX=$sb/julix docs/shots/take.sh
 ```
 
