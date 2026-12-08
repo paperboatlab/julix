@@ -9,10 +9,10 @@ A Julia workbench: scripts, a console, the session's variables and the figures y
 window, with the code run by Paperboat's Julia runtime. Part of [Paperboat](https://github.com/paperboatlab/paperboat).
 
 Julix opens a **folder** of `.jl` scripts. F5 runs a script, Ctrl Enter the cell at the cursor (a cell
-starts at a `##` line), Shift Enter a line; the console runs an expression in the same session. What
+starts at a `##` line), Shift Enter a line or the selection; Ctrl Shift F (focus mode) collapses the panels around the script; the console runs an expression in the same session. What
 the code shows as SVG or PNG becomes a figure, kept per run.
 
-**Status:** v0.1, rebuilt on the new platform. The previous version, Squero Studio MX, is archived as
+**Status:** 0.2.0, rebuilt on the new platform. The previous version, Squero Studio MX, is archived as
 [squero-studio-mx-legacy](https://github.com/paperboatlab/squero-studio-mx-legacy). Its editor, file tree and
 plots are `@paperboatlab/ui`'s. Its variables are live in Simplicial (a running station's
 Variables card, bindable to a block's settings). Next: JulixPlot.jl (interactive figures on the kit's plots).

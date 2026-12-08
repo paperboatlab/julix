@@ -1,7 +1,14 @@
 Workbench
 =========
 
-The window: the file tree, the editor, the console, the variables and the figures.
+The window: **Files** at the left, the script and its **Figure** in the middle, **Workspace** (the
+session's variables) at the right and the **Console** below. Each panel hides from the **View** menu or its
+key: Files :kbd:`Ctrl B`, Figure :kbd:`Ctrl Alt F`, Console :kbd:`Ctrl J`, Workspace :kbd:`Ctrl Alt B`.
+
+**Focus mode.** From 0.2.0, :kbd:`Ctrl Shift F` (:kbd:`Cmd Shift F` on a Mac), or **View › Focus mode**,
+collapses Files, Figure, Console and Workspace, and the script takes the window. The same key opens them
+again as they were, sizes included; opening each one by hand ends it too. The key works in the script as
+well, in Standard, Vim and Helix keys, and :kbd:`Escape` doesn't leave it.
 
 Files
 -----
@@ -182,7 +189,13 @@ Keyboard shortcuts
    * - :kbd:`Ctrl Enter`
      - Run the cell at the cursor
    * - :kbd:`Shift Enter`
-     - Run the line
+     - Run the line, or the selection
+   * - :kbd:`Ctrl F5`
+     - Start debugging; while a debug run waits, :kbd:`F10` steps over, :kbd:`F11` into, :kbd:`Shift F11` out, :kbd:`F6` pauses and :kbd:`Shift F5` stops
+   * - :kbd:`F9`
+     - Add or remove a breakpoint on the line (in the script)
+   * - :kbd:`Ctrl .`
+     - Run controls (Kernel › Run controls)
    * - :kbd:`Ctrl N`
      - New script
    * - :kbd:`Ctrl O`
@@ -209,12 +222,18 @@ Keyboard shortcuts
      - Search the folder, or run a command
    * - :kbd:`Ctrl Shift E`
      - Show files: the Files panel, shown if hidden, the focus in it (also the folder key in the bar's well)
+   * - :kbd:`Ctrl B`, :kbd:`Ctrl Alt F`, :kbd:`Ctrl J`, :kbd:`Ctrl Alt B`
+     - Hide or show Files, Figure, Console, Workspace (View menu)
    * - :kbd:`Ctrl Shift F`
      - Focus mode (View › Focus mode; :kbd:`Cmd Shift F` on a Mac): Files, Figure, Console and Workspace collapse and the script takes the window; the same key opens them again as they were, sizes included. It works in the script too, in Standard, Vim and Helix keys, and :kbd:`Escape` doesn't leave it
    * - :kbd:`Alt A`
      - Switch app…: the apps running on this folder or hub, and its recent files
    * - :kbd:`Alt Left`
      - Back to the app a morph came from (also the mouse's back button)
+   * - :kbd:`Ctrl F`
+     - Find and replace (in the script)
+   * - :kbd:`F1`
+     - Julia's docs (Help › Julia's docs)
    * - :kbd:`Ctrl ,`
      - Settings
    * - :kbd:`Ctrl /`

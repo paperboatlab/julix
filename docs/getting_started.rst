@@ -16,7 +16,9 @@ Your first script
 - Open a ``.jl`` from **Files**, or make a new one. A click opens it in a preview tab (its name in
   italic) that the next file you click replaces; a double click, or typing in it, keeps it open.
 - :kbd:`F5` runs the script, :kbd:`Ctrl Enter` the cell at the cursor (a cell starts at a ``##``
-  line), :kbd:`Shift Enter` the line.
+  line), :kbd:`Shift Enter` the line or the selection. :kbd:`Ctrl Shift Enter` runs the script too.
+- :kbd:`Ctrl Shift F` (from 0.2.0) is focus mode: the panels collapse and the script takes the window;
+  the same key brings them back.
 - The console runs an expression in the same session.
 
 .. note:: Not written yet: a first script end to end, with a screenshot.
