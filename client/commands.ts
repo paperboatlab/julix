@@ -81,7 +81,9 @@ export function julixCommands(c: CommandsOf): Command[] {
     { id: "files.makePackage", label: MAKE_LABEL, menu: "files", group: "files", icon: "package", enabled: !!c.ws && c.chosen > 0, why: c.ws ? MAKE_WHY : "no folder open",
       when: "files are chosen in Files", meta: c.chosen ? `${c.chosen} file${c.chosen === 1 ? "" : "s"}` : undefined, run: c.on.make },
     { id: "kernel.packages", label: "Julia packages…", menu: "kernel", group: "packages", icon: "package", enabled: false, why: PACKAGES, when: "never: packages are the Launcher's", run: () => {} },
-    { id: "help.docs", label: "Julia's docs", menu: "help", group: "docs", shortcut: "F1", icon: "question", run: c.on.help },
+    // F1 is the kit's helpAtFocus with Julia's docs kept for the script (help.ts keepsF1): its entry says both
+    { id: "help.docs", label: "Julia's docs", menu: "help", group: "docs", shortcut: "F1", icon: "question", run: c.on.help,
+      keyDoes: "In the script: Julia's docs. On a panel or dialog: its page in the Interface reference. With nothing focused: Julia's docs" },
     // Ctrl / in the script is the editor's (comment the lines); everywhere else it opens Settings › Shortcuts
     { id: "help.shortcuts", label: "Keyboard shortcuts", menu: "help", group: "docs", shortcut: "Ctrl /", chord: { key: "/", ctrl: true }, icon: "keys", run: c.on.shortcuts },
     { id: "help.manual", label: "Julix on GitHub", menu: "help", group: "docs", icon: "link-external", run: c.on.manual },

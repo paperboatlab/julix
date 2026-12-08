@@ -46,6 +46,10 @@ test("F1: the docs' page of the focused panel or dialog; in the script's text, H
     await page.getByRole("dialog", { name: "Settings" }).locator("button").first().focus();
     await page.keyboard.press("F1");
     assert.deepEqual(await opened(), [`${DOCS}julix.dialog.settings.html`]);
+    // Settings › Shortcuts says what F1 does, in both places
+    await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Shortcuts" }).click();
+    const f1Row = page.locator(".key-row", { has: page.locator("kbd", { hasText: /^F1$/ }) });
+    assert.match(await f1Row.innerText(), /In the script: Julia's docs\.[\s\S]*On a panel or dialog: its page in the Interface reference/);
     await page.keyboard.press("Escape");
     await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" });
 
@@ -82,6 +86,17 @@ test("F1: the docs' page of the focused panel or dialog; in the script's text, H
     await more.waitFor();
     assert.equal(await more.getAttribute("href"), `${DOCS}julix.msg.outside-folder.html`);
     assert.equal(await more.textContent(), "Learn more");
+
+    // a kit toast (Files' undo history: the rename) links Learn more to its entry in Julix's docs (DocsScope)
+    if (await ask.isVisible()) await page.keyboard.press("Escape");
+    await page.getByRole("treeitem", { name: /pump\.jl/ }).focus();
+    await page.keyboard.press("F2");
+    await ask.waitFor();
+    await ask.locator("input").fill("pumps.jl");
+    await page.keyboard.press("Enter");
+    const kitMore = page.locator(".toast", { hasText: "Renamed pump.jl to pumps.jl" }).locator(".toast-more");
+    await kitMore.waitFor();
+    assert.equal(await kitMore.getAttribute("href"), `${DOCS}kit.msg.renamed.html`);
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));

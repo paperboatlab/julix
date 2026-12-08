@@ -23,6 +23,7 @@ export const INTERFACE = [
   { id: "julix.dialog.settings", kind: "dialog", title: "Settings" },
   { id: "julix.dialog.help", kind: "dialog", title: "Help" },
   { id: "julix.dialog.about", kind: "dialog", title: "About Julix" },
+  { id: "julix.dialog.server-gone", kind: "dialog", title: "Julix stopped (another took its place)" },
   { id: "julix.dialog.new-script", kind: "dialog", title: "New script" },
   { id: "julix.dialog.new-folder", kind: "dialog", title: "New folder" },
   { id: "julix.dialog.rename", kind: "dialog", title: "Rename" },
@@ -61,5 +62,5 @@ export const docsUrl = (id: string) => helpUrl(APP, docs, id);
 /** A catalogue message as a toast, its words filled in and Learn more on its page. */
 export const toast = (id: MessageId, params: Record<string, string | number> = {}): ToastNews => messageToast(messageSpec(id), params, docsAt());
 
-/** F1 in the script's text stays Julia's docs (Help): the editor and the console's line ask Julia, not the docs. */
+/** F1 in the script's text stays Julia's docs (Help): the editor asks Julia, not the docs. */
 export const keepsF1 = (el: Element) => !!el.closest(".cm-editor");

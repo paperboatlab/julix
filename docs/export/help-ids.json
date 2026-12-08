@@ -59,6 +59,11 @@
       "title": "About Julix"
     },
     {
+      "id": "julix.dialog.server-gone",
+      "kind": "dialog",
+      "title": "Julix stopped (another took its place)"
+    },
+    {
       "id": "julix.dialog.new-script",
       "kind": "dialog",
       "title": "New script"
