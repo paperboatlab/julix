@@ -47,3 +47,9 @@ test("/events says first which server it is: the same on a reconnect, another fo
 test("the page says when its server is another (the kit's ServerGone)", () => {
   assert.match(fs.readFileSync(new URL("../client/App.tsx", import.meta.url), "utf8"), /<ServerGone app="Julix" \/>/);
 });
+
+test("a folder is shown in the file manager by the kit's reveal, without the session's tag (paperboat's S1)", () => {
+  const main = fs.readFileSync(new URL("../server/main.ts", import.meta.url), "utf8");
+  assert.match(main, /reveal\(d\)/);
+  assert.doesNotMatch(main, /xdg-open/);
+});
