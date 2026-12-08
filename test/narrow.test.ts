@@ -104,6 +104,39 @@ test("a narrow window: the side panels fold so the script keeps its width, and n
     await size(1280);
     c = await cards(page);
     assert.ok(!slim(c.files) && !slim(c.figure) && !slim(c.workspace), "wide again, every panel docked");
+
+    // the Figure widened to 440 px: at 1280 one side card folds. A look at it at 480 put away with Esc
+    // leaves that layout as it was when the window widens (QA K3); the Figure opened over the script at 480 stays
+    // inside the window and leaves some of the script showing (QA K1: it started 13 px left of the window)
+    await page.evaluate(() => localStorage.setItem("julix.figure", "440"));
+    await page.reload();
+    await page.locator(".cm-content").waitFor();
+    await settle();
+    c = await cards(page);
+    const at1280 = { files: slim(c.files), figure: slim(c.figure), workspace: slim(c.workspace) };
+    assert.ok(!at1280.figure && at1280.files !== at1280.workspace, `a 440 px Figure at 1280: Files or the Workspace folds (${JSON.stringify(at1280)})`);
+    const folded = at1280.files ? "Files" : "Workspace";
+    await size(480);
+    await page.getByRole("button", { name: `Show ${folded}` }).click();
+    await settle();
+    assert.equal(await page.locator(`.panel.overlay[aria-label="${folded}"]`).count(), 1, `${folded} lies over the script`);
+    await page.keyboard.press("Escape");
+    await settle();
+    assert.equal(await page.locator(".panel.overlay").count(), 0, "Esc folds it");
+    await page.locator(".panel.figp .panel-slim").click();
+    await settle();
+    assert.equal(await page.locator(".panel.figp.overlay").count(), 1, "the Figure lies over the script");
+    const fig = await box(page, ".panel.figp > .panel-inner");
+    c = await cards(page);
+    await shot("figure-480");
+    assert.ok(fig.x >= 0, `the Figure's card inside the window (${JSON.stringify(fig)})`);
+    assert.ok(fig.x >= c.script.x + 40, `some of the script still shows (card ${JSON.stringify(fig)}, script ${JSON.stringify(c.script)})`);
+    await page.keyboard.press("Escape");
+    await settle();
+    assert.equal(await page.locator(".panel.overlay").count(), 0, "Esc folds the Figure");
+    await size(1280);
+    c = await cards(page);
+    assert.deepEqual({ files: slim(c.files), figure: slim(c.figure), workspace: slim(c.workspace) }, at1280, "wide again after the looks: the same layout");
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
