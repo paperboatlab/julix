@@ -6,6 +6,7 @@ draws, in one window. The code runs in Paperboat's Julia runtime, in a container
 ``paperboatd``.
 
 .. toctree::
+   :hidden:
    :maxdepth: 1
 
    getting_started
