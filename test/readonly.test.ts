@@ -89,6 +89,11 @@ test("where the examples are: the CLI's `root`; an older CLI's guessed from the 
     assert.equal(said.locked(hub), true);   // what else is in the root is an example's too
     assert.equal(said.locked(tmp), false);
     assert.equal(said.locked(cached), false);   // no more guessing: the cache is a root only when the CLI says so
+    // a file not made yet, through a symlink into an example (Save as…, a figure's Save): the example's
+    fs.symlinkSync(ex, path.join(tmp, "link"));
+    assert.equal(said.locked(path.join(tmp, "link", "new.svg")), true);
+    assert.equal(said.locked(path.join(tmp, "link", "new", "deeper", "f.png")), true);
+    assert.equal(said.locked(path.join(tmp, "elsewhere", "new.svg")), false);
     assert.deepEqual(said.at(path.join(ex, "sub")), { id: "julix/01-numerics", name: "01 Numerics", cache: false });
     assert.deepEqual(said.at(hub), { id: "hubs/lab", name: "Lab", cache: false });   // not listed for Julix (a hub): its example.toml
 

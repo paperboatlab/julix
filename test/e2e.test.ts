@@ -306,6 +306,70 @@ test("a script writes into the folder the user opened: beside itself, as the use
   }
 });
 
+test("a JulixPlot figure saves as SVG and PNG from the session, as it was shown; the newest kept, none after a restart", { skip: !daemon && "no paperboatd", timeout: 600_000 }, async () => {
+  const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "julix-e2e-")));
+  fs.writeFileSync(path.join(folder.root, "Project.toml"), '[deps]\nJulixPlot = "00000000-0000-0000-0000-000000000000"\n');   // no JulixPlot to add
+  const s = new Sessions(folder, new Control(), () => {});
+  // JulixPlot's part of it: a figure that shows as the figure MIME with its id, and draws itself as SVG or PNG
+  const JP = `module JulixPlot
+mutable struct Figure; serial::Int; label::String; data::Vector{Float64}; end
+Figure(serial, label) = Figure(serial, label, Float64[])
+struct FigureAxisPlot; figure::Figure; end
+figure_id(f::Figure) = "figure-$(f.serial)"
+render(f::Figure; format = :png) = format === :svg ? Vector{UInt8}("<svg><title>$(f.label)</title></svg>") : UInt8[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, length(f.label)]
+Base.show(io::IO, ::MIME"application/vnd.paperboat.figure+json", f::Union{Figure, FigureAxisPlot}) =
+    print(io, "{\\"scene\\":{\\"id\\":\\"figure-$((f isa Figure ? f : f.figure).serial)\\"},\\"buffers\\":\\"\\"}")
+end`;
+  const svg = async (run: string, n: number) => (await s.figureBytes(run, n, "svg"))?.toString("utf8");
+  try {
+    assert.equal((await done(s.run("console", "console", JP))).state, "done");
+    // shown with display(), then changed: what saves is what was shown; a FigureAxisPlot too; the last value too
+    const r = await done(s.run("file", "plot.jl", `f = JulixPlot.Figure(1, "one"); display(f); f.label = "changed"
+display(JulixPlot.FigureAxisPlot(JulixPlot.Figure(2, "two")))
+JulixPlot.Figure(3, "last")`));
+    assert.equal(r.state, "done", JSON.stringify(r.outputs));
+    assert.deepEqual(r.outputs.filter((o) => o.type === "figure").map((o) => (o as { n: number }).n), [1, 2, 3]);
+    for (const n of [1, 2, 3]) assert.deepEqual(s.formats(r.id, n), { formats: ["svg", "png"] });
+    assert.equal(await svg(r.id, 1), "<svg><title>one</title></svg>");
+    assert.equal(await svg(r.id, 2), "<svg><title>two</title></svg>");
+    assert.equal(await svg(r.id, 3), "<svg><title>last</title></svg>");
+    assert.deepEqual([...(await s.figureBytes(r.id, 3, "png"))!], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4]);
+    // `ans` is still the script's
+    const a = await done(s.run("console", "console", "ans.label"));
+    assert.deepEqual(a.outputs, [{ type: "result", data: { "text/plain": '"last"' } }]);
+    // clear() keeps them (they are in Main); more than KEPT later, the oldest go: PNG only, and why
+    await done(s.run("console", "console", "clear()\nx = 1"));
+    assert.equal(await svg(r.id, 1), "<svg><title>one</title></svg>");
+    assert.equal((await done(s.run("console", "console", JP))).state, "done");   // the fresh namespace's own
+    const many = await done(s.run("file", "many.jl", "for i in 1:20; display(JulixPlot.Figure(100 + i, string(i))); end"));
+    assert.equal(many.state, "done", JSON.stringify(many.outputs));
+    assert.deepEqual(s.formats(r.id, 3).formats, ["png"]);
+    assert.match(s.formats(r.id, 3).why ?? "", /Only the 20 newest figures, 512 MB together, save as SVG/);
+    assert.equal(await s.figureBytes(r.id, 3, "svg"), null);
+    assert.equal(await svg(many.id, 1), "<svg><title>1</title></svg>");
+    assert.equal(await svg(many.id, 20), "<svg><title>20</title></svg>");
+    // the bytes they take, together, are limited too (KEPT_BYTES): one larger isn't kept, and the oldest go first
+    const big = await done(s.run("file", "big.jl", 'display(JulixPlot.Figure(200, "big", zeros(80 * 2^20))); GC.gc()'));
+    assert.equal(big.state, "done", JSON.stringify(big.outputs));
+    assert.equal(await s.figureBytes(big.id, 1, "svg"), null);   // 640 MB: not kept
+    assert.deepEqual(s.formats(big.id, 1).formats, ["png"]);      // and now the server knows: PNG, and why
+    assert.match(s.formats(big.id, 1).why ?? "", /512 MB together/);
+    assert.equal(await svg(many.id, 20), "<svg><title>20</title></svg>");   // nothing else went for it
+    const two = await done(s.run("file", "two.jl", 'for i in 1:2; display(JulixPlot.Figure(300 + i, "mid$i", zeros(36 * 2^20))); end; GC.gc()'));
+    assert.equal(two.state, "done", JSON.stringify(two.outputs));
+    assert.equal(await svg(two.id, 2), "<svg><title>mid2</title></svg>");
+    assert.equal(await s.figureBytes(two.id, 1, "svg"), null);   // 288 MB each: the first went for the second
+    assert.equal(await s.figureBytes(many.id, 20, "svg"), null);   // and every older one before it
+    // a restart: none kept, PNG only (the page's drawing)
+    s.restart();
+    assert.deepEqual(s.formats(many.id, 20).formats, ["png"]);
+    assert.match(s.formats(many.id, 20).why ?? "", /run the script again to save it as SVG/);
+  } finally {
+    s.close();
+    fs.rmSync(folder.root, { recursive: true, force: true });
+  }
+});
+
 test("an eager session starts as the folder opens, warmed; a run sent meanwhile waits queued (#43)", { skip: !daemon && "no paperboatd", timeout: 600_000 }, async () => {
   const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "julix-e2e-warm-")));
   fs.writeFileSync(path.join(folder.root, "Project.toml"), '[deps]\nJulixPlot = "a0581f93-fa5f-40d4-84b8-c56ea884187e"\n');   // listed: no install for this test

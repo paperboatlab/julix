@@ -18,7 +18,16 @@ import { paperboatHome } from "./store.ts";
 /** An example as a workspace says it: its id and name, and `cache` when it is GitHub's copy in the cache. */
 export type ExampleInfo = { id: string; name: string; cache: boolean };
 
-const real = (p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+/** Where `p` really is: its nearest folder that exists, symlinks resolved, with the rest (not made yet) after it, so a
+ *  new file through a symlink into an example is the example's. */
+const real = (p: string) => {
+  const abs = path.resolve(p), rest: string[] = [];
+  for (let head = abs; ; head = path.dirname(head)) {
+    try { return path.join(fs.realpathSync(head), ...rest); } catch { /* not there yet: its folder */ }
+    if (path.dirname(head) === head) return abs;
+    rest.unshift(path.basename(head));
+  }
+};
 export const within = (root: string, p: string) => p === root || p.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
 const tomlName = (dir: string) => { try { return /^name\s*=\s*"([^"]*)"/m.exec(fs.readFileSync(path.join(dir, "example.toml"), "utf8"))?.[1]; } catch { return undefined; } };
 

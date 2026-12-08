@@ -62,6 +62,62 @@ export const sessionLease = (f: Pick<Folder, "root" | "readOnly">) => ({
   ...(f.readOnly ? { readonly: true } : { policy: { writable_project: true } }),
 });
 
+/** How many JulixPlot figures a session keeps to save as SVG (the newest; an older one saves as PNG, as drawn). */
+export const KEPT = 20;
+/** And at most this many bytes of them, together (`Base.summarysize`): a figure of millions of points is a copy of them
+ *  each, and the session's memory is limited (4g). One larger than this isn't kept; the oldest go first. */
+export const KEPT_BYTES = 512 * 2 ** 20;
+
+/** What a session keeps of its JulixPlot figures, to save one as SVG (or PNG from JulixPlot itself) later: the runtime
+ *  sends a figure as its scene (paperboat docs/runtime.md "Figures"), and JulixPlot draws SVG only from the figure.
+ *  A display above the runtime's keeps a copy of each JulixPlot figure shown (`deepcopy`, no render) and passes it on;
+ *  `keep(ans)` keeps a run's last value. Each copy has the session's count of figures shown (the server counts the
+ *  same) and the figure's id, which its scene carries too: a copy is saved only when both match. The newest
+ *  ${KEPT} are kept. In Main, so a `clear()` (a fresh namespace) keeps them. Installed after the warm-up, whose
+ *  figures aren't counted. */
+export const KEEP = `isdefined(Main, :JulixKeep) || Core.eval(Main, :(module JulixKeep
+using Base64
+const FIGURE = MIME"application/vnd.paperboat.figure+json"()
+const LIMIT = ${KEPT}
+const BUDGET = ${KEPT_BYTES}   # bytes, all copies together: the session has a memory limit (4g)
+const KEPT = Tuple{Int, String, Any, Int}[]
+const SEQ = Ref(0)
+function plotlib(x)   # the JulixPlot module a figure's type is from (its own, or a module's inside it), else another
+    m = parentmodule(typeof(x))
+    while nameof(m) !== :JulixPlot && parentmodule(m) !== m
+        m = parentmodule(m)
+    end
+    m
+end
+isfig(x) = nameof(plotlib(x)) === :JulixPlot && showable(FIGURE, x)
+function keep(x)
+    isfig(x) || return 0
+    SEQ[] += 1
+    try
+        P = plotlib(x)
+        fig = x isa P.FigureAxisPlot ? x.figure : x
+        size = Base.summarysize(fig)
+        size > BUDGET && return SEQ[]   # too large to keep a copy of: it saves as PNG
+        push!(KEPT, (SEQ[], P.figure_id(fig), deepcopy(fig), size))
+        while length(KEPT) > LIMIT || sum(k -> k[4], KEPT) > BUDGET
+            popfirst!(KEPT)
+        end
+    catch
+    end
+    return SEQ[]
+end
+struct Keeper <: AbstractDisplay end
+function Base.display(::Keeper, x)
+    isfig(x) && keep(x)
+    throw(MethodError(display, (x,)))   # shown by the display below it: the runtime's
+end
+function render(seq::Integer, id::AbstractString, format::Symbol)
+    i = findfirst(k -> k[1] == seq && k[2] == id, KEPT)
+    i === nothing || print(base64encode(plotlib(KEPT[i][3]).render(KEPT[i][3]; format = format)))
+    nothing
+end
+end)); isdefined(Main.JulixKeep, :ON) || (Core.eval(Main.JulixKeep, :(const ON = true)); pushdisplay(Main.JulixKeep.Keeper())); nothing`;
+
 /** What a new session runs before it says it is ready (#43), so the first run doesn't pay Julia's compile time:
  *  JulixPlot loaded (not bound: the script's own `using` stays the one that brings its names) and a figure drawn
  *  and shown as a run's would be (2D and 3D, the figure MIME the page draws), a few values shown as a run and
@@ -215,6 +271,8 @@ export class Sessions {
       // JulixPlot (when the project has it) is what precompiles, the first time: the run notch says so
       step("Precompiling");
       await rt.request("eval", { code: WARMUP, cell: "julix: warm-up" }).catch(() => {});
+      this.kept.clear(); this.shown = 0;
+      await rt.request("eval", { code: KEEP, cell: "julix: figures kept" }).catch(() => {});   // after the warm-up's figures
       await rt.request("variables").catch(() => {});
       this.error = undefined;
       this.set("running");
@@ -229,9 +287,15 @@ export class Sessions {
    *  (#43): when the workspace opens, on Retry, and after Restart. Nothing when one runs or is starting. */
   start() { this.open().catch(() => {}); return {}; }
 
+  /** The JulixPlot figures this session keeps (KEEP), by `run/n`: their count among the figures shown, and their id. */
+  private kept = new Map<string, { seq: number; id: string }>();
+  /** How many JulixPlot figures this session has shown, as JulixKeep counts them. */
+  private shown = 0;
+
   private drop() {
     const p = this.session;
     this.session = undefined;
+    this.kept.clear(); this.shown = 0;
     this.variables = [];
     this.runs = [];
     this.paused = undefined;
@@ -266,12 +330,14 @@ export class Sessions {
     const send = () => { flush(); this.emit({ type: "run", run }); };
     send();
     let figures = 0;
-    const figure = (data: Record<string, string>) => {
+    const figure = (data: Record<string, string>, seq?: number) => {
       const mime = IMAGES.find((m) => data[m]);
       if (!mime) return false;
       const n = ++figures, dir = this.figuresDir(run.id);
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, `${n}.${EXT[mime]}`), mime === "image/png" ? Buffer.from(data[mime], "base64") : data[mime]);
+      // shown (display): JulixKeep counted it too; a run's last value: kept after the run (keep(ans)), its count given
+      if (mime === FIGURE) this.remember(`${run.id}/${n}`, seq ?? ++this.shown, data[mime]);
       put({ type: "figure", n, mime });
       return true;
     };
@@ -321,7 +387,13 @@ export class Sessions {
             this.emit({ type: "clc", run: run.id });
           }
         }
-        if (result?.data && !figure(result.data)) run.outputs.push({ type: "result", data: result.data });
+        if (result?.data?.[FIGURE]) {   // a run's last value: kept from `ans` (the keep prints its count, `ans` stays)
+          let seq = "";
+          await s.rt.request("eval", { code: "print(Main.JulixKeep.keep(ans)); nothing", cell: "julix: figure kept" },
+            (n) => { if (n.type === "stream") seq += n.text; }).catch(() => {});
+          if (Number(seq) > 0) this.shown = Number(seq);
+          figure(result.data, Number(seq) > 0 ? Number(seq) : -1);
+        } else if (result?.data && !figure(result.data)) run.outputs.push({ type: "result", data: result.data });
         if (result?.stopped) run.outputs.push({ type: "stream", name: "stdout", text: "debugging stopped\n" });
         state = "done";
       } catch (e) {
@@ -506,6 +578,46 @@ end;`, "help", true);
     if (bytes.length > 512 << 10 || bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new Error("a preview is a small PNG");
     if (!fs.existsSync(path.join(this.figuresDir(run), `${n}.json`))) throw new Error("no such figure");
     fs.writeFileSync(path.join(this.figuresDir(run), `${n}.thumb.png`), bytes);
+  }
+
+  /** A JulixPlot figure kept to save (KEEP): its count and its id, which its scene carries; the newest KEPT. */
+  private remember(key: string, seq: number, json: string) {
+    let id = "";
+    try { id = String(JSON.parse(json)?.scene?.id ?? ""); } catch { /* not kept */ }
+    if (seq < 1 || !id) return;
+    this.kept.set(key, { seq, id });
+    for (const k of this.kept.keys()) { if (this.kept.size <= KEPT) break; this.kept.delete(k); }   // the oldest first
+  }
+
+  /** What a figure saves as: an image figure as it came (its SVG or PNG); a JulixPlot figure as SVG or PNG from
+   *  JulixPlot while this session keeps it, else PNG only, as the page drew it (`why` says so in one line). */
+  formats(run: string, n: number): { formats: ("svg" | "png")[]; why?: string } {
+    const file = this.figureFile(run, n);
+    if (file.endsWith(".svg")) return { formats: ["svg"] };
+    if (file.endsWith(".png")) return { formats: ["png"] };
+    if (this.kept.has(`${run}/${n}`)) return { formats: ["svg", "png"] };
+    return { formats: ["png"], why: this.session
+      ? `Only the ${KEPT} newest figures, ${KEPT_BYTES / 2 ** 20} MB together, save as SVG; run the script again to save this one as SVG`
+      : "SVG needs the figure from the running session; run the script again to save it as SVG" };
+  }
+
+  /** A figure's bytes in `format`: an image figure's own file; a kept JulixPlot figure drawn by JulixPlot in the session
+   *  (queued after what runs); null when neither (a JulixPlot figure no longer kept: the page sends its PNG). */
+  async figureBytes(run: string, n: number, format: "svg" | "png"): Promise<Buffer | null> {
+    const file = this.figureFile(run, n);
+    if (file.endsWith(`.${format}`)) return fs.readFileSync(file);
+    const k = this.kept.get(`${run}/${n}`);
+    if (!file.endsWith(".json") || !k || !this.session) return null;
+    const draw = this.queue.then(async () => {
+      const s = await this.session!;
+      let out = "";
+      await s.rt.request("eval", { code: `Main.JulixKeep.render(${k.seq}, ${jl(k.id)}, :${format})`, cell: "julix: save a figure" },
+        (note) => { if (note.type === "stream" && note.name === "stdout") out += note.text; });
+      if (!out) this.kept.delete(`${run}/${n}`);   // the session didn't keep it (too large, or dropped for the budget): PNG only now
+      return out ? Buffer.from(out, "base64") : null;
+    });
+    this.queue = draw.catch(() => {});
+    return draw;
   }
 
   removeFigures(run: string) { if (/^[\w-]+$/.test(run)) fs.rmSync(this.figuresDir(run), { recursive: true, force: true }); }

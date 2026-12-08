@@ -39,6 +39,9 @@ const within = (root: string, p: string) => p === root || p.startsWith(root + pa
 const real = (p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 /** The CLI for Make a package (server/make.ts): its refusal in its own words, as a 502. */
 const cli = (timeout: number) => (args: string[]) => paperboat(args, timeout).catch((e) => { throw new FolderError(e.message, 502); });
+/** The user's documents folder (XDG's, else ~/Documents): where an example's figure is saved by default. */
+export const documents = () => process.env.XDG_DOCUMENTS_DIR || path.join(os.homedir(), "Documents");
+
 /** A path the page typed or the shell gave: absolute, `~` the home folder. */
 function absolute(p: string): string {
   if (typeof p !== "string" || !p.trim() || p.includes("\0")) throw new FolderError("bad path");
@@ -152,7 +155,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
       const body = req.method === "GET" ? {} : await json(req);
       const str = (k: string) => { const v = body[k]; if (typeof v !== "string") throw new FolderError(`missing ${k}`); return v; };
       switch (`${req.method} ${url.pathname}`) {   // what works with no workspace (the Start page)
-        case "GET /api/workspace": { await ready; return send(res, 200, { workspace: ws, home: os.homedir(), version: VERSION, session: sessions?.state ?? "stopped", ...(sessions?.error ? { error: sessions.error } : {}) }); }
+        case "GET /api/workspace": { await ready; return send(res, 200, { workspace: ws, home: os.homedir(), documents: documents(), version: VERSION, session: sessions?.state ?? "stopped", ...(sessions?.error ? { error: sessions.error } : {}) }); }
         case "POST /api/workspace": {   // { kind: "folder", path } | { kind: "hub", id } | { kind: null }: Close
           if (body.kind === "folder") return send(res, 200, await openFolder(str("path")));
           if (body.kind !== "hub") return send(res, 200, workIn(null));
@@ -327,6 +330,25 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
           // a figure is the code's output: shown as an image, never run as a page (an SVG can hold script)
           res.writeHead(200, { "content-type": TYPES[path.extname(p)], "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:", "x-content-type-options": "nosniff", "cache-control": "no-store" });
           return fs.createReadStream(p).pipe(res);
+        }
+        case "GET /api/figure/formats": return send(res, 200, sessions.formats(q("run"), Number(q("n"))));
+        case "POST /api/figure/save": {   // { run, n, path, png? }: a figure written by Julix (never by Julia), so an example's saves too
+          const abs = absolute(str("path")), format = path.extname(abs).slice(1).toLowerCase();
+          if (format !== "svg" && format !== "png") throw new FolderError("a figure saves as .svg or .png");
+          await known.ready;
+          if (known.locked(abs)) throw new FolderError(`${str("path")} ${EXAMPLE_LOCKED}`, 403);
+          const run = str("run"), n = Number(body.n), offered = sessions.formats(run, n);
+          if (!offered.formats.includes(format)) throw new FolderError(offered.why ?? `This figure saves as ${offered.formats.join(" or ").toUpperCase()}`, 409);
+          let bytes = await sessions.figureBytes(run, n, format);
+          // a JulixPlot figure no longer kept: the PNG the page drew (its canvases), checked to be one
+          if (!bytes && format === "png" && typeof body.png === "string") bytes = Buffer.from(body.png, "base64");
+          if (!bytes || (format === "png" && bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a"))
+            throw new FolderError(sessions.formats(run, n).why ?? "This figure couldn't be drawn to save; run the script again", 409);
+          fs.mkdirSync(path.dirname(abs), { recursive: true });
+          const tmp = `${abs}.${process.pid}.tmp`;
+          fs.writeFileSync(tmp, bytes);
+          fs.renameSync(tmp, abs);
+          return send(res, 200, { path: abs });
         }
         case "POST /api/figure/thumb": { sessions.saveThumb(str("run"), Number(body.n), str("png")); emit({ type: "figures" }); return send(res, 200, {}); }
         case "POST /api/figures/remove": { sessions.removeFigures(str("run")); return send(res, 200, {}); }

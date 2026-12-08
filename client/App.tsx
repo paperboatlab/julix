@@ -25,6 +25,7 @@ import { Workspace, type FigureRef, type WorkspaceTab } from "./Workspace.tsx";
 import { Debug } from "./Debug.tsx";
 import { applyRun, type Result } from "./results.ts";
 import { FIGURE } from "./figure/mime.ts";
+import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
 import { MakePackage } from "./MakePackage.tsx";
 import { MAKE_WHY } from "./makeWords.ts";
 // the figure code (and three.js, for 3D axes) loads with the first figure shown: most of the bundle, none of the start
@@ -122,7 +123,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const editor = useMemo(() => editorOf(shared), [shared]);
   const setEditor = useCallback((next: EditorSettings) => { for (const [k, v] of Object.entries(editorPatch(next, editor))) set(k, v); }, [editor, set]);
   // what Julix works in: a folder, a hub, or nothing (the Start page); undefined till the server says
-  const [info, setInfo] = useState<{ workspace: Place | null; home: string; version: string }>();
+  const [info, setInfo] = useState<{ workspace: Place | null; home: string; documents?: string; version: string }>();
   const ws = info?.workspace ?? null;
   // an example opened in place is read-only (the server refuses every write in it too): it runs as it is, and
   // the banner's Copy makes one to change. The example: as its URL says (paperboat example open), else as the server
@@ -852,6 +853,25 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const isJl = !!current && extOf(current) === "jl";
   const scriptCells = useMemo(() => (isJl ? cells(text) : []), [isJl, text]);
   const shownFig = shown && figures.find((f) => f.run === shown.run && f.n === shown.n);
+  // Save (the Figure panel's key): the system's dialog (a whole path typed, in a browser), in the folder opened or,
+  // for an example, the documents folder; SVG or PNG as the figure offers; Julix's server writes it
+  const saveFigure = async (f: Figure) => {
+    try {
+      const { formats, why } = await api.figureFormats(f.run, f.n);
+      const dir = saveFolder(ws, info?.documents ?? (home ? `${home}/Documents` : ""));
+      const suggested = `${dir.replace(/[\\/]+$/, "")}/${figureStem(f.source, f.n)}.${formats[0]}`;
+      const write = async (chosen: string) => {
+        const t = saveTarget(home && /^~(\/|$)/.test(chosen) ? home + chosen.slice(1) : chosen, formats);
+        if ("refused" in t) return show({ title: `Not saved as ${t.refused.toUpperCase()}`, detail: why ?? `This figure saves as ${formats.join(" or ").toUpperCase()}`, state: "failed" });
+        const stage = f.mime === FIGURE && t.format === "png" && !formats.includes("svg") ? document.querySelector<HTMLElement>(".figp .figstage") : null;
+        const png = stage ? stagePng(stage) ?? undefined : undefined;
+        const r = await api.saveFigure(f.run, f.n, t.path, png);
+        show({ title: `Saved ${baseName(r.path)}`, detail: why ?? tilde(r.path, home), state: "done" });
+      };
+      if (sh) { const p = await sh.pickSave(suggested, formats, "Save the figure"); if (p) await write(p); }
+      else setAsk({ title: "Save the figure", label: "Whole path", value: tilde(suggested, home), ok: "Save", run: (p) => { write(p).catch(fail); } });
+    } catch (e) { fail(e); }
+  };
   const julia = runs.findLast((r) => r.runtime)?.runtime;
 
   return (
@@ -922,9 +942,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             </section>
 
             <Panel name={shownFig ? `Figure ${shownFig.n}` : "Figure"} count={shownFig ? baseName(shownFig.source) : undefined} side="right" hidden={hidden.f} onHidden={(h) => toggle("f", h)} icon="file-media" width={figW} className="figp"
-              tools={shownFig && (shownFig.mime === FIGURE
-                ? <Key size="sm" kind="quiet" onClick={() => setResetSeq((n) => n + 1)} title="Back to the scripted view">Reset view</Key>
-                : <a className="key sm quiet" href={api.figure(shownFig)} download={`${baseName(shownFig.source).replace(/\.jl$/, "")}-figure-${shownFig.n}.${shownFig.mime === "image/png" ? "png" : "svg"}`} title="Save the figure">Export…</a>)}>
+              tools={shownFig && <>
+                {shownFig.mime === FIGURE && <Key size="sm" kind="quiet" onClick={() => setResetSeq((n) => n + 1)} title="Back to the scripted view">Reset view</Key>}
+                <Key round size="sm" kind="quiet" icon="desktop-download" label="Save the figure… (SVG or PNG)" onClick={() => saveFigure(shownFig)} />
+              </>}>
               <div className="fbody">{shownFig
                 ? <Suspense fallback={<p className="empty-state"><Spinner size={12} /> Drawing the figure…</p>}><FigurePane f={shownFig} label={`Figure ${shownFig.n} of ${baseName(shownFig.source)}`} resetSeq={resetSeq} /></Suspense>
                 : <p className="empty-state">No figure yet. A JulixPlot figure appears here to pan, zoom and orbit; anything else your code shows as SVG or PNG appears as an image.</p>}</div>

@@ -45,7 +45,12 @@ flowchart LR
   50 ms; the whole run with each change of its state), and turn every SVG or PNG display into a figure in
   `.julix/figures/<run>/` (a JulixPlot figure as `<n>.json`: the Paperboat figure MIME, its scene and
   buffers; `<n>.thumb.png` its preview, which the page sends once it has drawn the figure, since the
-  runtime sends a scene and never an image). Variables are asked after each run, before the run reports
+  runtime sends a scene and never an image). To save a JulixPlot figure as SVG later, the session keeps a copy of
+  each one shown (`KEEP`: Julia's `Main.JulixKeep`, a display above the runtime's that `deepcopy`s each JulixPlot
+  figure and passes it on, plus `keep(ans)` for a run's last value; the newest `KEPT` = 20 within `KEPT_BYTES` = 512 MB together, by `Base.summarysize`, no render until Save),
+  matched to its figure by the count of figures shown and the scene's `id`. `formats` says what a figure saves as
+  (an image figure: its own format; a kept JulixPlot figure: SVG or PNG drawn by JulixPlot; else PNG, as the page
+  drew it, and why), `figureBytes` draws a kept one in the session. A restart keeps none. Variables are asked after each run, before the run reports
   done. Interrupt goes through the daemon (SIGINT); no answer within 3 s restarts the session. Before the
   first session the folder's packages are made ready (`server/packages.ts`), the start's toast following Pkg's
   latest line; a runtime
@@ -156,6 +161,9 @@ flowchart LR
 - `client/figure/`: loaded with the first figure shown (`scripts/build.ts` splits the bundle: this and three.js
   are most of it). `Figure.tsx` (a figure file: a JulixPlot scene to FigureView, else its image; a figure that
   throws while drawn, as a 3D axis with no WebGL context does, fails in the pane with a message, the page stays),
+  `save.ts` (the panel's Save: the default folder, the opened one or, for an example, the documents folder; the
+  dialog's answer as a path and format; a JulixPlot figure's canvases as PNG; `POST /api/figure/save` writes it, the
+  server and never Julia, so an example's figure saves too, never into an example),
   `FigureView.tsx` and `scene.ts` (from legacy MX: the figure's grid; 2D axes on the kit's `Plot2D`,
   colour bars, legends, TeX labels; 3D axes on the stage, their ink and grid the paper's `--paper-ink`/`--paper-grid`).
 - 3D figures draw on the kit's stage (`@paperboatlab/ui/stage`: three.js, orbit, view cube, axes),

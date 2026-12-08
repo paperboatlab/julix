@@ -49,7 +49,7 @@ const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 41
 export const api = {
   paperboat: () => call<{ version: string | null }>("GET", "/api/paperboat"),
   /** `error`: why the folder's session didn't start (Retry is `startSession`). */
-  workspace: () => call<{ workspace: Workspace | null; home: string; version: string; session: "stopped" | "starting" | "running"; error?: string }>("GET", "/api/workspace"),
+  workspace: () => call<{ workspace: Workspace | null; home: string; documents?: string; version: string; session: "stopped" | "starting" | "running"; error?: string }>("GET", "/api/workspace"),
   /** Work in a folder (a whole path) or a hub (its id); null: Close, back to Start. */
   workIn: (to: { kind: "folder"; path: string } | { kind: "hub"; id: string } | { kind: null }) => call<Workspace | null>("POST", "/api/workspace", to),
   /** A file by its whole path: from outside the workspace, the workspace switches to its folder or hub. */
@@ -133,6 +133,10 @@ export const api = {
   helpPage: (id: string) => call<{ html: string }>("GET", `/api/help/page?id=${q(id)}`),
   figures: () => call<Figure[]>("GET", "/api/figures"),
   saveThumb: (run: string, n: number, png: string) => call("POST", "/api/figure/thumb", { run, n, png }),
+  /** What a figure saves as (SVG, PNG), and why not SVG when it can't. */
+  figureFormats: (run: string, n: number) => call<{ formats: ("svg" | "png")[]; why?: string }>("GET", `/api/figure/formats?run=${q(run)}&n=${n}`),
+  /** Writes a figure to a whole path (`png`: the page's drawing, for a JulixPlot figure the session no longer keeps). */
+  saveFigure: (run: string, n: number, path: string, png?: string) => call<{ path: string }>("POST", "/api/figure/save", { run, n, path, ...(png ? { png } : {}) }),
   removeFigures: (run: string) => call("POST", "/api/figures/remove", { run }),
   runtimes: () => call<Peek>("GET", "/api/runtimes"),
   figure: (f: { run: string; n: number }) => `/api/figure?run=${q(f.run)}&n=${f.n}`,
