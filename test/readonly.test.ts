@@ -9,7 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { Examples, scratchFor } from "../server/examples.ts";
 import { Folder, FolderError } from "../server/folder.ts";
-import { enter } from "../server/session.ts";
+import { enter, sessionLease } from "../server/session.ts";
 import { serve } from "../server/main.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8" });
@@ -61,6 +61,13 @@ test("a Folder refuses every write to an example's path, and keeps its data outs
     assert.match(enter("sub/main.jl", true), /JULIX_SCRATCH.*mktempdir\(\).*cp\(ENV\["PAPERBOAT_PROJECT"\], d\).*"sub"/);
     assert.match(enter("sub/main.jl"), /; cd\(joinpath\(ENV\["PAPERBOAT_PROJECT"\], "sub"\)\)/);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test("the session's lease: the opened folder read-write, an example read-only (the owner, 2026-12-08)", () => {
+  assert.deepEqual(sessionLease({ root: "/home/u/work", readOnly: false }),
+    { runtime: "julia", mode: "session", project: "/home/u/work", owner: "julix:/home/u/work", policy: { writable_project: true } });
+  assert.deepEqual(sessionLease({ root: "/x/paperboat-examples/julix/01", readOnly: true }),
+    { runtime: "julia", mode: "session", project: "/x/paperboat-examples/julix/01", owner: "julix:/x/paperboat-examples/julix/01", readonly: true });
 });
 
 test("where the examples are: the CLI's `root`; an older CLI's guessed from the list, $PAPERBOAT_EXAMPLES_DIR, the cache", async () => {

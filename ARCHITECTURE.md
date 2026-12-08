@@ -36,6 +36,9 @@ flowchart LR
   first run doesn't pay Julia's compile time. A run sent meanwhile stays queued (the Console: waiting for Julia);
   a session that doesn't start says why (the page's toast offers Retry, `POST /api/session/start`), never retried
   on a loop.
+  The lease (`sessionLease`) asks for `policy.writable_project` on the folder the user opened, as Articula's omc
+  does: a script's `save("figure.svg", fig)` or CSV lands beside it, written as the user (the owner, 2026-12-08;
+  paperboat's `docs/control.md`, "Who writes the project"). An example's asks for `"readonly": true` instead.
   A run is a file, a cell, a line or a console expression; runs queue, run in their file's folder with its absolute
   path there as their cell (`enter`: `@__DIR__`, `@__FILE__` and a relative `include` are the file's, as with
   `julia file.jl`; the console is a REPL in the folder's root; #46), keep their line numbers (`atLine`), stream output (to the page as `output` events: only what is new, at most every
