@@ -6,7 +6,7 @@
 # start: malachite#257).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-out=$(realpath -m "$1")
+out=$(mkdir -p "$1" && cd "$1" && pwd -P)  # macOS's realpath has no -m
 v=$(node -p 'require("./package.json").version')
 top=$out/julix-$v
 rm -rf "$top" "$top.tar.gz"

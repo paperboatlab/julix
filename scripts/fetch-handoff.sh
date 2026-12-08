@@ -3,7 +3,7 @@
 # for test/handoff.test.ts: PAPERBOATD=<dir>/pb/usr/bin/paperboatd SIMPLICIAL_STATION=<dir>/simplicial/bin/paperboat-scratchpad
 set -euo pipefail
 [ $# -eq 1 ] || { sed -n 2p "$0" >&2; exit 2; }
-dir=$(realpath -m "$1")
+dir=$(mkdir -p "$1" && cd "$1" && pwd -P)  # macOS's realpath has no -m
 mkdir -p "$dir/pb" "$dir/simplicial"
 newest() { gh release list -R "paperboatlab/$1" -L 1 --json tagName -q '.[0].tagName'; }
 cd "$dir"
