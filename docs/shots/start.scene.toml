@@ -13,4 +13,4 @@ sleep = 1
 
 [[mark]]
 kind = "crop"
-on = { css = ".start-card" }
+on = { css = ".start-card div:has(> h2)", pad = 24 }

@@ -34,4 +34,4 @@ In a terminal
    * - ``paperboat example copy <example> --to <folder>``
      - Copies an example into a folder of yours.
 
-Every ``paperboat`` command: :pb:`paperboat/reference/command-line`.
+Every ``paperboat`` command is in :pb:`the command line reference <paperboat/reference/command-line>` in Paperboat's docs.

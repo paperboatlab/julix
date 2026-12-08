@@ -36,4 +36,5 @@ If it doesn't work
 - **The run failed:** the run controls show the error in red with the line it came from; click it to go to the line.
   The **Console** shows the error and the trace in your files.
 - **Run is off:** the open file isn't a ``.jl`` script.
-- **Julia doesn't start:** :pb:`Julia didn't start <julix/reference/messages#julix-msg-julia-not-started>`.
+- **Julia doesn't start:** the notification says why; see
+  :pb:`Julia didn't start <julix/reference/messages#julix-msg-julia-not-started>`.

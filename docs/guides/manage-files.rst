@@ -21,8 +21,8 @@ Variations
   shared with Malachite.
 - **A folder of more than 100 files** asks before a drag moves it.
 
-Undo in Files, the trash and choosing several files are the same in every Paperboat app:
-:pb:`paperboat/reference/interface#files`.
+Undo in Files, the trash and choosing several files are the same in every Paperboat app; see
+:pb:`Files <paperboat/reference/interface#files>` in Paperboat's docs.
 
 If it doesn't work
 ------------------

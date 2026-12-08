@@ -20,4 +20,4 @@ If it doesn't work
 ------------------
 
 - **New script is off in an example.** Copy the example first: :doc:`open-an-example`.
-- A name that is taken gets a free one: :pb:`exists <julix/reference/messages#julix-msg-exists>`.
+- A name that is taken gets a free one, such as ``fit-2.jl``: nothing is overwritten.

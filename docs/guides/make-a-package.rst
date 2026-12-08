@@ -1,7 +1,7 @@
 Make a package from your scripts
 ================================
 
-Turn ``.jl`` files into a Julia package that anyone with Paperboat can ``using``.
+Turn ``.jl`` files into a Julia package that anyone with Paperboat can load with ``using``.
 
 1. Choose the files in **Files**: :kbd:`Ctrl` click adds a file, :kbd:`Shift` click takes every row from the last one
    pressed.
@@ -24,8 +24,8 @@ What it makes
 - The files are copied, never moved. Folders are left out: choose the files in them.
 - **In a hub** it goes into the hub's ``packages/<name>``, and travels with the hub; otherwise into a folder you pick.
 
-The dialog, its notifications and **Save as .pbpkg…** are the same in every Paperboat app:
-:pb:`paperboat/guides/make-a-package`.
+The dialog, its notifications and **Save as .pbpkg…** are the same in every Paperboat app; see
+:pb:`Make a package <paperboat/guides/make-a-package>` in Paperboat's docs.
 
 If it doesn't work
 ------------------

@@ -23,4 +23,5 @@ Variations
 If it doesn't work
 ------------------
 
-- *completions need the session: run something first*: Julia hasn't started yet.
+- Tab shows *completions need the session: run something first*: Julia hasn't started yet. Wait for it, or
+  run something.

@@ -9,7 +9,7 @@ F1
 
 :kbd:`F1` opens help for where you are:
 
-- **On a panel or a dialog** (the focus in **Files**, the **Console**, Settings, :kbd:`Ctrl K`…), it opens that
+- **On a panel or a dialog** (the focus in **Files**, the **Console**, **Settings**, the command search…), it opens that
   part's section on this page, in the docs of the Julix version you run (``next`` for a build that isn't a release).
   A notification's **Learn more** opens its entry in :doc:`messages` the same way. This is newer than 0.3.0: in Julix
   0.3.0, :kbd:`F1` always opens Julia's docs.
@@ -32,8 +32,8 @@ Across the top, left to right:
 - **The notifications**: what Julix told you, newest first.
 - **The panels key**: shows or hides **Files**, the **Figure**, the **Console** and the **Workspace**.
 
-The bar, the well and the notifications are the same in every Paperboat app:
-:pb:`paperboat/reference/interface#the-bar`.
+The bar, the well and the notifications are the same in every Paperboat app; see
+:pb:`the bar <paperboat/reference/interface#the-bar>` in Paperboat's docs.
 
 Start
 -----
@@ -42,15 +42,15 @@ Start
 
 What the window shows with no folder open: **Open folder…**, **Open file…**, **New script**, **Connect to a hub…**
 (with Malachite installed), and the folders, hubs and scripts you opened lately. Drop a folder or a script on it to
-open it. The Start page is the same in every Paperboat app: :pb:`paperboat/reference/interface#start`.
+open it. The Start page is the same in every Paperboat app; see :pb:`the Start page <paperboat/reference/interface#start>`.
 
 .. figure:: ../_static/shots/julix-interface-start-light.webp
    :class: only-light
-   :alt: The Start page: Open folder…, Open file… and New script, and the recent list, empty.
+   :alt: The Start page's left column: Open folder…, Open file…, New script, and the place to drop a folder or a file.
 
 .. figure:: ../_static/shots/julix-interface-start-dark.webp
    :class: only-dark
-   :alt: The Start page: Open folder…, Open file… and New script, and the recent list, empty.
+   :alt: The Start page's left column: Open folder…, Open file…, New script, and the place to drop a folder or a file.
 
 Files
 -----
@@ -65,14 +65,14 @@ The folder's files, as a tree; the count of files beside its name.
 - **A row's menu** (right click): for a script, **Open**, **Open to the side**, **Run** (:kbd:`F5`), **Rename…**
   (:kbd:`F2`), **Duplicate**, **Copy path**, **Reveal in file manager**, **Make a package from these…** and **Move to
   trash** (:kbd:`Del`); for a folder, **New script here**, **New folder here**, **Rename…**, **Copy path**, **Reveal
-  in file manager** and **Move to trash**. A ``.mo``, ``.pst``, ``.psf`` or ``.md`` file shows **Open in** with its
-  app, greyed.
+  in file manager** and **Move to trash**. For a ``.mo``, ``.pst``, ``.psf`` or ``.md`` file the menu also has
+  **Open in** and that file's app, greyed.
 - **Choosing several:** :kbd:`Ctrl` click, :kbd:`Shift` click, :kbd:`Shift Up`, :kbd:`Shift Down`, :kbd:`Ctrl
   Space`, :kbd:`Ctrl A`; :kbd:`Escape` lets them go.
 - **The foot**: the folder's path, or *history kept by Malachite* in a hub.
 
 In an example, the tree only opens files and copies paths. Undo, the trash and choosing several are the same in
-every app: :pb:`paperboat/reference/interface#files`.
+every app; see :pb:`Files <paperboat/reference/interface#files>`.
 
 Script
 ------
@@ -83,8 +83,8 @@ The open scripts and the editor.
 
 - **The tabs**: one per open script. A preview tab, its name in italic, shows a script you only looked at; the next
   one takes its place. Typing, a run, a double click, **Pin** or **Keep open** keeps it. Up to twelve kept tabs stay
-  open. A running script's tab shows a spinner; an unsaved one, a dot. A tab's menu has the closes, **Pin**, **Keep
-  open** and the file's menu.
+  open. A running script's tab shows a spinner; an unsaved one, a dot. A tab's menu has **Close**, **Close others**,
+  **Close to the right**, **Close saved**, **Close all**, **Pin**, **Keep open** and the file's menu.
 - **Run cell**, at the right of the tabs: runs the cell at the cursor (:kbd:`Ctrl Enter`).
 - **The editor**: Julia with its colours, completion and lint from the session. A rule marks each ``##`` line; the
   cell at the cursor is tinted. The lines a run takes are outlined, with a spinner. After a run, a line that assigned
@@ -94,7 +94,7 @@ The open scripts and the editor.
 
 Each script keeps its own undo, cursor and scroll while another shows. What you type is saved once you pause. A
 script changed on disk while it is open comes in as one more step that :kbd:`Ctrl Z` takes back. Preview tabs are
-the same in every app: :pb:`paperboat/reference/interface#preview-tabs`.
+the same in every app; see :pb:`preview tabs <paperboat/reference/interface#preview-tabs>`.
 
 Figure
 ------
@@ -166,8 +166,8 @@ Search (Ctrl K)
 
 :kbd:`Ctrl K` searches the folder's files, the session's variables, the figures and every command, and runs the one
 you choose. Its scopes are **All**, **Files**, **Variables**, **Figures**, **Commands** and **Help**. The examples
-are here as **Open example:** commands. See :doc:`commands`, and the shared search:
-:pb:`paperboat/reference/interface#search`.
+are here as **Open example:** commands. See :doc:`commands`, and the shared
+:pb:`search <paperboat/reference/interface#search>`.
 
 Settings
 --------
@@ -229,8 +229,8 @@ Trash
 
 **Files › ⋯ › Trash**: what went to the trash, newest first, with where it was, when and which app. **Restore** puts
 it back, as *name (restored)* when the name was taken since. **Delete forever** and **Empty trash** ask first. In a
-folder it keeps things 30 days; in a hub, as long as the hub says. The trash is the same in every app:
-:pb:`paperboat/reference/interface#trash`.
+folder it keeps things 30 days; in a hub, as long as the hub says. The trash is the same in every app; see
+:pb:`the trash <paperboat/reference/interface#trash>`.
 
 Save changes?
 -------------
@@ -283,7 +283,7 @@ Connect to a hub
 .. help-id:: julix.dialog.connect-hub
 
 **File › Connect to a hub…**: the hubs on this computer, with how many scripts each holds, and **New hub**. Shown
-with Malachite installed. See :pb:`paperboat/concepts/hubs`.
+with Malachite installed. See :pb:`hubs <paperboat/concepts/hubs>`.
 
 New hub
 -------
@@ -298,7 +298,7 @@ Switch app
 .. help-id:: julix.dialog.app-switcher
 
 **View › Switch app…** (:kbd:`Alt A`): the apps running on this folder or hub, and its recent files. Choose one to
-go there. See :pb:`paperboat/reference/interface#switch-app`.
+go there. See :pb:`Switch app <paperboat/reference/interface#switch-app>`.
 
 Open an example of a package you don't have
 -------------------------------------------

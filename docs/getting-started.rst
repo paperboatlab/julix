@@ -97,7 +97,7 @@ In the next cell, ``## display() makes a figure too``, change ``20.0`` to ``40.0
 with the cursor in that cell.
 
 Julix saves the script as you pause typing. The cell runs with your change and draws two new figures; the last,
-*τ = 40.0 s*, shows. The figures of every run stay in the **Workspace**'s **Figures** tab.
+titled τ = 40.0 s, shows. The figures of every run stay in the **Workspace**'s **Figures** tab.
 
 What you made
 -------------

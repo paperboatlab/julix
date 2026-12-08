@@ -26,7 +26,7 @@ Figures you save
 
 ``.pbpkg``
    A package in one file, from **Save as .pbpkg…** after **Make a package from these…**:
-   :pb:`paperboat/reference/formats#pbpkg`.
+   :pb:`the .pbpkg format <paperboat/reference/formats#pbpkg>`.
 
 ``settings.json`` and ``recent.json``
-   Every app's settings and recent list, in Paperboat's folder: :pb:`paperboat/reference/formats#settings-json`.
+   Every app's settings and recent list, in Paperboat's folder: :pb:`settings.json and recent.json <paperboat/reference/formats#settings-json>`.

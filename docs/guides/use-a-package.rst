@@ -31,5 +31,5 @@ managed, and **Kernel › Manage runtimes…** opens the Launcher's **Runtimes**
 If it doesn't work
 ------------------
 
-- *Julia's package manager stopped*: :pb:`julix/reference/messages#julix-msg-package-manager-stopped`.
-- Installing, adding and removing packages: :pb:`paperboat/guides/install-a-package`.
+- *Julia's package manager stopped*: :pb:`what it means and what to do <julix/reference/messages#julix-msg-package-manager-stopped>`.
+- Installing, adding and removing packages: :pb:`Install a package <paperboat/guides/install-a-package>` in Paperboat's docs.

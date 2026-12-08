@@ -28,4 +28,5 @@ If it doesn't work
 
 - :pb:`Not saved as SVG <julix/reference/messages#julix-msg-figure-format-refused>`: the figure doesn't save in that
   format.
-- :pb:`julix/reference/messages#julix-msg-figure-svg-not-kept`
+- :pb:`Only the newest figures save as SVG <julix/reference/messages#julix-msg-figure-svg-not-kept>`: the figure is
+  older than the ones the session keeps; run the script again, or save the PNG.
