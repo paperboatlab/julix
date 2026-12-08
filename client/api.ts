@@ -73,7 +73,7 @@ export const api = {
   config: () => call<{ path: string; text: string | null }>("GET", "/api/config"),
   hubs: () => call<HubInfo[]>("GET", "/api/hubs"),
   hubNew: (name: string) => call<Workspace>("POST", "/api/hubs/new", { name }),
-  hubInMalachite: (id: string) => call("POST", "/api/hubs/malachite", { id }),
+  hubInMalachite: (id: string) => call<{ url: string }>("POST", "/api/hubs/malachite", { id }),
   /** Manage runtimes…: the Paperboat Launcher on Runtimes › julia. */
   manageRuntimes: () => call("POST", "/api/launcher", {}),
   /** Make a package from these… (julix#114, server/make.ts): `paths` as chosen (taken or not), else the folder's files
