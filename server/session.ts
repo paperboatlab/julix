@@ -7,10 +7,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Control, type Lease } from "./control.ts";
-import { Folder } from "./folder.ts";
+import { Folder, FolderError } from "./folder.ts";
 import { Runtime, RuntimeError } from "./runtime.ts";
 import { addJulixPlot, depsVolume, hasJulixPlot, installJulixPlotPackage, instantiate, missing, userHasJulixPlot } from "./packages.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
+import { say, type MessageId } from "../shared/messages.ts";
 
 const KINDS = usedKinds();
 
@@ -223,7 +224,7 @@ export class Sessions {
       this.emit({ type: "runtime", event: e });
       const news = packageNews(e, KINDS);   // a package of a kind Julix uses, installed or removed anywhere
       if (news) this.emit({ ...news, ...newsNote(news) });
-      if (e.event === "runtime.exited" || e.event === "runtime.failed") this.starting.get(String(e.lease))?.(new Error(`Julia stopped while starting${e.error ? `: ${e.error}` : ""}`));
+      if (e.event === "runtime.exited" || e.event === "runtime.failed") this.starting.get(String(e.lease))?.(new Error(say("julix.msg.julia-stopped-starting", { why: e.error ? `: ${e.error}` : "" }).title));
       if ((e.event === "runtime.exited" || e.event === "runtime.failed") && this.session)
         this.session.then((s) => { if (s.lease.id === e.lease || s.lease.id === (e as any).id) this.drop(); }, () => {});
     };
@@ -259,7 +260,7 @@ export class Sessions {
         // backend (:ro in a container, Landlock natively), so a write by absolute path fails too; an older paperboatd
         // ignores it, and the scratch copy (enter) still keeps relative writes out of the example
         const lease = await this.control.call<Lease>("acquire", sessionLease(this.folder));
-        if (lease.state === "failed") throw new Error(lease.error ?? "Julia failed to start");
+        if (lease.state === "failed") throw new Error(say("julix.msg.julia-failed", { error: lease.error ?? "Julia failed to start" }).title);
         const ended = new Promise<never>((_, reject) => this.starting.set(lease.id, reject));
         try { return { lease, rt: await Promise.race([Runtime.connect(path.join(lease.ipc, "runtime.sock"), 120_000), ended]) }; }
         catch (e) { this.control.call("release", { lease: lease.id }).catch(() => {}); throw e; }
@@ -568,7 +569,7 @@ end;`, "help", true);
     if (!/^[\w-]+$/.test(run)) throw new Error("bad run");
     if (thumb) { const p = path.join(this.figuresDir(run), `${n}.thumb.png`); if (fs.existsSync(p)) return p; throw new Error("no preview"); }
     for (const ext of ["json", "svg", "png"]) { const p = path.join(this.figuresDir(run), `${n}.${ext}`); if (fs.existsSync(p)) return p; }
-    throw new Error("no such figure");
+    throw new FolderError(say("julix.msg.figure-unknown"), 404);
   }
 
   /** A JulixPlot figure's preview, as the page drew it (the runtime sends a scene, never an image). */
@@ -576,7 +577,7 @@ end;`, "help", true);
     const bytes = Buffer.from(png, "base64");
     if (!/^[\w-]+$/.test(run) || !Number.isInteger(n) || n < 1) throw new Error("bad figure");
     if (bytes.length > 512 << 10 || bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new Error("a preview is a small PNG");
-    if (!fs.existsSync(path.join(this.figuresDir(run), `${n}.json`))) throw new Error("no such figure");
+    if (!fs.existsSync(path.join(this.figuresDir(run), `${n}.json`))) throw new FolderError(say("julix.msg.figure-unknown"), 404);
     fs.writeFileSync(path.join(this.figuresDir(run), `${n}.thumb.png`), bytes);
   }
 
@@ -591,14 +592,13 @@ end;`, "help", true);
 
   /** What a figure saves as: an image figure as it came (its SVG or PNG); a JulixPlot figure as SVG or PNG from
    *  JulixPlot while this session keeps it, else PNG only, as the page drew it (`why` says so in one line). */
-  formats(run: string, n: number): { formats: ("svg" | "png")[]; why?: string } {
+  formats(run: string, n: number): { formats: ("svg" | "png")[]; why?: string; whyId?: MessageId } {
     const file = this.figureFile(run, n);
     if (file.endsWith(".svg")) return { formats: ["svg"] };
     if (file.endsWith(".png")) return { formats: ["png"] };
     if (this.kept.has(`${run}/${n}`)) return { formats: ["svg", "png"] };
-    return { formats: ["png"], why: this.session
-      ? `Only the ${KEPT} newest figures, ${KEPT_BYTES / 2 ** 20} MB together, save as SVG; run the script again to save this one as SVG`
-      : "SVG needs the figure from the running session; run the script again to save it as SVG" };
+    const why = this.session ? say("julix.msg.figure-svg-not-kept", { kept: KEPT, mb: KEPT_BYTES / 2 ** 20 }) : say("julix.msg.figure-svg-no-session");
+    return { formats: ["png"], why: why.title, whyId: why.id };
   }
 
   /** A figure's bytes in `format`: an image figure's own file; a kept JulixPlot figure drawn by JulixPlot in the session

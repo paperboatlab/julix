@@ -10,9 +10,11 @@ import path from "node:path";
 import { Control, type Lease } from "./control.ts";
 import { Folder } from "./folder.ts";
 import { paperboat } from "./hubs.ts";
+import { say, type MessageId, type Said } from "../shared/messages.ts";
 
 export type Package = { name: string; version: string };
-export class PackageError extends Error {}
+/** The folder's packages couldn't be made ready, as a catalogue message (shared/messages.ts). */
+export class PackageError extends Error { readonly id: MessageId; constructor(said: Said) { super(said.title); this.id = said.id; } }
 
 // The release the julixplot package pins (JulixPlot.jl v0.2.0, paperboat#260); a project gets it from here only on a
 // paperboat or indexes without that package
@@ -160,7 +162,7 @@ async function exec(control: Control, folder: Folder, code: string, policy: Reco
     }
     const { text } = await control.call<{ text: string }>("logs", { lease: lease.id, tail: 4000 });
     const out = parse(text);
-    if (!out.done) throw new PackageError(`Julia's package manager stopped:\n${text.slice(-1500)}`);
+    if (!out.done) throw new PackageError(say("julix.msg.package-manager-stopped", { output: text.slice(-1500) }));
     return out.packages;
   } finally {
     control.call("release", { lease: lease.id }).catch(() => {});

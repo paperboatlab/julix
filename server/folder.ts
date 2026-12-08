@@ -7,26 +7,33 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { FolderTrash, TrashError, stampOf, type Stamp, type TrashEntry } from "@paperboatlab/ui/trash-server";
+import { say, type MessageId, type Said } from "../shared/messages.ts";
 
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
-export class FolderError extends Error { readonly status: number; constructor(message: string, status = 400) { super(message); this.status = status; } }
+/** A refusal the page shows: a catalogue message (shared/messages.ts), sent as `{error, id}` with its HTTP status. */
+export class FolderError extends Error {
+  readonly status: number; readonly id: MessageId;
+  constructor(said: Said, status = 400) { super(said.title); this.status = status; this.id = said.id; }
+}
+/** The kit's trash refusals by their reason: the words are the kit's, the message the catalogue's. */
+const TRASH_IDS: Record<string, MessageId> = { refused: "julix.msg.file-refused", missing: "julix.msg.file-gone", taken: "julix.msg.file-in-the-way", "trash-gone": "julix.msg.not-in-trash" };
 
 const HIDDEN = new Set([".julix", ".git", "node_modules", ".DS_Store"]);
 /** How long the trash keeps things: 30 days in a plain folder; in a hub, the hub's `keep` (null: until emptied). */
 const PLAIN_KEEP = 30 * 86400_000;
 const HUB_KEEP: Record<string, number | null> = { "90d": 90 * 86400_000, "1y": 365 * 86400_000, always: null };
 /** The kit's trash refusals as the folder's, with their HTTP status (404 gone, 409 in the way, 410 not in the trash). */
-const asFolder = <T>(f: () => T): T => { try { return f(); } catch (e) { if (e instanceof TrashError) throw new FolderError(e.message, e.status); throw e; } };
+const asFolder = <T>(f: () => T): T => { try { return f(); } catch (e) { if (e instanceof TrashError) throw new FolderError(say(TRASH_IDS[e.reason] ?? "julix.msg.file-refused", { error: e.message }), e.status); throw e; } };
 
 /** An absolute path for `rel` inside `root`, or an error if it (or a symlink in it) leaves the root. */
 export function inside(root: string, rel: string): string {
-  if (typeof rel !== "string" || rel.includes("\0")) throw new FolderError("bad path");
+  if (typeof rel !== "string" || rel.includes("\0")) throw new FolderError(say("julix.msg.bad-path"));
   const abs = path.resolve(root, rel.replace(/^\/+/, ""));
   const ok = (p: string) => p === root || p.startsWith(root + path.sep);
-  if (!ok(abs)) throw new FolderError("outside the folder");
+  if (!ok(abs)) throw new FolderError(say("julix.msg.outside-folder"));
   let real = abs;   // a symlink may point out: check where it really lands (the last part may not exist yet)
   try { real = fs.realpathSync(abs); } catch { try { real = path.join(fs.realpathSync(path.dirname(abs)), path.basename(abs)); } catch { /* a new folder chain */ } }
-  if (!ok(real)) throw new FolderError("outside the folder");
+  if (!ok(real)) throw new FolderError(say("julix.msg.outside-folder"));
   return abs;
 }
 
@@ -45,7 +52,8 @@ function walk(root: string, dir: string): Entry[] {
 export const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /** A write refused: the path is an example's (copy it to change it). */
-export const EXAMPLE_LOCKED = "is an example and can't be changed: copy it (the banner's Copy) to change it";
+/** An example's refusal of a write to `path`. */
+export const exampleLocked = (path: string) => new FolderError(say("julix.msg.example-locked", { path }), 403);
 
 export class Folder {
   readonly root: string;
@@ -82,7 +90,7 @@ export class Folder {
   /** The absolute path of a workspace path to write: refused (403) when it is an example's. */
   writable(rel: string): string {
     const abs = this.resolve(rel);
-    if (this.readOnly || this.locked(abs)) throw new FolderError(`${rel || this.name} ${EXAMPLE_LOCKED}`, 403);
+    if (this.readOnly || this.locked(abs)) throw exampleLocked(rel || this.name);
     return abs;
   }
 
@@ -90,7 +98,7 @@ export class Folder {
 
   read(rel: string): string {
     const abs = this.resolve(rel);
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new FolderError(`${rel} not found`, 404);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new FolderError(say("julix.msg.file-not-found", { path: rel }), 404);
     return fs.readFileSync(abs, "utf8");
   }
 
@@ -103,7 +111,7 @@ export class Folder {
     fs.writeFileSync(tmp, text);
     // checked last, right before the rename: a write from elsewhere can still land between the two (no lock across
     // editors), but only in that instant, not while the text was being written
-    if (base !== undefined && fs.existsSync(abs) && hashOf(fs.readFileSync(abs, "utf8")) !== base) { fs.rmSync(tmp, { force: true }); throw new FolderError(`${rel} changed on disk`, 409); }
+    if (base !== undefined && fs.existsSync(abs) && hashOf(fs.readFileSync(abs, "utf8")) !== base) { fs.rmSync(tmp, { force: true }); throw new FolderError(say("julix.msg.changed-on-disk", { path: rel }), 409); }
     fs.renameSync(tmp, abs);
   }
 
@@ -126,7 +134,7 @@ export class Folder {
   rename(from: string, to: string, expect?: Stamp): { expect: Stamp; changed: boolean } {
     const a = this.writable(from);
     this.writable(to);
-    if (a === this.root) throw new FolderError("the folder itself can't move");
+    if (a === this.root) throw new FolderError(say("julix.msg.folder-cant-move"));
     return asFolder(() => this.bin.move(from, to, expect));
   }
 
@@ -137,7 +145,7 @@ export class Folder {
    *  changed since still goes, and `changed` says so). */
   trash(rel: string, expect?: Stamp, now?: Date): { id: string; path: string; changed: boolean } {
     const abs = this.writable(rel);
-    if (abs === this.root) throw new FolderError("the folder itself can't go to the trash");
+    if (abs === this.root) throw new FolderError(say("julix.msg.folder-cant-trash"));
     return asFolder(() => this.bin.put(rel, { expect, now }));
   }
 

@@ -17,5 +17,5 @@
     "noUnusedParameters": true,
     "types": ["node"]
   },
-  "include": ["server", "client", "test", "scripts"]
+  "include": ["server", "client", "shared", "test", "scripts"]
 }

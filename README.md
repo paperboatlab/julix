@@ -26,6 +26,7 @@ and the rebrand mockup (`UI kit and design system/files/rebrand/apps/julix` in t
 
 ```text
 server/     the app server (Node 22, TypeScript, no dependencies): the folder, the Julia session, the API
+shared/     the message catalogue, the page's and the server's
 docs/       the manual (reStructuredText)
 client/     the page (React, @paperboatlab/ui: editor, files, plots), built into dist/
 bin/julix   the command
@@ -38,6 +39,7 @@ test/       unit tests; e2e.test.ts runs real Julia when paperboatd is there
 npm ci
 npm run build        # the page into dist/
 npm run typecheck
+npm run docs:export  # docs/export/: the keys, commands, settings, messages and help ids the docs read
 npm test             # e2e.test.ts too, when paperboatd is on PATH or $PAPERBOATD is set
 ```
 

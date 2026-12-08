@@ -8,6 +8,7 @@ import type { useToasts } from "@paperboatlab/ui";
 import { MakePackage as KitMakePackage, type MakeCalls, type MakeDry } from "@paperboatlab/ui/packages";
 import { useEffect, useState } from "react";
 import { api } from "./api.ts";
+import { toast } from "./help.ts";
 import { MAKE_FOLDER, licenceHint, makeLead } from "./makeWords.ts";
 
 type Show = ReturnType<typeof useToasts>["show"];
@@ -43,7 +44,7 @@ export function MakePackage({ paths, root, hub, show, pickFolder, onMade, onClos
   // a folder chosen stands for its files something takes; a file, itself (greyed when nothing takes it)
   const [files, setFiles] = useState<string[] | null>(null);
   useEffect(() => {
-    api.makeFiles(paths).then((r) => setFiles(r.map((f) => f.path)), (e) => { show({ title: "Can't read the files", detail: words(e), state: "failed" }); onClose(); });
+    api.makeFiles(paths).then((r) => setFiles(r.map((f) => f.path)), (e) => { show(toast("julix.msg.make-files-unreadable", { error: words(e) })); onClose(); });
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!files) return null;
   return (
