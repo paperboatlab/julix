@@ -2,7 +2,6 @@
 // workspace and its Julia session, and Server-Sent Events for what changes (files, runs, variables, the
 // session). It listens on 127.0.0.1 only and answers only requests addressed to it (Host) from its own
 // page (Origin), so a web page elsewhere can't drive it.
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -12,6 +11,7 @@ import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Examples, scratchFor, type ExampleInfo } from "./examples.ts";
 import { Folder, FolderError, exampleLocked, hashOf, watchTree } from "./folder.ts";
 import { say, type MessageId } from "../shared/messages.ts";
+import { reveal, serverHello } from "@paperboatlab/ui/app-server";
 import type { Stamp } from "@paperboatlab/ui/trash-server";
 import { copyExample, examples, holds, hubs, installedApps, installPackage, openExample, packagePlan, paperboat } from "./hubs.ts";
 import { forget, readConfigFile, recent, remember, settings, watchSettings } from "./store.ts";
@@ -78,6 +78,8 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
   };
   let sessions: Sessions | null = null;
   const clients = new Set<http.ServerResponse>();
+  // who this server is, first on each /events connection (the kit's ServerHello; ServerGone in the page, QA N1)
+  const hello = serverHello();
   const emit = (e: Record<string, unknown>) => {
     const s = `data: ${JSON.stringify(e)}\n\n`;
     for (const c of clients) c.write(s);
@@ -157,6 +159,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
       if (url.pathname === "/events") {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
         res.write(": julix\n\n");
+        res.write(hello);
         clients.add(res);
         req.on("close", () => clients.delete(res));
         return;
@@ -291,7 +294,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
         case "POST /api/trash/empty": { folder.purge(); return send(res, 200, {}); }
         case "POST /api/reveal": {   // the folder in the OS file manager (this server runs on the user's machine)
           const abs = folder.resolve(str("path")), d = fs.statSync(abs).isDirectory() ? abs : path.dirname(abs);
-          spawn(process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open", [d], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+          reveal(d);   // the kit's: without the session's tag, so its stop leaves the file manager alone
           return send(res, 200, {});
         }
         case "POST /api/run": {
