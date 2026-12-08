@@ -3,6 +3,7 @@
 // session). It listens on 127.0.0.1 only and answers only requests addressed to it (Host) from its own
 // page (Origin), so a web page elsewhere can't drive it.
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -78,6 +79,9 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
   };
   let sessions: Sessions | null = null;
   const clients = new Set<http.ServerResponse>();
+  // who this server is, first on each /events connection (the kit's ServerHello): a page whose stream reconnects to
+  // another id was opened from a server that stopped, and says so (ServerGone) instead of carrying on (QA N1)
+  const hello = `data: ${JSON.stringify({ type: "server", id: randomUUID() })}\n\n`;
   const emit = (e: Record<string, unknown>) => {
     const s = `data: ${JSON.stringify(e)}\n\n`;
     for (const c of clients) c.write(s);
@@ -157,6 +161,7 @@ export function serve(dir: string | null, port = DEFAULT_PORT, control = new Con
       if (url.pathname === "/events") {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
         res.write(": julix\n\n");
+        res.write(hello);
         clients.add(res);
         req.on("close", () => clients.delete(res));
         return;

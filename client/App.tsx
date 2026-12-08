@@ -10,7 +10,7 @@ import { DocStates, EditorSettingsPane, EditorTabs, afterClose, reloadText, keep
 import { extOf, FilesMoreKey, FileTree, TrashDialog, editUndoLabels, fileIconFor, fileStepMenu, trashMenuItem, mediaOf, undoFocus, useFileHistory, type FileActions, type FileEntry, type FileStep, type TrashItem } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
 import { makeItem } from "@paperboatlab/ui/packages";
-import { AppSwitcher, AskOpen, Morph, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, focusFiles, openAnywhere, openElsewhere, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
+import { AppSwitcher, AskOpen, Morph, ServerGone, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, focusFiles, openAnywhere, openElsewhere, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
@@ -1015,6 +1015,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       {dialog === "help" && <HelpScope id={HELP.help}><HelpWindow app="Julix" provider={help} commands={commands} onClose={() => setDialog(null)} /></HelpScope>}
       {dialog === "about" && <HelpScope id={HELP.about}><AboutJulix version={info?.version ?? ""} julia={julia} onClose={() => setDialog(null)} /></HelpScope>}
       <Toasts toasts={toasts} onDismiss={dismiss} />
+      <ServerGone app="Julix" />
     </div>
   );
 }
