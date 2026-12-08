@@ -192,6 +192,15 @@ About Julix
 
 **Help › About Julix**: Julix's version, Paperboat's, the Julia it runs, and the licences of what it includes.
 
+Julix stopped
+-------------
+
+.. help-id:: julix.dialog.server-gone
+
+The window's Julix stopped: nothing answers at its address now, or another server does, which knows nothing of what
+the window shows. The window can't carry on, so it takes nothing else until you choose: **Reload** opens Julix again
+there once it runs, and in a Paperboat window **Close window** closes it (newer than 0.3.0).
+
 New script
 ----------
 
