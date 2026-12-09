@@ -13,7 +13,8 @@ F1
   part's section on this page, in the docs of the Julix version you run (``next`` for a build that isn't a release).
   A notification's **Learn more** opens its entry in :doc:`messages` the same way. This is newer than 0.3.0: in Julix
   0.3.0, :kbd:`F1` always opens Julia's docs.
-- **In the script's text**, or with nothing focused, it opens **Help** with Julia's docs: see `Help`_.
+- **In the script's text or the Console's line**, or with nothing focused, it opens **Help** with Julia's docs: see
+  `Help`_.
 
 **Help › Julia's docs** opens **Help** from anywhere.
 
@@ -65,8 +66,8 @@ The folder's files, as a tree; the count of files beside its name.
 - **A row's menu** (right click): for a script, **Open**, **Open to the side**, **Run** (:kbd:`F5`), **Rename…**
   (:kbd:`F2`), **Duplicate**, **Copy path**, **Reveal in file manager**, **Make a package from these…** and **Move to
   trash** (:kbd:`Del`); for a folder, **New script here**, **New folder here**, **Rename…**, **Copy path**, **Reveal
-  in file manager** and **Move to trash**. For a ``.mo``, ``.pst``, ``.psf`` or ``.md`` file the menu also has
-  **Open in** and that file's app, greyed.
+  in file manager** and **Move to trash**. For a file another app opens (a ``.mo``, ``.pst``, ``.psf`` or ``.md``),
+  the menu also has **Open in** and that app: it opens the file there, as a click on it does.
 - **Choosing several:** :kbd:`Ctrl` click, :kbd:`Shift` click, :kbd:`Shift Up`, :kbd:`Shift Down`, :kbd:`Ctrl
   Space`, :kbd:`Ctrl A`; :kbd:`Escape` lets them go.
 - **The foot**: the folder's path, or *history kept by Malachite* in a hub.
@@ -138,7 +139,7 @@ What every run printed, returned, drew and threw, in order, with a line for Juli
 - Each run starts with what ran: ``run main.jl``, ``run main.jl, cell at line 15``, or the expression after
   ``julia>``. Errors show in red, with the trace in your files. **→ figure** shows a figure.
 - **The line**: :kbd:`Enter` runs, :kbd:`Up` and :kbd:`Down` recall, :kbd:`Tab` completes (``\pi`` :kbd:`Tab` is
-  ``π``), :kbd:`Ctrl C` interrupts.
+  ``π``), :kbd:`Ctrl C` interrupts, :kbd:`F1` opens Julia's docs (`Help`_), as in the script.
 
 The head counts the runs. :kbd:`Ctrl J` hides or shows it; hidden, it keeps its head.
 
@@ -183,7 +184,8 @@ Help
 .. help-id:: julix.dialog.help
 
 Julia's docs, from the running session: type a name to find what the session can reach, and read its docstring.
-It lists the keys Julix answers too. :kbd:`F1` in the script's text, or **Help › Julia's docs**, opens it.
+It lists the keys Julix answers too. :kbd:`F1` in the script's text or the Console's line, or **Help › Julia's docs**,
+opens it.
 
 About Julix
 -----------

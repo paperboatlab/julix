@@ -10,7 +10,7 @@ import { DocStates, EditorSettingsPane, EditorTabs, afterClose, reloadText, keep
 import { extOf, FilesMoreKey, FileTree, TrashDialog, editUndoLabels, fileIconFor, fileStepMenu, trashMenuItem, mediaOf, undoFocus, useFileHistory, type FileActions, type FileEntry, type FileStep, type TrashItem } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
 import { makeItem } from "@paperboatlab/ui/packages";
-import { AppSwitcher, AskOpen, Morph, ServerGone, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, focusFiles, openAnywhere, openInApp, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
+import { AppSwitcher, AskOpen, Morph, ServerGone, useSettings, Start, TypedPath, Unsaved, WorkspaceWell, baseName, focusFiles, openAnywhere, openInApp, openInItem, recentFor, recentMenu, shell, switchItems, tilde, useOpening, type AppEntry, type Opening, type RecentEntry, type LoadedSettings, type SwitchItem } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
@@ -27,7 +27,7 @@ import { applyRun, type Result } from "./results.ts";
 import { FIGURE } from "./figure/mime.ts";
 import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
 import { MakePackage } from "./MakePackage.tsx";
-import { EDITOR_KEYS, MENUS, PANELS, julixCommands, type Side } from "./commands.ts";
+import { EDITOR_KEYS, GROUP_TITLES, MENUS, PANELS, julixCommands, type Side } from "./commands.ts";
 import { MAKE_WHY } from "./makeWords.ts";
 import { HELP, docsAt, docsUrl, f1, setDocsVersion, toast } from "./help.ts";
 import { say } from "../shared/messages.ts";
@@ -738,11 +738,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         ...(e ? ["-" as const, { id: "rename", label: "Rename…", shortcut: "F2", run: () => rename(e.path) }, { id: "path", label: "Copy path", icon: "copy" as const, run: () => { copy(e.path, "Path"); } },
           { id: "reveal", label: "Reveal in file manager", run: () => { api.reveal(e.path).catch(fail); } }, "-" as const, { id: "trash", label: "Move to trash", icon: "trash" as const, shortcut: "Del", run: () => trash(e.path) }] : [])];
     }
-    const t = extOf(e.path), owner = ({ mo: "Articula", pst: "Simplicial", psf: "Simplicial", md: "Malachite" } as Record<string, string>)[t];
+    const t = extOf(e.path);
+    // Open in <app>: the app the manifests say owns the file (apps.toml `opens`), opened there as a click on it does
+    const openIn = openInItem(e.path, apps, "julix", () => { void openAny(e.path); });
     return [
       { id: "open", label: "Open", shortcut: "Enter", run: () => open(e.path, "look") },
       { id: "side", label: "Open to the side", run: () => open(e.path, "side") },
-      ...(owner ? [{ id: "in", label: `Open in ${owner}`, icon: "link-external" as const, disabled: true, why: `${owner} isn't connected to Julix yet`, run: () => {} }] : []),
+      ...(openIn ? [openIn] : []),
       ...(t === "jl" ? ["-" as const, { note: "Julix" }, { id: "run", label: "Run", icon: "play" as const, shortcut: "F5", run: () => runPath(e.path) }] : []),
       "-", { id: "rename", label: "Rename…", shortcut: "F2", run: () => rename(e.path) }, { id: "dup", label: "Duplicate", run: () => treeActions.onDuplicate!(e) },
       "-", { id: "path", label: "Copy path", icon: "copy", run: () => { copy(e.path, "Path"); } }, { id: "reveal", label: "Reveal in file manager", run: () => { api.reveal(e.path).catch(fail); } },
@@ -867,7 +869,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       <Morph app="julix" label="Julix" before={settle} />
       <header ref={bar} className="bar">
         <span className="lk"><AppMark app="julix" size={26} idle={!running} label="Julix" /><span className="wm">Julix</span></span>
-        <MenuBar commands={commands} menus={MENUS} groupTitles={{ theme: "Theme" }} />
+        <MenuBar commands={commands} menus={MENUS} groupTitles={GROUP_TITLES} />
         {ws && <WorkspaceWell workspace={ws} home={home} recent={recentItems} hubs={hubs.map(kitHub)} opening={opener.opening} onOpenFolder={openFolder} onConnect={connect}
           onClose={closeWorkspace} onSwitchHub={toHub} onNewHub={newHub} onUseFolder={openFolder} onFiles={showFiles}
           onOpenInMalachite={hub && !hub.missing ? () => {

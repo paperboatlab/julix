@@ -16,6 +16,9 @@ export const PANELS: { side: Side; name: string; keys: string }[] = [
 const CHORDS: Record<Side, Command["chord"]> = { l: { key: "b", ctrl: true }, f: { key: "f", ctrl: true, alt: true }, b: { key: "j", ctrl: true }, r: { key: "b", ctrl: true, alt: true } };
 /** The menu bar (REBRAND "Menu bar"): File, Edit, View, Julix's own Kernel, Help. */
 export const MENUS = [{ id: "file", label: "File" }, { id: "edit", label: "Edit" }, { id: "view", label: "View" }, { id: "kernel", label: "Kernel" }, { id: "help", label: "Help" }];
+/** A heading over a group of a menu's items (the bar's groupTitles): View › Theme › Light, Dark, System. The docs
+ *  export puts it in the commands' menu path too (scripts/docs-export.ts). */
+export const GROUP_TITLES: Record<string, string> = { theme: "Theme" };
 /** Why a command that changes an example is off. */
 export const LOCKED = "an example: copy it to change it";
 /** Where the folder's Julia packages are managed: one package manager for Julia, the platform's (paperboat#50). */
@@ -81,9 +84,10 @@ export function julixCommands(c: CommandsOf): Command[] {
     { id: "files.makePackage", label: MAKE_LABEL, menu: "files", group: "files", icon: "package", enabled: !!c.ws && c.chosen > 0, why: c.ws ? MAKE_WHY : "no folder open",
       when: "files are chosen in Files", meta: c.chosen ? `${c.chosen} file${c.chosen === 1 ? "" : "s"}` : undefined, run: c.on.make },
     { id: "kernel.packages", label: "Julia packages…", menu: "kernel", group: "packages", icon: "package", enabled: false, why: PACKAGES, when: "never: packages are the Launcher's", run: () => {} },
-    // F1 is the kit's helpAtFocus with Julia's docs kept for the script (help.ts keepsF1): its entry says both
+    // F1 is the kit's helpAtFocus with Julia's docs kept for the script and the console line (help.ts keepsF1): its
+    // entry says both
     { id: "help.docs", label: "Julia's docs", menu: "help", group: "docs", shortcut: "F1", icon: "question", run: c.on.help,
-      keyDoes: "In the script: Julia's docs. On a panel or dialog: its page in the Interface reference. With nothing focused: Julia's docs" },
+      keyDoes: "In the script or the console line: Julia's docs. On a panel or dialog: its page in the Interface reference. With nothing focused: Julia's docs" },
     // Ctrl / in the script is the editor's (comment the lines); everywhere else it opens Settings › Shortcuts
     { id: "help.shortcuts", label: "Keyboard shortcuts", menu: "help", group: "docs", shortcut: "Ctrl /", chord: { key: "/", ctrl: true }, icon: "keys", run: c.on.shortcuts },
     { id: "help.manual", label: "Julix on GitHub", menu: "help", group: "docs", icon: "link-external", run: c.on.manual },

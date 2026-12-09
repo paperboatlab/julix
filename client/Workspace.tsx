@@ -53,7 +53,7 @@ export function Workspace({ tab, onTab, variables, figures, shown, onShow, onCop
       )}
       {tab === "figs" && (
         <div className="scroll">
-          {figures.length === 0 && <p className="empty-note">No figures yet. Anything your code shows as SVG or PNG appears here, by run; try the example 03-figures.jl.</p>}
+          {figures.length === 0 && <p className="empty-note">No figures yet. Anything your code shows as SVG or PNG appears here, by run; try the example 03-julixplot.</p>}
           {runs.map(([run, fs]) => (
             <div key={run}>
               <div className="frun"><b>{baseName(fs[0].source)}</b>{time(fs[0].time)}<span>{fs.length} {fs.length === 1 ? "figure" : "figures"}</span>
