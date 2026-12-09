@@ -176,6 +176,7 @@ export class Folder {
     const abs = this.writable(rel);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     const tmp = `${abs}.${process.pid}.tmp`;
+    fs.rmSync(tmp, { force: true }); // a link left at the temporary name goes, never written through
     fs.writeFileSync(tmp, bytes);
     fs.renameSync(tmp, abs);
   }
