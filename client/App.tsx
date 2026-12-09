@@ -39,8 +39,6 @@ import {
   type Command,
   type Example,
   type HelpProvider,
-  type MenuEntry,
-  type NotchHandle,
   type PaneRect,
   type SearchItem,
   type Theme,
@@ -82,16 +80,16 @@ import {
   api,
   settingsIO,
   type Breakpoint,
-  type DebugCommand,
   type Entry,
   type Figure,
   type HubInfo,
   type Paused,
   type Workspace,
 } from "./api.ts";
-import { cellAt, cells } from "./cells.ts";
+import { cells } from "./cells.ts";
 import { DocumentDialogs } from "./DocumentDialogs.tsx";
 import { useFiles } from "./useFiles.ts";
+import { useRunKeys, useRuns } from "./useRuns.ts";
 import { inside, leaveExample, opened, useWorkspace } from "./useWorkspace.ts";
 import { editorView, useDocument } from "./useDocument.ts";
 import type { How } from "./state/tabs.ts";
@@ -115,7 +113,7 @@ import { FIGURE } from "../shared/types.ts";
 import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
 import { MakePackage } from "./MakePackage.tsx";
 import { GROUP_TITLES, MENUS, PANELS, julixCommands, type PanelId } from "./commands.ts";
-import { HELP, docsAt, f1, setDocsVersion, toast } from "./help.ts";
+import { HELP, docsAt, setDocsVersion, toast } from "./help.ts";
 import { say } from "../shared/messages.ts";
 
 /** The window as the Panels key sketches it, by panel id (commands.ts PanelId; `e` the editor). */
@@ -557,102 +555,22 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
-  const debugging = runs.some((r) => r.debug && (r.state === "running" || r.state === "queued"));
-  const command = useCallback(
-    (c: DebugCommand) => {
-      api.debug(c).catch(fail);
-    },
-    [fail],
-  );
-  // the run notch: Kernel › Run controls opens or closes it, as Ctrl . does (hover, focus and its key open it too)
-  const notch = useRef<NotchHandle>(null);
-  const run = useCallback(
-    (kind: "file" | "cell" | "line", code?: string, line = 1, debug = false) => {
-      if (kind === "file" && paused && !debug) return command("continue"); // F5 while a debug run waits goes on
-      if (!current || extOf(current) !== "jl") return; // as the Run key: off, and its hover says why
-      if (asking()) return; // the script changed on disk: which text runs waits for the answer
-      const now = draftRef.current ?? doc?.text ?? "";
-      if (draftRef.current !== null) save(current, draftRef.current);
-      keep(current); // a running file's tab (its spinner) stays
-      const dbg = debug ? { debug: true, breakpoints: breakpointsByFile[current] ?? [] } : {};
-      api
-        .run(kind, kind === "file" ? { path: current, code: now, ...dbg } : { path: current, code, line, ...dbg })
-        .catch(fail);
-      setHidden((h) => (h.b ? { ...h, b: false } : h));
-    },
-    [current, doc, save, show, fail, paused, command, breakpointsByFile, asking, keep],
-  );
-  const setBreakpoints = useCallback(
-    (path: string, list: Breakpoint[]) => {
-      setBreakpointsByFile((m) => {
-        const n = { ...m, [path]: list };
-        if (!list.length) delete n[path];
-        return n;
-      });
-      if (debugging) api.setBreakpoints(path, list).catch(() => {}); // the run that's going takes them at once
-    },
-    [debugging],
-  );
-  const toggleBreakpoint = useCallback(
-    (path: string, line: number) => {
-      const list = breakpointsByFile[path] ?? [];
-      setBreakpoints(
-        path,
-        list.some((b) => b.line === line)
-          ? list.filter((b) => b.line !== line)
-          : [...list, { line, enabled: true }].sort((a, b) => a.line - b.line),
-      );
-    },
-    [breakpointsByFile, setBreakpoints],
-  );
-  // the gutter's right click: add, remove, turn off, or give a breakpoint a condition (Julia code read where it stops)
-  const bpItems = ({ path, line }: { path: string; line: number }): MenuEntry[] => {
-    const list = breakpointsByFile[path] ?? [],
-      b = list.find((x) => x.line === line);
-    const put = (n: Breakpoint) =>
-      setBreakpoints(
-        path,
-        [...list.filter((x) => x.line !== line), n].sort((p, q) => p.line - q.line),
-      );
-    const condition = () =>
-      setAsk({
-        help: HELP["breakpoint-condition"],
-        title: `Condition for ${baseName(path)}:${line}`,
-        label: "Stop when (Julia)",
-        value: b?.condition ?? "",
-        ok: b?.condition ? "Change" : "Add",
-        note: "Julia code, read in the frame each time the line comes: it stops when this is true.",
-        run: (c) => put({ ...(b ?? { line, enabled: true }), condition: c }),
-      });
-    return b
-      ? [
-          { id: "bp-cond", label: b.condition ? "Edit condition…" : "Add condition…", run: condition },
-          ...(b.condition
-            ? [{ id: "bp-nocond", label: "Remove condition", run: () => put({ ...b, condition: undefined }) }]
-            : []),
-          {
-            id: "bp-on",
-            label: b.enabled === false ? "Enable breakpoint" : "Disable breakpoint",
-            run: () => put({ ...b, enabled: b.enabled === false }),
-          },
-          "-",
-          { id: "bp-rm", label: "Remove breakpoint", shortcut: "F9", run: () => toggleBreakpoint(path, line) },
-        ]
-      : [
-          { id: "bp-add", label: "Add breakpoint", shortcut: "F9", run: () => toggleBreakpoint(path, line) },
-          { id: "bp-addc", label: "Add conditional breakpoint…", run: condition },
-        ];
-  };
-  const runConsole = useCallback(
-    (code: string) => {
-      api.run("console", { code }).catch(fail);
-    },
-    [fail],
-  );
-  const runCellAtCursor = () => {
-    const c = cellAt(textNow(), cursor.get().line);
-    if (c) run("cell", c.code, c.cell.from);
-  };
+  const { debugging, command, notch, run, setBreakpoints, toggleBreakpoint, bpItems, runConsole, runCellAtCursor } =
+    useRuns({
+      asking,
+      draftRef,
+      doc,
+      save,
+      keep,
+      textNow,
+      cursor,
+      breakpointsByFile,
+      setBreakpointsByFile,
+      setHidden,
+      setAsk,
+      show,
+      fail,
+    });
 
   const {
     appLabels,
@@ -707,45 +625,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     copy,
   });
 
-  // the run and debug keys (the editor has its own: Ctrl Enter, Shift Enter); every chord with Ctrl is the registry's
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
-      if (e.key === "F5" && mod && !e.defaultPrevented) {
-        e.preventDefault();
-        run("file", undefined, 1, true);
-        return;
-      }
-      if (e.key === "F5" && e.shiftKey && debugging) {
-        e.preventDefault();
-        command("stop");
-        return;
-      }
-      if (e.key === "F6" && debugging && !paused) {
-        e.preventDefault();
-        command("pause");
-        return;
-      }
-      if (paused && (e.key === "F10" || e.key === "F11")) {
-        e.preventDefault();
-        command(e.key === "F10" ? "over" : e.shiftKey ? "out" : "into");
-        return;
-      }
-      if (e.key === "F5" && !e.defaultPrevented) {
-        e.preventDefault();
-        run("file");
-        return;
-      }
-      // F1: the docs' page of the panel or dialog with the focus (its help id); in the script's text, or with nothing
-      // focused, Help with Julia's docs
-      if (e.key === "F1") {
-        e.preventDefault();
-        f1(() => setDialog("help"));
-      }
-    };
-    addEventListener("keydown", on);
-    return () => removeEventListener("keydown", on);
-  }, [run, paused, debugging, command]);
+  useRunKeys({ run, paused, debugging, command, setDialog });
 
   // Screenshot and annotate (Alt S, the kit's): Save writes into the folder's screenshots/; none in an example
   const shot = useScreenshot({
