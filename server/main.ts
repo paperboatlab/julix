@@ -37,9 +37,10 @@ const IN_FOLDER = new Map(
   Object.entries<Handler<FolderCtx>>({ ...fileRoutes, ...runRoutes, ...figureRoutes, ...makeRoutes }),
 );
 
-/** How a server runs; each has its default (a test's: port 0, its own Control, no share, not eager). */
+/** How a server runs. Each option left out takes its default: Julix's home port, paperboatd's own control socket, no
+ *  share, the examples the CLI knows, not eager. */
 export type ServeOptions = {
-  /** The port it listens on (0: any free one). */
+  /** The port it listens on (0: any free one); DEFAULT_PORT unless given. */
   port?: number;
   /** paperboatd's control socket, where the Julia sessions run. */
   control?: Control;
