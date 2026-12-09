@@ -101,10 +101,10 @@ test("a script runs in a Julia session lease: output, figures, variables, errors
       b.outputs.filter((o) => o.type === "figure").map((o) => (o as { n: number }).n),
       [1, 2],
     );
-    assert.match(fs.readFileSync(s.figureFile(b.id, 1), "utf8"), /^<svg/);
+    assert.match(fs.readFileSync(s.figures.file(b.id, 1), "utf8"), /^<svg/);
     assert.deepEqual(
-      s
-        .figures()
+      s.figures
+        .list()
         .filter((f) => f.run === b.id)
         .map((f) => f.mime),
       ["image/svg+xml", "image/svg+xml"],
@@ -124,7 +124,10 @@ PBFig()`,
     );
     assert.equal(fig.state, "done", JSON.stringify(fig.outputs));
     assert.deepEqual(fig.outputs, [{ type: "figure", n: 1, mime: "application/vnd.paperboat.figure+json" }]);
-    assert.deepEqual(JSON.parse(fs.readFileSync(s.figureFile(fig.id, 1), "utf8")), { scene: { id: "f" }, buffers: "" });
+    assert.deepEqual(JSON.parse(fs.readFileSync(s.figures.file(fig.id, 1), "utf8")), {
+      scene: { id: "f" },
+      buffers: "",
+    });
 
     // variables arrive after each run
     assert.ok(
@@ -333,7 +336,7 @@ println(n, " ", read("out/results.toml", String) |> strip, " ", startswith(pwd()
       a.outputs.filter((o) => o.type === "figure"),
       [{ type: "figure", n: 1, mime: "image/svg+xml" }],
     );
-    assert.ok(s.figureFile(a.id, 1).startsWith(folder.data) && !folder.data.startsWith(root), folder.data);
+    assert.ok(s.figures.file(a.id, 1).startsWith(folder.data) && !folder.data.startsWith(root), folder.data);
     // a cell and the console, in the same scratch copy: what the run wrote is there
     const c = await done(s.run("cell", "sub/main.jl", 'println(read("out/results.toml", String))', 1));
     assert.equal(c.state, "done", JSON.stringify(c.outputs));
@@ -496,7 +499,7 @@ render(f::Figure; format = :png) = format === :svg ? Vector{UInt8}("<svg><title>
 Base.show(io::IO, ::MIME"application/vnd.paperboat.figure+json", f::Union{Figure, FigureAxisPlot}) =
     print(io, "{\\"scene\\":{\\"id\\":\\"figure-$((f isa Figure ? f : f.figure).serial)\\"},\\"buffers\\":\\"\\"}")
 end`;
-  const svg = async (run: string, n: number) => (await s.figureBytes(run, n, "svg"))?.toString("utf8");
+  const svg = async (run: string, n: number) => (await s.figures.bytes(run, n, "svg"))?.toString("utf8");
   try {
     assert.equal((await done(s.run("console", "console", JP))).state, "done");
     // shown with display(), then changed: what saves is what was shown; a FigureAxisPlot too; the last value too
@@ -514,11 +517,14 @@ JulixPlot.Figure(3, "last")`,
       r.outputs.filter((o) => o.type === "figure").map((o) => (o as { n: number }).n),
       [1, 2, 3],
     );
-    for (const n of [1, 2, 3]) assert.deepEqual(s.formats(r.id, n), { formats: ["svg", "png"] });
+    for (const n of [1, 2, 3]) assert.deepEqual(s.figures.formats(r.id, n), { formats: ["svg", "png"] });
     assert.equal(await svg(r.id, 1), "<svg><title>one</title></svg>");
     assert.equal(await svg(r.id, 2), "<svg><title>two</title></svg>");
     assert.equal(await svg(r.id, 3), "<svg><title>last</title></svg>");
-    assert.deepEqual([...(await s.figureBytes(r.id, 3, "png"))!], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4]);
+    assert.deepEqual(
+      [...(await s.figures.bytes(r.id, 3, "png"))!],
+      [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4],
+    );
     // `ans` is still the script's
     const a = await done(s.run("console", "console", "ans.label"));
     assert.deepEqual(a.outputs, [{ type: "result", data: { "text/plain": '"last"' } }]);
@@ -530,17 +536,17 @@ JulixPlot.Figure(3, "last")`,
       s.run("file", "many.jl", "for i in 1:20; display(JulixPlot.Figure(100 + i, string(i))); end"),
     );
     assert.equal(many.state, "done", JSON.stringify(many.outputs));
-    assert.deepEqual(s.formats(r.id, 3).formats, ["png"]);
-    assert.match(s.formats(r.id, 3).why ?? "", /Only the 20 newest figures, 512 MB together, save as SVG/);
-    assert.equal(await s.figureBytes(r.id, 3, "svg"), null);
+    assert.deepEqual(s.figures.formats(r.id, 3).formats, ["png"]);
+    assert.match(s.figures.formats(r.id, 3).why ?? "", /Only the 20 newest figures, 512 MB together, save as SVG/);
+    assert.equal(await s.figures.bytes(r.id, 3, "svg"), null);
     assert.equal(await svg(many.id, 1), "<svg><title>1</title></svg>");
     assert.equal(await svg(many.id, 20), "<svg><title>20</title></svg>");
     // the bytes they take, together, are limited too (KEPT_BYTES): one larger isn't kept, and the oldest go first
     const big = await done(s.run("file", "big.jl", 'display(JulixPlot.Figure(200, "big", zeros(80 * 2^20))); GC.gc()'));
     assert.equal(big.state, "done", JSON.stringify(big.outputs));
-    assert.equal(await s.figureBytes(big.id, 1, "svg"), null); // 640 MB: not kept
-    assert.deepEqual(s.formats(big.id, 1).formats, ["png"]); // and now the server knows: PNG, and why
-    assert.match(s.formats(big.id, 1).why ?? "", /512 MB together/);
+    assert.equal(await s.figures.bytes(big.id, 1, "svg"), null); // 640 MB: not kept
+    assert.deepEqual(s.figures.formats(big.id, 1).formats, ["png"]); // and now the server knows: PNG, and why
+    assert.match(s.figures.formats(big.id, 1).why ?? "", /512 MB together/);
     assert.equal(await svg(many.id, 20), "<svg><title>20</title></svg>"); // nothing else went for it
     const two = await done(
       s.run(
@@ -551,12 +557,12 @@ JulixPlot.Figure(3, "last")`,
     );
     assert.equal(two.state, "done", JSON.stringify(two.outputs));
     assert.equal(await svg(two.id, 2), "<svg><title>mid2</title></svg>");
-    assert.equal(await s.figureBytes(two.id, 1, "svg"), null); // 288 MB each: the first went for the second
-    assert.equal(await s.figureBytes(many.id, 20, "svg"), null); // and every older one before it
+    assert.equal(await s.figures.bytes(two.id, 1, "svg"), null); // 288 MB each: the first went for the second
+    assert.equal(await s.figures.bytes(many.id, 20, "svg"), null); // and every older one before it
     // a restart: none kept, PNG only (the page's drawing)
     s.restart();
-    assert.deepEqual(s.formats(many.id, 20).formats, ["png"]);
-    assert.match(s.formats(many.id, 20).why ?? "", /run the script again to save it as SVG/);
+    assert.deepEqual(s.figures.formats(many.id, 20).formats, ["png"]);
+    assert.match(s.figures.formats(many.id, 20).why ?? "", /run the script again to save it as SVG/);
   } finally {
     s.close();
     fs.rmSync(folder.root, { recursive: true, force: true });
