@@ -1,6 +1,7 @@
 // The page's state, shared: one reducer over the parts the window's pieces read, given to them by one context
 // (`PageProvider` around `App`, `usePage()` inside). Each part is a pure module in client/state/ with its own tests.
 import { createContext, useContext, useMemo, useReducer, type Dispatch, type ReactNode } from "react";
+import { FIGURES, figuresReducer, type FiguresAction, type FiguresView } from "./figures.ts";
 import { SESSION, sessionReducer, type SessionAction, type SessionView } from "./session.ts";
 import { storedTabs, tabsReducer, type TabsAction, type TabsView } from "./tabs.ts";
 
@@ -9,20 +10,28 @@ export type PageState = {
   session: SessionView;
   /** The tab strip (client/state/tabs.ts). */
   tabs: TabsView;
+  /** The session's figures, and the one shown (client/state/figures.ts). */
+  figures: FiguresView;
 };
 
-export type PageAction = SessionAction | TabsAction;
+export type PageAction = SessionAction | TabsAction | FiguresAction;
 
 /** The page as it opens: the tabs this browser kept, no session yet. */
-export const firstPage = (): PageState => ({ session: SESSION, tabs: storedTabs() });
+export const firstPage = (): PageState => ({ session: SESSION, tabs: storedTabs(), figures: FIGURES });
 
 export function pageReducer(s: PageState, a: PageAction): PageState {
   if (a.type.startsWith("tabs/")) {
     const tabs = tabsReducer(s.tabs, a as TabsAction);
     return tabs === s.tabs ? s : { ...s, tabs };
   }
+  if (a.type.startsWith("figures/")) {
+    const figures = figuresReducer(s.figures, a as FiguresAction);
+    return figures === s.figures ? s : { ...s, figures };
+  }
   const session = sessionReducer(s.session, a as SessionAction);
-  return session === s.session ? s : { ...s, session };
+  // a run that ended with figures shows its last one
+  const figures = a.type === "run" ? figuresReducer(s.figures, a) : s.figures;
+  return session === s.session && figures === s.figures ? s : { ...s, session, figures };
 }
 
 const Page = createContext<{ state: PageState; dispatch: Dispatch<PageAction> } | null>(null);

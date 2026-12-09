@@ -117,7 +117,6 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useS
 import {
   api,
   fileOps,
-  listen,
   settingsIO,
   session as juliaSession,
   type Breakpoint,
@@ -133,7 +132,8 @@ import { Code } from "./Code.tsx";
 import { Console } from "./Console.tsx";
 import { JuliaRuntimes } from "./JuliaRuntimes.tsx";
 import { RunNotch } from "./RunNotch.tsx";
-import { WorkspacePanel, type FigureRef, type WorkspaceTab } from "./WorkspacePanel.tsx";
+import { WorkspacePanel, type WorkspaceTab } from "./WorkspacePanel.tsx";
+import { useServerEvents } from "./useServerEvents.ts";
 import { AboutJulix } from "./AboutJulix.tsx";
 import { Debug } from "./Debug.tsx";
 import { SettingsDialog } from "./SettingsDialog.tsx";
@@ -145,7 +145,7 @@ import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
 import { MakePackage } from "./MakePackage.tsx";
 import { GROUP_TITLES, MENUS, PANELS, julixCommands, type PanelId } from "./commands.ts";
 import { MAKE_WHY } from "./makeWords.ts";
-import { HELP, docsAt, docsUrl, f1, setDocsVersion, toast } from "./help.ts";
+import { HELP, docsAt, f1, setDocsVersion, toast } from "./help.ts";
 import { say } from "../shared/messages.ts";
 // the figure code (and three.js, for 3D axes) loads with the first figure shown: most of the bundle, none of the start
 const FigurePane = lazy(() => import("./figure/Figure.tsx").then((m) => ({ default: m.Figure })));
@@ -359,8 +359,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     () => readStored("julix.panels", isHidden) ?? { l: false, f: false, b: false, r: false },
   );
   const { runs, state: session, detail, variables, paused, results, peekVersion } = page.session;
-  const [figures, setFigures] = useState<Figure[]>([]);
-  const [shown, setShown] = useState<FigureRef | null>(null);
+  const { list: figures, shown } = page.figures;
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("vars");
   // the debugger: breakpoints per file (kept in the browser), and where a debug run waits
   const [breakpointsByFile, setBreakpointsByFile] = useState<Record<string, Breakpoint[]>>(
@@ -491,13 +490,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const reloadFigures = useCallback(
     () =>
       api.figures().then(
-        (fs) => {
-          setFigures(fs);
-          setShown((s) => s ?? (fs[0] ? { run: fs[0].run, n: fs[0].n } : null));
-        },
+        (list) => dispatch({ type: "figures/list", list }),
         () => {},
       ),
-    [],
+    [dispatch],
   );
   useEffect(() => {
     readHubs();
@@ -599,76 +595,24 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   );
 
   // live: files (anyone's changes), runs, the variables, the session
-  useEffect(
-    () =>
-      listen((e) => {
-        if (e.type === "files") {
-          reload();
-          const c = currentRef.current;
-          if (c && e.changed.includes(c)) reread(c);
-        } else if (e.type === "run") {
-          const r = e.run;
-          dispatch(e);
-          if (r.state === "done" || r.state === "failed") {
-            const figs = r.outputs.filter((o) => o.type === "figure");
-            if (figs.length) {
-              reloadFigures();
-              setShown({ run: r.id, n: (figs.at(-1) as { n: number }).n });
-              setHidden((h) => (h.f ? { ...h, f: false } : h));
-            }
-          }
-        } else if (e.type === "clc" || e.type === "output" || e.type === "variables") dispatch(e);
-        else if (e.type === "figures") reloadFigures();
-        // a Julia package installed or removed anywhere (paperboat#258): a new one is ready in this session, no restart; an
-        // update takes effect after a session restart, offered here
-        else if (e.type === "packages")
-          show({
-            title: e.title,
-            detail: e.detail,
-            state: "done",
-            ...(e.id ? { help: docsUrl(e.id) } : {}),
-            actions: e.restart
-              ? [
-                  {
-                    label: "Restart session",
-                    primary: true,
-                    run: () => {
-                      api.restart().catch(fail);
-                    },
-                  },
-                  { label: "Later", run: () => {} },
-                ]
-              : undefined,
-          });
-        else if (e.type === "debug") stopped(e.paused);
-        else if (e.type === "folder" && !switching.current) {
-          leaveExample();
-          location.reload();
-        } // another page moved the server to another workspace
-        else if (e.type === "session") {
-          dispatch(e);
-          // the session starts in the background as the folder opens (#43): one toast, working to its end; its packages
-          // first, when the folder's deps volume lacks them: the detail follows Pkg's latest line
-          if (e.state === "starting") {
-            const said = e.detail
-              ? toast("julix.msg.julia-preparing", { step: e.detail })
-              : toast("julix.msg.julia-starting");
-            if (starting.current === null) starting.current = show({ ...said, state: "working" });
-            else if (e.detail) show({ id: starting.current, ...said, state: "working" });
-          } else if (e.state === "running" && starting.current !== null) {
-            show({ id: starting.current, ...toast("julix.msg.julia-ready") });
-            starting.current = null;
-          } else if (e.state === "stopped" && e.error) {
-            notStarted(e.error, starting.current);
-            starting.current = null;
-          } else if (starting.current !== null) {
-            show({ id: starting.current, ...toast("julix.msg.julia-stopped") });
-            starting.current = null;
-          }
-        }
-      }),
-    [reload, reloadFigures, reread, show, notStarted, dispatch],
-  );
+  useServerEvents({
+    dispatch,
+    current: currentRef,
+    starting,
+    switching,
+    reload,
+    reread,
+    reloadFigures,
+    figureMade: () => setHidden((h) => (h.f ? { ...h, f: false } : h)),
+    stopped,
+    notStarted,
+    moved: () => {
+      leaveExample();
+      location.reload();
+    },
+    show,
+    fail,
+  });
 
   const running = isRunning(page.session),
     busy = busyLines(page.session);
@@ -1649,7 +1593,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         scope: "Figures",
         icon: "file-media",
         run: () => {
-          setShown({ run: f.run, n: f.n });
+          dispatch({ type: "figures/show", shown: { run: f.run, n: f.n } });
           toggle("f", false);
         },
       }),
@@ -2012,7 +1956,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                           results={results[doc.path]}
                           variables={variables}
                           onFigure={(run, n) => {
-                            setShown({ run, n });
+                            dispatch({ type: "figures/show", shown: { run, n } });
                             toggle("f", false);
                           }}
                           appTheme={appTheme}
@@ -2137,7 +2081,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                 onHidden={(h) => toggle("b", h)}
                 onRun={runConsole}
                 onFigure={(run, n) => {
-                  setShown({ run, n });
+                  dispatch({ type: "figures/show", shown: { run, n } });
                   toggle("f", false);
                 }}
               />
@@ -2161,7 +2105,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                 onCopy={copy}
                 onError={fail}
                 onShow={(f) => {
-                  setShown(f);
+                  dispatch({ type: "figures/show", shown: f });
                   toggle("f", false);
                 }}
                 paused={!!paused}
