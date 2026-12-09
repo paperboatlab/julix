@@ -48,6 +48,7 @@ window. The code runs in Paperboat's Julia runtime, in a container.
 
    guides/write-files
    guides/save-a-figure
+   guides/take-a-screenshot
    guides/make-a-package
 
 .. toctree::

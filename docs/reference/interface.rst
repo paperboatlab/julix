@@ -333,6 +333,23 @@ Breakpoint condition
 
 **Stop when (Julia)**: Julia code, read in the frame each time the line comes; the debug run stops when it is true.
 
+Screenshot
+----------
+
+**View › Screenshot and annotate…** (:kbd:`Alt S`): what to capture (**The window**, **A panel**, **A region**), the
+**Theme** (**Light**, **Dark**, **Light and dark**), the **Size** (the window's, or the docs' 1440 × 900) and what to
+**Leave out**; **Capture** (:kbd:`Enter`). Then the browser asks to share the tab. Newer than 0.3.0. See
+:doc:`../guides/take-a-screenshot`.
+
+Screenshot and annotate
+-----------------------
+
+The capture over the dimmed window: the tools (**Select**, **Focus**, **Number**, **Letter**, **Arrow**, **Box**,
+**Text**, **Redact**, **Crop**, **Undo**), the **Marks** list, and **New…**, **Retake**, **Copy**, **Save…** and
+**Close**. **Save…** asks the **Name**, the **Format** (**WebP** or **PNG**) and whether to save the scene beside the
+images, and writes them into the folder's ``screenshots/``. See :doc:`../guides/take-a-screenshot`, and
+:pb:`Take and annotate a screenshot <paperboat/user/screenshots>` in Paperboat's docs for every tool.
+
 Save the figure
 ---------------
 

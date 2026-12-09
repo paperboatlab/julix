@@ -9,6 +9,9 @@ Not released yet
 
 On ``main`` after 0.3.0:
 
+- **Screenshot and annotate** (julix#183): :kbd:`Alt S`, or **View › Screenshot and annotate…**, captures the window,
+  a panel or a region, light, dark or both; mark it up, then **Copy** it or **Save…** it into the folder's
+  ``screenshots/`` with a scene file Shots can take again. See :doc:`guides/take-a-screenshot`.
 - **F1 opens these docs** on a panel or a dialog, at the section of what has the focus, and a notification's
   **Learn more** opens its entry in :doc:`reference/messages`; in the script's text and the Console's line, F1 still
   opens Julia's docs (julix#171). See :doc:`reference/interface`.
