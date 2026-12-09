@@ -5,7 +5,7 @@ import type { Kind } from "../../shared/types.ts";
 import { FolderError } from "../folder.ts";
 import type { FolderCtx, Routes } from "./context.ts";
 
-const KINDS = new Set<Kind>(["file", "cell", "line", "console"]);
+const RUN_KINDS = new Set<Kind>(["file", "cell", "line", "console"]);
 const DEBUG = new Set(["continue", "over", "into", "out", "pause", "stop", "breakpoints", "locals", "eval"]);
 
 /** A file's breakpoints as the page sent them: lines, and conditions (Julia code read where it stops). */
@@ -21,7 +21,7 @@ const breakpoints = (v: unknown) =>
 export const runRoutes: Routes<FolderCtx> = {
   "POST /api/run": async ({ body, str, folder, session }) => {
     const kind = str("kind") as Kind;
-    if (!KINDS.has(kind))
+    if (!RUN_KINDS.has(kind))
       throw new FolderError(say("julix.msg.bad-request", { why: "kind is file, cell, line or console" }));
     const source = kind === "console" ? "console" : str("path");
     if (source !== "console") folder.resolve(source); // a path the page names stays in the folder

@@ -1,5 +1,5 @@
 // The run notch (#95): Julix's runner in the middle bay's bottom edge, on the kit's Notch and NotchKey as Simplicial's
-// run player is. At rest the session as its key visual (runNotch.ts `peekOf`). Open (hover, focus or its key, Kernel ›
+// run player is. At rest the session as its key visual (notchState.ts `peekOf`). Open (hover, focus or its key, Kernel ›
 // Run controls or Ctrl ., a script's run starting, a debug run pausing): Run the script, Run cell, Interrupt, Restart,
 // the runtime and the last run; a debug run's keys while one goes (Continue, Step over, in, out, Stop and the line it
 // waits at; Pause while it runs on). Nothing sits on that edge to avoid.
@@ -18,7 +18,7 @@ import { baseName } from "@paperboatlab/ui/workspace";
 import type { Ref } from "react";
 import type { DebugCommand, Paused, Run } from "./api.ts";
 import { HELP } from "./help.ts";
-import { errorLine, errorText, lastRun, peekOf, seconds, stopped, type Session } from "./runNotch.ts";
+import { errorLine, errorText, lastRun, peekOf, seconds, stopped, type Session } from "./notchState.ts";
 
 export type RunNotchProps = {
   session: Session;

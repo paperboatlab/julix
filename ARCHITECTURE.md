@@ -76,13 +76,13 @@ flowchart LR
 | `client/main.tsx` | The entry: the kit's styles, `app.css`, then `App`. |
 | `client/App.tsx` | The window and most of its state: the workspace, open tabs and the document being edited (load, save, autosave, the changed-on-disk conflict), runs and events, menus, dialogs, Settings, the Start page with no workspace. |
 | `client/api.ts` | Every server call, typed (`api`), the event stream (`listen`), and the session the editor lints and completes through. |
-| `client/commands.ts` | The command registry (`julixCommands`): the menu bar, Ctrl K, shortcuts and Settings › Shortcuts all read it. Pure, so the docs export can run it. |
+| `client/commands.ts` | The command registry (`julixCommands`): the menu bar, Ctrl K, shortcuts and Settings › Shortcuts all read it. Pure, so the docs export can run it. It also lists the panels that show and hide (`PANELS`, by `PanelId`: `l` Files, `f` Figure, `b` Console, `r` Workspace). |
 | `client/Code.tsx` | The script editor: the kit's `Editor` plus cells, run keys, inline results, breakpoints. |
 | `client/cells.ts`, `client/results.ts` | Pure helpers: where cells start and end; what each top-level line of a run made. |
 | `client/Console.tsx`, `client/complete.ts`, `client/traceback.ts` | The console: every run's output and a REPL line; Tab completion; tracebacks cut to the user's code. |
-| `client/RunNotch.tsx`, `client/runNotch.ts` | The run notch (Run, Interrupt, Restart, a debug run's keys) on the bottom edge of the middle bay; `runNotch.ts` is its pure state. |
-| `client/Workspace.tsx`, `client/Debug.tsx` | The Workspace card: Variables, the Debug tab, Figures. |
-| `client/Keys.tsx` | The runtimes key in the top bar. |
+| `client/RunNotch.tsx`, `client/notchState.ts` | The run notch (Run, Interrupt, Restart, a debug run's keys) on the bottom edge of the middle bay; `notchState.ts` is its pure state. |
+| `client/WorkspacePanel.tsx`, `client/Debug.tsx` | The Workspace card (`WorkspacePanel`): Variables, the Debug tab, Figures. |
+| `client/JuliaRuntimes.tsx` | The runtimes key in the top bar (`JuliaRuntimes`). |
 | `client/MakePackage.tsx`, `client/makeWords.ts` | Make a package: the kit's dialog with Julix's calls and words. |
 | `client/help.ts` | Help ids for every panel, page and dialog (`INTERFACE`), and F1 and Learn more into the docs. |
 | `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image), `FigureView.tsx`, `layout.ts` (where each block of a figure goes in its grid) and `scene.ts` (drawing a JulixPlot scene, 2D and 3D; `scene.ts`'s `PLOT2D` unpacks each 2D plot kind, tested on real figures in `test/fixtures/scenes/`), `save.ts` (the Figure panel's Save). |
@@ -145,7 +145,7 @@ and events back when something changes.
 `npm test` runs every `test/*.test.ts` with `node --test`, inside `scripts/sandbox.sh` so no test touches your own
 Paperboat home. There are three kinds:
 
-- **Unit tests** of pure modules (`cells.test.ts`, `results.test.ts`, `runNotch.test.ts`, `folder.test.ts`, …): no
+- **Unit tests** of pure modules (`cells.test.ts`, `results.test.ts`, `notchState.test.ts`, `folder.test.ts`, …): no
   build, no browser. The pattern to follow for new logic.
 - **Browser tests** that drive the built page in Chrome with `playwright-core` (`keys.test.ts`, `notch.test.ts`, …):
   they need `npm run build` and a Chrome or Chromium (`CHROME=` to point at one), and skip otherwise. Their setup is

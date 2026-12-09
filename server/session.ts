@@ -34,7 +34,7 @@ import {
   type Variable,
 } from "../shared/types.ts";
 
-const KINDS = usedKinds();
+const PACKAGE_KINDS = usedKinds();
 
 /** A variable as another app takes it (Simplicial's live variables, paperboat/0 `Variable`): a matrix by its rows. */
 export type SharedVariable = {
@@ -217,7 +217,7 @@ export class JuliaSession {
     });
     control.onEvent = (e) => {
       this.emit({ type: "runtime", event: e });
-      const news = packageNews(e, KINDS); // a package of a kind Julix uses, installed or removed anywhere
+      const news = packageNews(e, PACKAGE_KINDS); // a package of a kind Julix uses, installed or removed anywhere
       if (news) this.emit({ ...news, ...newsNote(news) });
       if (e.event === "runtime.exited" || e.event === "runtime.failed")
         this.starting.get(String(e.lease))?.(

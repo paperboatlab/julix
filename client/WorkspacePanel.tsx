@@ -14,7 +14,7 @@ const time = (iso: string) => (iso ? new Date(iso).toTimeString().slice(0, 5) : 
 const short = (t: string) => (t.length > 28 ? `${t.slice(0, t.indexOf("{") > 0 ? t.indexOf("{") : 26)}{…}` : t);
 
 export type WorkspaceTab = "vars" | "debug" | "figs";
-export function Workspace({
+export function WorkspacePanel({
   tab,
   onTab,
   variables,
