@@ -3,7 +3,6 @@
 // notch (Run, Interrupt, a debug run's keys) in the middle bay's bottom edge; Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  About,
   AppMark,
   AskDialog,
   useBarFit,
@@ -20,11 +19,6 @@ import {
   Panel,
   PanelsKey,
   Search,
-  GeneralSettings,
-  SettingRow,
-  Settings,
-  SettingsSection,
-  ShortcutList,
   SLIM_WIDTH,
   Spinner,
   Split,
@@ -50,7 +44,6 @@ import {
   writeStored,
   type Ask,
   type Command,
-  type Credit,
   type Example,
   type HelpProvider,
   type MenuEntry,
@@ -61,7 +54,6 @@ import {
 } from "@paperboatlab/ui";
 import {
   DocStates,
-  EditorSettingsPane,
   EditorTabs,
   reloadText,
   orderTabs,
@@ -134,22 +126,23 @@ import {
   type Figure,
   type HubInfo,
   type Paused,
-  type Run,
   type Workspace,
 } from "./api.ts";
 import { cellAt, cells, type Cell } from "./cells.ts";
 import { Code } from "./Code.tsx";
 import { Console } from "./Console.tsx";
-import { JuliaRuntimes, PACKAGES } from "./JuliaRuntimes.tsx";
+import { JuliaRuntimes } from "./JuliaRuntimes.tsx";
 import { RunNotch } from "./RunNotch.tsx";
 import { WorkspacePanel, type FigureRef, type WorkspaceTab } from "./WorkspacePanel.tsx";
+import { AboutJulix } from "./AboutJulix.tsx";
 import { Debug } from "./Debug.tsx";
+import { SettingsDialog } from "./SettingsDialog.tsx";
 import { usePage } from "./state/page.tsx";
 import { busyLines, running as isRunning } from "./state/session.ts";
 import { FIGURE } from "../shared/types.ts";
 import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
 import { MakePackage } from "./MakePackage.tsx";
-import { EDITOR_KEYS, GROUP_TITLES, MENUS, PANELS, julixCommands, type PanelId } from "./commands.ts";
+import { GROUP_TITLES, MENUS, PANELS, julixCommands, type PanelId } from "./commands.ts";
 import { MAKE_WHY } from "./makeWords.ts";
 import { HELP, docsAt, docsUrl, f1, setDocsVersion, toast } from "./help.ts";
 import { say } from "../shared/messages.ts";
@@ -2304,80 +2297,20 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         )}
         {dialog === "settings" && (
           <HelpScope id={HELP.settings}>
-            <Settings
-              app="Julix"
+            <SettingsDialog
               page={settingsPage}
               onClose={() => setDialog(null)}
-              pages={[
-                {
-                  id: "general",
-                  label: "General",
-                  icon: "a-settings",
-                  body: <GeneralSettings settings={shared} set={set} />,
-                },
-                {
-                  id: "julix",
-                  label: "Julix",
-                  icon: "mark-julix",
-                  body: <JuliaSettings ws={ws} home={home} julia={julia} />,
-                },
-                {
-                  id: "editor",
-                  label: "Editor",
-                  icon: "file-code",
-                  body: <EditorSettingsPane settings={editor} onSettings={setEditor} lintNote="Julia's parser" />,
-                },
-                ...(ws?.kind === "hub"
-                  ? [
-                      {
-                        id: "hub",
-                        label: "Hub",
-                        icon: "mark-malachite" as const,
-                        body: (
-                          <>
-                            <SettingsSection title="The hub">
-                              <SettingRow label="Name" hint="Julix keeps its scripts, data and figures here">
-                                <span className="well">{ws.name}</span>
-                                <Key size="sm" onClick={connect}>
-                                  Switch hub…
-                                </Key>
-                              </SettingRow>
-                              <SettingRow
-                                label="Folder"
-                                hint={
-                                  hub && hub.place !== "local"
-                                    ? "In the cloud: its app on this computer keeps it in sync"
-                                    : "On this computer"
-                                }
-                              >
-                                <span className="well path" title={ws.root}>
-                                  <span>{`\u200e${hub?.shown ?? tilde(ws.root, home)}`}</span>
-                                </span>
-                              </SettingRow>
-                              <SettingRow
-                                label="Close hub"
-                                hint="Julix goes back to its Start page; the hub and its files stay"
-                              >
-                                <Key size="sm" onClick={closeWorkspace}>
-                                  Close hub
-                                </Key>
-                              </SettingRow>
-                            </SettingsSection>
-                            <p className="settings-note">
-                              The hub's own settings (its author, history, what it leaves out) are set in Malachite.
-                            </p>
-                          </>
-                        ),
-                      },
-                    ]
-                  : []),
-                {
-                  id: "shortcuts",
-                  label: "Shortcuts",
-                  icon: "keys",
-                  body: <ShortcutList commands={[...commands, ...EDITOR_KEYS]} menus={MENUS} />,
-                },
-              ]}
+              shared={shared}
+              set={set}
+              editor={editor}
+              setEditor={setEditor}
+              ws={ws}
+              hub={hub}
+              home={home}
+              julia={julia}
+              commands={commands}
+              onSwitchHub={connect}
+              onCloseHub={closeWorkspace}
             />
           </HelpScope>
         )}
@@ -2607,81 +2540,5 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         </HelpScope>
       </div>
     </DocsScope>
-  );
-}
-
-/** Settings › Julix: the Julia it runs on and the project it uses. Julix has no Julia settings of its own yet: paperboatd
- *  picks the runtime, and the folder is the project. */
-function JuliaSettings({ ws, home, julia }: { ws: Workspace | null; home?: string; julia?: Run["runtime"] }) {
-  const [peek, setPeek] = useState<{ version?: string; error?: string }>();
-  useEffect(() => {
-    api.runtimes().then(
-      (p) => setPeek({ version: p.julia?.version }),
-      (e) => setPeek({ error: e.message }),
-    );
-  }, []);
-  const version = julia?.version ?? peek?.version;
-  return (
-    <SettingsSection title="Julia">
-      <SettingRow
-        label="Runtime"
-        hint={
-          peek?.error
-            ? `paperboatd: ${peek.error}`
-            : "Paperboat's Julia runtime: paperboatd starts a session for each folder"
-        }
-      >
-        <span className="well">
-          {version ? `Julia ${version}` : peek ? "no Julia runtime" : "asking paperboatd…"}
-          {julia?.backend ? ` · ${julia.backend}` : ""}
-        </span>
-      </SettingRow>
-      <SettingRow
-        label="Project"
-        hint={`${ws ? "The folder is the Julia project: its Project.toml and Manifest.toml" : "Open a folder: it becomes the Julia project"}. ${PACKAGES}`}
-      >
-        {ws && (
-          <span className="well path" title={ws.root}>
-            <span>{`\u200e${tilde(ws.root, home)}`}</span>
-          </span>
-        )}
-      </SettingRow>
-    </SettingsSection>
-  );
-}
-
-/** What Julix itself ships; About adds the kit's libraries and the fonts. */
-const CREDITS: Credit[] = [
-  ["Julia", "the language and its runtime", "MIT", "https://julialang.org"],
-  ["JulixPlot.jl", "figures", "MPL-2.0", "https://github.com/paperboatlab/JulixPlot.jl"],
-  ["Cairo.jl, Colors.jl", "JulixPlot's drawing and colours", "MIT", "https://github.com/JuliaGraphics"],
-  ["three.js", "3-D figures", "MIT", "https://threejs.org"],
-];
-
-function AboutJulix({ version, julia, onClose }: { version: string; julia?: Run["runtime"]; onClose: () => void }) {
-  const [paperboat, setPaperboat] = useState<string | null>();
-  useEffect(() => {
-    api.paperboat().then(
-      (r) => setPaperboat(r.version),
-      () => {},
-    );
-  }, []);
-  return (
-    <About
-      app="julix"
-      role="A Julia workbench"
-      version={version}
-      paperboat={paperboat}
-      repo="paperboatlab/julix"
-      credits={CREDITS}
-      onClose={onClose}
-      info={[
-        julia ? `Julia ${julia.version}` : "Julia (starts with the first run)",
-        julia?.backend,
-        "paperboat-runtime/0",
-      ]
-        .filter(Boolean)
-        .join(" · ")}
-    />
   );
 }

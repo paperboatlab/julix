@@ -75,6 +75,7 @@ flowchart LR
 | --- | --- |
 | `client/main.tsx` | The entry: the kit's styles, `app.css`, then `App` inside `PageProvider`. |
 | `client/App.tsx` | The window and most of its state: the workspace, open tabs and the document being edited (load, save, autosave, the changed-on-disk conflict), the server's events, menus, dialogs, Settings, the Start page with no workspace. |
+| `client/SettingsDialog.tsx`, `client/AboutJulix.tsx` | Settings (General, Julix, Editor, the hub's page, Shortcuts) and Help › About Julix. |
 | `client/state/` | The page's shared state: one reducer (`page.tsx`: `PageProvider`, `usePage()`) over pure parts, each with its own unit test. `session.ts`: the runs and what they printed, whether Julia is up, the variables, a debug run's stop, each file's inline results. `tabs.ts`: the tab strip (open, preview, pinned). |
 | `client/api.ts` | Every server call, typed (`api`), the event stream (`listen`), and the session the editor lints and completes through. |
 | `client/commands.ts` | The command registry (`julixCommands`): the menu bar, Ctrl K, shortcuts and Settings › Shortcuts all read it. Pure, so the docs export can run it. It also lists the panels that show and hide (`PANELS`, by `PanelId`: `l` Files, `f` Figure, `b` Console, `r` Workspace). |
