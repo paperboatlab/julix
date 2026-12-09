@@ -128,6 +128,7 @@ import {
   type Workspace,
 } from "./api.ts";
 import { cellAt, cells, type Cell } from "./cells.ts";
+import { store, type Cursor } from "./store.ts";
 import { Code } from "./Code.tsx";
 import { Console } from "./Console.tsx";
 import { JuliaRuntimes } from "./JuliaRuntimes.tsx";
@@ -238,27 +239,6 @@ async function saveShots(files: ShotFile[]) {
 const inside = (root: string, abs: string) => (abs.startsWith(`${root}/`) ? abs.slice(root.length + 1) : null);
 const NEW_SCRIPT =
   "# A Julia script. F5 runs it; Ctrl Enter runs the cell at the cursor (a cell starts at ##).\n\n## First cell\n";
-
-/** A value a few parts of the page read (useSyncExternalStore), set without redrawing the rest. */
-function store<T extends Record<string, unknown>>(first: T) {
-  let v = first;
-  const subs = new Set<() => void>();
-  return {
-    get: () => v,
-    set: (n: T) => {
-      if (Object.keys(n).every((k) => n[k] === v[k])) return;
-      v = n;
-      for (const f of subs) f();
-    },
-    sub: (f: () => void) => {
-      subs.add(f);
-      return () => {
-        subs.delete(f);
-      };
-    },
-  };
-}
-type Cursor = ReturnType<typeof store<{ line: number; col: number }>>;
 
 /** The editor footer's place: line, column and the cell at the cursor (of `cells`, as drawn). */
 function Where({ cursor, cells }: { cursor: Cursor; cells: Cell[] }) {

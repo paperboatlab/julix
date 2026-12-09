@@ -82,6 +82,7 @@ flowchart LR
 | `client/api.ts` | Every server call, typed (`api`), the event stream (`listen`), and the session the editor lints and completes through. |
 | `client/commands.ts` | The command registry (`julixCommands`): the menu bar, Ctrl K, shortcuts and Settings › Shortcuts all read it. Pure, so the docs export can run it. It also lists the panels that show and hide (`PANELS`, by `PanelId`: `l` Files, `f` Figure, `b` Console, `r` Workspace). |
 | `client/Code.tsx` | The script editor: the kit's `Editor` plus cells, run keys, inline results, breakpoints. |
+| `client/store.ts` | A small store outside React: the editor's cursor, which only its footer redraws for. |
 | `client/cells.ts`, `client/results.ts` | Pure helpers: where cells start and end; what each top-level line of a run made. |
 | `client/Console.tsx`, `client/complete.ts`, `client/traceback.ts` | The console: every run's output and a REPL line; Tab completion; tracebacks cut to the user's code. |
 | `client/RunNotch.tsx`, `client/notchState.ts` | The run notch (Run, Interrupt, Restart, a debug run's keys) on the bottom edge of the middle bay; `notchState.ts` is its pure state. |
