@@ -108,7 +108,14 @@ test("an unknown plot kind is left out, not drawn wrong", () => {
     layout: {
       kind: "grid",
       items: [
-        { row: 1, col: 1, block: { kind: "axis", plots: [{ kind: "nope" }, { kind: "lines", x: [0, 1], y: [1, 2] }] } },
+        {
+          row: 1,
+          col: 1,
+          block: {
+            kind: "axis",
+            plots: [{ kind: "nope" }, { kind: "toString" }, { kind: "lines", x: [0, 1], y: [1, 2] }],
+          },
+        },
       ],
     },
   });
