@@ -638,6 +638,31 @@ export function serve(
           fs.renameSync(tmp, abs);
           return send(res, 200, { path: abs });
         }
+        case "POST /api/screenshots": {
+          // { files: [{ path, data }] }: Screenshot and annotate's Save (the kit's useScreenshot), base64 bytes into
+          // the folder's screenshots/: its images and the scene beside them, all checked before any is written
+          const files = Array.isArray(body.files) ? (body.files as { path?: unknown; data?: unknown }[]) : [];
+          if (!files.length) throw new FolderError(say("julix.msg.bad-request", { why: "no files" }));
+          const into = folder;
+          const checked = files.map((f) => {
+            const p = typeof f.path === "string" ? f.path : "",
+              kind = /^screenshots\/[^/\\]+\.(webp|png|scene\.toml)$/.exec(p)?.[1];
+            if (!kind || typeof f.data !== "string")
+              throw new FolderError(say("julix.msg.bad-request", { why: `not a screenshot: ${p}` }));
+            const bytes = Buffer.from(f.data, "base64");
+            const ok =
+              kind === "png"
+                ? bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a"
+                : kind === "webp"
+                  ? bytes.subarray(0, 4).toString() === "RIFF" && bytes.subarray(8, 12).toString() === "WEBP"
+                  : !bytes.includes(0);
+            if (!ok) throw new FolderError(say("julix.msg.bad-request", { why: `not a ${kind}: ${p}` }));
+            into.writable(p); // never into an example
+            return { p, bytes };
+          });
+          for (const f of checked) into.writeBytes(f.p, f.bytes);
+          return send(res, 200, { paths: checked.map((f) => f.p) });
+        }
         case "POST /api/figure/thumb": {
           sessions.saveThumb(str("run"), Number(body.n), str("png"));
           emit({ type: "figures" });

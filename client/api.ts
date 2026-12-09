@@ -224,6 +224,9 @@ export const api = {
   helpItems: (query: string) =>
     call<{ id: string; title: string; kind: string; summary: string }[]>("GET", `/api/help?q=${q(query)}`),
   helpPage: (id: string) => call<{ html: string }>("GET", `/api/help/page?id=${q(id)}`),
+  /** Screenshot and annotate's Save: base64 files into the folder's screenshots/. */
+  saveShots: (files: { path: string; data: string }[]) =>
+    call<{ paths: string[] }>("POST", "/api/screenshots", { files }),
   figures: () => call<Figure[]>("GET", "/api/figures"),
   saveThumb: (run: string, n: number, png: string) => call("POST", "/api/figure/thumb", { run, n, png }),
   /** What a figure saves as (SVG, PNG), and why not SVG when it can't. */
