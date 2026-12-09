@@ -1,5 +1,14 @@
 # scripts
 
+## Checks
+
+Run `npm run check` before every commit: Biome's format check and lint, then the type check, in about 2 seconds.
+CI's `check` job runs the same command. `npm run format` rewrites the files to Biome's format, and `npm run lint:fix`
+applies Biome's safe lint fixes. Warnings don't fail the check; errors do. The rules and the reason for each one turned
+down are in `biome.jsonc`.
+
+## Scripts
+
 | script | what | when |
 | --- | --- | --- |
 | `lint-workflows.sh [<workflow>...]` | lint `.github/workflows/*.yml`: actionlint when installed, else a YAML parse | CI, on every pull request; before you push a workflow change |

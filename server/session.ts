@@ -683,6 +683,7 @@ end;`,
     if (!this.known(name)) throw new Error(`${name} isn't a variable of the session`);
     const ints = /^(Int|Vector\{Int|Matrix\{Int|Array\{Int)/.test(this.variables.find((v) => v.name === name)!.type);
     const lit = (x: number) => {
+      // biome-ignore lint/suspicious/noSelfCompare: x !== x is the NaN test
       if (!Number.isFinite(x)) return x !== x ? "NaN" : x > 0 ? "Inf" : "-Inf";
       return ints ? String(Math.round(x)) : String(x).includes(".") || /e/i.test(String(x)) ? String(x) : `${x}.0`;
     };

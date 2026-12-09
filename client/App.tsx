@@ -1073,6 +1073,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
   // another script shown before autosave's pause ran out: what was typed in the one left is saved now, never dropped
   // with the draft when the next one loads (julix#135)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the script shown changes, not when save does
   useEffect(() => {
     const was = draftOf.current,
       t = draftRef.current;
@@ -1080,7 +1081,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     draftOf.current = null;
     clearTimeout(autosave.current);
     void save(was, t);
-  }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [current]);
 
   /** The script's text now (what is typed, else what was read). */
   const textNow = () => draftRef.current ?? doc?.text ?? "";
@@ -1243,7 +1244,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   useEffect(() => {
     fileSteps.clear();
     wasOpen.current.clear();
-  }, [ws?.root]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ws?.root]);
   // Edit › Undo follows the focus: Files' step while the tree had it last, else the script's
   const [, setFocusIn] = useState(undoFocus());
   useEffect(() => {

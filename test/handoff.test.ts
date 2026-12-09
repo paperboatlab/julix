@@ -59,6 +59,7 @@ const until = async <T>(what: string, f: () => T | undefined, ms = 60_000): Prom
 };
 const remote = (heard: Msg[]) =>
   heard.findLast((m) => m.type === "variables.remote")?.variables as { name: string; value?: unknown }[] | undefined;
+// biome-ignore lint/suspicious/noShadowRestrictedNames: a module-level helper, never an object's valueOf
 const valueOf = (heard: Msg[], name: string) => remote(heard)?.find((v) => v.name === name)?.value;
 
 test("k = 2.5 in Julix shows in Simplicial's live variables, a flow using k runs with it", {

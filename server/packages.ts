@@ -191,6 +191,7 @@ export async function addJulixPlot(
   return exec(control, folder, recipe(!!checkout), { network: true, writable_project: true }, progress);
 }
 
+// biome-ignore-start lint/suspicious/noControlCharactersInRegex: ESC starts the ANSI colour codes it strips
 /** The last line of Pkg's log worth showing ("Installed Cairo ─ v1.1.1", "Precompiling project…"). */
 export function latest(log: string): string | undefined {
   return log
@@ -199,6 +200,7 @@ export function latest(log: string): string | undefined {
     .filter((l) => l && !/^(PKG |JULIX-DONE$)/.test(l))
     .at(-1);
 }
+// biome-ignore-end lint/suspicious/noControlCharactersInRegex: end of latest()
 
 async function exec(
   control: Control,

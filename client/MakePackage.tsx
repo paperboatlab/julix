@@ -56,6 +56,7 @@ export function MakePackage({
 }) {
   // a folder chosen stands for its files something takes; a file, itself (greyed when nothing takes it)
   const [files, setFiles] = useState<string[] | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asks once, when the dialog opens
   useEffect(() => {
     api.makeFiles(paths).then(
       (r) => setFiles(r.map((f) => f.path)),
@@ -64,7 +65,7 @@ export function MakePackage({
         onClose();
       },
     );
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
   if (!files) return null;
   return (
     <KitMakePackage
