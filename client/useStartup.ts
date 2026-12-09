@@ -1,0 +1,130 @@
+// The page as it opens: what the server says of the workspace and its session, the tabs this browser kept (when they
+// belong to it), the tree, the figures, the runs so far; and a deep link (?open=) that opens a file.
+import { type Example, readStored, type useToasts, writeStored } from "@paperboatlab/ui";
+import { type RefObject, useEffect } from "react";
+import { api, type Paused } from "./api.ts";
+import { setDocsVersion, toast } from "./help.ts";
+import { usePage } from "./state/page.tsx";
+import type { How } from "./state/tabs.ts";
+import { leaveExample } from "./useWorkspace.ts";
+
+type Toasts = ReturnType<typeof useToasts>;
+
+/** What the server says as the page opens (GET /api/workspace). */
+type Opened = Awaited<ReturnType<typeof api.workspace>>;
+
+export function useFirstLoad(o: {
+  readHubs: () => unknown;
+  readRecent: () => unknown;
+  setExamples: (e: Example[]) => void;
+  setInfo: (v: Opened) => void;
+  /** The "Starting Julia" toast, while it is up. */
+  starting: RefObject<number | null>;
+  show: Toasts["show"];
+  notStarted: (error: string, id: number | null) => void;
+  open: (path: string, how?: How) => void;
+  reload: () => unknown;
+  reloadFigures: () => unknown;
+  stopped: (p: Paused | null) => void;
+  fail: Toasts["fail"];
+}) {
+  const {
+    readHubs,
+    readRecent,
+    setExamples,
+    setInfo,
+    starting,
+    show,
+    notStarted,
+    open,
+    reload,
+    reloadFigures,
+    stopped,
+    fail,
+  } = o;
+  const { dispatch } = usePage();
+  useEffect(() => {
+    readHubs();
+    readRecent();
+    api.examples().then(setExamples, () => {});
+    api.workspace().then((v) => {
+      setDocsVersion(v.docs);
+      setInfo(v);
+      dispatch({ type: "opened", state: v.session });
+      // the server starts the folder's session as it opens (#43): this page may come while it starts, or after it failed
+      if (v.session === "starting")
+        starting.current ??= show({ ...toast("julix.msg.julia-starting"), state: "working" });
+      else if (v.error) notStarted(v.error, null);
+      document.title = v.workspace ? `${v.workspace.name} · Julix` : "Julix";
+      if (!v.workspace) return;
+      // the tabs this browser kept belong to the workspace they were opened in
+      if (readStored("julix.root", (x): x is string => typeof x === "string") !== v.workspace.root) {
+        dispatch({ type: "tabs/reset" });
+        // the file this page was opened on (?open=, a morph's) was asked for in this workspace: it stays (Morph QA N1)
+        const asked = new URLSearchParams(location.search).get("open");
+        if (asked && !/^(\/|~)/.test(asked)) open(asked);
+      }
+      writeStored("julix.root", v.workspace.root);
+      reload();
+      reloadFigures();
+      api.variables().then(
+        (variables) => dispatch({ type: "variables", variables }),
+        () => {},
+      );
+      api.runs().then(
+        (runs) => dispatch({ type: "runs", runs }),
+        () => {},
+      );
+      api.paused().then(
+        (r) => stopped(r.paused),
+        () => {},
+      );
+    }, fail);
+  }, [reload, reloadFigures, readHubs, readRecent, fail, stopped, notStarted, show, open]);
+}
+
+/** A deep link opens a file (the Launcher and other apps use it). */
+export function useDeepLink(o: {
+  open: (path: string, how?: How) => void;
+  /** This page moves the server to another folder: it reloads itself, not on the server's event. */
+  switching: RefObject<boolean>;
+  fail: Toasts["fail"];
+}) {
+  const { open, switching, fail } = o;
+  // a deep link opens a file (the Launcher and other apps use it): /?open=<path in the workspace>, or a whole
+  // path, which brings its folder or hub as File › Open file… does
+  useEffect(() => {
+    const p = new URLSearchParams(location.search).get("open");
+    if (!p) return;
+    if (!/^(\/|~)/.test(p)) {
+      open(p);
+      return;
+    }
+    const rest = new URLSearchParams(location.search);
+    rest.delete("open"); // the example's params stay
+    history.replaceState(history.state, "", `${location.pathname}${rest.size ? `?${rest}` : ""}`);
+    switching.current = true; // the server may move: this page reloads itself, not on the event
+    api
+      .workspace()
+      .then((was) =>
+        api.openPath(p).then((r) => {
+          if (was.workspace?.root === r.workspace.root) {
+            switching.current = false;
+            open(r.path);
+            return;
+          }
+          writeStored("julix.root", r.workspace.root);
+          writeStored("julix.tabs", [r.path]);
+          writeStored("julix.current", null);
+          writeStored("julix.preview", null);
+          writeStored("julix.pinned", []);
+          leaveExample();
+          location.reload();
+        }),
+      )
+      .catch((e) => {
+        switching.current = false;
+        fail(e);
+      });
+  }, [open, fail]);
+}

@@ -15,9 +15,6 @@ import {
   Toasts,
   ExampleBanner,
   ExampleOffer,
-  EXAMPLES_TO_INSTALL,
-  EXAMPLES_TO_INSTALL_LABEL,
-  exampleLine,
   examplePackage,
   type OfferedAddon,
   readStored,
@@ -32,12 +29,10 @@ import {
   type Command,
   type Example,
   type HelpProvider,
-  type SearchItem,
   type Theme,
 } from "@paperboatlab/ui";
 import { editorOf, editorPatch, type EditorSettings } from "@paperboatlab/ui/editor";
 import { extOf, TrashDialog, fileStepMenu, trashMenuItem } from "@paperboatlab/ui/files";
-import { folderOf } from "@paperboatlab/ui/hub";
 import { type ShotFile, useScreenshot } from "@paperboatlab/ui/annotate";
 import {
   AppSwitcher,
@@ -74,6 +69,8 @@ import { DocumentDialogs } from "./DocumentDialogs.tsx";
 import { FilesPanel } from "./FilesPanel.tsx";
 import { TopBar } from "./TopBar.tsx";
 import { useFiles } from "./useFiles.ts";
+import { exampleFooter, searchItems as searchItemsOf } from "./state/search.ts";
+import { useDeepLink, useFirstLoad } from "./useStartup.ts";
 import { useRunKeys, useRuns } from "./useRuns.ts";
 import { inside, leaveExample, opened, useWorkspace } from "./useWorkspace.ts";
 import { editorView, useDocument } from "./useDocument.ts";
@@ -98,7 +95,7 @@ import { FIGURE } from "../shared/types.ts";
 import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
 import { MakePackage } from "./MakePackage.tsx";
 import { julixCommands, type PanelId } from "./commands.ts";
-import { HELP, docsAt, setDocsVersion, toast } from "./help.ts";
+import { HELP, docsAt, toast } from "./help.ts";
 import { say } from "../shared/messages.ts";
 
 /** Screenshot and annotate's files, as base64 for the server (POST /api/screenshots). */
@@ -323,44 +320,20 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       ),
     [dispatch],
   );
-  useEffect(() => {
-    readHubs();
-    readRecent();
-    api.examples().then(setExamples, () => {});
-    api.workspace().then((v) => {
-      setDocsVersion(v.docs);
-      setInfo(v);
-      dispatch({ type: "opened", state: v.session });
-      // the server starts the folder's session as it opens (#43): this page may come while it starts, or after it failed
-      if (v.session === "starting")
-        starting.current ??= show({ ...toast("julix.msg.julia-starting"), state: "working" });
-      else if (v.error) notStarted(v.error, null);
-      document.title = v.workspace ? `${v.workspace.name} · Julix` : "Julix";
-      if (!v.workspace) return;
-      // the tabs this browser kept belong to the workspace they were opened in
-      if (readStored("julix.root", (x): x is string => typeof x === "string") !== v.workspace.root) {
-        dispatch({ type: "tabs/reset" });
-        // the file this page was opened on (?open=, a morph's) was asked for in this workspace: it stays (Morph QA N1)
-        const asked = new URLSearchParams(location.search).get("open");
-        if (asked && !/^(\/|~)/.test(asked)) open(asked);
-      }
-      writeStored("julix.root", v.workspace.root);
-      reload();
-      reloadFigures();
-      api.variables().then(
-        (variables) => dispatch({ type: "variables", variables }),
-        () => {},
-      );
-      api.runs().then(
-        (runs) => dispatch({ type: "runs", runs }),
-        () => {},
-      );
-      api.paused().then(
-        (r) => stopped(r.paused),
-        () => {},
-      );
-    }, fail);
-  }, [reload, reloadFigures, readHubs, readRecent, fail, stopped, notStarted, show, open]);
+  useFirstLoad({
+    readHubs,
+    readRecent,
+    setExamples,
+    setInfo,
+    starting,
+    show,
+    notStarted,
+    open,
+    reload,
+    reloadFigures,
+    stopped,
+    fail,
+  });
 
   const { doc, docRef, docStates, fromDisk, reread, save, guard, closeTabs, close, textNow, text } = useDocument({
     ws,
@@ -404,42 +377,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
   const running = isRunning(page.session);
 
-  // a deep link opens a file (the Launcher and other apps use it): /?open=<path in the workspace>, or a whole
-  // path, which brings its folder or hub as File › Open file… does
-  useEffect(() => {
-    const p = new URLSearchParams(location.search).get("open");
-    if (!p) return;
-    if (!/^(\/|~)/.test(p)) {
-      open(p);
-      return;
-    }
-    const rest = new URLSearchParams(location.search);
-    rest.delete("open"); // the example's params stay
-    history.replaceState(history.state, "", `${location.pathname}${rest.size ? `?${rest}` : ""}`);
-    switching.current = true; // the server may move: this page reloads itself, not on the event
-    api
-      .workspace()
-      .then((was) =>
-        api.openPath(p).then((r) => {
-          if (was.workspace?.root === r.workspace.root) {
-            switching.current = false;
-            open(r.path);
-            return;
-          }
-          writeStored("julix.root", r.workspace.root);
-          writeStored("julix.tabs", [r.path]);
-          writeStored("julix.current", null);
-          writeStored("julix.preview", null);
-          writeStored("julix.pinned", []);
-          leaveExample();
-          location.reload();
-        }),
-      )
-      .catch((e) => {
-        switching.current = false;
-        fail(e);
-      });
-  }, [open, fail]);
+  useDeepLink({ open, switching, fail });
 
   // the one file workflow: the server switches the workspace (a folder, a hub, none), the page reloads on it
   const home = info?.home;
@@ -688,78 +626,21 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   });
   commands.push(...shot.commands);
   useShortcuts(commands);
-  const searchItems: SearchItem[] = [
-    ...files(tree.files).map(
-      (p): SearchItem => ({
-        id: `f:${p}`,
-        label: baseName(p),
-        detail: folderOf(p),
-        group: "Files",
-        scope: "Files",
-        icon: extOf(p) === "jl" ? "file-code" : "file",
-        run: () => open(p, "look"),
-      }),
-    ),
-    ...variables.map(
-      (v): SearchItem => ({
-        id: `v:${v.name}`,
-        label: v.name,
-        detail: `${v.type} · ${v.summary.slice(0, 40)}`,
-        group: "Variables",
-        scope: "Variables",
-        icon: "a-variables",
-        run: () => {
-          setWorkspaceTab("vars");
-          toggle("r", false);
-        },
-      }),
-    ),
-    ...figures.map(
-      (f): SearchItem => ({
-        id: `g:${f.run}:${f.n}`,
-        label: `Figure ${f.n}`,
-        detail: `${baseName(f.source)} · ${f.time ? new Date(f.time).toTimeString().slice(0, 5) : ""}`,
-        group: "Figures",
-        scope: "Figures",
-        icon: "file-media",
-        run: () => {
-          dispatch({ type: "figures/show", shown: { run: f.run, n: f.n } });
-          toggle("f", false);
-        },
-      }),
-    ),
-    ...commands
-      .filter((c) => !c.quiet)
-      .map((c): SearchItem => {
-        const g = c.group === EXAMPLES_TO_INSTALL ? EXAMPLES_TO_INSTALL_LABEL : c.menu === "help" ? "Help" : "Commands",
-          on = typeof c.enabled === "function" ? c.enabled() : (c.enabled ?? true);
-        return {
-          id: c.id,
-          label:
-            c.menu === "view" && c.group === "theme"
-              ? `Theme: ${c.label}`
-              : c.menu === "view" && c.group === "panels"
-                ? `${c.checked ? "Hide" : "Show"} ${c.label}`
-                : c.label,
-          shortcut: c.shortcut,
-          group: g,
-          scope: g === EXAMPLES_TO_INSTALL_LABEL ? "Commands" : g,
-          icon: c.icon ?? "command",
-          disabled: !on,
-          why: c.why,
-          ...(c.meta ? { detail: c.meta } : {}),
-          run: c.run,
-        };
-      }),
-  ];
-  // Ctrl K's line over the keys for an example of a package you don't have: what Enter does
-  const exampleFooter = (sel: SearchItem | undefined) => {
-    const e =
-      sel?.group === EXAMPLES_TO_INSTALL_LABEL
-        ? examples.find((x) => `example:${x.id}` === sel.id && x.source === "index")
-        : undefined;
-    return e ? exampleLine(e) : undefined;
-  };
+  const searchItems = searchItemsOf({
+    files: files(tree.files),
+    variables,
+    figures,
+    commands,
+    open: (p) => open(p, "look"),
+    showVariables: () => {
+      setWorkspaceTab("vars");
+      toggle("r", false);
+    },
+    showFigure: (f) => {
+      dispatch({ type: "figures/show", shown: f });
+      toggle("f", false);
+    },
+  });
   // the hubs are read again as anything that shows them opens
   useEffect(() => {
     if (search || dialog === "settings") readHubs();
@@ -1087,7 +968,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           <HelpScope id={HELP.search}>
             <Search
               items={searchItems}
-              footer={exampleFooter}
+              footer={(sel) => exampleFooter(examples, sel)}
               scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]}
               placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"}
               onClose={() => setSearch(false)}
