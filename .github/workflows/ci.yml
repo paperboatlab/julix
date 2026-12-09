@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run typecheck
+      - run: npm run check  # Biome's format check and lint, then the type check: what you run before a commit
       - run: npm run docs:export -- --check  # docs/export/ as the code makes it (paperboat-ui docs/export.md)
       - run: npm run build   # before the tests: keys.test.ts drives the built page in Chrome
       - run: npm test

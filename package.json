@@ -20,10 +20,16 @@
     "dev": "node scripts/build.ts --watch",
     "start": "node server/main.ts",
     "typecheck": "tsc --noEmit",
+    "format": "biome format --write",
+    "format:check": "biome format",
+    "lint": "biome lint",
+    "lint:fix": "biome lint --write",
+    "check": "biome ci && tsc --noEmit",
     "test": "scripts/sandbox.sh -- nice -n 15 node --test --test-concurrency=2 test/*.test.ts",
     "docs:export": "node scripts/docs-export.ts"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@codemirror/commands": "^6.11.1",
     "@codemirror/search": "^6.7.2",
     "@codemirror/state": "^6.7.6",
