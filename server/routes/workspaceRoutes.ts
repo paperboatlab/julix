@@ -13,9 +13,9 @@ import { DOCS_VERSION, VERSION } from "../version.ts";
 import type { Ctx, Routes } from "./context.ts";
 
 export const workspaceRoutes: Routes<Ctx> = {
-  "GET /api/workspace": async ({ ready, workspace, sessions }) => {
+  "GET /api/workspace": async ({ ready, workspace, session }) => {
     await ready;
-    const s = sessions();
+    const s = session();
     return {
       workspace: workspace(),
       home: os.homedir(),
@@ -98,8 +98,8 @@ export const workspaceRoutes: Routes<Ctx> = {
   },
   "GET /api/paperboat": async () => ({ version: await paperboatVersion() }),
   // the runtimes key: this workspace's session, or only whether Julia is there
-  "GET /api/runtimes": async ({ sessions, control }) => {
-    const s = sessions();
+  "GET /api/runtimes": async ({ session, control }) => {
+    const s = session();
     if (s) return await s.peek();
     const list = await control.call<{ runtimes: { name: string; version: string; modes: string[] }[] }>(
       "runtimes.list",

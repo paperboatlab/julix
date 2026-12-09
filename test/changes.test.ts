@@ -69,13 +69,13 @@ test("the session passes it to the page as it comes, beside the raw event", asyn
   const fs = await import("node:fs"),
     os = await import("node:os"),
     path = await import("node:path");
-  const { Sessions } = await import("../server/session.ts");
+  const { JuliaSession } = await import("../server/session.ts");
   const { Folder } = await import("../server/folder.ts");
   const { Control } = await import("../server/control.ts");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-changes-"));
   const control = new Control(path.join(dir, "control.sock"), false);
   const events: Record<string, unknown>[] = [];
-  new Sessions(new Folder(dir), control, (e) => events.push(e));
+  new JuliaSession(new Folder(dir), control, (e) => events.push(e));
   control.onEvent(changed);
   assert.equal(events.length, 2);
   assert.equal(events[0].type, "runtime");

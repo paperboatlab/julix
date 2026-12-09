@@ -11,7 +11,7 @@ import { Control, type Lease } from "../server/control.ts";
 import { Examples, scratchFor } from "../server/examples.ts";
 import { Folder } from "../server/folder.ts";
 import { depsVolume } from "../server/packages.ts";
-import { Sessions } from "../server/session.ts";
+import { JuliaSession } from "../server/session.ts";
 import type { Run } from "../shared/types.ts";
 
 const daemon =
@@ -35,7 +35,7 @@ test("a script runs in a Julia session lease: output, figures, variables, errors
   fs.mkdirSync(path.join(folder.root, "sub"));
   fs.writeFileSync(path.join(folder.root, "sub", "data.txt"), "42\n");
   const events: Record<string, unknown>[] = [];
-  const s = new Sessions(folder, new Control(), (e) => events.push(e));
+  const s = new JuliaSession(folder, new Control(), (e) => events.push(e));
   try {
     // a file runs in its folder; println streams; the last value is the result
     const a = await done(
@@ -208,7 +208,7 @@ test("clear() starts the session afresh mid-run, clc() clears the console, as th
     '[deps]\nJulixPlot = "00000000-0000-0000-0000-000000000000"\n',
   );
   const events: Record<string, unknown>[] = [];
-  const s = new Sessions(folder, new Control(), (e) => events.push(e));
+  const s = new JuliaSession(folder, new Control(), (e) => events.push(e));
   try {
     const before = await done(s.run("file", "a.jl", 'x = 1\nprintln("before")'));
     assert.equal(before.state, "done", JSON.stringify(before.outputs));
@@ -250,7 +250,7 @@ test("a fresh deps volume gets JulixPlot before the first session: added to a ne
   // a new folder: JulixPlot is added (its Project.toml and Manifest.toml written)
   const a = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "julix-e2e-new-")));
   const control = new Control();
-  const sa = new Sessions(a, control, () => {});
+  const sa = new JuliaSession(a, control, () => {});
   const ra = await done(sa.run("console", "console", using));
   sa.close();
   assert.equal(ra.state, "done", JSON.stringify(ra.outputs));
@@ -274,7 +274,7 @@ test("a fresh deps volume gets JulixPlot before the first session: added to a ne
   const events: Record<string, unknown>[] = [];
   const control2 = new Control();
   assert.equal(await depsVolume(control2, b.root), null);
-  const sb = new Sessions(b, control2, (e) => events.push(e));
+  const sb = new JuliaSession(b, control2, (e) => events.push(e));
   try {
     const rb = await done(sb.run("console", "console", using));
     assert.equal(rb.state, "done", JSON.stringify(rb.outputs));
@@ -323,7 +323,7 @@ println(n, " ", read("out/results.toml", String) |> strip, " ", startswith(pwd()
   g("commit", "-qm", "examples");
   const folder = new Folder(ex, { locked: (p) => p === root || p.startsWith(root + path.sep), scratch: scratchFor });
   const events: Record<string, unknown>[] = [];
-  const s = new Sessions(folder, new Control(), (e) => events.push(e));
+  const s = new JuliaSession(folder, new Control(), (e) => events.push(e));
   try {
     assert.equal(folder.readOnly, true);
     const a = await done(s.run("file", "sub/main.jl", fs.readFileSync(path.join(ex, "sub", "main.jl"), "utf8")));
@@ -395,7 +395,7 @@ test("an example's lease is read-only: a write into it by absolute path is refus
   const folder = new Folder(ex, { locked: (p) => known.locked(p), scratch: scratchFor });
   assert.equal(folder.readOnly, true);
   const control = new Control();
-  const s = new Sessions(folder, control, () => {});
+  const s = new JuliaSession(folder, control, () => {});
   try {
     // the script runs, writing beside itself (its scratch copy) and to the temp folder
     const a = await done(s.run("file", "sub/main.jl", fs.readFileSync(path.join(ex, "sub", "main.jl"), "utf8")));
@@ -453,7 +453,7 @@ test("a script writes into the folder the user opened: beside itself, as the use
   ); // no JulixPlot to add
   fs.mkdirSync(path.join(folder.root, "sub"));
   const control = new Control();
-  const s = new Sessions(folder, control, () => {});
+  const s = new JuliaSession(folder, control, () => {});
   try {
     // what `save("figure.svg", fig)` and a CSV do: a relative name, in the script's folder
     const r = await done(
@@ -488,7 +488,7 @@ test("a JulixPlot figure saves as SVG and PNG from the session, as it was shown;
     path.join(folder.root, "Project.toml"),
     '[deps]\nJulixPlot = "00000000-0000-0000-0000-000000000000"\n',
   ); // no JulixPlot to add
-  const s = new Sessions(folder, new Control(), () => {});
+  const s = new JuliaSession(folder, new Control(), () => {});
   // JulixPlot's part of it: a figure that shows as the figure MIME with its id, and draws itself as SVG or PNG
   const JP = `module JulixPlot
 mutable struct Figure; serial::Int; label::String; data::Vector{Float64}; end
@@ -579,7 +579,7 @@ test("an eager session starts as the folder opens, warmed; a run sent meanwhile 
     '[deps]\nJulixPlot = "a0581f93-fa5f-40d4-84b8-c56ea884187e"\n',
   ); // listed: no install for this test
   const states: string[] = [];
-  const s = new Sessions(
+  const s = new JuliaSession(
     folder,
     new Control(),
     (e) => {

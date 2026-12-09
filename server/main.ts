@@ -14,7 +14,7 @@ import { serverHello } from "@paperboatlab/ui/app-server";
 import { examples, hubs } from "./hubs.ts";
 import { remember, settings, watchSettings } from "./store.ts";
 import { PackageError } from "./packages.ts";
-import { Sessions } from "./session.ts";
+import { JuliaSession } from "./session.ts";
 import type { ServerEvent, Workspace } from "../shared/types.ts";
 import { Share } from "./share.ts";
 import { file, json, refusal, send } from "./responses.ts";
@@ -60,7 +60,7 @@ export function serve(
       throw new FolderError(say("julix.msg.not-made-here", { path: p }));
     return real(p);
   };
-  let sessions: Sessions | null = null;
+  let session: JuliaSession | null = null;
   const clients = new Set<http.ServerResponse>();
   // who this server is, first on each /events connection (the kit's ServerHello; ServerGone in the page, QA N1)
   const hello = serverHello();
@@ -68,7 +68,7 @@ export function serve(
     const s = `data: ${JSON.stringify(e)}\n\n`;
     for (const c of clients) c.write(s);
     // the variables changed (a run ended, a session started or ended): the stations take them as they are now
-    if (e.type === "variables") share?.changed(() => (sessions ? sessions.shared() : Promise.resolve([])));
+    if (e.type === "variables") share?.changed(() => (session ? session.shared() : Promise.resolve([])));
   };
 
   // the tree follows the files: whoever changed them (this server, another editor, git)
@@ -90,7 +90,7 @@ export function serve(
   const workIn = (root: string | null, hub?: { id: string; name: string }): Workspace | null => {
     const r = root && fs.realpathSync(root);
     if (r !== (folder?.root ?? null)) {
-      sessions?.restart(false);
+      session?.restart(false);
       watcher?.close();
       clearTimeout(timer);
       pending = new Set();
@@ -100,9 +100,9 @@ export function serve(
       } catch (e) {
         console.error(`julix: trash: ${(e as Error).message}`);
       } // what it no longer keeps
-      sessions = folder && new Sessions(folder, control, emit, { eager });
+      session = folder && new JuliaSession(folder, control, emit, { eager });
       watcher = folder && watch(folder.root);
-      if (eager) sessions?.start(); // Julia starts now, in the background (#43)
+      if (eager) session?.start(); // Julia starts now, in the background (#43)
     }
     const example = folder?.readOnly ? known.at(folder.root) : undefined;
     ws = folder && {
@@ -207,7 +207,7 @@ export function serve(
         ready,
         workspace: () => ws,
         folder: () => folder,
-        sessions: () => sessions,
+        session: () => session,
         workIn,
         openFolder,
         openFile,
@@ -218,9 +218,9 @@ export function serve(
       // what works with no workspace (the Start page); the rest needs a folder open
       const free = WITHOUT_FOLDER.get(route);
       if (free) return respond(res, await free(c));
-      if (!folder || !sessions || !ws) throw new FolderError(say("julix.msg.no-folder-open"), 409);
+      if (!folder || !session || !ws) throw new FolderError(say("julix.msg.no-folder-open"), 409);
       const inFolder = IN_FOLDER.get(route);
-      if (inFolder) return respond(res, await inFolder({ ...c, folder, sessions, ws }));
+      if (inFolder) return respond(res, await inFolder({ ...c, folder, session, ws }));
       return send(res, 404, refusal(say("julix.msg.bad-request", { why: `no ${route}` })));
     } catch (e) {
       if (e instanceof FolderError) return send(res, e.status, { error: e.message, id: e.id });
@@ -238,7 +238,7 @@ export function serve(
     unwatch();
     share?.close();
     watcher?.close();
-    sessions ? sessions.close() : control.close();
+    session ? session.close() : control.close();
     for (const c of clients) c.end();
   });
   return { server, ready };

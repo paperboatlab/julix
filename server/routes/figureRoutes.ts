@@ -9,9 +9,9 @@ import { TYPES } from "../responses.ts";
 import { ANSWERED, type FolderCtx, type Routes } from "./context.ts";
 
 export const figureRoutes: Routes<FolderCtx> = {
-  "GET /api/figures": async ({ sessions }) => sessions.figures.list(),
-  "GET /api/figure": async ({ url, q, res, sessions }) => {
-    const p = sessions.figures.file(q("run"), Number(q("n")), url.searchParams.has("thumb"));
+  "GET /api/figures": async ({ session }) => session.figures.list(),
+  "GET /api/figure": async ({ url, q, res, session }) => {
+    const p = session.figures.file(q("run"), Number(q("n")), url.searchParams.has("thumb"));
     // a figure is the code's output: shown as an image, never run as a page (an SVG can hold script)
     res.writeHead(200, {
       "content-type": TYPES[path.extname(p)],
@@ -22,9 +22,9 @@ export const figureRoutes: Routes<FolderCtx> = {
     fs.createReadStream(p).pipe(res);
     return ANSWERED;
   },
-  "GET /api/figure/formats": async ({ q, sessions }) => sessions.figures.formats(q("run"), Number(q("n"))),
+  "GET /api/figure/formats": async ({ q, session }) => session.figures.formats(q("run"), Number(q("n"))),
   // { run, n, path, png? }: a figure written by Julix (never by Julia), so an example's saves too
-  "POST /api/figure/save": async ({ body, str, known, sessions }) => {
+  "POST /api/figure/save": async ({ body, str, known, session }) => {
     const abs = absolute(str("path")),
       format = path.extname(abs).slice(1).toLowerCase();
     if (format !== "svg" && format !== "png") throw new FolderError(say("julix.msg.figure-ending"));
@@ -32,7 +32,7 @@ export const figureRoutes: Routes<FolderCtx> = {
     if (known.locked(abs)) throw exampleLocked(str("path"));
     const run = str("run"),
       n = Number(body.n),
-      offered = sessions.figures.formats(run, n);
+      offered = session.figures.formats(run, n);
     if (!offered.formats.includes(format))
       throw new FolderError(
         offered.why && offered.whyId
@@ -40,11 +40,11 @@ export const figureRoutes: Routes<FolderCtx> = {
           : say("julix.msg.figure-formats", { formats: offered.formats.join(" or ").toUpperCase() }),
         409,
       );
-    let bytes = await sessions.figures.bytes(run, n, format);
+    let bytes = await session.figures.bytes(run, n, format);
     // a JulixPlot figure no longer kept: the PNG the page drew (its canvases), checked to be one
     if (!bytes && format === "png" && typeof body.png === "string") bytes = Buffer.from(body.png, "base64");
     if (!bytes || (format === "png" && bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a")) {
-      const f = sessions.figures.formats(run, n);
+      const f = session.figures.formats(run, n);
       throw new FolderError(f.why && f.whyId ? { id: f.whyId, title: f.why } : say("julix.msg.figure-not-drawn"), 409);
     }
     fs.mkdirSync(path.dirname(abs), { recursive: true });
@@ -53,13 +53,13 @@ export const figureRoutes: Routes<FolderCtx> = {
     fs.renameSync(tmp, abs);
     return { path: abs };
   },
-  "POST /api/figure/thumb": async ({ body, str, emit, sessions }) => {
-    sessions.figures.saveThumb(str("run"), Number(body.n), str("png"));
+  "POST /api/figure/thumb": async ({ body, str, emit, session }) => {
+    session.figures.saveThumb(str("run"), Number(body.n), str("png"));
     emit({ type: "figures" });
     return {};
   },
-  "POST /api/figures/remove": async ({ str, sessions }) => {
-    sessions.figures.remove(str("run"));
+  "POST /api/figures/remove": async ({ str, session }) => {
+    session.figures.remove(str("run"));
     return {};
   },
 };

@@ -19,7 +19,7 @@ const breakpoints = (v: unknown) =>
     }));
 
 export const runRoutes: Routes<FolderCtx> = {
-  "POST /api/run": async ({ body, str, folder, sessions }) => {
+  "POST /api/run": async ({ body, str, folder, session }) => {
     const kind = str("kind") as Kind;
     if (!KINDS.has(kind))
       throw new FolderError(say("julix.msg.bad-request", { why: "kind is file, cell, line or console" }));
@@ -29,10 +29,10 @@ export const runRoutes: Routes<FolderCtx> = {
     // a debug run: the file's breakpoints go with it (lines, and conditions: Julia code read where it stops)
     const debug =
       body.debug === true && kind !== "console" ? { breakpoints: breakpoints(body.breakpoints) } : undefined;
-    return sessions.run(kind, source, code, Number(body.line ?? 1) || 1, debug);
+    return session.run(kind, source, code, Number(body.line ?? 1) || 1, debug);
   },
-  "GET /api/debug": async ({ sessions }) => ({ paused: sessions.paused ?? null }),
-  "POST /api/debug": async ({ body, str, sessions }) => {
+  "GET /api/debug": async ({ session }) => ({ paused: session.paused ?? null }),
+  "POST /api/debug": async ({ body, str, session }) => {
     const command = str("command");
     if (!DEBUG.has(command))
       throw new FolderError(say("julix.msg.bad-request", { why: `command is one of ${[...DEBUG].join(", ")}` }));
@@ -43,34 +43,34 @@ export const runRoutes: Routes<FolderCtx> = {
     }
     if (command === "locals" || command === "eval") args.frame = Number(body.frame);
     if (command === "eval") args.code = str("code");
-    return await sessions.debug(command, args);
+    return await session.debug(command, args);
   },
-  "POST /api/interrupt": async ({ sessions }) => await sessions.interrupt(),
-  "POST /api/restart": async ({ sessions }) => sessions.restart(),
+  "POST /api/interrupt": async ({ session }) => await session.interrupt(),
+  "POST /api/restart": async ({ session }) => session.restart(),
   // Retry, after a session that didn't start
-  "POST /api/session/start": async ({ sessions }) => sessions.start(),
-  "GET /api/variables": async ({ sessions }) => sessions.variables,
-  "GET /api/runs": async ({ sessions }) => sessions.runs,
+  "POST /api/session/start": async ({ session }) => session.start(),
+  "GET /api/variables": async ({ session }) => session.variables,
+  "GET /api/runs": async ({ session }) => session.runs,
   // the editor's and console's lint and completion; nothing else reaches the session this way
-  "POST /api/session": async ({ body, str, sessions }) => {
+  "POST /api/session": async ({ body, str, session }) => {
     const op = str("op");
     if (op !== "lint" && op !== "complete")
       throw new FolderError(say("julix.msg.bad-request", { why: "op is lint or complete" }));
-    return { result: await sessions.ask(op, body.args && typeof body.args === "object" ? body.args : {}) };
+    return { result: await session.ask(op, body.args && typeof body.args === "object" ? body.args : {}) };
   },
-  "GET /api/values": async ({ q, sessions }) => await sessions.values(q("name")),
+  "GET /api/values": async ({ q, session }) => await session.values(q("name")),
   // the variable editor: the same name, new numbers
-  "PUT /api/values": async ({ body, str, sessions }) => {
+  "PUT /api/values": async ({ body, str, session }) => {
     const v = body.value;
     const ok = (x: unknown) => typeof x === "number" || x === null; // JSON has no Inf or NaN: null stands for NaN
     if (!(ok(v) || (Array.isArray(v) && v.every((r) => ok(r) || (Array.isArray(r) && r.every(ok))))))
       throw new FolderError(say("julix.msg.bad-request", { why: "value is a number, a list or a list of rows" }));
-    await sessions.setValues(
+    await session.setValues(
       str("name"),
       JSON.parse(JSON.stringify(v), (_k, x) => (x === null ? NaN : x)),
     );
     return {};
   },
-  "GET /api/help": async ({ url, sessions }) => await sessions.helpItems(url.searchParams.get("q") ?? ""),
-  "GET /api/help/page": async ({ q, sessions }) => ({ html: await sessions.helpPage(q("id")) }),
+  "GET /api/help": async ({ url, session }) => await session.helpItems(url.searchParams.get("q") ?? ""),
+  "GET /api/help/page": async ({ q, session }) => ({ html: await session.helpPage(q("id")) }),
 };

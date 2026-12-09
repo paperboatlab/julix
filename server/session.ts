@@ -121,7 +121,7 @@ let seq = 0;
 const runId = () =>
   `${new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-")}-${(++seq).toString().padStart(3, "0")}`;
 
-export class Sessions {
+export class JuliaSession {
   private session?: Promise<Session>;
   private queue: Promise<unknown> = Promise.resolve();
   running?: Run;
@@ -134,7 +134,7 @@ export class Sessions {
   state: SessionState = "stopped";
   /** Why the last session didn't start (the page offers Retry); cleared when one starts. */
   error?: string;
-  private set(state: Sessions["state"]) {
+  private set(state: JuliaSession["state"]) {
     this.state = state;
     this.emit({ type: "session", state, ...(this.error ? { error: this.error } : {}) });
   }
