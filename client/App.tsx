@@ -137,6 +137,7 @@ import { WorkspacePanel, type FigureRef, type WorkspaceTab } from "./WorkspacePa
 import { AboutJulix } from "./AboutJulix.tsx";
 import { Debug } from "./Debug.tsx";
 import { SettingsDialog } from "./SettingsDialog.tsx";
+import { type Doc, useDraft, useTheirs } from "./useDraft.ts";
 import { usePage } from "./state/page.tsx";
 import { busyLines, running as isRunning } from "./state/session.ts";
 import { FIGURE } from "../shared/types.ts";
@@ -165,7 +166,6 @@ const LAYOUT: Record<string, PaneRect> = {
   b: [16, 32, 30, 8],
   r: [48, 4, 12, 36],
 };
-type Doc = { path: string; text: string; hash: string };
 /** How a file opens: a look (a click in Files, search, a run's error, a debug stop) in the preview tab, a kept tab,
  *  or kept beside the shown one without showing it (Open to the side). */
 type How = "look" | "keep" | "side";
@@ -337,6 +337,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   } | null>(null);
   const { state: page, dispatch } = usePage();
   const { tabs, current, preview, pinned } = page.tabs;
+  const currentRef = useRef(current);
+  currentRef.current = current;
   const [bpAt, setBpAt] = useState<{ path: string; line: number; x: number; y: number } | null>(null); // the breakpoint gutter's right-click menu
   const [doc, setDoc] = useState<Doc | null>(null);
   const docRef = useRef(doc);
@@ -346,47 +348,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const sending = useRef<string[]>([]),
     saved = useRef<string | null>(null);
   const ours = (t: string) => t === saved.current || sending.current.includes(t);
-  // the open script changed on disk while it has unsaved changes here: what is on disk now, till the page asks which
-  // stays; nothing saves or runs meanwhile. Esc (Not now) leaves the typing unsaved and the question `held`: the next
-  // save or run asks again, and autosave waits for more typing (`askedAt`: when it last asked)
-  const [theirs, setTheirsHere] = useState<Doc | null>(null);
-  const theirsRef = useRef(theirs),
-    held = useRef<Doc | null>(null),
-    askedAt = useRef(0);
-  const setTheirs = useCallback((t: Doc | null) => {
-    theirsRef.current = t;
-    held.current = null;
-    if (t) askedAt.current = Date.now();
-    setTheirsHere(t);
-  }, []);
-  /** Whether a change on disk waits for an answer (asked again if Esc put it off). */
-  const asking = useCallback(() => {
-    if (held.current) setTheirs(held.current);
-    return !!theirsRef.current;
-  }, [setTheirs]);
-  // what is typed and not yet saved: `draftRef` has it as typed; `draft`, what the page draws from it (the tab's
-  // dot, the cell count), follows at once when the script becomes or stops being unsaved, else when typing pauses,
-  // so a key redraws the editor and not the whole window
-  const draftRef = useRef<string | null>(null);
-  const [draft, setDraft] = useState<string | null>(null);
-  const typedAt = useRef(0),
-    drawn = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const putDraft = useCallback((t: string | null) => {
-    clearTimeout(drawn.current);
-    draftRef.current = t;
-    setDraft(t);
-  }, []);
-  const draftOf = useRef<string | null>(null); // the script the draft was typed in
-  const edited = useCallback((t: string) => {
-    typedAt.current = Date.now();
-    draftOf.current = currentRef.current;
-    dispatch({ type: "tabs/edited" }); // the first edit keeps a preview
-    const was = draftRef.current;
-    draftRef.current = t;
-    clearTimeout(drawn.current);
-    if (was === null) setDraft(t);
-    else drawn.current = setTimeout(() => setDraft(draftRef.current), 300);
-  }, []);
+  const { theirs, theirsRef, setTheirs, asking, held, askedAt } = useTheirs();
+  const { draft, draftRef, putDraft, edited, typedAt, draftOf } = useDraft(
+    currentRef,
+    () => dispatch({ type: "tabs/edited" }), // the first edit keeps a preview
+  );
   // the cursor, for the editor's footer only (its own store: a cursor move redraws the footer)
   const cursor = useMemo(() => store({ line: 1, col: 1 }), []);
   const [hidden, setHidden] = useState<Record<PanelId, boolean>>(
@@ -435,7 +401,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [closing, setClosing] = useState<{ what?: string; then: () => void } | null>(null);
   const notes = useToasts();
   const { toasts, show, dismiss, fail, copy } = notes;
-  const currentRef = useRef(current);
   const starting = useRef<number | null>(null); // the "Starting Julia" toast, till the session is up or gave up
   // a session that didn't start: why, and Retry (one try each time it is pressed, never on a loop)
   const notStarted = useCallback(
@@ -456,7 +421,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     [show, fail],
   );
   const unsaved = useRef(new Map<string, number>()); // a file that failed to save: its toast, till a save goes through
-  currentRef.current = current;
   const switching = useRef(false); // this page moves the server to another folder: it reloads itself
   const opener = useOpening(); // a folder or hub on its way: Start, the well and Connect to a hub say so
 
