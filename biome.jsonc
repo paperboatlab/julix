@@ -2,8 +2,9 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   // docs/export/ is written by scripts/docs-export.ts and checked byte for byte by `docs:export --check`;
-  // Markdown is left as written: the formatter pads its tables out to the widest cell
-  "files": { "includes": ["**", "!docs/export", "!package-lock.json", "!**/*.md"] },
+  // Markdown is left as written: the formatter pads its tables out to the widest cell; test/fixtures/ holds files as
+  // another program (JulixPlot) or a test's UPDATE wrote them
+  "files": { "includes": ["**", "!docs/export", "!package-lock.json", "!**/*.md", "!test/fixtures"] },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all" } },
   // no import sorting: it would reorder the imports of nearly every file, for no check the team asked for

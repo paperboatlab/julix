@@ -83,7 +83,7 @@ flowchart LR
 | `client/Keys.tsx` | The runtimes key in the top bar. |
 | `client/MakePackage.tsx`, `client/makeWords.ts` | Make a package: the kit's dialog with Julix's calls and words. |
 | `client/help.ts` | Help ids for every panel, page and dialog (`INTERFACE`), and F1 and Learn more into the docs. |
-| `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image), `FigureView.tsx` and `scene.ts` (drawing a JulixPlot scene, 2D and 3D), `save.ts` (the Figure panel's Save). |
+| `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image), `FigureView.tsx` and `scene.ts` (drawing a JulixPlot scene, 2D and 3D; `scene.ts`'s `PLOT2D` unpacks each 2D plot kind, tested on real figures in `test/fixtures/scenes/`), `save.ts` (the Figure panel's Save). |
 | `shared/messages.ts` | The message catalogue: every toast the page shows and every error the server sends, each with an id, what it means and what to do. |
 | `shared/types.ts` | What the server sends the page, declared once: the workspace, the tree, runs and their output, variables, figures (and `FIGURE`, a JulixPlot figure's MIME), breakpoints, hubs and made packages, and every event on `/events` (`ServerEvent`). `client/api.ts` re-exports them. |
 
@@ -119,7 +119,7 @@ and events back when something changes.
   (see [docs/technical/index.rst](docs/technical/index.rst)); the docs build fails without it.
 - **Change how code runs** (queueing, output, figures, variables, debugging). `server/session.ts`. The Julia it sends is in `server/julia/`.
 - **Change file actions or which paths are allowed.** `server/folder.ts`; read-only examples in `server/examples.ts`.
-- **Change how a figure is drawn or saved.** `client/figure/`; the saved file is written by `POST /api/figure/save`.
+- **Change how a figure is drawn or saved.** `client/figure/`; the saved file is written by `POST /api/figure/save`. A change to `unpackScene` shows in `test/scene.test.ts`'s snapshots (`UPDATE_SCENES=1` rewrites them).
 - **Change something in the editor, file tree, plots, dialogs or settings window.** Usually the kit,
   `@paperboatlab/ui`; Julix pins it by commit in `package.json`.
 

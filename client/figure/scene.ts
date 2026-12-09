@@ -251,236 +251,243 @@ function readU8(v: unknown, bytes?: Uint8Array): Uint8Array {
 
 type RawRec = Record<string, unknown>;
 
-function unpackPlot2D(p: RawRec, bytes?: Uint8Array): Plot2DLayer | null {
-  const kind = String(p.kind ?? "");
-  const label = String(p.label ?? "");
-  if (kind === "lines" || kind === "stairs" || kind === "scatter" || kind === "scatterlines") {
-    return {
+type LineStyle = "solid" | "dashed" | "dotted" | "dashdot";
+type Layer<K extends Plot2DLayer["kind"]> = Extract<Plot2DLayer, { kind: K }>;
+/** How a plot's arrays are read: inline, or from the figure's buffers. */
+type Read = { f32: (v: unknown) => Float32Array; u8: (v: unknown) => Uint8Array };
+
+const num = (v: unknown) => (v !== undefined ? Number(v) : undefined);
+const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+const style = (v: unknown) => v as LineStyle | undefined;
+/** One colour, or one per point. */
+const colors = (v: unknown) => v as string | readonly string[] | undefined;
+const labelOf = (p: RawRec) => String(p.label ?? "");
+
+/** Lines and markers through points: lines, stairs, scatter and scatterlines. */
+const points =
+  <K extends "lines" | "stairs" | "scatter" | "scatterlines">(kind: K) =>
+  (p: RawRec, r: Read): Plot2DLayer => ({
+    kind,
+    label: labelOf(p),
+    x: r.f32(p.x),
+    y: r.f32(p.y),
+    color: str(p.color),
+    colors: Array.isArray(p.colors) ? (p.colors as string[]) : undefined,
+    linewidth: num(p.linewidth),
+    linestyle: style(p.linestyle) ?? "solid",
+    marker: str(p.marker),
+    markersize: p.markersize as number | readonly number[] | undefined,
+    markercolor: p.markercolor as string | readonly string[] | undefined,
+    strokecolor: str(p.strokecolor),
+    strokewidth: num(p.strokewidth),
+  });
+
+/** Bars from x0 to x1 and y0 to y1: barplot and hist. */
+const bars =
+  <K extends "barplot" | "hist">(kind: K) =>
+  (p: RawRec, r: Read): Layer<K> =>
+    ({
       kind,
-      label,
-      x: readF32(p.x, bytes),
-      y: readF32(p.y, bytes),
-      color: typeof p.color === "string" ? p.color : undefined,
-      colors: Array.isArray(p.colors) ? (p.colors as string[]) : undefined,
-      linewidth: p.linewidth !== undefined ? Number(p.linewidth) : undefined,
-      linestyle: (p.linestyle as "solid" | "dashed" | "dotted" | "dashdot" | undefined) ?? "solid",
-      marker: typeof p.marker === "string" ? p.marker : undefined,
-      markersize: p.markersize as number | readonly number[] | undefined,
-      markercolor: p.markercolor as string | readonly string[] | undefined,
-      strokecolor: typeof p.strokecolor === "string" ? p.strokecolor : undefined,
-      strokewidth: p.strokewidth !== undefined ? Number(p.strokewidth) : undefined,
-    };
-  }
-  if (kind === "linesegments") {
-    return {
+      label: labelOf(p),
+      x0: r.f32(p.x0),
+      x1: r.f32(p.x1),
+      y0: r.f32(p.y0),
+      y1: r.f32(p.y1),
+      color: colors(p.color),
+      strokecolor: str(p.strokecolor),
+      strokewidth: num(p.strokewidth),
+    }) as Layer<K>;
+
+/** Lines across the axis at values: hlines and vlines. */
+const across =
+  <K extends "hlines" | "vlines">(kind: K) =>
+  (p: RawRec, r: Read): Layer<K> =>
+    ({
       kind,
-      label,
-      x: readF32(p.x, bytes),
-      y: readF32(p.y, bytes),
-      color: p.color as string | readonly string[] | undefined,
-      linewidth: p.linewidth !== undefined ? Number(p.linewidth) : undefined,
-      linestyle: p.linestyle as "solid" | "dashed" | "dotted" | "dashdot" | undefined,
-    };
-  }
-  if (kind === "stem") {
-    return {
-      kind,
-      label,
-      x: readF32(p.x, bytes),
-      y: readF32(p.y, bytes),
-      baseline: readF32(p.baseline, bytes),
-      color: typeof p.color === "string" ? p.color : undefined,
-      stemcolor: p.stemcolor as string | readonly string[] | undefined,
-      trunkcolor: typeof p.trunkcolor === "string" ? p.trunkcolor : undefined,
-      stemwidth: p.stemwidth !== undefined ? Number(p.stemwidth) : undefined,
-      stemlinestyle: p.stemlinestyle as "solid" | "dashed" | "dotted" | "dashdot" | undefined,
-      trunkwidth: p.trunkwidth !== undefined ? Number(p.trunkwidth) : undefined,
-      trunklinestyle: p.trunklinestyle as "solid" | "dashed" | "dotted" | "dashdot" | undefined,
-      marker: typeof p.marker === "string" ? p.marker : undefined,
-      markersize: p.markersize !== undefined ? Number(p.markersize) : undefined,
-      strokecolor: typeof p.strokecolor === "string" ? p.strokecolor : undefined,
-      strokewidth: p.strokewidth !== undefined ? Number(p.strokewidth) : undefined,
-    };
-  }
-  if (kind === "barplot" || kind === "hist") {
-    return {
-      kind,
-      label,
-      x0: readF32(p.x0, bytes),
-      x1: readF32(p.x1, bytes),
-      y0: readF32(p.y0, bytes),
-      y1: readF32(p.y1, bytes),
-      color: p.color as string | readonly string[] | undefined,
-      strokecolor: typeof p.strokecolor === "string" ? p.strokecolor : undefined,
-      strokewidth: p.strokewidth !== undefined ? Number(p.strokewidth) : undefined,
-    };
-  }
-  if (kind === "errorbars") {
-    return {
-      kind,
-      label,
-      x: readF32(p.x, bytes),
-      y: readF32(p.y, bytes),
-      low: readF32(p.low, bytes),
-      high: readF32(p.high, bytes),
-      direction: String(p.direction ?? "y"),
-      linewidth: p.linewidth !== undefined ? Number(p.linewidth) : undefined,
-      whiskerwidth: p.whiskerwidth !== undefined ? Number(p.whiskerwidth) : undefined,
-      color: p.color as string | readonly string[] | undefined,
-    };
-  }
-  if (kind === "band") {
-    return {
-      kind,
-      label,
-      x: readF32(p.x, bytes),
-      lo: readF32(p.lo, bytes),
-      hi: readF32(p.hi, bytes),
-      color: typeof p.color === "string" ? p.color : undefined,
-    };
-  }
-  if (kind === "area") {
-    return {
-      kind,
-      label,
-      x: readF32(p.x, bytes),
-      y: readF32(p.y, bytes),
-      baseline: Number(p.baseline ?? 0),
-      color: typeof p.color === "string" ? p.color : undefined,
-      fillcolor: typeof p.fillcolor === "string" ? p.fillcolor : undefined,
-      linewidth: p.linewidth !== undefined ? Number(p.linewidth) : undefined,
-      linestyle: p.linestyle as "solid" | "dashed" | "dotted" | "dashdot" | undefined,
-    };
-  }
-  if (kind === "heatmap") {
-    return {
-      kind,
-      label,
-      xe: readF32(p.xe, bytes),
-      ye: readF32(p.ye, bytes),
-      nx: Number(p.nx ?? 0),
-      ny: Number(p.ny ?? 0),
-      z: readF32(p.z, bytes),
-      colormap: (p.colormap as readonly (readonly number[])[]) ?? "viridis",
-      colorrange: (p.colorrange as [number, number]) ?? [0, 1],
-      nancolor: typeof p.nancolor === "string" ? p.nancolor : "transparent",
-      interpolate: Boolean(p.interpolate),
-      alpha: Number(p.alpha ?? 1),
-    };
-  }
-  if (kind === "image") {
-    return {
-      kind,
-      label,
-      xe: readF32(p.xe, bytes),
-      ye: readF32(p.ye, bytes),
-      nx: Number(p.nx ?? 0),
-      ny: Number(p.ny ?? 0),
-      rgba: readU8(p.rgba, bytes),
-      interpolate: Boolean(p.interpolate),
-      alpha: Number(p.alpha ?? 1),
-    };
-  }
-  if (kind === "contour") {
-    const groups = ((p.groups as RawRec[]) ?? []).map((g) => ({
-      level: Number(g.level ?? 0),
-      color: String(g.color ?? "#0072BD"),
-      coords: readF32(g.coords, bytes),
-    }));
-    return {
-      kind,
-      label,
-      groups,
-      linewidth: p.linewidth !== undefined ? Number(p.linewidth) : undefined,
-      linestyle: p.linestyle as "solid" | "dashed" | "dotted" | "dashdot" | undefined,
-    };
-  }
-  if (kind === "contourf") {
-    return {
-      kind,
-      label,
-      bands: (p.bands as { color: string; polygons: number[][] }[]) ?? [],
-    };
-  }
-  if (kind === "hlines" || kind === "vlines") {
-    return {
-      kind,
-      label,
-      values: readF32(p.values, bytes),
-      color: p.color as string | readonly string[] | undefined,
-      linewidth: p.linewidth !== undefined ? Number(p.linewidth) : undefined,
-      linestyle: p.linestyle as "solid" | "dashed" | "dotted" | "dashdot" | undefined,
+      label: labelOf(p),
+      values: r.f32(p.values),
+      color: colors(p.color),
+      linewidth: num(p.linewidth),
+      linestyle: style(p.linestyle),
       min: (p.min as number[]) ?? [],
       max: (p.max as number[]) ?? [],
-    };
-  }
-  if (kind === "ablines") {
-    return {
+    }) as Layer<K>;
+
+/** Many lines over one x: series and multiline. */
+const series =
+  <K extends "series" | "multiline">(kind: K) =>
+  (p: RawRec, r: Read): Layer<K> =>
+    ({
       kind,
-      label,
-      a: readF32(p.a, bytes),
-      b: readF32(p.b, bytes),
-      color: p.color as string | readonly string[] | undefined,
-      linewidth: p.linewidth !== undefined ? Number(p.linewidth) : undefined,
-      linestyle: p.linestyle as "solid" | "dashed" | "dotted" | "dashdot" | undefined,
-    };
-  }
-  if (kind === "poly") {
-    return {
-      kind,
-      label,
-      x: readF32(p.x, bytes),
-      y: readF32(p.y, bytes),
-      color: typeof p.color === "string" ? p.color : undefined,
-      strokecolor: typeof p.strokecolor === "string" ? p.strokecolor : undefined,
-      strokewidth: p.strokewidth !== undefined ? Number(p.strokewidth) : undefined,
-    };
-  }
-  if (kind === "series" || kind === "multiline") {
-    const items = ((p.series as RawRec[]) ?? []).map((s) => ({
-      y: readF32(s.y, bytes),
-      color: String(s.color ?? "#0072BD"),
-      label: String(s.label ?? ""),
-    }));
-    return {
-      kind,
-      label,
-      x: readF32(p.x, bytes),
-      series: items,
-      linewidth: p.linewidth !== undefined ? Number(p.linewidth) : undefined,
-      linestyle: p.linestyle as "solid" | "dashed" | "dotted" | "dashdot" | undefined,
-      marker: typeof p.marker === "string" ? p.marker : undefined,
-      markersize: p.markersize !== undefined ? Number(p.markersize) : undefined,
-    };
-  }
-  if (kind === "text") {
-    return { kind, label, items: (p.items as Extract<Plot2DLayer, { kind: "text" }>["items"]) ?? [] };
-  }
-  if (kind === "annotation") {
-    return {
-      kind,
-      label,
-      xt: Number(p.xt ?? 0),
-      yt: Number(p.yt ?? 0),
-      x: Number(p.x ?? 0),
-      y: Number(p.y ?? 0),
-      text: String(p.text ?? ""),
-      color: String(p.color ?? "#262626"),
-      fontsize: Number(p.fontsize ?? 11),
-      linewidth: Number(p.linewidth ?? 1),
-      arrowsize: Number(p.arrowsize ?? 8),
-    };
-  }
-  if (kind === "mesh2d") {
-    return {
-      kind,
-      label,
-      triangles: (p.triangles as Extract<Plot2DLayer, { kind: "mesh2d" }>["triangles"]) ?? [],
-      strokecolor: typeof p.strokecolor === "string" ? p.strokecolor : undefined,
-      strokewidth: p.strokewidth !== undefined ? Number(p.strokewidth) : undefined,
-    };
-  }
-  return null;
+      label: labelOf(p),
+      x: r.f32(p.x),
+      series: ((p.series as RawRec[]) ?? []).map((s) => ({
+        y: r.f32(s.y),
+        color: String(s.color ?? "#0072BD"),
+        label: String(s.label ?? ""),
+      })),
+      linewidth: num(p.linewidth),
+      linestyle: style(p.linestyle),
+      marker: str(p.marker),
+      markersize: num(p.markersize),
+    }) as Layer<K>;
+
+/** Each 2D plot kind the runtime sends, unpacked as the kit's Plot2D draws it; a kind not here is left out. */
+const PLOT2D: Record<string, (p: RawRec, r: Read) => Plot2DLayer> = {
+  lines: points("lines"),
+  stairs: points("stairs"),
+  scatter: points("scatter"),
+  scatterlines: points("scatterlines"),
+  linesegments: (p, r) => ({
+    kind: "linesegments",
+    label: labelOf(p),
+    x: r.f32(p.x),
+    y: r.f32(p.y),
+    color: colors(p.color),
+    linewidth: num(p.linewidth),
+    linestyle: style(p.linestyle),
+  }),
+  stem: (p, r) => ({
+    kind: "stem",
+    label: labelOf(p),
+    x: r.f32(p.x),
+    y: r.f32(p.y),
+    baseline: r.f32(p.baseline),
+    color: str(p.color),
+    stemcolor: colors(p.stemcolor),
+    trunkcolor: str(p.trunkcolor),
+    stemwidth: num(p.stemwidth),
+    stemlinestyle: style(p.stemlinestyle),
+    trunkwidth: num(p.trunkwidth),
+    trunklinestyle: style(p.trunklinestyle),
+    marker: str(p.marker),
+    markersize: num(p.markersize),
+    strokecolor: str(p.strokecolor),
+    strokewidth: num(p.strokewidth),
+  }),
+  barplot: bars("barplot"),
+  hist: bars("hist"),
+  errorbars: (p, r) => ({
+    kind: "errorbars",
+    label: labelOf(p),
+    x: r.f32(p.x),
+    y: r.f32(p.y),
+    low: r.f32(p.low),
+    high: r.f32(p.high),
+    direction: String(p.direction ?? "y"),
+    linewidth: num(p.linewidth),
+    whiskerwidth: num(p.whiskerwidth),
+    color: colors(p.color),
+  }),
+  band: (p, r) => ({
+    kind: "band",
+    label: labelOf(p),
+    x: r.f32(p.x),
+    lo: r.f32(p.lo),
+    hi: r.f32(p.hi),
+    color: str(p.color),
+  }),
+  area: (p, r) => ({
+    kind: "area",
+    label: labelOf(p),
+    x: r.f32(p.x),
+    y: r.f32(p.y),
+    baseline: Number(p.baseline ?? 0),
+    color: str(p.color),
+    fillcolor: str(p.fillcolor),
+    linewidth: num(p.linewidth),
+    linestyle: style(p.linestyle),
+  }),
+  heatmap: (p, r) => ({
+    kind: "heatmap",
+    label: labelOf(p),
+    xe: r.f32(p.xe),
+    ye: r.f32(p.ye),
+    nx: Number(p.nx ?? 0),
+    ny: Number(p.ny ?? 0),
+    z: r.f32(p.z),
+    colormap: (p.colormap as readonly (readonly number[])[]) ?? "viridis",
+    colorrange: (p.colorrange as [number, number]) ?? [0, 1],
+    nancolor: str(p.nancolor) ?? "transparent",
+    interpolate: Boolean(p.interpolate),
+    alpha: Number(p.alpha ?? 1),
+  }),
+  image: (p, r) => ({
+    kind: "image",
+    label: labelOf(p),
+    xe: r.f32(p.xe),
+    ye: r.f32(p.ye),
+    nx: Number(p.nx ?? 0),
+    ny: Number(p.ny ?? 0),
+    rgba: r.u8(p.rgba),
+    interpolate: Boolean(p.interpolate),
+    alpha: Number(p.alpha ?? 1),
+  }),
+  contour: (p, r) => ({
+    kind: "contour",
+    label: labelOf(p),
+    groups: ((p.groups as RawRec[]) ?? []).map((g) => ({
+      level: Number(g.level ?? 0),
+      color: String(g.color ?? "#0072BD"),
+      coords: r.f32(g.coords),
+    })),
+    linewidth: num(p.linewidth),
+    linestyle: style(p.linestyle),
+  }),
+  contourf: (p) => ({
+    kind: "contourf",
+    label: labelOf(p),
+    bands: (p.bands as { color: string; polygons: number[][] }[]) ?? [],
+  }),
+  hlines: across("hlines"),
+  vlines: across("vlines"),
+  ablines: (p, r) => ({
+    kind: "ablines",
+    label: labelOf(p),
+    a: r.f32(p.a),
+    b: r.f32(p.b),
+    color: colors(p.color),
+    linewidth: num(p.linewidth),
+    linestyle: style(p.linestyle),
+  }),
+  poly: (p, r) => ({
+    kind: "poly",
+    label: labelOf(p),
+    x: r.f32(p.x),
+    y: r.f32(p.y),
+    color: str(p.color),
+    strokecolor: str(p.strokecolor),
+    strokewidth: num(p.strokewidth),
+  }),
+  series: series("series"),
+  multiline: series("multiline"),
+  text: (p) => ({ kind: "text", label: labelOf(p), items: (p.items as Layer<"text">["items"]) ?? [] }),
+  annotation: (p) => ({
+    kind: "annotation",
+    label: labelOf(p),
+    xt: Number(p.xt ?? 0),
+    yt: Number(p.yt ?? 0),
+    x: Number(p.x ?? 0),
+    y: Number(p.y ?? 0),
+    text: String(p.text ?? ""),
+    color: String(p.color ?? "#262626"),
+    fontsize: Number(p.fontsize ?? 11),
+    linewidth: Number(p.linewidth ?? 1),
+    arrowsize: Number(p.arrowsize ?? 8),
+  }),
+  mesh2d: (p) => ({
+    kind: "mesh2d",
+    label: labelOf(p),
+    triangles: (p.triangles as Layer<"mesh2d">["triangles"]) ?? [],
+    strokecolor: str(p.strokecolor),
+    strokewidth: num(p.strokewidth),
+  }),
+};
+
+function unpackPlot2D(p: RawRec, bytes?: Uint8Array): Plot2DLayer | null {
+  const kind = String(p.kind ?? "");
+  const unpack = Object.hasOwn(PLOT2D, kind) ? PLOT2D[kind] : undefined; // not Object's own names (toString)
+  return unpack ? unpack(p, { f32: (v) => readF32(v, bytes), u8: (v) => readU8(v, bytes) }) : null;
 }
 
 function unpackPlot3D(p: RawRec, bytes?: Uint8Array): ScenePlot3D | null {
