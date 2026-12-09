@@ -6,8 +6,21 @@ import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { HubPlace } from "@paperboatlab/ui/hub";
 import type { FileOpReason, FileOps, Stamp, TrashItem } from "@paperboatlab/ui/files";
 import { docsUrl } from "./help.ts";
-import { eventStream, httpSettingsIO, type AppEntry, type RecentStore, type AppSession } from "@paperboatlab/ui/workspace";
-export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
+import {
+  eventStream,
+  httpSettingsIO,
+  type AppEntry,
+  type RecentStore,
+  type AppSession,
+} from "@paperboatlab/ui/workspace";
+export type Entry = {
+  path: string;
+  name: string;
+  kind: "dir" | "file";
+  size?: number;
+  mtime?: number;
+  children?: Entry[];
+};
 export type Kind = "file" | "cell" | "line" | "console";
 export type Output =
   | { type: "stream"; name: string; text: string }
@@ -15,33 +28,84 @@ export type Output =
   | { type: "figure"; n: number; mime: string }
   | { type: "error"; error: { type?: string; message: string; traceback?: string } };
 export type Run = {
-  id: string; kind: Kind; source: string; line: number; code: string;
-  state: "queued" | "running" | "done" | "failed"; started?: string; ms?: number; outputs: Output[];
+  id: string;
+  kind: Kind;
+  source: string;
+  line: number;
+  code: string;
+  state: "queued" | "running" | "done" | "failed";
+  started?: string;
+  ms?: number;
+  outputs: Output[];
   runtime?: { name: string; version: string; backend: string };
   debug?: boolean;
 };
-export type Values = { kind: "scalar"; value: number } | { kind: "vector"; values: number[] } | { kind: "matrix"; rows: number[][] };
+export type Values =
+  | { kind: "scalar"; value: number }
+  | { kind: "vector"; values: number[] }
+  | { kind: "matrix"; rows: number[][] };
 /** A hub Malachite knows (server/hubs.ts, from `paperboat hub list`). */
-export type HubInfo = { id: string; name: string; path: string; shown: string; place: HubPlace; missing?: boolean; conflicts?: number; holds?: string };
+export type HubInfo = {
+  id: string;
+  name: string;
+  path: string;
+  shown: string;
+  place: HubPlace;
+  missing?: boolean;
+  conflicts?: number;
+  holds?: string;
+};
 /** What Julix works in (server/main.ts): a folder, a hub, or null (the Start page). */
 /** `readOnly`: an example opened in place (the server refuses every write in it); `example`: which, when known. */
-export type Workspace = { kind: "folder" | "hub"; root: string; name: string; hub?: string; readOnly?: true; example?: { id: string; name: string; cache: boolean } };
+export type Workspace = {
+  kind: "folder" | "hub";
+  root: string;
+  name: string;
+  hub?: string;
+  readOnly?: true;
+  example?: { id: string; name: string; cache: boolean };
+};
 export type Variable = { name: string; type: string; summary: string; size?: number };
 export type Breakpoint = { line: number; condition?: string; enabled?: boolean };
 /** Where a debug run waits (paperboat docs/runtime.md "Debugging"): frames innermost first, the top one's locals. */
-export type Paused = { run: string; source: string; reason: string; line: number; frames: { id: number; name: string; line: number }[]; locals: Variable[] };
+export type Paused = {
+  run: string;
+  source: string;
+  reason: string;
+  line: number;
+  frames: { id: number; name: string; line: number }[];
+  locals: Variable[];
+};
 export type DebugCommand = "continue" | "over" | "into" | "out" | "pause" | "stop";
-export type Figure = { run: string; n: number; mime: string; source: string; kind: Kind; time: string; thumb?: boolean };
+export type Figure = {
+  run: string;
+  n: number;
+  mime: string;
+  source: string;
+  kind: Kind;
+  time: string;
+  thumb?: boolean;
+};
 export type Peek = {
   sessions: (RuntimeSession & { running: { source: string; kind: Kind; line: number; since?: string } | null })[];
   julia: { name: string; version: string } | null;
 };
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(url, {
+    method,
+    headers: body ? { "content-type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
   const j = await r.json().catch(() => ({ error: r.statusText }));
   // a refusal names its catalogue message (shared/messages.ts): its toast offers Learn more on the docs' page
-  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { status: r.status, reason: REASONS[r.status], ...(j.id ? { id: j.id, help: docsUrl(j.id) } : {}), ...(j.install ? { install: j.install } : {}) });
+  if (!r.ok)
+    throw Object.assign(new Error(j.error ?? r.statusText), {
+      status: r.status,
+      reason: REASONS[r.status],
+      ...(j.id ? { id: j.id, help: docsUrl(j.id) } : {}),
+      ...(j.install ? { install: j.install } : {}),
+    });
   return j as T;
 }
 const q = encodeURIComponent;
@@ -51,13 +115,24 @@ const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 41
 export const api = {
   paperboat: () => call<{ version: string | null }>("GET", "/api/paperboat"),
   /** `error`: why the folder's session didn't start (Retry is `startSession`). */
-  workspace: () => call<{ workspace: Workspace | null; home: string; documents?: string; version: string; docs?: string; session: "stopped" | "starting" | "running"; error?: string }>("GET", "/api/workspace"),
+  workspace: () =>
+    call<{
+      workspace: Workspace | null;
+      home: string;
+      documents?: string;
+      version: string;
+      docs?: string;
+      session: "stopped" | "starting" | "running";
+      error?: string;
+    }>("GET", "/api/workspace"),
   /** Work in a folder (a whole path) or a hub (its id); null: Close, back to Start. */
-  workIn: (to: { kind: "folder"; path: string } | { kind: "hub"; id: string } | { kind: null }) => call<Workspace | null>("POST", "/api/workspace", to),
+  workIn: (to: { kind: "folder"; path: string } | { kind: "hub"; id: string } | { kind: null }) =>
+    call<Workspace | null>("POST", "/api/workspace", to),
   /** A file by its whole path: from outside the workspace, the workspace switches to its folder or hub. */
   openPath: (path: string) => call<{ workspace: Workspace; path: string }>("POST", "/api/open", { path }),
   /** Writes a file by its whole path, then opens it as openPath does; `fresh`: never over a file that is there. */
-  saveAs: (path: string, text: string, fresh = false) => call<{ workspace: Workspace; path: string }>("POST", "/api/saveas", { path, text, new: fresh }),
+  saveAs: (path: string, text: string, fresh = false) =>
+    call<{ workspace: Workspace; path: string }>("POST", "/api/saveas", { path, text, new: fresh }),
   recent: () => call<RecentStore>("GET", "/api/recent"),
   /** A file of the workspace opened: first in recent.json. */
   opened: (path: string) => call("POST", "/api/recent", { path }),
@@ -78,11 +153,17 @@ export const api = {
   manageRuntimes: () => call("POST", "/api/launcher", {}),
   /** Make a package from these… (julix#114, server/make.ts): `paths` as chosen (taken or not), else the folder's files
    *  something takes (Add files…). */
-  makeFiles: (paths?: string[]) => call<{ path: string; takes: string | null; kind: string | null }[]>("POST", "/api/make/files", paths ? { paths } : {}),
+  makeFiles: (paths?: string[]) =>
+    call<{ path: string; takes: string | null; kind: string | null }[]>(
+      "POST",
+      "/api/make/files",
+      paths ? { paths } : {},
+    ),
   /** The dry run (`package make --dry-run`) as the kit's MakePackage takes it, with `installed`: the package of that
    *  name you have already, else null. */
   makeDry: (name: string, files: string[]) => call<MakeDry>("POST", "/api/make/dry", { name, files }),
-  makePackage: (o: { name: string; files: string[]; licence: string; where: "hub" | "folder"; folder?: string }) => call<Made>("POST", "/api/make", o),
+  makePackage: (o: { name: string; files: string[]; licence: string; where: "hub" | "folder"; folder?: string }) =>
+    call<Made>("POST", "/api/make", o),
   /** Install it for me now: how many add-ons it installed. */
   installMade: (folder: string) => call<{ installed: number }>("POST", "/api/make/install", { folder }),
   /** Save as .pbpkg… (`package pack`): into that folder. */
@@ -92,7 +173,8 @@ export const api = {
   /** The examples for Ctrl K (`paperboat example list`); [] without Paperboat. */
   examples: () => call<Example[]>("GET", "/api/examples"),
   /** Open example: the CLI opens it where it is, in a new window with the example banner; its Copy goes to `to`, else this folder. */
-  openExample: (id: string, to?: string | null) => call("POST", "/api/examples/open", to === undefined ? { id } : { id, to }),
+  openExample: (id: string, to?: string | null) =>
+    call("POST", "/api/examples/open", to === undefined ? { id } : { id, to }),
   /** What installing an example's package would add (`package install --dry-run`), for the kit's ExampleOffer (paperboat#296). */
   examplePlan: (pkg: string) => call<unknown>("POST", "/api/examples/plan", { package: pkg }),
   /** Installs an example's package; the examples as they are then. */
@@ -103,13 +185,16 @@ export const api = {
   /** `hash`: what a save names as its base. */
   file: (p: string) => call<{ path: string; text: string; hash: string }>("GET", `/api/file?path=${q(p)}`),
   /** `base`: the hash of the text it was typed over; refused (409) when the file holds something else now. None: written whatever is there. */
-  save: (p: string, text: string, base?: string) => call<{ hash: string }>("PUT", `/api/file?path=${q(p)}`, { text, ...(base ? { base } : {}) }),
+  save: (p: string, text: string, base?: string) =>
+    call<{ hash: string }>("PUT", `/api/file?path=${q(p)}`, { text, ...(base ? { base } : {}) }),
   // `expect`: the stamp a step left, so undoing it later is checked against the disk (paperboat-ui#205)
   create: (p: string, text = "") => call<{ path: string; expect: Stamp }>("POST", "/api/new", { path: p, text }),
   mkdir: (p: string) => call<{ path: string; expect: Stamp }>("POST", "/api/mkdir", { path: p }),
-  move: (from: string, to: string, expect?: Stamp) => call<{ expect: Stamp; changed: boolean }>("POST", "/api/move", { from, to, expect }),
+  move: (from: string, to: string, expect?: Stamp) =>
+    call<{ expect: Stamp; changed: boolean }>("POST", "/api/move", { from, to, expect }),
   copy: (from: string, to: string) => call<{ path: string; expect: Stamp }>("POST", "/api/copy", { from, to }),
-  trash: (p: string, expect?: Stamp) => call<{ id: string; path: string; changed: boolean }>("POST", "/api/trash", { path: p, expect }),
+  trash: (p: string, expect?: Stamp) =>
+    call<{ id: string; path: string; changed: boolean }>("POST", "/api/trash", { path: p, expect }),
   /** The trash, newest first; `keep`: how long it keeps things in ms (null: until emptied). */
   trashed: () => call<{ list: TrashItem[]; keep: number | null }>("GET", "/api/trash"),
   /** Back where it was, or to `to`; beside a newcomer as "name (restored)". */
@@ -117,12 +202,17 @@ export const api = {
   purge: (id: string) => call("POST", "/api/trash/delete", { id }),
   emptyTrash: () => call("POST", "/api/trash/empty", {}),
   reveal: (p: string) => call("POST", "/api/reveal", { path: p }),
-  run: (kind: Kind, args: { path?: string; code?: string; line?: number; debug?: boolean; breakpoints?: Breakpoint[] }) => call<Run>("POST", "/api/run", { kind, ...args }),
+  run: (
+    kind: Kind,
+    args: { path?: string; code?: string; line?: number; debug?: boolean; breakpoints?: Breakpoint[] },
+  ) => call<Run>("POST", "/api/run", { kind, ...args }),
   paused: () => call<{ paused: Paused | null }>("GET", "/api/debug"),
   debug: (command: DebugCommand) => call<{ running: boolean }>("POST", "/api/debug", { command }),
-  setBreakpoints: (file: string, breakpoints: Breakpoint[]) => call("POST", "/api/debug", { command: "breakpoints", file, breakpoints }),
+  setBreakpoints: (file: string, breakpoints: Breakpoint[]) =>
+    call("POST", "/api/debug", { command: "breakpoints", file, breakpoints }),
   frameLocals: (frame: number) => call<{ locals: Variable[] }>("POST", "/api/debug", { command: "locals", frame }),
-  evalIn: (frame: number, code: string) => call<{ type: string; summary: string }>("POST", "/api/debug", { command: "eval", frame, code }),
+  evalIn: (frame: number, code: string) =>
+    call<{ type: string; summary: string }>("POST", "/api/debug", { command: "eval", frame, code }),
   interrupt: () => call("POST", "/api/interrupt", {}),
   restart: () => call("POST", "/api/restart", {}),
   /** Starts the folder's session (Retry, after one that didn't start); the server starts it as the folder opens. */
@@ -131,14 +221,17 @@ export const api = {
   runs: () => call<Run[]>("GET", "/api/runs"),
   values: (name: string) => call<Values | null>("GET", `/api/values?name=${q(name)}`),
   setValues: (name: string, value: number | number[] | number[][]) => call("PUT", "/api/values", { name, value }),
-  helpItems: (query: string) => call<{ id: string; title: string; kind: string; summary: string }[]>("GET", `/api/help?q=${q(query)}`),
+  helpItems: (query: string) =>
+    call<{ id: string; title: string; kind: string; summary: string }[]>("GET", `/api/help?q=${q(query)}`),
   helpPage: (id: string) => call<{ html: string }>("GET", `/api/help/page?id=${q(id)}`),
   figures: () => call<Figure[]>("GET", "/api/figures"),
   saveThumb: (run: string, n: number, png: string) => call("POST", "/api/figure/thumb", { run, n, png }),
   /** What a figure saves as (SVG, PNG), and why not SVG when it can't. */
-  figureFormats: (run: string, n: number) => call<{ formats: ("svg" | "png")[]; why?: string }>("GET", `/api/figure/formats?run=${q(run)}&n=${n}`),
+  figureFormats: (run: string, n: number) =>
+    call<{ formats: ("svg" | "png")[]; why?: string }>("GET", `/api/figure/formats?run=${q(run)}&n=${n}`),
   /** Writes a figure to a whole path (`png`: the page's drawing, for a JulixPlot figure the session no longer keeps). */
-  saveFigure: (run: string, n: number, path: string, png?: string) => call<{ path: string }>("POST", "/api/figure/save", { run, n, path, ...(png ? { png } : {}) }),
+  saveFigure: (run: string, n: number, path: string, png?: string) =>
+    call<{ path: string }>("POST", "/api/figure/save", { run, n, path, ...(png ? { png } : {}) }),
   removeFigures: (run: string) => call("POST", "/api/figures/remove", { run }),
   runtimes: () => call<Peek>("GET", "/api/runtimes"),
   figure: (f: { run: string; n: number }) => `/api/figure?run=${q(f.run)}&n=${f.n}`,
@@ -156,7 +249,7 @@ export const settingsIO = httpSettingsIO({
   listen,
   // julix.toml's [editor] and [themes.*], what the user set there: moved into settings.json once
   legacy: () => api.config().then((c) => editorFromToml(c.text)),
-  legacyName: "julix.toml",   // moved once, then never read again
+  legacyName: "julix.toml", // moved once, then never read again
 });
 
 /** The Julia session as the kit's editor and languages speak to it (paperboat-runtime/0 `lint`, `complete`),

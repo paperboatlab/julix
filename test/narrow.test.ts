@@ -14,16 +14,31 @@ import { chromium, type Page } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
 
-const MAIN = 320;   // the script's minimum (App.tsx SCRIPT_MIN)
+const MAIN = 320; // the script's minimum (App.tsx SCRIPT_MIN)
 type Box = { name: string; x: number; y: number; w: number; h: number };
-const box = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => {
-  const r = e.getBoundingClientRect();
-  return { name: e.getAttribute("aria-label") ?? e.className, x: r.x, y: r.y, w: r.width, h: r.height };
-}) as Promise<Box>;
+const box = (page: Page, sel: string) =>
+  page
+    .locator(sel)
+    .first()
+    .evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      return { name: e.getAttribute("aria-label") ?? e.className, x: r.x, y: r.y, w: r.width, h: r.height };
+    }) as Promise<Box>;
 const cards = async (page: Page) => ({
   files: await box(page, '.panel[aria-label="Files"]'),
   bay: await box(page, ".mid.bay"),
@@ -32,15 +47,27 @@ const cards = async (page: Page) => ({
   figure: await box(page, ".panel.figp"),
 });
 /** Cards side by side that overlap: one starts before the one to its right ends. */
-const overlaps = (row: Box[]) => row.flatMap((a) => row.filter((b) => a !== b && a.x < b.x && a.x + a.w > b.x + 0.5).map((b) => `${a.name} over ${b.name}`));
+const overlaps = (row: Box[]) =>
+  row.flatMap((a) =>
+    row.filter((b) => a !== b && a.x < b.x && a.x + a.w > b.x + 0.5).map((b) => `${a.name} over ${b.name}`),
+  );
 
-test("a narrow window: the side panels fold so the script keeps its width, and nothing changes at 1280 px", { skip, timeout: 180_000 }, async () => {
+test("a narrow window: the side panels fold so the script keeps its width, and nothing changes at 1280 px", {
+  skip,
+  timeout: 180_000,
+}, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-narrow-")));
   const ws = path.join(tmp, "ws");
   fs.mkdirSync(ws);
   fs.writeFileSync(path.join(ws, "a.jl"), "x = 1\ny = 2\n");
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = path.join(tmp, "no-paperboat");
+  const env = {
+    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
+    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
+  };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  process.env.PAPERBOAT_BIN = path.join(tmp, "no-paperboat");
   const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -50,18 +77,29 @@ test("a narrow window: the side panels fold so the script keeps its width, and n
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
     await page.getByRole("treeitem", { name: /a\.jl/ }).first().click();
     await page.locator(".cm-content").waitFor();
-    const settle = () => page.waitForTimeout(900);   // the panels' slide
-    const shot = async (name: string) => { if (process.env.PB_SHOTS) await page.screenshot({ path: path.join(process.env.PB_SHOTS, `julix-${name}.png`) }); };
-    const size = async (width: number) => { await page.setViewportSize({ width, height: 800 }); await settle(); };
+    const settle = () => page.waitForTimeout(900); // the panels' slide
+    const shot = async (name: string) => {
+      if (process.env.PB_SHOTS) await page.screenshot({ path: path.join(process.env.PB_SHOTS, `julix-${name}.png`) });
+    };
+    const size = async (width: number) => {
+      await page.setViewportSize({ width, height: 800 });
+      await settle();
+    };
     const slim = (b: Box) => b.w <= 40;
 
     for (const width of [1280, 879, 720, 480]) {
       await size(width);
       await shot(`open-${width}`);
       const c = await cards(page);
-      if (width === 1280) assert.ok(!slim(c.files) && !slim(c.figure) && !slim(c.workspace), `at 1280 every panel docked as before (${JSON.stringify(c)})`);
-      assert.ok(c.script.w >= MAIN - 0.5 || (slim(c.files) && slim(c.figure) && slim(c.workspace)),
-        `at ${width} the script keeps ${MAIN} px, or every side panel is a slim bar (${JSON.stringify(c)})`);
+      if (width === 1280)
+        assert.ok(
+          !slim(c.files) && !slim(c.figure) && !slim(c.workspace),
+          `at 1280 every panel docked as before (${JSON.stringify(c)})`,
+        );
+      assert.ok(
+        c.script.w >= MAIN - 0.5 || (slim(c.files) && slim(c.figure) && slim(c.workspace)),
+        `at ${width} the script keeps ${MAIN} px, or every side panel is a slim bar (${JSON.stringify(c)})`,
+      );
       assert.deepEqual(overlaps([c.files, c.bay, c.workspace]), [], `at ${width} no panel covers another in the row`);
       assert.deepEqual(overlaps([c.script, c.figure]), [], `at ${width} the Figure doesn't cover the script`);
       assert.ok(c.workspace.x + c.workspace.w <= width + 0.5, `at ${width} the Workspace ends inside the window`);
@@ -75,16 +113,26 @@ test("a narrow window: the side panels fold so the script keeps its width, and n
     await settle();
     const over = await box(page, '.panel[aria-label="Workspace"] > .panel-inner');
     const now = await cards(page);
-    assert.ok(over.w >= 290 && over.x < now.script.x + now.script.w, `the Workspace card lies over the script (${JSON.stringify(over)})`);
+    assert.ok(
+      over.w >= 290 && over.x < now.script.x + now.script.w,
+      `the Workspace card lies over the script (${JSON.stringify(over)})`,
+    );
     assert.equal(now.script.w, c.script.w, "the script isn't squeezed");
     await shot("overlay-720");
-    await page.locator(".cm-line").last().click({ position: { x: 8, y: 4 } });   // in the script, beside the card
+    await page
+      .locator(".cm-line")
+      .last()
+      .click({ position: { x: 8, y: 4 } }); // in the script, beside the card
     await settle();
     assert.equal(await page.locator(".panel.overlay").count(), 0, "a click in the script folds it again");
     // its key (Ctrl Alt B) opens it the same way, and again folds it
     await page.keyboard.press("Control+Alt+KeyB");
     await settle();
-    assert.equal(await page.locator('.panel.overlay[aria-label="Workspace"]').count(), 1, "Ctrl Alt B: over the script");
+    assert.equal(
+      await page.locator('.panel.overlay[aria-label="Workspace"]').count(),
+      1,
+      "Ctrl Alt B: over the script",
+    );
     await page.keyboard.press("Control+Alt+KeyB");
     await settle();
     assert.equal(await page.locator(".panel.overlay").count(), 0, "Ctrl Alt B again: folded");
@@ -114,12 +162,19 @@ test("a narrow window: the side panels fold so the script keeps its width, and n
     await settle();
     c = await cards(page);
     const at1280 = { files: slim(c.files), figure: slim(c.figure), workspace: slim(c.workspace) };
-    assert.ok(!at1280.figure && at1280.files !== at1280.workspace, `a 440 px Figure at 1280: Files or the Workspace folds (${JSON.stringify(at1280)})`);
+    assert.ok(
+      !at1280.figure && at1280.files !== at1280.workspace,
+      `a 440 px Figure at 1280: Files or the Workspace folds (${JSON.stringify(at1280)})`,
+    );
     const folded = at1280.files ? "Files" : "Workspace";
     await size(480);
     await page.getByRole("button", { name: `Show ${folded}` }).click();
     await settle();
-    assert.equal(await page.locator(`.panel.overlay[aria-label="${folded}"]`).count(), 1, `${folded} lies over the script`);
+    assert.equal(
+      await page.locator(`.panel.overlay[aria-label="${folded}"]`).count(),
+      1,
+      `${folded} lies over the script`,
+    );
     await page.keyboard.press("Escape");
     await settle();
     assert.equal(await page.locator(".panel.overlay").count(), 0, "Esc folds it");
@@ -130,17 +185,26 @@ test("a narrow window: the side panels fold so the script keeps its width, and n
     c = await cards(page);
     await shot("figure-480");
     assert.ok(fig.x >= 0, `the Figure's card inside the window (${JSON.stringify(fig)})`);
-    assert.ok(fig.x >= c.script.x + 40, `some of the script still shows (card ${JSON.stringify(fig)}, script ${JSON.stringify(c.script)})`);
+    assert.ok(
+      fig.x >= c.script.x + 40,
+      `some of the script still shows (card ${JSON.stringify(fig)}, script ${JSON.stringify(c.script)})`,
+    );
     await page.keyboard.press("Escape");
     await settle();
     assert.equal(await page.locator(".panel.overlay").count(), 0, "Esc folds the Figure");
     await size(1280);
     c = await cards(page);
-    assert.deepEqual({ files: slim(c.files), figure: slim(c.figure), workspace: slim(c.workspace) }, at1280, "wide again after the looks: the same layout");
+    assert.deepEqual(
+      { files: slim(c.files), figure: slim(c.figure), workspace: slim(c.workspace) },
+      at1280,
+      "wide again after the looks: the same layout",
+    );
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

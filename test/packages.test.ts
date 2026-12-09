@@ -3,11 +3,22 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { hasJulixPlot, installJulixPlotPackage, INSTANTIATE, latest, missing, parse, recipe, recorded, slug, userHasJulixPlot } from "../server/packages.ts";
+import {
+  hasJulixPlot,
+  installJulixPlotPackage,
+  INSTANTIATE,
+  latest,
+  missing,
+  parse,
+  recipe,
+  recorded,
+  slug,
+  userHasJulixPlot,
+} from "../server/packages.ts";
 
 test("JulixPlot is added when the folder's project doesn't list it", () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "julix-"));
-  assert.equal(hasJulixPlot(d), false);                                   // no Project.toml
+  assert.equal(hasJulixPlot(d), false); // no Project.toml
   fs.writeFileSync(path.join(d, "Project.toml"), '[deps]\nOptim = "429524aa-4258-5aef-a3af-852621145aeb"\n');
   assert.equal(hasJulixPlot(d), false);
   fs.appendFileSync(path.join(d, "Project.toml"), 'JulixPlot = "06b7c1eb-d5d3-492b-8c0f-45d07f92670e"\n');
@@ -16,9 +27,18 @@ test("JulixPlot is added when the folder's project doesn't list it", () => {
 });
 
 test("JulixPlot comes from its repository, or a local checkout; the log says what's there", () => {
-  assert.match(recipe(), /PackageSpec\(url="https:\/\/github.com\/paperboatlab\/JulixPlot.jl", rev="d7426c1c3104eb1ee28faadf6499cebfb0f0fe87"\)/);  // v0.2.0, as the julixplot package pins
+  assert.match(
+    recipe(),
+    /PackageSpec\(url="https:\/\/github.com\/paperboatlab\/JulixPlot.jl", rev="d7426c1c3104eb1ee28faadf6499cebfb0f0fe87"\)/,
+  ); // v0.2.0, as the julixplot package pins
   assert.match(recipe(true), /Pkg.develop\(path=joinpath\(ENV\["PAPERBOAT_PROJECT"\], ".julix", "JulixPlot.jl"\)\)/);
-  assert.deepEqual(parse("noise\nPKG Plots 1.40.0\nPKG JulixPlot 0.2.0\nJULIX-DONE\n"), { packages: [{ name: "JulixPlot", version: "0.2.0" }, { name: "Plots", version: "1.40.0" }], done: true });
+  assert.deepEqual(parse("noise\nPKG Plots 1.40.0\nPKG JulixPlot 0.2.0\nJULIX-DONE\n"), {
+    packages: [
+      { name: "JulixPlot", version: "0.2.0" },
+      { name: "Plots", version: "1.40.0" },
+    ],
+    done: true,
+  });
   assert.equal(parse("ERROR: …").done, false);
 });
 
@@ -53,31 +73,50 @@ version = "0.1.0"
 test("a fresh deps volume lacks what the Manifest records, JulixPlot included: it is instantiated before the first session", () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "julix-"));
   fs.writeFileSync(path.join(d, "Project.toml"), '[deps]\nJulixPlot = "a0581f93-fa5f-40d4-84b8-c56ea884187e"\n');
-  assert.deepEqual(missing(d, null), []);                                 // no Manifest: nothing recorded
+  assert.deepEqual(missing(d, null), []); // no Manifest: nothing recorded
   fs.writeFileSync(path.join(d, "Manifest.toml"), MANIFEST);
-  assert.deepEqual(recorded(MANIFEST).map((p) => p.name), ["JulixPlot", "Cairo"]);
+  assert.deepEqual(
+    recorded(MANIFEST).map((p) => p.name),
+    ["JulixPlot", "Cairo"],
+  );
   // Pkg's own folder names (Base.version_slug): JulixPlot at that tree is packages/JulixPlot/TXU8j
   assert.equal(slug("a0581f93-fa5f-40d4-84b8-c56ea884187e", "2a978f8e284bb5c24b0e86df522386d3d84087be"), "TXU8j");
-  assert.deepEqual(missing(d, null), ["JulixPlot", "Cairo"]);             // no deps volume yet (a fresh install)
+  assert.deepEqual(missing(d, null), ["JulixPlot", "Cairo"]); // no deps volume yet (a fresh install)
   const deps = fs.mkdtempSync(path.join(os.tmpdir(), "julix-deps-"));
-  assert.deepEqual(missing(d, deps), ["JulixPlot", "Cairo"]);             // an empty one
+  assert.deepEqual(missing(d, deps), ["JulixPlot", "Cairo"]); // an empty one
   fs.mkdirSync(path.join(deps, "packages", "JulixPlot", "OTHER"), { recursive: true });
-  assert.deepEqual(missing(d, deps), ["JulixPlot", "Cairo"]);             // another version isn't this one
+  assert.deepEqual(missing(d, deps), ["JulixPlot", "Cairo"]); // another version isn't this one
   fs.mkdirSync(path.join(deps, "packages", "JulixPlot", "TXU8j"));
-  fs.mkdirSync(path.join(deps, "packages", "Cairo", slug("159f3aea-2a34-519c-b102-8c37f9878175", "71aa551c5c33f1a4415867fe06b7844faadb0ae9")), { recursive: true });
+  fs.mkdirSync(
+    path.join(
+      deps,
+      "packages",
+      "Cairo",
+      slug("159f3aea-2a34-519c-b102-8c37f9878175", "71aa551c5c33f1a4415867fe06b7844faadb0ae9"),
+    ),
+    { recursive: true },
+  );
   assert.deepEqual(missing(d, deps), []);
   assert.match(INSTANTIATE, /Pkg\.instantiate\(\)/);
-  assert.equal(latest("  Installing known registries\n\x1b[32m   Installed\x1b[39m Cairo ─ v1.1.1\nPKG Cairo 1.1.1\nJULIX-DONE\n"), "Installed Cairo ─ v1.1.1");
-  fs.rmSync(d, { recursive: true }); fs.rmSync(deps, { recursive: true });
+  assert.equal(
+    latest("  Installing known registries\n\x1b[32m   Installed\x1b[39m Cairo ─ v1.1.1\nPKG Cairo 1.1.1\nJULIX-DONE\n"),
+    "Installed Cairo ─ v1.1.1",
+  );
+  fs.rmSync(d, { recursive: true });
+  fs.rmSync(deps, { recursive: true });
 });
 
 // A stand-in paperboat (PAPERBOAT_BIN): `index` has julixplot in its indexes, `addon` makes its install bring the
 // JulixPlot add-on (a paperboat with pb#260), `planned` makes only its dry run say so, `have`/`brought` are what an
 // install left. It logs what it was asked.
 async function withPaperboat(states: string[], run: (said: () => string[], dir: string) => Promise<void>) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-pb-")), bin = path.join(dir, "paperboat"), log = path.join(dir, "args");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-pb-")),
+    bin = path.join(dir, "paperboat"),
+    log = path.join(dir, "args");
   for (const s of states) fs.writeFileSync(path.join(dir, s), "");
-  fs.writeFileSync(bin, `#!/bin/sh
+  fs.writeFileSync(
+    bin,
+    `#!/bin/sh
 echo "$*" >> "${log}"
 on() { [ -e "${dir}/$1" ]; }
 case "$*" in
@@ -90,13 +129,16 @@ case "$*" in
   "package list --json") on have && echo '[{"name":"julixplot","version":"0.2.0"}]' || echo '[]' ;;
   *) echo '{"error":"no"}'; exit 2 ;;
 esac
-`, { mode: 0o755 });
+`,
+    { mode: 0o755 },
+  );
   const was = process.env.PAPERBOAT_BIN;
   process.env.PAPERBOAT_BIN = bin;
   try {
     await run(() => (fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n") : []), dir);
   } finally {
-    if (was === undefined) delete process.env.PAPERBOAT_BIN; else process.env.PAPERBOAT_BIN = was;
+    if (was === undefined) delete process.env.PAPERBOAT_BIN;
+    else process.env.PAPERBOAT_BIN = was;
     fs.rmSync(dir, { recursive: true });
   }
 }
@@ -106,8 +148,14 @@ test("JulixPlot from the julixplot package: installed through paperboat when the
     assert.equal(await userHasJulixPlot(), false);
     assert.equal(await installJulixPlotPackage(), true);
     assert.equal(await userHasJulixPlot(), true);
-    assert.deepEqual(said(), ["addon list julia-package --json", "package search julixplot --json", "package install julixplot --dry-run --json",
-      "package install julixplot --json", "addon list julia-package --json", "addon list julia-package --json"]);
+    assert.deepEqual(said(), [
+      "addon list julia-package --json",
+      "package search julixplot --json",
+      "package install julixplot --dry-run --json",
+      "package install julixplot --json",
+      "addon list julia-package --json",
+      "addon list julia-package --json",
+    ]);
   });
   await withPaperboat([], async () => {
     process.env.PAPERBOAT_BIN += "-none";
@@ -132,6 +180,10 @@ test("a julixplot package without its JulixPlot add-on isn't JulixPlot: the proj
     assert.ok(!said().includes("package install julixplot --json"));
   });
   await withPaperboat(["index", "planned"], async () => {
-    assert.equal(await installJulixPlotPackage(), false, "an install that exits 0 without the add-on: the result is checked, not the exit");
+    assert.equal(
+      await installJulixPlotPackage(),
+      false,
+      "an install that exits 0 without the add-on: the result is checked, not the exit",
+    );
   });
 });

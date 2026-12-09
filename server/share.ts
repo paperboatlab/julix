@@ -27,8 +27,10 @@ export function records(env = process.env, legacy = LEGACY, uid = process.getuid
 function ours(dir: string, uid: number | undefined) {
   try {
     const st = fs.lstatSync(dir);
-    return st.isDirectory() && (uid === undefined || (st.uid === uid && (st.mode & 0o002) === 0));  // Windows: the user's temp dir
-  } catch { return false; }
+    return st.isDirectory() && (uid === undefined || (st.uid === uid && (st.mode & 0o002) === 0)); // Windows: the user's temp dir
+  } catch {
+    return false;
+  }
 }
 const SCAN_MS = 5000;
 const LOCAL = /^ws:\/\/(127\.0\.0\.1|\[::1\]|localhost):\d+(\/|$)/;
@@ -39,18 +41,28 @@ export function stations(dirs = records(), uid = process.getuid?.()): string[] {
   const out: string[] = [];
   for (const dir of dirs) {
     let names: string[];
-    try { names = fs.readdirSync(dir); } catch { continue; }
+    try {
+      names = fs.readdirSync(dir);
+    } catch {
+      continue;
+    }
     for (const f of names) {
       if (!/^station-\d+\.json$/.test(f)) continue;
       try {
-        const r = JSON.parse(readOurs(path.join(dir, f), uid) ?? "") as { pid?: number; port?: number; ws_url?: string };
+        const r = JSON.parse(readOurs(path.join(dir, f), uid) ?? "") as {
+          pid?: number;
+          port?: number;
+          ws_url?: string;
+        };
         if (typeof r.pid !== "number" || !alive(r.pid)) continue;
         // the engine listens on 127.0.0.1: "localhost" could try ::1 first
         const url = typeof r.ws_url === "string" && r.ws_url ? r.ws_url : `ws://127.0.0.1:${r.port}`;
-        if (!LOCAL.test(url)) continue;  // only a station on this machine: a record can't send the variables elsewhere
+        if (!LOCAL.test(url)) continue; // only a station on this machine: a record can't send the variables elsewhere
         const at = url.replace("//localhost:", "//127.0.0.1:");
-        if (!out.includes(at)) out.push(at);  // a station's record and its mirror in the /tmp dir
-      } catch { /* half written, or not ours: the next scan reads it */ }
+        if (!out.includes(at)) out.push(at); // a station's record and its mirror in the /tmp dir
+      } catch {
+        /* half written, or not ours: the next scan reads it */
+      }
     }
   }
   return out;
@@ -64,17 +76,24 @@ function readOurs(file: string, uid: number | undefined): string | null {
   try {
     const st = fs.fstatSync(fd);
     return st.isFile() && (uid === undefined || st.uid === uid) ? fs.readFileSync(fd, "utf8") : null;
-  } finally { fs.closeSync(fd); }
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 function alive(pid: number) {
-  try { process.kill(pid, 0); return true; } catch { return false; }  // EPERM: another user's process
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  } // EPERM: another user's process
 }
 
 export class Share {
   private sockets = new Map<string, WebSocket>();
   private last: SharedVariable[] = [];
-  private told = new WeakSet<WebSocket>();   // the stations holding a list from this one
+  private told = new WeakSet<WebSocket>(); // the stations holding a list from this one
   private read: () => Promise<SharedVariable[]> = async () => [];
   private timer: NodeJS.Timeout;
   private find: () => string[];
@@ -93,7 +112,9 @@ export class Share {
   }
 
   /** How many stations hear Julix now. */
-  get count() { return [...this.sockets.values()].filter((w) => w.readyState === WebSocket.OPEN).length; }
+  get count() {
+    return [...this.sockets.values()].filter((w) => w.readyState === WebSocket.OPEN).length;
+  }
 
   close() {
     clearInterval(this.timer);
@@ -110,7 +131,8 @@ export class Share {
     for (const w of this.sockets.values()) {
       if (w.readyState !== WebSocket.OPEN || (!list.length && !this.told.has(w))) continue;
       w.send(msg);
-      if (list.length) this.told.add(w); else this.told.delete(w);
+      if (list.length) this.told.add(w);
+      else this.told.delete(w);
     }
   }
 
@@ -118,11 +140,17 @@ export class Share {
     for (const url of this.find()) {
       if (this.sockets.has(url)) continue;
       let w: WebSocket;
-      try { w = new WebSocket(url); } catch { continue; }
+      try {
+        w = new WebSocket(url);
+      } catch {
+        continue;
+      }
       this.sockets.set(url, w);
       // a new station gets the variables as they are now (Julia is asked once more: the last run may be newer)
       w.addEventListener("open", () => void this.send());
-      w.addEventListener("close", () => { if (this.sockets.get(url) === w) this.sockets.delete(url); });
+      w.addEventListener("close", () => {
+        if (this.sockets.get(url) === w) this.sockets.delete(url);
+      });
       // a failed socket closes itself and fires close; closing it from error failed it again, which fired error
       // again, until the stack ran out and the server died (julix#51)
       // the station's own messages (its hello, catalog, scene) are for pages, not for Julix

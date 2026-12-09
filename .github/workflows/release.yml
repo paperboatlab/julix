@@ -6,14 +6,14 @@ name: release
 
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
 
-concurrency:  # a release is never cancelled
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}  # off a pull request a run is its own group: nothing queued is ever cancelled
+concurrency: # a release is never cancelled
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }} # off a pull request a run is its own group: nothing queued is ever cancelled
   cancel-in-progress: false
 
 permissions:
-  contents: read  # publish alone writes (the release)
+  contents: read # publish alone writes (the release)
 
 jobs:
   tarball:
@@ -39,7 +39,7 @@ jobs:
     needs: tarball
     permissions: { contents: read }
     uses: paperboatlab/paperboat-examples/.github/workflows/journeys.yml@73212585ae28ea72cfdcee0dbfe973d7057aac0c
-    with: { app: julix, artifacts: release, ref: 73212585ae28ea72cfdcee0dbfe973d7057aac0c }  # the same pin: the specs that go with the workflow
+    with: { app: julix, artifacts: release, ref: 73212585ae28ea72cfdcee0dbfe973d7057aac0c } # the same pin: the specs that go with the workflow
 
   publish:
     needs: journeys

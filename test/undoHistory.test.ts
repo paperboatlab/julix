@@ -12,22 +12,42 @@ import { chromium, type Page } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
 async function waitFor(f: () => boolean | Promise<boolean>, ms = 8000) {
   const end = Date.now() + ms;
-  while (!(await f())) { if (Date.now() > end) throw new Error("timed out"); await new Promise((r) => setTimeout(r, 50)); }
+  while (!(await f())) {
+    if (Date.now() > end) throw new Error("timed out");
+    await new Promise((r) => setTimeout(r, 50));
+  }
 }
 
-test("undo history: a script keeps its steps across files and renames; Files' steps undo and redo, a refusal says why", { skip, timeout: 120_000 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-undo-"))), ws = path.join(tmp, "ws"), shots = process.env.PB_SHOTS;
+test("undo history: a script keeps its steps across files and renames; Files' steps undo and redo, a refusal says why", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-undo-"))),
+    ws = path.join(tmp, "ws"),
+    shots = process.env.PB_SHOTS;
   fs.mkdirSync(path.join(ws, "src"), { recursive: true });
   fs.writeFileSync(path.join(ws, "a.jl"), "x = 1\n");
   fs.writeFileSync(path.join(ws, "b.jl"), "y = 2\n");
   fs.writeFileSync(path.join(ws, "c.jl"), "z = 3\n");
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
   const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -40,8 +60,12 @@ test("undo history: a script keeps its steps across files and renames; Files' st
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
     const row = (name: string) => page.getByRole("treeitem", { name: new RegExp(`^${name.replace(".", "\\.")}`) });
-    const toast = (text: string | RegExp) => page.locator(".toast", { hasText: text }).first().waitFor({ timeout: 6000 });
-    const inTree = async (name: string) => { await row(name).click(); await row(name).focus(); };
+    const toast = (text: string | RegExp) =>
+      page.locator(".toast", { hasText: text }).first().waitFor({ timeout: 6000 });
+    const inTree = async (name: string) => {
+      await row(name).click();
+      await row(name).focus();
+    };
     const code = page.locator(".ed .cm-content");
     const text = () => code.innerText().then((t) => t.replace(/​/g, "").trim());
 
@@ -51,7 +75,7 @@ test("undo history: a script keeps its steps across files and renames; Files' st
     await code.click();
     await page.keyboard.press("Control+End");
     await page.keyboard.type("# one");
-    await waitFor(() => read("a.jl").includes("# one"));   // autosave
+    await waitFor(() => read("a.jl").includes("# one")); // autosave
     await row("b.jl").click();
     await waitFor(async () => (await text()) === "y = 2");
     await row("a.jl").click();
@@ -63,12 +87,15 @@ test("undo history: a script keeps its steps across files and renames; Files' st
     await waitFor(async () => (await text()).includes("# one"));
 
     // a change on disk while it shows: drawn, and one Ctrl Z takes it back
-    await page.locator(".editor-tab-dirty").waitFor({ state: "detached", timeout: 6000 });   // the redo saved
+    await page.locator(".editor-tab-dirty").waitFor({ state: "detached", timeout: 6000 }); // the redo saved
     fs.writeFileSync(path.join(ws, "a.jl"), "x = 10\n# one\n");
     await waitFor(async () => (await text()).startsWith("x = 10"));
     await code.click();
     await page.keyboard.press("Control+z");
-    await waitFor(async () => { const t = await text(); return t.startsWith("x = 1") && !t.startsWith("x = 10"); });
+    await waitFor(async () => {
+      const t = await text();
+      return t.startsWith("x = 1") && !t.startsWith("x = 10");
+    });
 
     // a rename into a folder is a move: its toast; the tab follows, its undo too; Undo on the toast puts it back
     await inTree("c.jl");
@@ -100,7 +127,10 @@ test("undo history: a script keeps its steps across files and renames; Files' st
     await page.getByRole("menuitem", { name: "Edit" }).click();
     await page.getByRole("menuitem", { name: /Undo typing/ }).waitFor({ timeout: 4000 });
     await page.keyboard.press("Escape");
-    await page.locator(".toast", { hasText: "Moved c.jl to src/" }).getByRole("button", { name: "Undo", exact: true }).click();
+    await page
+      .locator(".toast", { hasText: "Moved c.jl to src/" })
+      .getByRole("button", { name: "Undo", exact: true })
+      .click();
     await waitFor(() => there("c.jl") && !there("src/c.jl"));
 
     // Move to trash: no question; Ctrl Z restores it, Ctrl Shift Z sends it again
@@ -136,7 +166,7 @@ test("undo history: a script keeps its steps across files and renames; Files' st
     if (shots) {
       await page.screenshot({ path: path.join(shots, "julix-files-more.png") });
       await page.emulateMedia({ colorScheme: "dark" });
-      await page.waitForTimeout(800);   // the theme's cross-fade
+      await page.waitForTimeout(800); // the theme's cross-fade
       await page.screenshot({ path: path.join(shots, "julix-files-more-dark.png") });
       await page.emulateMedia({ colorScheme: "light" });
       await page.waitForTimeout(800);
@@ -147,7 +177,7 @@ test("undo history: a script keeps its steps across files and renames; Files' st
     if (shots) {
       await page.screenshot({ path: path.join(shots, "julix-trash.png") });
       await page.emulateMedia({ colorScheme: "dark" });
-      await page.waitForTimeout(800);   // the theme's cross-fade
+      await page.waitForTimeout(800); // the theme's cross-fade
       await page.screenshot({ path: path.join(shots, "julix-trash-dark.png") });
       await page.emulateMedia({ colorScheme: "light" });
     }
@@ -156,23 +186,34 @@ test("undo history: a script keeps its steps across files and renames; Files' st
     await waitFor(() => there("b.jl"));
     assert.deepEqual(errors, [], "no error in the page");
   } catch (e) {
-    if (shots) for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: path.join(shots, "julix-undo-failed.png") }).catch(() => {});
+    if (shots)
+      for (const c of browser.contexts())
+        for (const p of c.pages())
+          await p.screenshot({ path: path.join(shots, "julix-undo-failed.png") }).catch(() => {});
     throw e;
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
   }
 });
 
-test("a drag of a folder holding over 100 files asks first: Cancel moves nothing, Move moves it", { skip, timeout: 120_000 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-big-"))), ws = path.join(tmp, "ws");
+test("a drag of a folder holding over 100 files asks first: Cancel moves nothing, Move moves it", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-big-"))),
+    ws = path.join(tmp, "ws");
   fs.mkdirSync(path.join(ws, "big"), { recursive: true });
   fs.mkdirSync(path.join(ws, "dest"), { recursive: true });
-  for (let i = 0; i <= 100; i++) fs.writeFileSync(path.join(ws, "big", `f${String(i).padStart(3, "0")}.jl`), `x = ${i}\n`);
+  for (let i = 0; i <= 100; i++)
+    fs.writeFileSync(path.join(ws, "big", `f${String(i).padStart(3, "0")}.jl`), `x = ${i}\n`);
   fs.writeFileSync(path.join(ws, "dest", "keep.jl"), "k = 1\n");
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
   const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -183,9 +224,12 @@ test("a drag of a folder holding over 100 files asks first: Cancel moves nothing
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
     const folder = (name: string) => page.locator(`.file-row[title="${name}"]`);
     await folder("big").waitFor();
-    if (await folder("big").getAttribute("aria-expanded") === "true") await folder("big").click();   // folded: the tree doesn't scroll under the drag
+    if ((await folder("big").getAttribute("aria-expanded")) === "true") await folder("big").click(); // folded: the tree doesn't scroll under the drag
     await folder("big").dragTo(folder("dest"));
-    await page.getByRole("dialog").getByText(/101 files/).waitFor({ timeout: 4000 });
+    await page
+      .getByRole("dialog")
+      .getByText(/101 files/)
+      .waitFor({ timeout: 4000 });
     await page.keyboard.press("Escape");
     await new Promise((r) => setTimeout(r, 500));
     assert.ok(there("big/f000.jl") && !there("dest/big"), "nothing moved");
@@ -195,6 +239,8 @@ test("a drag of a folder holding over 100 files asks first: Cancel moves nothing
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
   }
 });

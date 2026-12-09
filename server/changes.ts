@@ -7,7 +7,10 @@ import { say, type MessageId, type Said } from "../shared/messages.ts";
 
 /** The kinds Julix uses: PAPERBOAT_USES, which `paperboat app open` sets from apps.toml; julia packages otherwise. */
 export function usedKinds(env = process.env): string[] {
-  const k = (env.PAPERBOAT_USES ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const k = (env.PAPERBOAT_USES ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   return k.length ? k : ["julia-package"];
 }
 
@@ -27,15 +30,28 @@ export type PackageNews = {
 
 /** A `packages.changed` that touches a kind Julix uses (paperboat's eventForApp), as the page's news; null otherwise. */
 export function packageNews(e: Record<string, any>, kinds: string[]): PackageNews | null {
-  if (e.event !== "packages.changed" || !Array.isArray(e.kinds) || !e.kinds.some((k: string) => kinds.includes(k))) return null;
-  const mine = (l: unknown) => (Array.isArray(l) ? (l as Addon[]) : []).filter((a) => kinds.includes(a.kind)).map((a) => ({ name: a.name, version: a.version ?? "" }));
-  const added = mine(e.added), gone = mine(e.removed);
-  if (!added.length && !gone.length) return null;   // its kinds meet ours, but none of our add-ons came or went
-  const updated = added.flatMap((a) => gone.filter((g) => g.name === a.name && g.version !== a.version).map((g) => ({ ...a, was: g.version })));
+  if (e.event !== "packages.changed" || !Array.isArray(e.kinds) || !e.kinds.some((k: string) => kinds.includes(k)))
+    return null;
+  const mine = (l: unknown) =>
+    (Array.isArray(l) ? (l as Addon[]) : [])
+      .filter((a) => kinds.includes(a.kind))
+      .map((a) => ({ name: a.name, version: a.version ?? "" }));
+  const added = mine(e.added),
+    gone = mine(e.removed);
+  if (!added.length && !gone.length) return null; // its kinds meet ours, but none of our add-ons came or went
+  const updated = added.flatMap((a) =>
+    gone.filter((g) => g.name === a.name && g.version !== a.version).map((g) => ({ ...a, was: g.version })),
+  );
   const moved = new Set(updated.map((u) => u.name));
   const p = Array.isArray(e.packages) ? e.packages[0] : null;
-  return { type: "packages", ready: added.filter((a) => !moved.has(a.name)), removed: gone.filter((g) => !moved.has(g.name)), updated,
-    package: p ? { name: p.name, version: p.version ?? "" } : null, from: String(e.from ?? "") };
+  return {
+    type: "packages",
+    ready: added.filter((a) => !moved.has(a.name)),
+    removed: gone.filter((g) => !moved.has(g.name)),
+    updated,
+    package: p ? { name: p.name, version: p.version ?? "" } : null,
+    from: String(e.from ?? ""),
+  };
 }
 
 /** The page's toast for it: a new package "ControlSystems 1.10.2 is ready" · "from control 0.3.1 · completions
@@ -44,14 +60,26 @@ export function newsNote(n: PackageNews): { id: MessageId; title: string; detail
   const by = n.package ? `from ${n.package.name}${n.package.version ? ` ${n.package.version}` : ""} · ` : "";
   const note = (s: Said, restart: boolean) => ({ id: s.id, title: s.title, detail: s.detail ?? "", restart });
   if (n.updated.length) {
-    const one = n.updated[0], kept = n.updated.map((u) => `${u.name} ${u.was}`).join(", ");
-    return note(n.updated.length === 1 ? say("julix.msg.package-updated", { name: one.name, version: one.version, by, kept })
-      : say("julix.msg.packages-updated", { count: n.updated.length, by, kept }), true);
+    const one = n.updated[0],
+      kept = n.updated.map((u) => `${u.name} ${u.was}`).join(", ");
+    return note(
+      n.updated.length === 1
+        ? say("julix.msg.package-updated", { name: one.name, version: one.version, by, kept })
+        : say("julix.msg.packages-updated", { count: n.updated.length, by, kept }),
+      true,
+    );
   }
   if (n.ready.length) {
     const one = n.ready[0];
-    return note(n.ready.length === 1 ? say("julix.msg.package-ready", { name: `${one.name}${one.version ? ` ${one.version}` : ""}`, by })
-      : say("julix.msg.packages-ready", { count: n.ready.length, by, names: n.ready.map((r) => r.name).join(", ") }), false);
+    return note(
+      n.ready.length === 1
+        ? say("julix.msg.package-ready", { name: `${one.name}${one.version ? ` ${one.version}` : ""}`, by })
+        : say("julix.msg.packages-ready", { count: n.ready.length, by, names: n.ready.map((r) => r.name).join(", ") }),
+      false,
+    );
   }
-  return note(say("julix.msg.packages-removed", { names: n.removed.map((r) => r.name).join(", ") || "Julia packages", by }), false);
+  return note(
+    say("julix.msg.packages-removed", { names: n.removed.map((r) => r.name).join(", ") || "Julia packages", by }),
+    false,
+  );
 }

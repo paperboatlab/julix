@@ -12,7 +12,9 @@ function fake(out: string, code = 0) {
   return f;
 }
 
-test("no Malachite, no hub: a missing or failing CLI means no hubs", { skip: process.platform === "win32" }, async () => {
+test("no Malachite, no hub: a missing or failing CLI means no hubs", {
+  skip: process.platform === "win32",
+}, async () => {
   const was = process.env.PAPERBOAT_BIN;
   try {
     process.env.PAPERBOAT_BIN = path.join(os.tmpdir(), "no-such-paperboat");
@@ -21,22 +23,44 @@ test("no Malachite, no hub: a missing or failing CLI means no hubs", { skip: pro
     assert.deepEqual(await hubs(), []);
     process.env.PAPERBOAT_BIN = fake("not json");
     assert.deepEqual(await hubs(), []);
-  } finally { if (was === undefined) delete process.env.PAPERBOAT_BIN; else process.env.PAPERBOAT_BIN = was; }
+  } finally {
+    if (was === undefined) delete process.env.PAPERBOAT_BIN;
+    else process.env.PAPERBOAT_BIN = was;
+  }
 });
 
 test("hub list --json is read as the kit's hubs", { skip: process.platform === "win32" }, async () => {
   const was = process.env.PAPERBOAT_BIN;
   try {
-    process.env.PAPERBOAT_BIN = fake(JSON.stringify([
-      { id: "6f1c", path: "/home/u/hubs/tank-lab", place: "local", name: "tank-lab", shown: "~/hubs/tank-lab" },
-      { id: "a93e", path: "/home/u/Dropbox/pump-rig", place: "dropbox", name: "pump-rig", shown: "~/Dropbox/pump-rig", conflicts: ["a (conflicted copy).jl"] },
-      { id: "c001", path: "/gone/old", place: "elsewhere", name: "old", shown: "/gone/old", missing: true },
-      { name: "no id" },
-    ]));
+    process.env.PAPERBOAT_BIN = fake(
+      JSON.stringify([
+        { id: "6f1c", path: "/home/u/hubs/tank-lab", place: "local", name: "tank-lab", shown: "~/hubs/tank-lab" },
+        {
+          id: "a93e",
+          path: "/home/u/Dropbox/pump-rig",
+          place: "dropbox",
+          name: "pump-rig",
+          shown: "~/Dropbox/pump-rig",
+          conflicts: ["a (conflicted copy).jl"],
+        },
+        { id: "c001", path: "/gone/old", place: "elsewhere", name: "old", shown: "/gone/old", missing: true },
+        { name: "no id" },
+      ]),
+    );
     assert.deepEqual(await hubs(), [
       { id: "6f1c", path: "/home/u/hubs/tank-lab", name: "tank-lab", shown: "~/hubs/tank-lab", place: "local" },
-      { id: "a93e", path: "/home/u/Dropbox/pump-rig", name: "pump-rig", shown: "~/Dropbox/pump-rig", place: "dropbox", conflicts: 1 },
+      {
+        id: "a93e",
+        path: "/home/u/Dropbox/pump-rig",
+        name: "pump-rig",
+        shown: "~/Dropbox/pump-rig",
+        place: "dropbox",
+        conflicts: 1,
+      },
       { id: "c001", path: "/gone/old", name: "old", shown: "/gone/old", place: "local", missing: true },
     ]);
-  } finally { if (was === undefined) delete process.env.PAPERBOAT_BIN; else process.env.PAPERBOAT_BIN = was; }
+  } finally {
+    if (was === undefined) delete process.env.PAPERBOAT_BIN;
+    else process.env.PAPERBOAT_BIN = was;
+  }
 });

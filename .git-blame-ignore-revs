@@ -1,0 +1,4 @@
+# Commits git blame skips: run git config blame.ignoreRevsFile .git-blame-ignore-revs (GitHub reads it itself)
+
+# Biome formats the whole repo (paperboat#475)
+7db7e383e942509cf1e12a7a44d5a114a3cf35f2

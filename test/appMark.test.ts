@@ -10,7 +10,9 @@ import { test } from "node:test";
 const dist = path.join(process.cwd(), "dist");
 const built = fs.existsSync(path.join(dist, "index.html"));
 
-test("every bundle file that loads the mark's frames has them beside it", { skip: !built && "no dist/ (npm run build)" }, () => {
+test("every bundle file that loads the mark's frames has them beside it", {
+  skip: !built && "no dist/ (npm run build)",
+}, () => {
   const js = (fs.readdirSync(dist, { recursive: true }) as string[]).filter((f) => f.endsWith(".js"));
   const loaders = js.filter((f) => fs.readFileSync(path.join(dist, f), "utf8").includes("./marks/"));
   assert.ok(loaders.length > 0, "AppMark is in the bundle");

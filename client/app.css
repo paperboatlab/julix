@@ -1,181 +1,802 @@
 /* Julix's own styles: what the kit (@paperboatlab/ui ui.css) doesn't draw. From the mockup
    (agent-docs/rebrand/apps/julix). Roles and component tokens only. */
 /* the kit's sizes (the rail's 52 px, a panel's width) include padding and border, as in the mockups */
-*, *::before, *::after { box-sizing: border-box; }
-html, body, #root { height: 100%; margin: 0; }
-body { background: var(--surface-ground); color: var(--text); font: var(--size-sm)/1.45 var(--font-sans); }
-.efoot { display: flex; justify-content: space-between; gap: 8px; padding: 7px 16px; border-top: 1px solid var(--line); font: var(--size-meta) var(--font-mono); color: var(--text-muted); flex: none; white-space: nowrap; overflow: hidden; }
-.efoot-keys { display: flex; gap: 12px; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--surface-ground);
+  color: var(--text);
+  font: var(--size-sm) / 1.45 var(--font-sans);
+}
+.efoot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 16px;
+  border-top: 1px solid var(--line);
+  font: var(--size-meta) var(--font-mono);
+  color: var(--text-muted);
+  flex: none;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.efoot-keys {
+  display: flex;
+  gap: 12px;
+}
 /* ---- Julix ---- */
 /* the window: the bar on top, then Files · (script + figure, console) · Workspace; no rail */
-.win { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--bar-height) minmax(0, 1fr); gap: var(--gutter); padding: var(--gutter); }
+.win {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--bar-height) minmax(0, 1fr);
+  gap: var(--gutter);
+  padding: var(--gutter);
+}
 /* no workspace: the Start page fills the bay's one card */
-.start-card { flex: 1; min-height: 0; display: flex; }
+.start-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
 /* the Files panel's foot: where the folder is, or the hub's history (the well already names it) */
-.filesp .sfoot { margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 10px 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
-.sfoot code { font: var(--size-2xs) var(--font-mono); overflow: hidden; text-overflow: ellipsis; }
-.fi { display: inline-flex; flex: none; }
-.runwhat { font: 400 var(--size-2xs) var(--font-mono); color: var(--text-muted); margin-left: 2px; }
-.ws { min-height: 0; display: flex; gap: var(--gutter); }
+.filesp .sfoot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sfoot code {
+  font: var(--size-2xs) var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fi {
+  display: inline-flex;
+  flex: none;
+}
+.runwhat {
+  font: 400 var(--size-2xs) var(--font-mono);
+  color: var(--text-muted);
+  margin-left: 2px;
+}
+.ws {
+  min-height: 0;
+  display: flex;
+  gap: var(--gutter);
+}
 /* the frame (kit .frame/.bay): the bar and the side panels are one surface; the bay holds script, figure and console */
-.win.frame { gap: 0; padding: 0 0 var(--gutter); }
-.frame .ws { gap: 0; }
-.mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--gutter); }
+.win.frame {
+  gap: 0;
+  padding: 0 0 var(--gutter);
+}
+.frame .ws {
+  gap: 0;
+}
+.mid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gutter);
+}
 /* the bay's script and figure: only the bay's, never a kit part's own .top (Make a package's .make-field.top) */
-.mid > .top { flex: 1; min-height: 0; display: flex; gap: var(--gutter); }
-.welcome { display: flex; flex-direction: column; align-items: center; gap: 14px; } .welcome p { max-width: 340px; margin: 0; } .welcome > span { display: flex; gap: 8px; }
+.mid > .top {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--gutter);
+}
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.welcome p {
+  max-width: 340px;
+  margin: 0;
+}
+.welcome > span {
+  display: flex;
+  gap: 8px;
+}
 
 /* the script: the kit's EditorTabs, the editor; cells are drawn in Code.tsx */
-.panel.ed { flex: 1; min-width: 0; overflow: hidden; }
-.mid > .top > .panel { min-width: 0; }
-.ed .body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
-.ed .body > .pb-editor { flex: 1; min-width: 0; }
-.ed .cm-line.cell-head { color: var(--text-muted); }
-.lnk { all: unset; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+.panel.ed {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.mid > .top > .panel {
+  min-width: 0;
+}
+.ed .body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+.ed .body > .pb-editor {
+  flex: 1;
+  min-width: 0;
+}
+.ed .cm-line.cell-head {
+  color: var(--text-muted);
+}
+.lnk {
+  all: unset;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 
 /* the figure: on the screen, black in both themes */
-.figp .panel-body { display: flex; flex-direction: column; }
-.fbody { flex: 1; min-height: 0; padding: 8px; display: flex; }
-.screen { flex: 1; min-width: 0; background: var(--surface-screen); border-radius: var(--radius-md); display: grid; place-items: center; overflow: auto; padding: 8px; }
-.screen img { max-width: 100%; max-height: 100%; }
-.panel-head a.key { text-decoration: none; }
-.figp .panel-head small { overflow: hidden; text-overflow: ellipsis; }
+.figp .panel-body {
+  display: flex;
+  flex-direction: column;
+}
+.fbody {
+  flex: 1;
+  min-height: 0;
+  padding: 8px;
+  display: flex;
+}
+.screen {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-screen);
+  border-radius: var(--radius-md);
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 8px;
+}
+.screen img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.panel-head a.key {
+  text-decoration: none;
+}
+.figp .panel-head small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* the console: the bottom panel; hidden, it keeps its head */
-.cons { height: 220px; }   /* the kit's bottom Panel slides it to its head when hidden */
-.cbody { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 8px; border-radius: var(--radius-md); background: var(--surface-screen); color: var(--text-on-screen); font: var(--size-xs)/1.55 var(--font-mono); }
-.clines { flex: 1; overflow: auto; padding: 8px 12px 2px; }
-.clines pre { margin: 0; font: inherit; white-space: pre-wrap; }
-.clines .d { color: var(--text-on-screen-muted); } .clines .run { display: flex; align-items: center; gap: 6px; }
-.clines .er { color: var(--danger-on-screen); } .clines .tb { color: var(--text-on-screen-muted); font-size: var(--size-meta); }
-.clines .fig { all: unset; display: block; width: max-content; color: var(--accent-on-screen); cursor: pointer; } .clines .fig:hover { text-decoration: underline; }
-.crun + .crun { margin-top: 4px; }
-.pr { color: var(--accent-on-screen); }
-.hint { padding: 2px 12px; color: var(--text-on-screen-muted); font-size: var(--size-meta); white-space: pre-wrap; max-height: 64px; overflow: auto; border-top: 1px solid var(--screen-line); }
-.cin { display: flex; gap: 8px; align-items: center; padding: 4px 12px 8px; }
-.cin input { flex: 1; background: none; border: 0; outline: 0; color: var(--text-on-screen); font: inherit; caret-color: var(--text-on-screen); }
-.cin input::placeholder { color: var(--text-on-screen-muted); }
-.cin .ac { color: var(--text-on-screen-muted); font-size: var(--size-meta); display: flex; align-items: center; gap: 6px; }
+.cons {
+  height: 220px;
+} /* the kit's bottom Panel slides it to its head when hidden */
+.cbody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 8px;
+  border-radius: var(--radius-md);
+  background: var(--surface-screen);
+  color: var(--text-on-screen);
+  font: var(--size-xs) / 1.55 var(--font-mono);
+}
+.clines {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 12px 2px;
+}
+.clines pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+}
+.clines .d {
+  color: var(--text-on-screen-muted);
+}
+.clines .run {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.clines .er {
+  color: var(--danger-on-screen);
+}
+.clines .tb {
+  color: var(--text-on-screen-muted);
+  font-size: var(--size-meta);
+}
+.clines .fig {
+  all: unset;
+  display: block;
+  width: max-content;
+  color: var(--accent-on-screen);
+  cursor: pointer;
+}
+.clines .fig:hover {
+  text-decoration: underline;
+}
+.crun + .crun {
+  margin-top: 4px;
+}
+.pr {
+  color: var(--accent-on-screen);
+}
+.hint {
+  padding: 2px 12px;
+  color: var(--text-on-screen-muted);
+  font-size: var(--size-meta);
+  white-space: pre-wrap;
+  max-height: 64px;
+  overflow: auto;
+  border-top: 1px solid var(--screen-line);
+}
+.cin {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 12px 8px;
+}
+.cin input {
+  flex: 1;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: var(--text-on-screen);
+  font: inherit;
+  caret-color: var(--text-on-screen);
+}
+.cin input::placeholder {
+  color: var(--text-on-screen-muted);
+}
+.cin .ac {
+  color: var(--text-on-screen-muted);
+  font-size: var(--size-meta);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 
 /* the Workspace card */
-.vfilt { margin: 12px 12px 8px; height: 28px; flex: none; }
-.vfilt input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font: var(--size-sm) var(--font-sans); color: var(--text); }
-.vfilt em { font: normal var(--size-3xs) var(--font-mono); color: var(--text-muted); }
-.scroll { flex: 1; min-height: 0; overflow: auto; }
+.vfilt {
+  margin: 12px 12px 8px;
+  height: 28px;
+  flex: none;
+}
+.vfilt input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+  font: var(--size-sm) var(--font-sans);
+  color: var(--text);
+}
+.vfilt em {
+  font: normal var(--size-3xs) var(--font-mono);
+  color: var(--text-muted);
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
 /* the open variable's inspector, inside the kit's open VariableRow */
-.insp { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.insp .ih { display: flex; justify-content: flex-end; gap: 2px; }
-.insp pre { margin: 0; max-height: 160px; padding: 8px 10px; background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-md); font: var(--size-meta)/1.5 var(--font-mono); white-space: pre-wrap; overflow: auto; }
-.frun { display: flex; align-items: center; gap: 6px; padding: 12px 16px 4px; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
-.frun b { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; } .frun span { margin-left: auto; }
-.frow { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 54px 1fr; gap: 10px; align-items: center; width: calc(100% - 16px); margin: 0 8px; padding: 6px; border-radius: var(--radius-md); cursor: pointer; }
-.frow:hover { background: var(--row-hover); } .frow.on { background: color-mix(in srgb, var(--accent) var(--tint), transparent); }
-.frow .fth { width: 54px; height: 38px; border-radius: var(--radius-sm); background: var(--surface-screen); overflow: hidden; display: grid; place-items: center; }
-.frow .fth img { max-width: 100%; max-height: 100%; }
-.frow b { font-weight: 500; display: block; } .frow small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.insp {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.insp .ih {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.insp pre {
+  margin: 0;
+  max-height: 160px;
+  padding: 8px 10px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font: var(--size-meta) / 1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow: auto;
+}
+.frun {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 16px 4px;
+  font: var(--size-3xs) var(--font-mono);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.frun b {
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.frun span {
+  margin-left: auto;
+}
+.frow {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 54px 1fr;
+  gap: 10px;
+  align-items: center;
+  width: calc(100% - 16px);
+  margin: 0 8px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.frow:hover {
+  background: var(--row-hover);
+}
+.frow.on {
+  background: color-mix(in srgb, var(--accent) var(--tint), transparent);
+}
+.frow .fth {
+  width: 54px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-screen);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.frow .fth img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.frow b {
+  font-weight: 500;
+  display: block;
+}
+.frow small {
+  font: var(--size-3xs) var(--font-mono);
+  color: var(--text-muted);
+}
 
 /* dialogs */
 
 /* the inspector's plot: the selected vector (Plot2D) or matrix (Heatmap) */
-.iplot { position: relative; height: 150px; border-radius: var(--radius-md); overflow: hidden; background: var(--surface-raised); border: 1px solid var(--line); }
-.iplot.heat { background: var(--surface-screen); }
-.iplot .pb-plot2d { height: 100%; }
+.iplot {
+  position: relative;
+  height: 150px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+}
+.iplot.heat {
+  background: var(--surface-screen);
+}
+.iplot .pb-plot2d {
+  height: 100%;
+}
 
 /* a JulixPlot figure (FigureView, from legacy MX): the figure's own paper, its grid of axes, colour bars,
    legends and labels; 2D axes are the kit's Plot2D, 3D axes the stage */
-.figstage { flex: 1; min-width: 0; min-height: 0; display: flex; border-radius: var(--radius-md); overflow: hidden; }
-.figure-stage { flex: 1; display: grid; place-items: center; }
-.figure-stage .figure-wait { color: var(--text-on-screen-muted); font: var(--size-3xs) var(--font-mono); }
-.figure-interactive-stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 4px 6px; overflow: hidden; color: var(--text); }
-.fig-grid { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; display: grid; }
-.fig-grid-cell { min-width: 0; min-height: 0; display: flex; }
-.fig-axis-cell { flex: 1; min-width: 0; min-height: 0; display: flex; }
-.fig-ax3-cell { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.fig-ax3-title { flex: none; padding: 2px 6px 0; text-align: center; font: 600 var(--size-2xs) var(--font-sans); }
-.fig-ax3-stage { position: relative; flex: 1; min-width: 0; min-height: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; overflow: hidden; }
-.fig-ax3-stage .scene-wrap, .fig-ax3-stage .scene-wrap .scene { position: absolute; inset: 0; }
-.fig-ax3-tools { flex: none; display: inline-flex; align-items: center; gap: 2px; }
-.fig-ax3-angles { font: var(--size-label) var(--font-mono); color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fig-ax3-pick { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 6px; font-variant-numeric: tabular-nums; }
-.fig-colorbar-cell { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 4px 2px; }
-.fig-colorbar-cell.vert { align-items: stretch; justify-content: flex-start; padding: 24px 2px 28px 0; }
-.fig-colorbar-cell.horiz { justify-content: stretch; padding: 2px 12px; }
-.fig-label-cell { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; font-family: var(--font-sans); padding: 2px 4px; }
-.fig-label-cell.rotated { writing-mode: vertical-rl; transform: rotate(180deg); }
-.fig-legend-cell { align-self: center; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; font: var(--size-label) var(--font-sans); color: var(--text); }
-.fig-legend-cell.framed { border: 1px solid var(--line); border-radius: var(--radius-sm); }
-.fig-legend-title { font-weight: 600; }
-.fig-legend-items { display: flex; flex-direction: column; gap: 3px; }
-.fig-legend-cell.horiz .fig-legend-items { flex-direction: row; flex-wrap: wrap; gap: 8px; }
-.fig-legend-entry { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.frow .fth.scene { font: var(--size-label) var(--font-mono); color: var(--text-on-screen-muted); }
+.figstage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.figure-stage {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+.figure-stage .figure-wait {
+  color: var(--text-on-screen-muted);
+  font: var(--size-3xs) var(--font-mono);
+}
+.figure-interactive-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px;
+  overflow: hidden;
+  color: var(--text);
+}
+.fig-grid {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  display: grid;
+}
+.fig-grid-cell {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.fig-axis-cell {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.fig-ax3-cell {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fig-ax3-title {
+  flex: none;
+  padding: 2px 6px 0;
+  text-align: center;
+  font: 600 var(--size-2xs) var(--font-sans);
+}
+.fig-ax3-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  overflow: hidden;
+}
+.fig-ax3-stage .scene-wrap,
+.fig-ax3-stage .scene-wrap .scene {
+  position: absolute;
+  inset: 0;
+}
+.fig-ax3-tools {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.fig-ax3-angles {
+  font: var(--size-label) var(--font-mono);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fig-ax3-pick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px 6px;
+  font-variant-numeric: tabular-nums;
+}
+.fig-colorbar-cell {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 2px;
+}
+.fig-colorbar-cell.vert {
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 24px 2px 28px 0;
+}
+.fig-colorbar-cell.horiz {
+  justify-content: stretch;
+  padding: 2px 12px;
+}
+.fig-label-cell {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--font-sans);
+  padding: 2px 4px;
+}
+.fig-label-cell.rotated {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.fig-legend-cell {
+  align-self: center;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font: var(--size-label) var(--font-sans);
+  color: var(--text);
+}
+.fig-legend-cell.framed {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.fig-legend-title {
+  font-weight: 600;
+}
+.fig-legend-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.fig-legend-cell.horiz .fig-legend-items {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fig-legend-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.frow .fth.scene {
+  font: var(--size-label) var(--font-mono);
+  color: var(--text-on-screen-muted);
+}
 
 /* Settings: a path in a row keeps its end, the name beside it keeps its width (as the kit's HubSettings) */
-.settings-page .set-row .sl { min-width: 160px; }
-.settings-page .well.path { min-width: 0; width: 260px; flex: 0 1 auto; max-width: 420px; overflow: hidden; white-space: nowrap; }
-.settings-page .well.path > span { overflow: hidden; text-overflow: ellipsis; }
+.settings-page .set-row .sl {
+  min-width: 160px;
+}
+.settings-page .well.path {
+  min-width: 0;
+  width: 260px;
+  flex: 0 1 auto;
+  max-width: 420px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.settings-page .well.path > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* the console's screen fills its panel */
-.cons > .panel-body { display: flex; flex-direction: column; }
+.cons > .panel-body {
+  display: flex;
+  flex-direction: column;
+}
 
 /* the editor and the figure: the gutter between them is the kit's Split handle */
-.split.top { gap: 0; }
-.split.top.dragging .panel.side { transition: none; }
-.split.top.fig-hidden > .split-handle { pointer-events: none; }
-.frow .fth.paper { background: var(--surface-raised); border: 1px solid var(--line); }
+.split.top {
+  gap: 0;
+}
+.split.top.dragging .panel.side {
+  transition: none;
+}
+.split.top.fig-hidden > .split-handle {
+  pointer-events: none;
+}
+.frow .fth.paper {
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+}
 
 /* the Debug tab: start, the waiting run's keys, call stack, locals, watch, breakpoints */
-.dbg { padding-bottom: 12px; }
-.dstart { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 16px 4px; }
-.dstart p { margin: 0; font-size: var(--size-2xs); color: var(--text-muted); }
-.drun { display: flex; align-items: center; gap: 6px; }
-.dhead { display: flex; align-items: baseline; gap: 6px; padding: 12px 16px 4px; }   /* with the kit's .group-label */
-.dhead small { margin-left: auto; text-transform: none; letter-spacing: 0; }
-.drow { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; width: calc(100% - 16px); margin: 0 8px; padding: 4px 8px; border-radius: var(--radius-md); font-size: var(--size-xs); }
-.drow b { font: 500 var(--size-xs) var(--font-mono); white-space: nowrap; }
-.drow small, .drow span { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.drow span { text-align: right; }
-button.drow { cursor: pointer; }
-button.drow:hover { background: var(--row-hover); }
-button.drow.on { background: color-mix(in srgb, var(--accent) var(--tint), transparent); }
-.drow.bpr { grid-template-columns: auto auto minmax(0, 1fr) auto; }
-.drow.bpr.off .lnk { color: var(--text-muted); }
-.drow input[type=checkbox] { accent-color: var(--accent); margin: 0; }
-.drow .cond { min-width: 0; background: none; border: 0; border-bottom: 1px dashed var(--line); outline: 0; font: var(--size-3xs) var(--font-mono); color: var(--text); padding: 2px 0; }
-.drow .cond:focus { border-bottom-color: var(--accent); }
-.dadd { margin: 4px 12px 0; height: 28px; }
-.dadd input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font: var(--size-2xs) var(--font-mono); color: var(--text); }
-.gmenu .menu { border-radius: var(--radius-md); }   /* the breakpoint gutter's menu: a file menu without its head */
+.dbg {
+  padding-bottom: 12px;
+}
+.dstart {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 16px 4px;
+}
+.dstart p {
+  margin: 0;
+  font-size: var(--size-2xs);
+  color: var(--text-muted);
+}
+.drun {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dhead {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 12px 16px 4px;
+} /* with the kit's .group-label */
+.dhead small {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.drow {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: calc(100% - 16px);
+  margin: 0 8px;
+  padding: 4px 8px;
+  border-radius: var(--radius-md);
+  font-size: var(--size-xs);
+}
+.drow b {
+  font: 500 var(--size-xs) var(--font-mono);
+  white-space: nowrap;
+}
+.drow small,
+.drow span {
+  font: var(--size-3xs) var(--font-mono);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.drow span {
+  text-align: right;
+}
+button.drow {
+  cursor: pointer;
+}
+button.drow:hover {
+  background: var(--row-hover);
+}
+button.drow.on {
+  background: color-mix(in srgb, var(--accent) var(--tint), transparent);
+}
+.drow.bpr {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+}
+.drow.bpr.off .lnk {
+  color: var(--text-muted);
+}
+.drow input[type="checkbox"] {
+  accent-color: var(--accent);
+  margin: 0;
+}
+.drow .cond {
+  min-width: 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px dashed var(--line);
+  outline: 0;
+  font: var(--size-3xs) var(--font-mono);
+  color: var(--text);
+  padding: 2px 0;
+}
+.drow .cond:focus {
+  border-bottom-color: var(--accent);
+}
+.dadd {
+  margin: 4px 12px 0;
+  height: 28px;
+}
+.dadd input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+  font: var(--size-2xs) var(--font-mono);
+  color: var(--text);
+}
+.gmenu .menu {
+  border-radius: var(--radius-md);
+} /* the breakpoint gutter's menu: a file menu without its head */
 /* the run notch (RunNotch.tsx, on the kit's Notch, #95): the runner and a debug run's keys in the bay's bottom edge.
    The console's screen keeps clear of it open (the kit's --notch-rise, less the gutter it rises through): the line
    being typed is never under it */
-.cons .cbody { margin-bottom: max(8px, calc(var(--notch-rise, 40px) - var(--gutter))); }
-.run-notch { display: contents; }
-.run-notch .runwhat { margin-left: 6px; }
+.cons .cbody {
+  margin-bottom: max(8px, calc(var(--notch-rise, 40px) - var(--gutter)));
+}
+.run-notch {
+  display: contents;
+}
+.run-notch .runwhat {
+  margin-left: 6px;
+}
 /* the runtime: the kit's NotchChip, round, with its dot */
-.notch-chip.rn-rt { display: inline-flex; align-items: center; gap: 6px; height: 26px; border-radius: var(--radius-round); }
-.rn-rt i { font-style: normal; }
-.rn-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--accent); }
-.rn-dot.off { background: var(--line-strong); }
-.rn-dot.busy { animation: rn-pulse 1.2s ease-in-out infinite; }
-@keyframes rn-pulse { 50% { opacity: .3; } }
-@media (prefers-reduced-motion: reduce) { .rn-dot.busy { animation: none; } }
+.notch-chip.rn-rt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  border-radius: var(--radius-round);
+}
+.rn-rt i {
+  font-style: normal;
+}
+.rn-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.rn-dot.off {
+  background: var(--line-strong);
+}
+.rn-dot.busy {
+  animation: rn-pulse 1.2s ease-in-out infinite;
+}
+@keyframes rn-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rn-dot.busy {
+    animation: none;
+  }
+}
 /* a failed run's error is the kit's NotchError: it keeps 16 characters (all of a shorter one) until the last drop, tight;
    how wide it may grow is Julix's */
-.rn-err { max-width: 300px; }
+.rn-err {
+  max-width: 300px;
+}
 /* a narrow room (a 960 px window; the kit's Notch `drops`, RunNotch.tsx DROPS: as few go as let it fit): the runtime and
    the last run go first, then the keys' words */
-:where(.notch-content[data-drop~="wide"]) .run-notch .rn-wide { display: none; }
-:where(.notch-content[data-drop~="words"]) :is(.run-notch .rn-word, .rn-at i) { display: none; }
-:where(.notch-content[data-drop~="words"]) .rn-err { max-width: 120px; }
+:where(.notch-content[data-drop~="wide"]) .run-notch .rn-wide {
+  display: none;
+}
+:where(.notch-content[data-drop~="words"]) :is(.run-notch .rn-word, .rn-at i) {
+  display: none;
+}
+:where(.notch-content[data-drop~="words"]) .rn-err {
+  max-width: 120px;
+}
 /* narrowest (960 px at 125 %: a room of about 136 px): the line and its time go, and the keys are the kit's small ones,
    close together, so every key stays in view (the kit's notch is one row: what doesn't fit would scroll out of sight) */
-:where(.notch-content[data-drop~="tight"]) .run-notch .rn-line { display: none; }
-.notch-content[data-drop~="tight"] { gap: 2px; padding: 3px; }
-:where(.notch-content[data-drop~="tight"]) .run-notch .key { height: 24px; min-width: 24px; padding: 0 4px; justify-content: center; }
-:where(.notch-content[data-drop~="tight"]) .run-notch .key.round { width: 24px; padding: 0; }
-:where(.notch-content[data-drop~="tight"]) .run-notch .sep { margin: 0 2px; }
+:where(.notch-content[data-drop~="tight"]) .run-notch .rn-line {
+  display: none;
+}
+.notch-content[data-drop~="tight"] {
+  gap: 2px;
+  padding: 3px;
+}
+:where(.notch-content[data-drop~="tight"]) .run-notch .key {
+  height: 24px;
+  min-width: 24px;
+  padding: 0 4px;
+  justify-content: center;
+}
+:where(.notch-content[data-drop~="tight"]) .run-notch .key.round {
+  width: 24px;
+  padding: 0;
+}
+:where(.notch-content[data-drop~="tight"]) .run-notch .sep {
+  margin: 0 2px;
+}
 /* the Start page: no side panels, so the bay keeps the gutter at both sides */
-.ws.start { padding: 0 var(--gutter); }
-.filesp .panel-body { display: flex; flex-direction: column; }
-.filesp .panel-body > * { flex: none; }
+.ws.start {
+  padding: 0 var(--gutter);
+}
+.filesp .panel-body {
+  display: flex;
+  flex-direction: column;
+}
+.filesp .panel-body > * {
+  flex: none;
+}

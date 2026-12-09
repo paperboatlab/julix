@@ -1,0 +1,34 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  // docs/export/ is written by scripts/docs-export.ts and checked byte for byte by `docs:export --check`;
+  // Markdown is left as written: the formatter pads its tables out to the widest cell
+  "files": { "includes": ["**", "!docs/export", "!package-lock.json", "!**/*.md"] },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all" } },
+  // no import sorting: it would reorder the imports of nearly every file, for no check the team asked for
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      // Warn, not error: the code broke these when Biome came in (paperboat#475). Each is a baseline to fix, then
+      // return to error. The warnings `recommended` already gives (noNonNullAssertion, noExplicitAny, ...) stay as they are.
+      "correctness": { "useExhaustiveDependencies": "warn" },
+      "suspicious": {
+        "noArrayIndexKey": "warn",
+        "noAssignInExpressions": "warn",
+        "noThenProperty": "warn",
+        "noImplicitAnyLet": "warn",
+        "useIterableCallbackReturn": "warn"
+      },
+      "a11y": {
+        // `role` on <About> is the kit's tagline prop, not ARIA: check DOM elements only
+        "useValidAriaRole": { "level": "error", "options": { "ignoreNonDom": true } },
+        "noStaticElementInteractions": "warn",
+        "useKeyWithClickEvents": "warn",
+        "useAriaPropsSupportedByRole": "warn"
+      }
+    }
+  }
+}

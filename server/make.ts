@@ -14,13 +14,26 @@ export type Kind = { kind: string; by: string; label: string; make?: string[] };
 export type MakeFile = { path: string; takes: string | null; kind: string | null };
 /** A make: where it went (`shown`: "Pump study/packages/mytools" in a hub, else the folder). `installed` and `why`
  *  are the page's to fill after the install (null here: Malachite's shape, so the words are the same). */
-export type Made = { name: string; version: string; folder: string; shown: string; installed: number | null; why: string | null };
+export type Made = {
+  name: string;
+  version: string;
+  folder: string;
+  shown: string;
+  installed: number | null;
+  why: string | null;
+};
 
 /** The kind a file goes to: the longest ending some kind's `make` has (`x.runtime.toml` is a runtime's even when an
  *  app takes every `.toml`), as the CLI chooses. */
 export function kindOf(file: string, kinds: Kind[]): Kind | null {
-  let best: Kind | null = null, len = 0;
-  for (const k of kinds) for (const e of k.make ?? []) if (file.endsWith(e) && e.length > len) { best = k; len = e.length; }
+  let best: Kind | null = null,
+    len = 0;
+  for (const k of kinds)
+    for (const e of k.make ?? [])
+      if (file.endsWith(e) && e.length > len) {
+        best = k;
+        len = e.length;
+      }
   return best;
 }
 
@@ -28,17 +41,22 @@ export function kindOf(file: string, kinds: Kind[]): Kind | null {
  *  Files) even when nothing does, greyed. Never a package already made (`packages/`). */
 export async function makeFiles(run: Run, list: string[], asked: Set<string> = new Set()): Promise<MakeFile[]> {
   const kinds: Kind[] = await run(["addon", "kinds"]);
-  return [...new Set(list)].filter((p) => asked.has(p) || !p.startsWith("packages/")).map((p) => {
-    const k = kindOf(p, Array.isArray(kinds) ? kinds : []);
-    return { path: p, takes: k?.label ?? null, kind: k?.kind ?? null };
-  }).filter((f) => asked.has(f.path) || f.kind).sort((a, b) => a.path.localeCompare(b.path));
+  return [...new Set(list)]
+    .filter((p) => asked.has(p) || !p.startsWith("packages/"))
+    .map((p) => {
+      const k = kindOf(p, Array.isArray(kinds) ? kinds : []);
+      return { path: p, takes: k?.label ?? null, kind: k?.kind ?? null };
+    })
+    .filter((f) => asked.has(f.path) || f.kind)
+    .sort((a, b) => a.path.localeCompare(b.path));
 }
 
 /** `package make --dry-run`, as the kit's MakePackage takes it (MakeDry): each file and what takes it, the add-ons, and
  *  `installed`, the package of that name you have already (`package list`'s row; warned, never refused), else null:
  *  the CLI's own since paperboat#375, asked of `package list` here for an older CLI. */
 export type Dry = {
-  name: string; folder: string;
+  name: string;
+  folder: string;
   files: { file: string; kind: string | null; label: string | null; by: string | null }[];
   addons: { kind: string; name: string; files: string[] }[];
   installed: { name: string; source?: string; hub?: string | null } | null;
@@ -46,18 +64,43 @@ export type Dry = {
 
 /** What the chosen files become (`package make --dry-run`, in the hub when there is one); the kit words it. */
 export async function makeDry(run: Run, hub: string | null, name: string, abs: string[]): Promise<Dry> {
-  const dry: Omit<Dry, "installed"> & { installed?: Dry["installed"] } = await run(["package", "make", name, ...abs, ...(hub ? ["--hub", hub] : []), "--dry-run"]);
-  if (dry.installed !== undefined) return { ...dry, installed: dry.installed };   // the CLI says it (paperboat#375); `package list` only for one older than that
+  const dry: Omit<Dry, "installed"> & { installed?: Dry["installed"] } = await run([
+    "package",
+    "make",
+    name,
+    ...abs,
+    ...(hub ? ["--hub", hub] : []),
+    "--dry-run",
+  ]);
+  if (dry.installed !== undefined) return { ...dry, installed: dry.installed }; // the CLI says it (paperboat#375); `package list` only for one older than that
   const have: { name: string }[] = await run(["package", "list"]).catch(() => []);
   return { ...dry, installed: (Array.isArray(have) ? have : []).find((p) => p.name === name) ?? null };
 }
 
 /** The make: in the hub (`hub`: its root and name) or a folder. A make refused throws the CLI's words (nothing was
  *  written). */
-export async function make(run: Run, o: { name: string; files: string[]; licence: string; hub?: { root: string; name: string }; folder?: string }): Promise<Made> {
+export async function make(
+  run: Run,
+  o: { name: string; files: string[]; licence: string; hub?: { root: string; name: string }; folder?: string },
+): Promise<Made> {
   const where = o.hub ? ["--hub", o.hub.root] : ["--to", o.folder!];
-  const done: { folder: string; version?: string } = await run(["package", "make", o.name, ...o.files, ...where, "--license", o.licence]);
-  return { name: o.name, version: done.version ?? madeVersion(done.folder), folder: done.folder, shown: o.hub ? `${o.hub.name}/packages/${o.name}` : done.folder, installed: null, why: null };
+  const done: { folder: string; version?: string } = await run([
+    "package",
+    "make",
+    o.name,
+    ...o.files,
+    ...where,
+    "--license",
+    o.licence,
+  ]);
+  return {
+    name: o.name,
+    version: done.version ?? madeVersion(done.folder),
+    folder: done.folder,
+    shown: o.hub ? `${o.hub.name}/packages/${o.name}` : done.folder,
+    installed: null,
+    why: null,
+  };
 }
 
 /** The version make wrote, from the made folder's manifest (a CLI whose answer doesn't say it; julix#127): `[package]
@@ -66,7 +109,9 @@ export function madeVersion(folder: string): string {
   try {
     const toml = fs.readFileSync(path.join(folder, "paperboat-package.toml"), "utf8");
     return /^\[package\][^[]*?^\s*version\s*=\s*"([^"]*)"/m.exec(toml)?.[1] ?? "";
-  } catch { return ""; }
+  } catch {
+    return "";
+  }
 }
 
 /** Install it for me now: `package install --from` the made folder, recorded from the hub when it is in one. How many
