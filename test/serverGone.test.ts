@@ -60,7 +60,10 @@ test("the page says when its server is another (the kit's ServerGone)", () => {
 test("a folder is shown in the file manager by the kit's reveal, without the session's tag (paperboat's S1)", () => {
   const routes = fs.readFileSync(new URL("../server/routes/fileRoutes.ts", import.meta.url), "utf8");
   assert.match(routes, /reveal\(d\)/);
-  assert.doesNotMatch(routes, /xdg-open/);
+  // no route opens the file manager itself, wherever it lives
+  const server = path.join(import.meta.dirname, "..", "server");
+  for (const f of fs.readdirSync(server, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts")))
+    assert.doesNotMatch(fs.readFileSync(path.join(server, f), "utf8"), /xdg-open/, f);
 });
 
 test('in the page: behind "Julix stopped" no command runs, nothing is written in the new server\'s folder (QA K1)', {
