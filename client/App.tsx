@@ -63,17 +63,13 @@ import {
   DocStates,
   EditorSettingsPane,
   EditorTabs,
-  afterClose,
   reloadText,
-  keepTab,
-  openTab,
   orderTabs,
   tabMenu,
   editorOf,
   editorPatch,
   type EditorPos,
   type EditorSettings,
-  type TabStrip,
 } from "@paperboatlab/ui/editor";
 import {
   extOf,
@@ -177,8 +173,6 @@ const LAYOUT: Record<string, PaneRect> = {
   r: [48, 4, 12, 36],
 };
 type Doc = { path: string; text: string; hash: string };
-const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
-const isPath = (v: unknown): v is string | null => v === null || typeof v === "string";
 /** How a file opens: a look (a click in Files, search, a run's error, a debug stop) in the preview tab, a kept tab,
  *  or kept beside the shown one without showing it (Open to the side). */
 type How = "look" | "keep" | "side";
@@ -348,21 +342,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     index?: string;
     adds?: OfferedAddon[];
   } | null>(null);
-  // the strip (the kit's openTab): its tabs in order, the shown one, and the preview a look opened (the hub's Preview
-  // tabs note). An older page kept the shown tab first in julix.tabs and no julix.current
-  const [{ tabs, current, preview }, setStrip] = useState<TabStrip>(() => {
-    const tabs = readStored("julix.tabs", isList) ?? [],
-      at = readStored("julix.current", isPath),
-      pv = readStored("julix.preview", isPath);
-    return {
-      tabs,
-      current: at !== undefined ? (at && tabs.includes(at) ? at : (tabs[0] ?? null)) : (tabs[0] ?? null),
-      preview: pv && tabs.includes(pv) ? pv : null,
-    };
-  });
-  const [pinned, setPinned] = useState<Set<string>>(() => new Set(readStored("julix.pinned", isList) ?? []));
-  const pinnedRef = useRef(pinned);
-  pinnedRef.current = pinned;
+  const { state: page, dispatch } = usePage();
+  const { tabs, current, preview, pinned } = page.tabs;
   const [bpAt, setBpAt] = useState<{ path: string; line: number; x: number; y: number } | null>(null); // the breakpoint gutter's right-click menu
   const [doc, setDoc] = useState<Doc | null>(null);
   const docRef = useRef(doc);
@@ -406,7 +387,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const edited = useCallback((t: string) => {
     typedAt.current = Date.now();
     draftOf.current = currentRef.current;
-    setStrip((s) => (s.current !== null && s.preview === s.current ? { ...s, preview: null } : s)); // the first edit keeps a preview
+    dispatch({ type: "tabs/edited" }); // the first edit keeps a preview
     const was = draftRef.current;
     draftRef.current = t;
     clearTimeout(drawn.current);
@@ -418,7 +399,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [hidden, setHidden] = useState<Record<PanelId, boolean>>(
     () => readStored("julix.panels", isHidden) ?? { l: false, f: false, b: false, r: false },
   );
-  const { state: page, dispatch } = usePage();
   const { runs, state: session, detail, variables, paused, results, peekVersion } = page.session;
   const [figures, setFigures] = useState<Figure[]>([]);
   const [shown, setShown] = useState<FigureRef | null>(null);
@@ -510,17 +490,19 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // Settings › Editor › Preview tabs: off, every open is kept
   const looks = useRef(true);
   looks.current = editor.previewTabs;
-  const open = useCallback((p: string, how: How = "keep") => {
-    setStrip((s) => {
-      // at most 12 kept tabs, the preview not counted; a pinned or the shown tab never goes (only the shown one is unsaved)
-      const next = openTab(s, p, { keep: how !== "look" || !looks.current, pinned: pinnedRef.current, limit: 12 });
-      return how === "side" ? { ...next, current: s.current } : next;
-    });
-  }, []);
+  const open = useCallback(
+    (p: string, how: How = "keep") => {
+      dispatch({ type: "tabs/open", path: p, keep: how !== "look" || !looks.current, side: how === "side" });
+    },
+    [dispatch],
+  );
   /** The preview becomes a normal tab, where it is: an edit, a double click, Pin, a run, Keep open. */
-  const keep = useCallback((p: string | null) => {
-    if (p) setStrip((s) => keepTab(s, p));
-  }, []);
+  const keep = useCallback(
+    (p: string | null) => {
+      if (p) dispatch({ type: "tabs/keep", path: p });
+    },
+    [dispatch],
+  );
   // a script's line (the run notch's error): its file shown, the cursor on the line
   const showLine = useCallback(
     (p: string, line: number) => {
@@ -576,8 +558,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       if (!v.workspace) return;
       // the tabs this browser kept belong to the workspace they were opened in
       if (readStored("julix.root", (x): x is string => typeof x === "string") !== v.workspace.root) {
-        setStrip({ tabs: [], current: null, preview: null });
-        setPinned(new Set());
+        dispatch({ type: "tabs/reset" });
         // the file this page was opened on (?open=, a morph's) was asked for in this workspace: it stays (Morph QA N1)
         const asked = new URLSearchParams(location.search).get("open");
         if (asked && !/^(\/|~)/.test(asked)) open(asked);
@@ -840,11 +821,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   }, [dirty]);
   const guard = (what: string | undefined, then: () => void) => (dirty ? setClosing({ what, then }) : then());
   const closeTabs = (paths: string[]) => {
-    const go = () => {
-      const next = afterClose(tabs, current, paths);
-      setStrip({ ...next, preview: preview && paths.includes(preview) ? null : preview });
-      setPinned((s) => (paths.some((p) => s.has(p)) ? new Set([...s].filter((p) => !paths.includes(p))) : s));
-    };
+    const go = () => dispatch({ type: "tabs/close", paths });
     if (current && paths.includes(current)) guard(undefined, go);
     else go();
   };
@@ -1170,15 +1147,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // the window's steps; Ctrl Z in the tree, the toast's Undo and Edit › Undo (while Files has the focus) take them back,
   // each checked on disk by the server (a refusal says why and changes nothing)
   const under = (x: string, from: string) => x === from || x.startsWith(`${from}/`);
-  const moveIn = (x: string, from: string, to: string) => (under(x, from) ? to + x.slice(from.length) : x);
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
   /** What follows a move: tabs, pinned tabs, the shown file, the kept editor states. */
   const movedTo = (from: string, to: string) => {
     docStates.rename(from, to);
-    const by = (x: string | null) => (x === null ? null : moveIn(x, from, to));
-    setStrip((s) => ({ tabs: s.tabs.map((x) => moveIn(x, from, to)), current: by(s.current), preview: by(s.preview) }));
-    setPinned((s) => new Set([...s].map((x) => moveIn(x, from, to))));
+    dispatch({ type: "tabs/moved", from, to });
   };
   /** What follows the trash: its tabs close (remembered, to open again if it comes back) and its kept states go. */
   const wasOpen = useRef(new Set<string>());
@@ -1187,13 +1161,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const gone = tabsRef.current.filter((x) => under(x, p));
     gone.forEach((x) => wasOpen.current.add(x));
     docStates.drop(p);
-    if (gone.length) {
-      setStrip((s) => ({
-        ...afterClose(s.tabs, s.current, gone),
-        preview: s.preview && gone.includes(s.preview) ? null : s.preview,
-      }));
-      setPinned((s) => new Set([...s].filter((x) => !gone.includes(x))));
-    }
+    if (gone.length) dispatch({ type: "tabs/close", paths: gone });
     setTrashVersion((n) => n + 1);
   };
   const restoredHere = (p: string) => {
@@ -1534,13 +1502,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         close: closeTabs,
         file,
         keep,
-        pin: (t, on) =>
-          setPinned((s) => {
-            const n = new Set(s);
-            if (on) n.add(t);
-            else n.delete(t);
-            return n;
-          }),
+        pin: (t, on) => dispatch({ type: "tabs/pin", path: t, on }),
       },
     );
   };
@@ -2029,7 +1991,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                       pinned: pinned.has(p),
                       preview: p === preview,
                     }))}
-                    onUnpin={(p) => setPinned((s) => new Set([...s].filter((x) => x !== p)))}
+                    onUnpin={(p) => dispatch({ type: "tabs/pin", path: p, on: false })}
                   >
                     {isJl && (
                       <Key
