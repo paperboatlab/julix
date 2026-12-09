@@ -4,25 +4,18 @@
 // keys.test.ts): the panel's key opens the system's save dialog with that default, and the file is written.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import { figureStem, saveFolder, saveTarget } from "../client/figure/save.ts";
 import { Control } from "../server/control.ts";
 import { scratchFor } from "../server/examples.ts";
 import { serve } from "../server/main.ts";
+import { launch, portOf, skip } from "./browser.ts";
+import { setEnv, tempDir } from "./helpers.ts";
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>1</text></svg>';
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
 
 test("Save's default name and folder, and what the dialog's answer means", () => {
   assert.equal(figureStem("sub/plot.jl", 2), "plot-figure-2");
@@ -81,28 +74,20 @@ function figures(data: string, run = "r1") {
 
 /** A folder and an example (under the CLI's examples root), the documents folder, and the env a server reads. */
 function places() {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-figsave-")));
+  const tmp = tempDir("julix-figsave-");
   const ws = path.join(tmp, "work"),
     ex = path.join(tmp, "examples", "julix", "01-numerics"),
     docs = path.join(tmp, "Documents");
   for (const d of [ws, ex, docs]) fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(ex, "main.jl"), "1\n");
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-    XDG_DOCUMENTS_DIR: process.env.XDG_DOCUMENTS_DIR,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-  };
-  Object.assign(process.env, {
+  const restoreEnv = setEnv({
     PAPERBOAT_HOME: path.join(tmp, "home"),
     PAPERBOAT_BIN: cli(tmp, ex),
     XDG_DOCUMENTS_DIR: docs,
     XDG_CONFIG_HOME: path.join(tmp, "config"),
   });
   const restore = () => {
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+    restoreEnv();
     fs.rmSync(tmp, { recursive: true, force: true });
   };
   return { tmp, ws, ex, docs, restore };
@@ -113,7 +98,7 @@ async function started(dir: string, tmp: string) {
   const { server, ready } = serve(dir, 0, new Control(path.join(tmp, "control.sock"), false));
   await new Promise((r) => server.once("listening", r));
   await ready;
-  const port = (server.address() as { port: number }).port;
+  const port = portOf(server);
   const call = async (method: string, url: string, body?: unknown) => {
     const r = await fetch(`http://127.0.0.1:${port}${url}`, {
       method,
@@ -224,7 +209,7 @@ test("the server saves a figure where it is asked, as SVG or PNG as the figure o
 
 /** A page with a stand-in for the Paperboat window's shell: its save dialog answers `answer(suggested)` and records
  *  what it was asked. */
-async function page(browser: Awaited<ReturnType<typeof chromium.launch>>, port: number, answer: string) {
+async function page(browser: Browser, port: number, answer: string) {
   const p = await (await browser.newContext()).newPage();
   const asked: unknown[][] = [];
   await p.exposeFunction("pbAsked", (...a: unknown[]) => {
@@ -253,12 +238,7 @@ async function showFigure(p: Page, n: number) {
 }
 
 test("in a browser: the Figure panel's Save key opens the save dialog in the folder, with the figure's name; an example's in Documents", {
-  skip:
-    process.platform !== "linux"
-      ? "Linux only"
-      : !built
-        ? "no dist/ (npm run build)"
-        : !chrome && "no Chrome (set CHROME)",
+  skip,
   timeout: 120_000,
 }, async () => {
   const { tmp, ws, ex, docs, restore } = places();
@@ -266,7 +246,7 @@ test("in a browser: the Figure panel's Save key opens the save dialog in the fol
   figures(scratchFor(ex), "r2");
   const one = await started(ws, tmp),
     two = await started(ex, tmp);
-  const browser = await chromium.launch({ executablePath: chrome });
+  const browser = await launch();
   try {
     // the folder opened: the default is beside it, the figure's name, SVG offered; the answer is written
     const a = await page(browser, one.port, "$DEFAULT");

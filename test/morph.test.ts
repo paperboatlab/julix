@@ -5,33 +5,17 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright-core";
 import { Examples } from "../server/examples.ts";
-import { serve } from "../server/main.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import { skip, startApp } from "./browser.ts";
+import { tempDir } from "./helpers.ts";
 
 test("a .md clicked in Julix morphs the page into Malachite at it, after a save; a failed save stays", {
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-morph-")));
+  const tmp = tempDir("julix-morph-");
   const ws = path.join(tmp, "ws"),
     a = path.join(ws, "a.jl"),
     cli = path.join(tmp, "paperboat");
@@ -54,22 +38,10 @@ esac
 `,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = cli;
-  const { server, ready } = serve(ws, 0);
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const app = await startApp(ws, { tmp, bin: cli, daemon: "real" });
   try {
-    await ready;
-    const page = await (await browser.newContext()).newPage();
-    const here = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
-    await page.goto(here);
+    const page = await app.page();
+    const here = app.url;
     await page.getByRole("treeitem", { name: /a\.jl/ }).first().click();
     await page.locator(".cm-content").waitFor();
 
@@ -106,13 +78,8 @@ esac
     await page.waitForURL((u) => u.href.startsWith(`${there}/?open=note.md&morph=`), { timeout: 15_000 });
     assert.equal(fs.readFileSync(a, "utf8"), "x = 1 + 1\n");
   } finally {
-    await browser.close();
-    server.close();
     malachite.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await app.close();
   }
 });
 
@@ -145,35 +112,22 @@ test("in an example, a .md clicked in Files morphs into Malachite on the example
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-morph-ex-")));
+  const tmp = tempDir("julix-morph-ex-");
   const ex = path.join(tmp, "examples", "julix", "01-numerics");
   fs.mkdirSync(ex, { recursive: true });
   fs.writeFileSync(path.join(ex, "example.toml"), 'kind = "julix"\napp = "julix"\nname = "01 Numerics"\n');
   fs.writeFileSync(path.join(ex, "fit.jl"), "x = 1\n");
   fs.writeFileSync(path.join(ex, "README.md"), "# Numerics\n");
   const s = await standIns(tmp);
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = s.cli;
   // as `paperboat example open julix/01-numerics` starts it: read-only, on the example's own folder
-  const { server, ready } = serve(
-    ex,
-    0,
-    undefined,
-    null,
-    new Examples(async () => [], { id: "julix/01-numerics", folder: ex }),
-  );
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const app = await startApp(ex, {
+    tmp,
+    bin: s.cli,
+    daemon: "real",
+    known: new Examples(async () => [], { id: "julix/01-numerics", folder: ex }),
+  });
   try {
-    await ready;
-    const page = await (await browser.newContext()).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    const page = await app.page();
     await page
       .getByRole("treeitem", { name: /README\.md/ })
       .first()
@@ -181,13 +135,8 @@ test("in an example, a .md clicked in Files morphs into Malachite on the example
     await page.waitForURL((u) => u.href.startsWith(`${s.there}/?open=README.md&morph=`), { timeout: 15_000 });
     assert.match(s.said(), new RegExp(`app open malachite ${ex} --no-open`), "Malachite on the example's own folder");
   } finally {
-    await browser.close();
-    server.close();
     s.malachite.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await app.close();
   }
 });
 
@@ -195,40 +144,23 @@ test("the hub well's Open in Malachite morphs this window; the CLI opens no wind
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-morph-hub-")));
+  const tmp = tempDir("julix-morph-hub-");
   const hub = path.join(tmp, "lab");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_lab"\nname = "Lab"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "fit.jl"), "x = 1\n");
   const s = await standIns(tmp, hub);
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = s.cli;
-  const { server, ready } = serve(hub, 0);
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const app = await startApp(hub, { tmp, bin: s.cli, daemon: "real" });
   try {
-    await ready;
-    const page = await (await browser.newContext()).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    const page = await app.page();
     await page.locator(".ws-well").click();
     await page.getByRole("menuitem", { name: /Open in Malachite/ }).click();
     await page.waitForURL((u) => u.href.startsWith(`${s.there}/?morph=malachite`), { timeout: 15_000 });
     assert.match(s.said(), new RegExp(`app open malachite ${hub} --no-open`));
     assert.doesNotMatch(s.said(), new RegExp(`app open malachite ${hub}\\n`), "never a window the CLI opens");
   } finally {
-    await browser.close();
-    server.close();
     s.malachite.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await app.close();
   }
 });
 
@@ -236,27 +168,15 @@ test("Files' menu: Open in Malachite on a .md opens it there, as a click does (t
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-morph-menu-")));
+  const tmp = tempDir("julix-morph-menu-");
   const ws = path.join(tmp, "ws");
   fs.mkdirSync(ws);
   fs.writeFileSync(path.join(ws, "fit.jl"), "x = 1\n");
   fs.writeFileSync(path.join(ws, "note.md"), "# Note\n");
   const s = await standIns(tmp);
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = s.cli;
-  const { server, ready } = serve(ws, 0);
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const app = await startApp(ws, { tmp, bin: s.cli, daemon: "real" });
   try {
-    await ready;
-    const page = await (await browser.newContext()).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    const page = await app.page();
     // a script's menu has no Open in: Julix opens it
     await page
       .getByRole("treeitem", { name: /fit\.jl/ })
@@ -281,12 +201,7 @@ test("Files' menu: Open in Malachite on a .md opens it there, as a click does (t
     await page.waitForURL((u) => u.href.startsWith(`${s.there}/?open=note.md&morph=`), { timeout: 15_000 });
     assert.match(s.said(), new RegExp(`app open malachite ${ws} --no-open`));
   } finally {
-    await browser.close();
-    server.close();
     s.malachite.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await app.close();
   }
 });

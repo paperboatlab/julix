@@ -1,0 +1,50 @@
+// What any test may share: a temporary folder, the environment set for a test and put back after it, and a stand-in
+// for the paperboat CLI (PAPERBOAT_BIN) that answers what a test needs.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+/** A new empty folder under the system's temporary folder, by its real path (the server compares real paths). */
+export const tempDir = (prefix: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+
+/** Sets the variables in `set` (undefined: unset) and returns what puts each back as it was. */
+export function setEnv(set: Record<string, string | undefined>): () => void {
+  const before = Object.fromEntries(Object.keys(set).map((k) => [k, process.env[k]]));
+  const apply = (values: Record<string, string | undefined>) => {
+    for (const [k, v] of Object.entries(values))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+  };
+  apply(set);
+  return () => apply(before);
+}
+
+/** Writes an executable script at `file` (with its own `#!` line) and returns its path. */
+export function fakeCli(file: string, script: string) {
+  fs.writeFileSync(file, script, { mode: 0o755 });
+  return file;
+}
+
+/** A paperboat CLI at `file` that knows nothing: `{}` for `settings`, `[]` for anything else. */
+export const quietCli = (file: string) =>
+  fakeCli(file, `#!/usr/bin/env node\nconsole.log(process.argv[2] === "settings" ? "{}" : "[]");\n`);
+
+/** A paperboat CLI at `tmp/paperboat` whose `settings` reads and `settings set` merges into `tmp/home/settings.json`,
+ *  as the real one does (`$fill`: only what is missing); `[]` for anything else. */
+export function settingsCli(tmp: string) {
+  const file = path.join(tmp, "home", "settings.json");
+  return fakeCli(
+    path.join(tmp, "paperboat"),
+    `#!/usr/bin/env node
+const fs = require("node:fs"), f = ${JSON.stringify(file)};
+if (process.argv[2] !== "settings") { console.log("[]"); process.exit(0); }
+let s = {}; try { s = JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
+const p = JSON.parse(fs.readFileSync(0, "utf8") || "{}"), fill = p.$fill; delete p.$fill;
+for (const [k, v] of Object.entries(p)) if (!fill || !(k in s)) s[k] = v;
+s.rev = (s.rev || 0) + 1;
+fs.mkdirSync(require("node:path").dirname(f), { recursive: true });
+fs.writeFileSync(f + ".tmp", JSON.stringify(s)); fs.renameSync(f + ".tmp", f);
+console.log(JSON.stringify(s));
+`,
+  );
+}

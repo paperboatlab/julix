@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { MESSAGES, say } from "../shared/messages.ts";
+import { quietCli } from "./helpers.ts";
 
 const root = path.join(import.meta.dirname, "..");
 const read = (dir: string) =>
@@ -168,9 +169,7 @@ test("the server's refusal names its message; the docs version is next in a chec
   const ws = path.join(tmp, "ws"),
     cli = path.join(tmp, "paperboat");
   fs.mkdirSync(ws);
-  fs.writeFileSync(cli, `#!/usr/bin/env node\nconsole.log(process.argv[2] === "settings" ? "{}" : "[]");\n`, {
-    mode: 0o755,
-  });
+  quietCli(cli);
   const env = {
     PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
     XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,

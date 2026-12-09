@@ -4,35 +4,24 @@
 // two images and the scene Shots reads.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
+import { launch, portOf, skip } from "./browser.ts";
+import { setEnv, tempDir } from "./helpers.ts";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
 
 /** A folder with a script, no Paperboat CLI (nothing knows an example), and the env a server reads. */
 function places() {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-shot-")));
+  const tmp = tempDir("julix-shot-");
   const ws = path.join(tmp, "work");
   fs.mkdirSync(ws, { recursive: true });
   fs.writeFileSync(path.join(ws, "main.jl"), "x = 1\n");
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  Object.assign(process.env, { PAPERBOAT_HOME: path.join(tmp, "home"), XDG_CONFIG_HOME: path.join(tmp, "config") });
+  const restoreEnv = setEnv({ PAPERBOAT_HOME: path.join(tmp, "home"), XDG_CONFIG_HOME: path.join(tmp, "config") });
   const restore = () => {
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+    restoreEnv();
     fs.rmSync(tmp, { recursive: true, force: true });
   };
   return { tmp, ws, restore };
@@ -43,7 +32,7 @@ async function started(dir: string, tmp: string) {
   const { server, ready } = serve(dir, 0, new Control(path.join(tmp, "control.sock"), false));
   await new Promise((r) => server.once("listening", r));
   await ready;
-  const port = (server.address() as { port: number }).port;
+  const port = portOf(server);
   const call = async (body: unknown) => {
     const r = await fetch(`http://127.0.0.1:${port}/api/screenshots`, {
       method: "POST",
@@ -100,19 +89,13 @@ test("the server writes screenshots and their scene into screenshots/, and nothi
 });
 
 test("in a browser: Alt S, Light and dark, a number on the Script panel, Ctrl S: the images and the scene in screenshots/", {
-  skip:
-    process.platform !== "linux"
-      ? "Linux only"
-      : !built
-        ? "no dist/ (npm run build)"
-        : !chrome && "no Chrome (set CHROME)",
+  skip,
   timeout: 120_000,
 }, async () => {
   const { tmp, ws, restore } = places();
   const one = await started(ws, tmp);
   // the browser shares this tab without asking: the one whose title has "Julix" (Chrome matches part of it, in ASCII)
-  const browser = await chromium.launch({
-    executablePath: chrome,
+  const browser = await launch({
     args: ["--headless=new", "--auto-select-tab-capture-source-by-title=Julix"],
     // Chrome's tab capture is a component extension: Playwright's defaults turn those off
     ignoreDefaultArgs: ["--disable-extensions", "--disable-component-extensions-with-background-pages"],

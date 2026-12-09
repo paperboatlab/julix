@@ -4,55 +4,26 @@
 // keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
+import { skip, startApp } from "./browser.ts";
+import { tempDir, quietCli } from "./helpers.ts";
 
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
 const DOCS = "https://paperboatlab.org/docs/julix/next/help/";
 
 test("F1: the docs' page of the focused panel or dialog; in the script's text, Help", {
   skip,
   timeout: 90_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-f1-")));
+  const tmp = tempDir("julix-f1-");
   const ws = path.join(tmp, "ws"),
     cli = path.join(tmp, "paperboat");
   fs.mkdirSync(ws);
   fs.writeFileSync(path.join(ws, "pump.jl"), "pump_rate = 42\n");
-  fs.writeFileSync(cli, `#!/usr/bin/env node\nconsole.log(process.argv[2] === "settings" ? "{}" : "[]");\n`, {
-    mode: 0o755,
-  });
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = cli;
-  const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  quietCli(cli);
+  const app = await startApp(ws, { tmp, bin: cli });
   try {
-    await ready;
-    const page = await (await browser.newContext()).newPage();
+    const page = await app.page({ go: false });
     // what F1 opens: window.open's URL, kept instead of a new tab
     await page.addInitScript(() => {
       (window as any).opened = [];
@@ -61,7 +32,7 @@ test("F1: the docs' page of the focused panel or dialog; in the script's text, H
         return null;
       }) as typeof window.open;
     });
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(app.url);
     const opened = async () => page.evaluate(() => (window as any).opened.splice(0) as string[]);
 
     // the Files panel
@@ -137,11 +108,6 @@ test("F1: the docs' page of the focused panel or dialog; in the script's text, H
     await kitMore.waitFor();
     assert.equal(await kitMore.getAttribute("href"), `${DOCS}kit.msg.renamed.html`);
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await app.close();
   }
 });

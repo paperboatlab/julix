@@ -5,56 +5,26 @@
 // have one where Linux keeps it. Skipped without either.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
-
-// the browser itself, not a wrapper script that outlives close() (Fedora's /usr/bin/chromium-browser)
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import type { Page } from "playwright-core";
+import { skip, startApp } from "./browser.ts";
+import { tempDir, settingsCli } from "./helpers.ts";
 
 test("Vim chosen in Settings: every window has it, i inserts, :w saves, Julix's keys go first", {
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-keys-")));
-  const ws = path.join(tmp, "ws"),
-    conf = path.join(tmp, "config");
+  const tmp = tempDir("julix-keys-");
+  const ws = path.join(tmp, "ws");
   fs.mkdirSync(ws);
   fs.writeFileSync(path.join(ws, "a.jl"), "x = 1\n");
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = conf;
-  process.env.PAPERBOAT_BIN = settingsCli(tmp);
-  // no Julia here: a Control on a socket nothing listens on, never started (a running paperboatd's connection kept the test alive)
-  const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const app = await startApp(ws, { tmp, bin: settingsCli(tmp) });
   try {
-    await ready;
-    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    const url = app.url;
     const open = async (): Promise<Page> => {
       // a window of its own (no storage shared with the others)
-      const page = await (await browser.newContext()).newPage();
+      const page = await app.page({ go: false });
       let streams = 0;
       page.on("request", (q) => {
         if (new URL(q.url()).pathname === "/events") streams++;
@@ -131,12 +101,7 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Julix's 
     await two.keyboard.press("Escape");
     await two.getByRole("dialog").waitFor({ state: "detached" });
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await app.close();
   }
 });
 
@@ -144,7 +109,7 @@ test("julix.toml's editor settings of before move into settings.json once, the u
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-keys-")));
+  const tmp = tempDir("julix-keys-");
   const ws = path.join(tmp, "ws"),
     conf = path.join(tmp, "config"),
     file = path.join(tmp, "home", "settings.json");
@@ -155,21 +120,9 @@ test("julix.toml's editor settings of before move into settings.json once, the u
     path.join(conf, "paperboat", "julix.toml"),
     '[editor]\nkeymap = "vim"\ntheme = "mine"\n\n[themes.mine]\nbase = "fleet"\nkeyword = "#ff9e64"\n',
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = conf;
-  process.env.PAPERBOAT_BIN = settingsCli(tmp);
-  const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const app = await startApp(ws, { tmp, bin: settingsCli(tmp) });
   try {
-    await ready;
-    const page = await (await browser.newContext()).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    const page = await app.page();
     await page.getByRole("treeitem", { name: /a\.jl/ }).first().click();
     await page.locator(".cm-vim-panel").waitFor();
     await waitFor(() => fs.existsSync(file));
@@ -179,36 +132,9 @@ test("julix.toml's editor settings of before move into settings.json once, the u
     assert.deepEqual(s["editor.themes"], { mine: { base: "fleet", keyword: "#ff9e64" } });
     assert.equal(s["moved.julix.toml"], true); // moved once: never read again
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await app.close();
   }
 });
-
-/** A stand-in for `paperboat settings set` (paperboat#229): merges the patch into settings.json as the CLI does. */
-function settingsCli(tmp: string) {
-  const cli = path.join(tmp, "paperboat"),
-    file = path.join(tmp, "home", "settings.json");
-  fs.writeFileSync(
-    cli,
-    `#!/usr/bin/env node
-const fs = require("node:fs"), f = ${JSON.stringify(file)};
-if (process.argv[2] !== "settings") { console.log("[]"); process.exit(0); }
-let s = {}; try { s = JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
-const p = JSON.parse(require("node:fs").readFileSync(0, "utf8") || "{}"), fill = p.$fill; delete p.$fill;
-for (const [k, v] of Object.entries(p)) if (!fill || !(k in s)) s[k] = v;   // $fill: only what is missing, as the CLI does
-s.rev = (s.rev || 0) + 1;
-fs.mkdirSync(require("node:path").dirname(f), { recursive: true });
-fs.writeFileSync(f + ".tmp", JSON.stringify(s)); fs.renameSync(f + ".tmp", f);
-console.log(JSON.stringify(s));
-`,
-    { mode: 0o755 },
-  );
-  return cli;
-}
 
 async function waitFor(ok: () => boolean | Promise<boolean>, ms = 5000) {
   const end = Date.now() + ms;

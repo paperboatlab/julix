@@ -5,32 +5,16 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright-core";
-import { serve } from "../server/main.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import { skip, startApp } from "./browser.ts";
+import { tempDir } from "./helpers.ts";
 
 test("the Files key shows and focuses the tree; Alt A switches to the running app; Alt Left goes back through a morph", {
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-hubfiles-")));
+  const tmp = tempDir("julix-hubfiles-");
   const ws = path.join(tmp, "ws"),
     cli = path.join(tmp, "paperboat");
   fs.mkdirSync(ws);
@@ -53,22 +37,10 @@ esac
 `,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = cli;
-  const { server, ready } = serve(ws, 0);
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const app = await startApp(ws, { tmp, bin: cli, daemon: "real" });
   try {
-    await ready;
-    const page = await (await browser.newContext()).newPage();
-    const here = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
-    await page.goto(here);
+    const page = await app.page();
+    const here = app.url;
     await page.getByRole("treeitem", { name: /a\.jl/ }).first().waitFor();
 
     // Files hidden (Ctrl B), then the well's Files key: shown, and the focus on a row of it
@@ -111,12 +83,7 @@ esac
     assert.equal(fs.readFileSync(path.join(ws, "a.jl"), "utf8"), "x = 1 + 1\n");
     assert.equal(asked, 0, "no leave prompt");
   } finally {
-    await browser.close();
-    server.close();
     simplicial.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await app.close();
   }
 });

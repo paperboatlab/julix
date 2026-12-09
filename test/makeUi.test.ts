@@ -6,33 +6,16 @@
 // built page (npm run build) and a Chrome, as fileMenu.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import { skip, startApp } from "./browser.ts";
+import { tempDir } from "./helpers.ts";
 
 test("Make a package from these…: two scripts chosen in Files, made in the hub and installed for you", {
   skip,
   timeout: 90_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-makeui-")));
+  const tmp = tempDir("julix-makeui-");
   const hub = path.join(tmp, "hub"),
     cli = path.join(tmp, "paperboat"),
     said = path.join(tmp, "said");
@@ -63,21 +46,9 @@ else console.log("[]");
 `,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = cli;
-  const { server, ready } = serve(hub, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const app = await startApp(hub, { tmp, bin: cli });
   try {
-    await ready;
-    const page = await (await browser.newContext()).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    const page = await app.page();
     const row = (n: string) => page.getByRole("treeitem", { name: new RegExp(`^${n.replace(".", "\\.")}`) });
     await row("fit.jl").waitFor();
 
@@ -150,11 +121,6 @@ else console.log("[]");
     );
     assert.ok(lines.includes(`package install --from ${path.join(hub, "packages", "mytools")} --hub ${hub}`), lines);
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await app.close();
   }
 });

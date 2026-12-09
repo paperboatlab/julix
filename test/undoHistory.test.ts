@@ -5,27 +5,12 @@
 // and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
+import type { Page } from "playwright-core";
+import { skip, startApp } from "./browser.ts";
+import { tempDir } from "./helpers.ts";
 
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
 async function waitFor(f: () => boolean | Promise<boolean>, ms = 8000) {
   const end = Date.now() + ms;
   while (!(await f())) {
@@ -38,27 +23,21 @@ test("undo history: a script keeps its steps across files and renames; Files' st
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-undo-"))),
+  const tmp = tempDir("julix-undo-"),
     ws = path.join(tmp, "ws"),
     shots = process.env.PB_SHOTS;
   fs.mkdirSync(path.join(ws, "src"), { recursive: true });
   fs.writeFileSync(path.join(ws, "a.jl"), "x = 1\n");
   fs.writeFileSync(path.join(ws, "b.jl"), "y = 2\n");
   fs.writeFileSync(path.join(ws, "c.jl"), "z = 3\n");
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const app = await startApp(ws, { tmp });
   const there = (p: string) => fs.existsSync(path.join(ws, p));
   const read = (p: string) => fs.readFileSync(path.join(ws, p), "utf8");
   try {
-    await ready;
-    const page: Page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    const page: Page = await app.page({ viewport: { width: 1400, height: 900 }, go: false });
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(app.url);
     const row = (name: string) => page.getByRole("treeitem", { name: new RegExp(`^${name.replace(".", "\\.")}`) });
     const toast = (text: string | RegExp) =>
       page.locator(".toast", { hasText: text }).first().waitFor({ timeout: 6000 });
@@ -187,16 +166,12 @@ test("undo history: a script keeps its steps across files and renames; Files' st
     assert.deepEqual(errors, [], "no error in the page");
   } catch (e) {
     if (shots)
-      for (const c of browser.contexts())
+      for (const c of app.browser.contexts())
         for (const p of c.pages())
           await p.screenshot({ path: path.join(shots, "julix-undo-failed.png") }).catch(() => {});
     throw e;
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+    await app.close();
   }
 });
 
@@ -204,24 +179,17 @@ test("a drag of a folder holding over 100 files asks first: Cancel moves nothing
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-big-"))),
+  const tmp = tempDir("julix-big-"),
     ws = path.join(tmp, "ws");
   fs.mkdirSync(path.join(ws, "big"), { recursive: true });
   fs.mkdirSync(path.join(ws, "dest"), { recursive: true });
   for (let i = 0; i <= 100; i++)
     fs.writeFileSync(path.join(ws, "big", `f${String(i).padStart(3, "0")}.jl`), `x = ${i}\n`);
   fs.writeFileSync(path.join(ws, "dest", "keep.jl"), "k = 1\n");
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const app = await startApp(ws, { tmp });
   const there = (p: string) => fs.existsSync(path.join(ws, p));
   try {
-    await ready;
-    const page: Page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    const page: Page = await app.page({ viewport: { width: 1400, height: 900 } });
     const folder = (name: string) => page.locator(`.file-row[title="${name}"]`);
     await folder("big").waitFor();
     if ((await folder("big").getAttribute("aria-expanded")) === "true") await folder("big").click(); // folded: the tree doesn't scroll under the drag
@@ -237,10 +205,6 @@ test("a drag of a folder holding over 100 files asks first: Cancel moves nothing
     await page.getByRole("dialog").getByRole("button", { name: "Move", exact: true }).click();
     await waitFor(() => there("dest/big/f100.jl") && !there("big"));
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+    await app.close();
   }
 });

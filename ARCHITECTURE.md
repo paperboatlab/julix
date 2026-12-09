@@ -138,7 +138,11 @@ Paperboat home. There are three kinds:
 - **Unit tests** of pure modules (`cells.test.ts`, `results.test.ts`, `runNotch.test.ts`, `folder.test.ts`, …): no
   build, no browser. The pattern to follow for new logic.
 - **Browser tests** that drive the built page in Chrome with `playwright-core` (`keys.test.ts`, `notch.test.ts`, …):
-  they need `npm run build` and a Chrome or Chromium (`CHROME=` to point at one), and skip otherwise.
+  they need `npm run build` and a Chrome or Chromium (`CHROME=` to point at one), and skip otherwise. Their setup is
+  `test/browser.ts`: `skip`, and `startApp`, which starts the server and a browser with the environment kept inside
+  the test's folder and puts everything back on `close()`.
+- **Shared helpers** for any test are in `test/helpers.ts`: a temporary folder, `setEnv`, and stand-ins for the
+  `paperboat` CLI.
 - **End-to-end tests** with a real Julia session (`e2e.test.ts`, `handoff.test.ts`): they need `paperboatd` and skip
   without it. CI's `handoff` job runs them.
 
