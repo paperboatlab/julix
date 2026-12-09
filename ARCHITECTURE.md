@@ -74,7 +74,8 @@ flowchart LR
 | Module | Owns |
 | --- | --- |
 | `client/main.tsx` | The entry: the kit's styles, `app.css`, then `App` inside `PageProvider`. |
-| `client/App.tsx` | The window and most of its state: the workspace, the document being edited (load, save, autosave, the changed-on-disk conflict), menus, dialogs, the Start page with no workspace. |
+| `client/App.tsx` | The window and what ties its parts together: the workspace and switching it, the runs and the debugger's keys, the commands, menus, dialogs, the Start page with no workspace. |
+| `client/useDocument.ts` | The script shown as a document: read from disk and again as it changes there, saved over the text it was read with (a change from elsewhere asks first), autosave, the save before another script shows, and the Unsaved guard. |
 | `client/useServerEvents.ts` | The server's events to the page: the page's reducer takes runs, output, variables and the session; the hook reads the tree, the open file and the figures again, and shows the toasts. |
 | `client/useDraft.ts` | The open script's unsaved typing (`useDraft`) and a change on disk waiting for an answer (`useTheirs`), which save, autosave and reread in `App.tsx` use. |
 | `client/SettingsDialog.tsx`, `client/AboutJulix.tsx` | Settings (General, Julix, Editor, the hub's page, Shortcuts) and Help › About Julix. |
