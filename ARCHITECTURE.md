@@ -49,7 +49,9 @@ flowchart LR
 
 | Module | Owns |
 | --- | --- |
-| `server/main.ts` | The HTTP server: the page from `dist/`, every `/api/*` route (one `switch` on `"METHOD /path"`), the `/events` stream, the Host and Origin checks, and the workspace: `workIn` switches it at runtime (a new `Folder`, `Sessions` and file watcher). |
+| `server/main.ts` | The HTTP server: every `/api/*` route (one `switch` on `"METHOD /path"`), the `/events` stream, the Host and Origin checks, and the workspace: `workIn` switches it at runtime (a new `Folder`, `Sessions` and file watcher). |
+| `server/responses.ts` | Writing a response: JSON (`send`), a refusal's body, a request's JSON body, and the page's own files from `dist/`. |
+| `server/paths.ts` | Paths the server is given: a whole path the page typed (`absolute`, `~` the home folder), `real`, `within`, the documents folder. |
 | `server/folder.ts` | `Folder`: every path from the page goes through `resolve` (kept inside the workspace); the tree, read, atomic write, create, rename, duplicate, trash (`.julix/trash`). Errors are `FolderError`, with an HTTP status and a message id. |
 | `server/session.ts` | `Sessions`: the one Julia session lease of the workspace. Starts and warms it (`WARMUP`), queues runs (a file, a cell, a line or a console expression), streams output, turns images into figures in `.julix/figures/<run>/`, keeps JulixPlot figures for a later Save (`KEEP`), lists variables, interrupts, restarts, and steers a debug run. |
 | `server/control.ts` | The `paperboat-control/0` client: one connection to `paperboatd` for the server's life; leases belong to it. |
@@ -57,7 +59,7 @@ flowchart LR
 | `server/packages.ts` | A folder's packages before its first session: adds JulixPlot or instantiates the Manifest, in a short lease with the network. |
 | `server/changes.ts` | `paperboatd`'s `packages.changed` events, turned into the page's package notices. |
 | `server/examples.ts` | `Examples`: which folders are examples. An example is read-only: the `Folder` refuses writes there, its lease is read-only, its runs and figures go to a scratch copy. |
-| `server/hubs.ts` | Calls to the `paperboat` CLI: hubs, examples, package install plans, installed apps. A missing CLI means no hubs and no examples. |
+| `server/hubs.ts` | Calls to the `paperboat` CLI (`paperboat`, and `cli`/`cliFailed`, its refusal as a 502): hubs, examples, package install plans, installed apps. A missing CLI means no hubs and no examples. |
 | `server/make.ts` | Make a package from chosen files: gathers them; the `paperboat package make` / `install` commands do the work. |
 | `server/share.ts` | `Share`: sends the session's variables to every running Simplicial station over a WebSocket. |
 | `server/store.ts` | The files every Paperboat app shares under `$PAPERBOAT_HOME`: `recent.json` (folders, hubs and files opened) and `settings.json` (theme, scale, editor settings). Writes to `settings.json` go through `paperboat settings set` (see `PUT /api/settings` in `main.ts`). |

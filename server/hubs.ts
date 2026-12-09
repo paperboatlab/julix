@@ -6,7 +6,9 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { say } from "../shared/messages.ts";
 import type { HubInfo } from "../shared/types.ts";
+import { FolderError } from "./folder.ts";
 
 const PLACES = new Set<string>(["local", "google-drive", "onedrive", "dropbox", "icloud"]);
 
@@ -49,6 +51,16 @@ export function paperboat(args: string[], timeout = 10_000, input?: string): Pro
     } else p.stdin?.end();
   });
 }
+
+/** A paperboat command's refusal, in its own words (hubs, examples, packages, settings, the Launcher), as a 502. */
+export const cliFailed = (e: unknown) =>
+  new FolderError(say("julix.msg.paperboat-failed", { error: String((e as Error)?.message ?? e) }), 502);
+
+/** The CLI for Make a package (server/make.ts): its refusal in its own words, as a 502. */
+export const cli = (timeout: number) => (args: string[]) =>
+  paperboat(args, timeout).catch((e) => {
+    throw cliFailed(e);
+  });
 
 /** The hubs this machine knows, or [] without Malachite. */
 export async function hubs(): Promise<HubInfo[]> {
