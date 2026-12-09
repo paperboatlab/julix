@@ -52,7 +52,7 @@ const SCRIPT = "a .jl script is open";
 /** What the page has open, and what each command does. */
 export type CommandsOf = {
   ws: Workspace | null;
-  ro: boolean;
+  readOnly: boolean;
   current: string | null;
   preview: string | null;
   doc: boolean;
@@ -130,7 +130,9 @@ export function julixCommands(c: CommandsOf): Command[] {
       onCloseFile: c.on.closeFile,
       onCloseWorkspace: c.on.closeWorkspace,
       onSettings: () => c.on.settings(),
-    }).map((x) => (c.ro && (x.id === "file.new" || x.id === "file.save") ? { ...x, enabled: false, why: LOCKED } : x)),
+    }).map((x) =>
+      c.readOnly && (x.id === "file.new" || x.id === "file.save") ? { ...x, enabled: false, why: LOCKED } : x,
+    ),
     // Files' step while the tree had the focus last ("Undo rename of fit.jl"), else the script's ("Undo typing")
     u.files
       ? {
@@ -150,8 +152,8 @@ export function julixCommands(c: CommandsOf): Command[] {
           menu: "edit",
           group: "history",
           shortcut: "Ctrl Z",
-          enabled: c.doc && !c.ro,
-          why: c.ro ? LOCKED : "no script open",
+          enabled: c.doc && !c.readOnly,
+          why: c.readOnly ? LOCKED : "no script open",
           when: "there is something to undo",
           run: c.on.undoScript,
         },
@@ -173,8 +175,8 @@ export function julixCommands(c: CommandsOf): Command[] {
           menu: "edit",
           group: "history",
           shortcut: "Ctrl Shift Z",
-          enabled: c.doc && !c.ro,
-          why: c.ro ? LOCKED : "no script open",
+          enabled: c.doc && !c.readOnly,
+          why: c.readOnly ? LOCKED : "no script open",
           when: "there is something to redo",
           run: c.on.redoScript,
         },

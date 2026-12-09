@@ -298,7 +298,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // an example opened in place is read-only (the server refuses every write in it too): it runs as it is, and
   // the banner's Copy makes one to change. The example: as its URL says (paperboat example open), else as the server
   // knows it ($PAPERBOAT_EXAMPLE, paperboat#85), so a window opened without ?example= has the banner and Copy too.
-  const ro = !!ws?.readOnly;
+  const readOnly = !!ws?.readOnly;
   const example = opened ?? (ws?.example ? { ...ws.example, to: undefined } : null);
   const LOCKED = "an example: copy it to change it";
   // the hubs Malachite knows: read when the page opens, and again as anything that shows them opens.
@@ -361,12 +361,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const { runs, state: session, detail, variables, paused, results, peekVersion } = page.session;
   const [figures, setFigures] = useState<Figure[]>([]);
   const [shown, setShown] = useState<FigureRef | null>(null);
-  const [wtab, setWtab] = useState<WorkspaceTab>("vars");
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("vars");
   // the debugger: breakpoints per file (kept in the browser), and where a debug run waits
-  const [bps, setBps] = useState<Record<string, Breakpoint[]>>(
+  const [breakpointsByFile, setBreakpointsByFile] = useState<Record<string, Breakpoint[]>>(
     () => readStored("julix.breakpoints", (v): v is Record<string, Breakpoint[]> => !!v && typeof v === "object") ?? {},
   );
-  useEffect(() => writeStored("julix.breakpoints", bps), [bps]);
+  useEffect(() => writeStored("julix.breakpoints", breakpointsByFile), [breakpointsByFile]);
   const [resetSeq, setResetSeq] = useState(0);
   // the figure pane's default: 45% of what Files and Workspace leave the editor and it (less the four 14 px
   // --gutter around and between), never so much the editor drops under its 320; the gutter to the editor sizes it
@@ -480,7 +480,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     (p: Paused | null) => {
       dispatch({ type: "paused", paused: p });
       if (p) {
-        setWtab("debug");
+        setWorkspaceTab("debug");
         setHidden((h) => (h.r ? { ...h, r: false } : h));
         if (p.source !== currentRef.current) open(p.source, "look");
       }
@@ -712,7 +712,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   /** `over`: Keep mine, written whatever is on disk; else only over the text it was typed over (the server checks). */
   const save = useCallback(
     async (p: string, text: string, over = false) => {
-      if (ro) {
+      if (readOnly) {
         show(toast("julix.msg.example-no-save", { name: baseName(p) }));
         return false;
       }
@@ -764,7 +764,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         return false;
       }
     },
-    [show, ro, putDraft, setTheirs, asking],
+    [show, readOnly, putDraft, setTheirs, asking],
   );
   // only the shown tab can be unsaved (the rest were saved as they were left): before it closes, alone or with
   // its folder or hub, Unsaved asks: Save, Don't save, Cancel
@@ -786,7 +786,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
   // the one file workflow: the server switches the workspace (a folder, a hub, none), the page reloads on it
   const home = info?.home;
-  const sh = shell();
+  const systemDialogs = shell();
   // `what`: the folder, file or hub on its way: Start, the well and Connect to a hub say so until the page reloads in it
   const switchTo = (
     what: Omit<Opening, "error" | "detail"> | null,
@@ -822,7 +822,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   };
   const pickLocal = () => {
     setDialog(null);
-    if (sh) sh.pickFile(TYPES, "Open a script").then((p) => p && openAbs(p), fail);
+    if (systemDialogs) systemDialogs.pickFile(TYPES, "Open a script").then((p) => p && openAbs(p), fail);
     else setDialog("file");
   };
   // Open file…: in a hub, our picker over it; outside, with Malachite, ask (a local file, or a hub); else the local file
@@ -834,11 +834,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     } else pickLocal();
   };
   const openFolder = () => {
-    if (sh)
-      sh.pickFolder("Open folder").then(
-        (p) => p && switchTo({ name: baseName(p), path: p }, () => api.workIn({ kind: "folder", path: p })),
-        fail,
-      );
+    if (systemDialogs)
+      systemDialogs
+        .pickFolder("Open folder")
+        .then(
+          (p) => p && switchTo({ name: baseName(p), path: p }, () => api.workIn({ kind: "folder", path: p })),
+          fail,
+        );
     else setDialog("folder");
   };
   // Open example: where it is, in a new window (paperboat example open). One of a package you don't have, from the
@@ -896,8 +898,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       .then((r) => show(toast("julix.msg.example-copied", { path: tilde(r.path, home) })), fail);
   const copyExample = () => {
     if (example?.to) copyTo(example.to);
-    else if (sh)
-      sh.pickFolder("Copy the example to").then((p) => {
+    else if (systemDialogs)
+      systemDialogs.pickFolder("Copy the example to").then((p) => {
         if (p) copyTo(p);
       }, fail);
     else setDialog("copy");
@@ -951,10 +953,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     if (!current) return;
     const body = draftRef.current ?? doc?.text ?? "";
     if (ws?.kind === "hub") return setDialog("save");
-    if (sh) {
-      sh.pickSave(baseName(current), TYPES, "Save as").then((p) => {
+    if (systemDialogs) {
+      systemDialogs.pickSave(baseName(current), TYPES, "Save as").then((p) => {
         const rel = p && ws && inside(ws.root, p);
-        if (rel && ro) show(toast("julix.msg.save-as-into-example", { folder: ws!.name }));
+        if (rel && readOnly) show(toast("julix.msg.save-as-into-example", { folder: ws!.name }));
         else if (rel === current)
           save(current, body); // onto itself: a save, which asks over a change on disk
         else if (rel)
@@ -1020,17 +1022,17 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       const now = draftRef.current ?? doc?.text ?? "";
       if (draftRef.current !== null) save(current, draftRef.current);
       keep(current); // a running file's tab (its spinner) stays
-      const dbg = debug ? { debug: true, breakpoints: bps[current] ?? [] } : {};
+      const dbg = debug ? { debug: true, breakpoints: breakpointsByFile[current] ?? [] } : {};
       api
         .run(kind, kind === "file" ? { path: current, code: now, ...dbg } : { path: current, code, line, ...dbg })
         .catch(fail);
       setHidden((h) => (h.b ? { ...h, b: false } : h));
     },
-    [current, doc, save, show, fail, paused, command, bps, asking, keep],
+    [current, doc, save, show, fail, paused, command, breakpointsByFile, asking, keep],
   );
   const setBreakpoints = useCallback(
     (path: string, list: Breakpoint[]) => {
-      setBps((m) => {
+      setBreakpointsByFile((m) => {
         const n = { ...m, [path]: list };
         if (!list.length) delete n[path];
         return n;
@@ -1041,7 +1043,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   );
   const toggleBreakpoint = useCallback(
     (path: string, line: number) => {
-      const list = bps[path] ?? [];
+      const list = breakpointsByFile[path] ?? [];
       setBreakpoints(
         path,
         list.some((b) => b.line === line)
@@ -1049,11 +1051,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           : [...list, { line, enabled: true }].sort((a, b) => a.line - b.line),
       );
     },
-    [bps, setBreakpoints],
+    [breakpointsByFile, setBreakpoints],
   );
   // the gutter's right click: add, remove, turn off, or give a breakpoint a condition (Julia code read where it stops)
   const bpItems = ({ path, line }: { path: string; line: number }): MenuEntry[] => {
-    const list = bps[path] ?? [],
+    const list = breakpointsByFile[path] ?? [],
       b = list.find((x) => x.line === line);
     const put = (n: Breakpoint) =>
       setBreakpoints(
@@ -1164,8 +1166,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // the trash (Files › ⋯ › Trash (n)…): read as the folder opens and after every step
   const [trashList, setTrashList] = useState<{ list: TrashItem[]; keep: number | null } | null>(null);
   useEffect(() => {
-    if (ws && !ro) api.trashed().then(setTrashList, () => setTrashList(null));
-  }, [ws, ro, trashVersion]);
+    if (ws && !readOnly) api.trashed().then(setTrashList, () => setTrashList(null));
+  }, [ws, readOnly, trashVersion]);
   // Make a package from these… (julix#114): the files chosen in Files (Shift or Ctrl click), and the dialog's files
   const [chosenFiles, setChosenFiles] = useState<string[]>([]);
   const [making, setMaking] = useState<string[] | null>(null);
@@ -1173,20 +1175,19 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [askFolder, setAskFolder] = useState<{ title: string; done: (p: string | null) => void } | null>(null);
   useEffect(() => setChosenFiles([]), [ws?.root]);
   const pickFolder = (title: string): Promise<string | null> =>
-    sh ? sh.pickFolder(title) : new Promise((done) => setAskFolder({ title, done }));
+    systemDialogs ? systemDialogs.pickFolder(title) : new Promise((done) => setAskFolder({ title, done }));
 
   // New script: in the workspace, a name; with none, where it goes (the system's dialog, or a typed path)
   const newScript = (dir = current && !current.startsWith("@") ? folderOf(current) : "") => {
-    if (ro) {
+    if (readOnly) {
       show(toast("julix.msg.new-script-in-example", { folder: ws!.name }));
       return;
     }
     if (!ws) {
-      if (sh)
-        sh.pickSave("untitled.jl", ["jl"], "New script").then(
-          (p) => p && switchTo(null, () => api.saveAs(p, NEW_SCRIPT)),
-          fail,
-        );
+      if (systemDialogs)
+        systemDialogs
+          .pickSave("untitled.jl", ["jl"], "New script")
+          .then((p) => p && switchTo(null, () => api.saveAs(p, NEW_SCRIPT)), fail);
       else
         setAsk({
           help: HELP["new-script"],
@@ -1307,7 +1308,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         .then((s) => setSwitcher(switchItems(s, recent, ws.root, "julix")));
   };
   const appLabels = Object.fromEntries(apps.map((a) => [a.name, a.label]));
-  const treeActions: FileActions = ro
+  const treeActions: FileActions = readOnly
     ? {
         // an example: open and copy a path; no new, rename, duplicate, delete or move (drag)
         // another app's file opens there, on the example as the example (QA of Morph mode, X1: it opened here as text)
@@ -1359,7 +1360,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // an example's: what would change it stays in the menu, off, saying why
   const menuFor = (e?: FileEntry, chosen?: FileEntry[]): MenuEntry[] => {
     const items = menuItems(e, chosen);
-    return ro
+    return readOnly
       ? items.map((m) =>
           typeof m === "object" && "id" in m && WRITES.has(m.id) ? { ...m, disabled: true, why: LOCKED } : m,
         )
@@ -1515,7 +1516,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const shot = useScreenshot({
     app: "julix",
     folder: ws?.name,
-    save: ws && !ro ? saveShots : null,
+    save: ws && !readOnly ? saveShots : null,
     notify: show,
   });
 
@@ -1523,7 +1524,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const view = editorView;
   const commands: Command[] = julixCommands({
     ws,
-    ro,
+    readOnly,
     current,
     preview,
     doc: !!doc,
@@ -1634,7 +1635,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         scope: "Variables",
         icon: "a-variables",
         run: () => {
-          setWtab("vars");
+          setWorkspaceTab("vars");
           toggle("r", false);
         },
       }),
@@ -1731,8 +1732,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         const r = await api.saveFigure(f.run, f.n, t.path, png);
         show(toast("julix.msg.figure-saved", { name: baseName(r.path), where: why ?? tilde(r.path, home) }));
       };
-      if (sh) {
-        const p = await sh.pickSave(suggested, formats, "Save the figure");
+      if (systemDialogs) {
+        const p = await systemDialogs.pickSave(suggested, formats, "Save the figure");
         if (p) await write(p);
       } else
         setAsk({
@@ -1851,7 +1852,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               width={FILES_W}
               className="filesp"
               tools={
-                ro ? undefined : (
+                readOnly ? undefined : (
                   <>
                     <Key
                       size="sm"
@@ -1980,7 +1981,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                         <div className="welcome">
                           <AppMark app="julix" size={72} idle label="" />
                           <p>Open a script, or make one. The examples open from Ctrl K: Open example.</p>
-                          {!ro && (
+                          {!readOnly && (
                             <span>
                               <Key kind="primary" icon="new-file" onClick={() => newScript("")}>
                                 New script
@@ -2004,7 +2005,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                           onPos={(p: EditorPos) => cursor.set({ line: p.line, col: p.col })}
                           busy={busy?.path === doc.path ? busy : undefined}
                           settings={editor}
-                          breakpoints={bps[doc.path]}
+                          breakpoints={breakpointsByFile[doc.path]}
                           onBreakpoint={(l) => toggleBreakpoint(doc.path, l)}
                           onBreakpointMenu={(line, x, y) => setBpAt({ path: doc.path, line, x, y })}
                           stopAt={paused?.source === doc.path ? paused.line : undefined}
@@ -2016,7 +2017,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                           }}
                           appTheme={appTheme}
                           session={session === "running" ? juliaSession : undefined}
-                          readOnly={ro}
+                          readOnly={readOnly}
                           run={{
                             cell: (c, l) => run("cell", c, l),
                             line: (c, l) => run("line", c, l),
@@ -2152,8 +2153,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               width={WORKSPACE_W}
             >
               <WorkspacePanel
-                tab={wtab}
-                onTab={setWtab}
+                tab={workspaceTab}
+                onTab={setWorkspaceTab}
                 variables={variables}
                 figures={figures}
                 shown={shown}
@@ -2169,7 +2170,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                     paused={paused}
                     debugging={debugging}
                     current={isJl ? current : null}
-                    breakpoints={bps}
+                    breakpoints={breakpointsByFile}
                     onStart={() => run("file", undefined, 1, true)}
                     onCommand={command}
                     onBreakpoints={setBreakpoints}
@@ -2186,7 +2187,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           <HelpScope id={HELP["app-switcher"]}>
             <AppSwitcher
               items={switcher}
-              example={ro}
+              example={readOnly}
               labels={appLabels}
               onClose={() => setSwitcher(null)}
               onFile={(p) => {
@@ -2234,7 +2235,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             <MakePackage
               paths={making}
               root={ws.root}
-              hub={ws.kind === "hub" && !ro ? ws.name : undefined}
+              hub={ws.kind === "hub" && !readOnly ? ws.name : undefined}
               show={show}
               pickFolder={pickFolder}
               onMade={() => {
