@@ -10,17 +10,33 @@ import { chromium } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
 
-test("typing, then another script within 200 ms: the typing is saved, and shows when the script comes back", { skip, timeout: 60_000 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-quick-"))), ws = path.join(tmp, "ws");
+test("typing, then another script within 200 ms: the typing is saved, and shows when the script comes back", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-quick-"))),
+    ws = path.join(tmp, "ws");
   fs.mkdirSync(ws);
   fs.writeFileSync(path.join(ws, "d1.jl"), "a = 1\n");
   fs.writeFileSync(path.join(ws, "d2.jl"), "b = 2\n");
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
   const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -33,7 +49,10 @@ test("typing, then another script within 200 ms: the typing is saved, and shows 
     const text = () => code.innerText().then((t) => t.replace(/​/g, "").trim());
     const until = async (f: () => boolean | Promise<boolean>, ms = 8000) => {
       const end = Date.now() + ms;
-      while (!(await f())) { if (Date.now() > end) throw new Error("timed out"); await new Promise((r) => setTimeout(r, 50)); }
+      while (!(await f())) {
+        if (Date.now() > end) throw new Error("timed out");
+        await new Promise((r) => setTimeout(r, 50));
+      }
     };
     await row("d1.jl").dblclick();
     await until(async () => (await text()) === "a = 1");
@@ -50,7 +69,9 @@ test("typing, then another script within 200 ms: the typing is saved, and shows 
   } finally {
     await browser.close();
     server.close();
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

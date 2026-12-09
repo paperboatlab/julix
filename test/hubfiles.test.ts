@@ -11,29 +11,56 @@ import { test } from "node:test";
 import { chromium } from "playwright-core";
 import { serve } from "../server/main.ts";
 
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
 
-test("the Files key shows and focuses the tree; Alt A switches to the running app; Alt Left goes back through a morph", { skip, timeout: 120_000 }, async () => {
+test("the Files key shows and focuses the tree; Alt A switches to the running app; Alt Left goes back through a morph", {
+  skip,
+  timeout: 120_000,
+}, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-hubfiles-")));
-  const ws = path.join(tmp, "ws"), cli = path.join(tmp, "paperboat");
+  const ws = path.join(tmp, "ws"),
+    cli = path.join(tmp, "paperboat");
   fs.mkdirSync(ws);
   fs.writeFileSync(path.join(ws, "a.jl"), "x = 1\n");
   fs.writeFileSync(path.join(ws, "cart.psf"), "{}\n");
-  const simplicial = http.createServer((_q, r) => r.end("<!doctype html><title>Simplicial</title><p>Simplicial</p>")).listen(0, "127.0.0.1");
+  const simplicial = http
+    .createServer((_q, r) => r.end("<!doctype html><title>Simplicial</title><p>Simplicial</p>"))
+    .listen(0, "127.0.0.1");
   await new Promise((r) => simplicial.once("listening", r));
   const there = `http://127.0.0.1:${(simplicial.address() as { port: number }).port}`;
-  fs.writeFileSync(cli, `#!/bin/sh
+  fs.writeFileSync(
+    cli,
+    `#!/bin/sh
 case "$1 $2" in
   "app list") echo '[{"name":"simplicial","label":"Simplicial","installed":{},"opens":["psf","pst"]},{"name":"julix","label":"Julix","installed":{},"opens":["jl"]}]' ;;
   "session list") echo '[{"id":"simplicial-1","app":"simplicial","url":"${there}/","project":"${ws}","started":1},{"id":"julix-2","app":"julix","url":"http://127.0.0.1:1/","project":"${ws}","started":2}]' ;;
   "app open") echo '{"url":"${there}"}' ;;
   *) echo '{}' ;;
 esac
-`, { mode: 0o755 });
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = cli;
+`,
+    { mode: 0o755 },
+  );
+  const env = {
+    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
+    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
+  };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  process.env.PAPERBOAT_BIN = cli;
   const { server, ready } = serve(ws, 0);
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -63,12 +90,17 @@ esac
 
     // a page a morph brought here (its query says where from): Alt Left goes back there, through the morph
     await page.goto(`${there}/`);
-    await page.goto(`${here}?morph=julix&back=${encodeURIComponent(JSON.stringify({ app: "simplicial", label: "Simplicial", url: `${there}/` }))}`);
+    await page.goto(
+      `${here}?morph=julix&back=${encodeURIComponent(JSON.stringify({ app: "simplicial", label: "Simplicial", url: `${there}/` }))}`,
+    );
     await page.getByRole("treeitem", { name: /a\.jl/ }).first().waitFor();
     assert.equal(page.url(), here, "the morph's words leave the address");
     // typed and unsaved: Back saves it first, as a morph does (no page's "leave?" on the way out)
     let asked = 0;
-    page.on("dialog", (d) => { asked++; void d.accept(); });
+    page.on("dialog", (d) => {
+      asked++;
+      void d.accept();
+    });
     await page.getByRole("treeitem", { name: /a\.jl/ }).first().click();
     await page.locator(".cm-line").first().click();
     await page.keyboard.press("End");
@@ -80,8 +112,11 @@ esac
     assert.equal(asked, 0, "no leave prompt");
   } finally {
     await browser.close();
-    server.close(); simplicial.close();
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    server.close();
+    simplicial.close();
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

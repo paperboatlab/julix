@@ -18,10 +18,15 @@ export const RECENT_MAX = 40;
 const KINDS = new Set(["folder", "hub", "file"]);
 
 function read(name: string): any {
-  try { return JSON.parse(fs.readFileSync(path.join(paperboatHome(), name), "utf8")); } catch { return null; }
+  try {
+    return JSON.parse(fs.readFileSync(path.join(paperboatHome(), name), "utf8"));
+  } catch {
+    return null;
+  }
 }
 function write(name: string, value: unknown) {
-  const f = path.join(paperboatHome(), name), tmp = `${f}.${process.pid}.tmp`;
+  const f = path.join(paperboatHome(), name),
+    tmp = `${f}.${process.pid}.tmp`;
   fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
   fs.renameSync(tmp, f);
@@ -31,13 +36,20 @@ function write(name: string, value: unknown) {
 export function recent(): RecentEntry[] {
   const list = read("recent.json")?.recent;
   return (Array.isArray(list) ? list : [])
-    .filter((e) => e && KINDS.has(e.kind) && typeof e.path === "string" && e.path && Number.isFinite(e.at)).slice(0, RECENT_MAX);
+    .filter((e) => e && KINDS.has(e.kind) && typeof e.path === "string" && e.path && Number.isFinite(e.at))
+    .slice(0, RECENT_MAX);
 }
 
 /** Puts one entry first (Julix opened it now): an older one of the same kind and path goes; 40 at most. */
 export function remember(e: { kind: RecentKind; path: string; hub?: string }) {
   const rest = recent().filter((x) => x.kind !== e.kind || x.path !== e.path);
-  const entry: RecentEntry = { kind: e.kind, path: e.path, ...(e.hub ? { hub: e.hub } : {}), app: "julix", at: Math.floor(Date.now() / 1000) };
+  const entry: RecentEntry = {
+    kind: e.kind,
+    path: e.path,
+    ...(e.hub ? { hub: e.hub } : {}),
+    app: "julix",
+    at: Math.floor(Date.now() / 1000),
+  };
   write("recent.json", { version: 1, recent: [entry, ...rest].slice(0, RECENT_MAX) });
 }
 
@@ -55,9 +67,17 @@ export function watchSettings(on: () => void): () => void {
   const dir = paperboatHome();
   fs.mkdirSync(dir, { recursive: true });
   let t: ReturnType<typeof setTimeout> | undefined;
-  const w = fs.watch(dir, (_e, f) => { if (f === "settings.json") { clearTimeout(t); t = setTimeout(on, 100); } });
+  const w = fs.watch(dir, (_e, f) => {
+    if (f === "settings.json") {
+      clearTimeout(t);
+      t = setTimeout(on, 100);
+    }
+  });
   w.on("error", () => {});
-  return () => { clearTimeout(t); w.close(); };
+  return () => {
+    clearTimeout(t);
+    w.close();
+  };
 }
 
 /** `julix.toml`, the editor settings file (the kit's ConfigStore: [editor] and [themes.<name>], as Articula keeps
@@ -65,12 +85,20 @@ export function watchSettings(on: () => void): () => void {
  *  for every Julix window, whatever port its page is on, where the page's own storage is per port. */
 export function configFile(): string {
   const env = process.env;
-  const dir = process.platform === "win32" ? env.APPDATA || path.join(os.homedir(), "AppData", "Roaming") : env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
+  const dir =
+    process.platform === "win32"
+      ? env.APPDATA || path.join(os.homedir(), "AppData", "Roaming")
+      : env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
   return path.join(dir, "paperboat", "julix.toml");
 }
 /** The file as the page shows it (`~` for the home folder) and its text, null while there is none. */
 export function readConfigFile(): { path: string; text: string | null } {
-  const f = configFile(), home = os.homedir();
+  const f = configFile(),
+    home = os.homedir();
   const shown = home && f.startsWith(home + path.sep) ? `~${f.slice(home.length)}` : f;
-  try { return { path: shown, text: fs.readFileSync(f, "utf8") }; } catch { return { path: shown, text: null }; }
+  try {
+    return { path: shown, text: fs.readFileSync(f, "utf8") };
+  } catch {
+    return { path: shown, text: null };
+  }
 }

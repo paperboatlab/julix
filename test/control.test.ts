@@ -13,12 +13,16 @@ test("a $PAPERBOATD that isn't there fails at once and says so, and the process 
   try {
     const t0 = Date.now();
     await assert.rejects(new Control(path.join(dir, "control.sock")).call("status"), (e: Error) => {
-      assert.match(e.message, /^paperboatd couldn't start \(.*missing-paperboatd: spawn .*ENOENT\): install Paperboat \(the paperboat-cli package\), or set PAPERBOATD/);
+      assert.match(
+        e.message,
+        /^paperboatd couldn't start \(.*missing-paperboatd: spawn .*ENOENT\): install Paperboat \(the paperboat-cli package\), or set PAPERBOATD/,
+      );
       return true;
     });
     assert.ok(Date.now() - t0 < 2000, "not the 20 s wait");
   } finally {
-    if (was === undefined) delete process.env.PAPERBOATD; else process.env.PAPERBOATD = was;
+    if (was === undefined) delete process.env.PAPERBOATD;
+    else process.env.PAPERBOATD = was;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

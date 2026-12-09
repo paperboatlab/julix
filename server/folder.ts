@@ -9,21 +9,46 @@ import path from "node:path";
 import { FolderTrash, TrashError, stampOf, type Stamp, type TrashEntry } from "@paperboatlab/ui/trash-server";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
 
-export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
+export type Entry = {
+  path: string;
+  name: string;
+  kind: "dir" | "file";
+  size?: number;
+  mtime?: number;
+  children?: Entry[];
+};
 /** A refusal the page shows: a catalogue message (shared/messages.ts), sent as `{error, id}` with its HTTP status. */
 export class FolderError extends Error {
-  readonly status: number; readonly id: MessageId;
-  constructor(said: Said, status = 400) { super(said.title); this.status = status; this.id = said.id; }
+  readonly status: number;
+  readonly id: MessageId;
+  constructor(said: Said, status = 400) {
+    super(said.title);
+    this.status = status;
+    this.id = said.id;
+  }
 }
 /** The kit's trash refusals by their reason: the words are the kit's, the message the catalogue's. */
-const TRASH_IDS: Record<string, MessageId> = { refused: "julix.msg.file-refused", missing: "julix.msg.file-gone", taken: "julix.msg.file-in-the-way", "trash-gone": "julix.msg.not-in-trash" };
+const TRASH_IDS: Record<string, MessageId> = {
+  refused: "julix.msg.file-refused",
+  missing: "julix.msg.file-gone",
+  taken: "julix.msg.file-in-the-way",
+  "trash-gone": "julix.msg.not-in-trash",
+};
 
 const HIDDEN = new Set([".julix", ".git", "node_modules", ".DS_Store"]);
 /** How long the trash keeps things: 30 days in a plain folder; in a hub, the hub's `keep` (null: until emptied). */
 const PLAIN_KEEP = 30 * 86400_000;
 const HUB_KEEP: Record<string, number | null> = { "90d": 90 * 86400_000, "1y": 365 * 86400_000, always: null };
 /** The kit's trash refusals as the folder's, with their HTTP status (404 gone, 409 in the way, 410 not in the trash). */
-const asFolder = <T>(f: () => T): T => { try { return f(); } catch (e) { if (e instanceof TrashError) throw new FolderError(say(TRASH_IDS[e.reason] ?? "julix.msg.file-refused", { error: e.message }), e.status); throw e; } };
+const asFolder = <T>(f: () => T): T => {
+  try {
+    return f();
+  } catch (e) {
+    if (e instanceof TrashError)
+      throw new FolderError(say(TRASH_IDS[e.reason] ?? "julix.msg.file-refused", { error: e.message }), e.status);
+    throw e;
+  }
+};
 
 /** An absolute path for `rel` inside `root`, or an error if it (or a symlink in it) leaves the root. */
 export function inside(root: string, rel: string): string {
@@ -31,8 +56,16 @@ export function inside(root: string, rel: string): string {
   const abs = path.resolve(root, rel.replace(/^\/+/, ""));
   const ok = (p: string) => p === root || p.startsWith(root + path.sep);
   if (!ok(abs)) throw new FolderError(say("julix.msg.outside-folder"));
-  let real = abs;   // a symlink may point out: check where it really lands (the last part may not exist yet)
-  try { real = fs.realpathSync(abs); } catch { try { real = path.join(fs.realpathSync(path.dirname(abs)), path.basename(abs)); } catch { /* a new folder chain */ } }
+  let real = abs; // a symlink may point out: check where it really lands (the last part may not exist yet)
+  try {
+    real = fs.realpathSync(abs);
+  } catch {
+    try {
+      real = path.join(fs.realpathSync(path.dirname(abs)), path.basename(abs));
+    } catch {
+      /* a new folder chain */
+    }
+  }
   if (!ok(real)) throw new FolderError(say("julix.msg.outside-folder"));
   return abs;
 }
@@ -41,11 +74,17 @@ function walk(root: string, dir: string): Entry[] {
   const out: Entry[] = [];
   for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
     if (HIDDEN.has(d.name) || d.name.startsWith(".")) continue;
-    const abs = path.join(dir, d.name), rel = path.relative(root, abs).split(path.sep).join("/");
+    const abs = path.join(dir, d.name),
+      rel = path.relative(root, abs).split(path.sep).join("/");
     if (d.isDirectory()) out.push({ path: rel, name: d.name, kind: "dir", children: walk(root, abs) });
-    else if (d.isFile()) { const st = fs.statSync(abs); out.push({ path: rel, name: d.name, kind: "file", size: st.size, mtime: st.mtimeMs }); }
+    else if (d.isFile()) {
+      const st = fs.statSync(abs);
+      out.push({ path: rel, name: d.name, kind: "file", size: st.size, mtime: st.mtimeMs });
+    }
   }
-  return out.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.kind === "dir" ? -1 : 1));
+  return out.sort((a, b) =>
+    a.kind === b.kind ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.kind === "dir" ? -1 : 1,
+  );
 }
 
 /** What a save names as the file it changes (GET /api/file gives it, PUT /api/file checks it). */
@@ -71,21 +110,32 @@ export class Folder {
 
   /** `locked`: whether an absolute path is an example's (none: nothing is); `scratch`: an example's data folder;
    *  `hub`: the folder is a hub's. */
-  constructor(root: string, opts: { locked?: (abs: string) => boolean; scratch?: (root: string) => string; hub?: boolean } = {}) {
+  constructor(
+    root: string,
+    opts: { locked?: (abs: string) => boolean; scratch?: (root: string) => string; hub?: boolean } = {},
+  ) {
     this.root = fs.realpathSync(root);
     this.name = path.basename(this.root);
     this.locked = opts.locked ?? (() => false);
     this.readOnly = this.locked(this.root);
     this.data = this.readOnly && opts.scratch ? opts.scratch(this.root) : path.join(this.root, ".julix");
     this.hub = !!opts.hub && !this.readOnly;
-    this.bin = new FolderTrash({ root: this.root, dir: this.hub ? path.join(this.root, ".malachite", "trash") : path.join(this.data, "trash"), actor: "Julix" });
+    this.bin = new FolderTrash({
+      root: this.root,
+      dir: this.hub ? path.join(this.root, ".malachite", "trash") : path.join(this.data, "trash"),
+      actor: "Julix",
+    });
   }
 
   /** What a step left at `rel` (size and time, or a folder's entries), for undo in Files. */
-  stamp(rel: string): Stamp | undefined { return stampOf(this.resolve(rel)) ?? undefined; }
+  stamp(rel: string): Stamp | undefined {
+    return stampOf(this.resolve(rel)) ?? undefined;
+  }
 
   /** The absolute path of a workspace path. */
-  resolve(rel: string): string { return inside(this.root, rel); }
+  resolve(rel: string): string {
+    return inside(this.root, rel);
+  }
 
   /** The absolute path of a workspace path to write: refused (403) when it is an example's. */
   writable(rel: string): string {
@@ -94,11 +144,14 @@ export class Folder {
     return abs;
   }
 
-  tree(): Entry[] { return walk(this.root, this.root); }
+  tree(): Entry[] {
+    return walk(this.root, this.root);
+  }
 
   read(rel: string): string {
     const abs = this.resolve(rel);
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new FolderError(say("julix.msg.file-not-found", { path: rel }), 404);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile())
+      throw new FolderError(say("julix.msg.file-not-found", { path: rel }), 404);
     return fs.readFileSync(abs, "utf8");
   }
 
@@ -111,13 +164,17 @@ export class Folder {
     fs.writeFileSync(tmp, text);
     // checked last, right before the rename: a write from elsewhere can still land between the two (no lock across
     // editors), but only in that instant, not while the text was being written
-    if (base !== undefined && fs.existsSync(abs) && hashOf(fs.readFileSync(abs, "utf8")) !== base) { fs.rmSync(tmp, { force: true }); throw new FolderError(say("julix.msg.changed-on-disk", { path: rel }), 409); }
+    if (base !== undefined && fs.existsSync(abs) && hashOf(fs.readFileSync(abs, "utf8")) !== base) {
+      fs.rmSync(tmp, { force: true });
+      throw new FolderError(say("julix.msg.changed-on-disk", { path: rel }), 409);
+    }
     fs.renameSync(tmp, abs);
   }
 
   /** A new file; a free name (`-2`, `-3`…) if this one is taken. Returns its path. */
   create(rel: string, text = ""): string {
-    const ext = path.posix.extname(rel), base = rel.slice(0, rel.length - ext.length);
+    const ext = path.posix.extname(rel),
+      base = rel.slice(0, rel.length - ext.length);
     let p = rel;
     for (let n = 2; fs.existsSync(this.writable(p)); n++) p = `${base}-${n}${ext}`;
     const abs = this.writable(p);
@@ -126,7 +183,9 @@ export class Folder {
     return p;
   }
 
-  mkdir(rel: string) { fs.mkdirSync(this.writable(rel), { recursive: true }); }
+  mkdir(rel: string) {
+    fs.mkdirSync(this.writable(rel), { recursive: true });
+  }
 
   /** Moves a file or folder, checked on disk first (the kit's `FolderTrash.move`: never into the trash): a file in the
    *  way is 409, a file gone 404, and nothing changes. `expect`: the stamp an undo step left; `changed` says what moves
@@ -139,7 +198,10 @@ export class Folder {
   }
 
   /** Copies a file to a new one in the folder (Duplicate); returns the new path. */
-  copyIn(from: string, to: string): string { this.writable(to); return this.create(to, this.read(from)); }
+  copyIn(from: string, to: string): string {
+    this.writable(to);
+    return this.create(to, this.read(from));
+  }
 
   /** Move to trash, so it can come back (`trashed()`, `restore`). `expect`: the stamp an undo step left (what
    *  changed since still goes, and `changed` says so). */
@@ -150,7 +212,9 @@ export class Folder {
   }
 
   /** What is in the trash, newest first (older `.julix/trash/<time>/` entries too). */
-  trashed(): TrashEntry[] { return this.bin.list(); }
+  trashed(): TrashEntry[] {
+    return this.bin.list();
+  }
 
   /** Back where it was (or `to`); beside a newcomer as "name (restored)". An entry gone is 410. */
   restore(id: string, to?: string): { path: string; expect: Stamp } {
@@ -160,12 +224,25 @@ export class Folder {
   }
 
   /** Gone for good: one entry, or (no id) the whole trash. */
-  purge(id?: string) { this.writable(""); return asFolder(() => this.bin.purge(id)); }
+  purge(id?: string) {
+    this.writable("");
+    return asFolder(() => this.bin.purge(id));
+  }
 
   /** How long the trash keeps things, in ms (null: until emptied): 30 days in a folder, the hub's `keep` in a hub. */
   keep(): number | null {
     if (!this.hub) return PLAIN_KEEP;
-    try { return HUB_KEEP[/^\s*keep\s*=\s*"([^"]*)"/m.exec(fs.readFileSync(path.join(this.root, ".malachite", "hub.toml"), "utf8"))?.[1] ?? "always"] ?? null; } catch { return null; }
+    try {
+      return (
+        HUB_KEEP[
+          /^\s*keep\s*=\s*"([^"]*)"/m.exec(
+            fs.readFileSync(path.join(this.root, ".malachite", "hub.toml"), "utf8"),
+          )?.[1] ?? "always"
+        ] ?? null
+      );
+    } catch {
+      return null;
+    }
   }
 
   /** What went to the trash longer ago than it keeps things leaves (when the folder opens). Returns how many. */
@@ -184,7 +261,12 @@ export class Folder {
  *  sees those saves, and holds no handle per folder (on Windows one would block moving its parents). Out of watches
  *  or file handles (EMFILE, ENOSPC): said in the log, and the folder is scanned every 2 s instead.
  *  `watch`: fs.watch (a test's stands in). */
-export function watchTree(root: string, changed: (rel: string) => void, watch: typeof fs.watch = fs.watch, platform = process.platform): { close(): void } {
+export function watchTree(
+  root: string,
+  changed: (rel: string) => void,
+  watch: typeof fs.watch = fs.watch,
+  platform = process.platform,
+): { close(): void } {
   const skip = (name: string) => HIDDEN.has(name) || name.startsWith(".") || name.endsWith(".tmp");
   const relOf = (abs: string) => path.relative(root, abs).split(path.sep).join("/");
   if (platform !== "linux") {
@@ -199,11 +281,17 @@ export function watchTree(root: string, changed: (rel: string) => void, watch: t
   const dirs = new Map<string, fs.FSWatcher>();
   let poll: NodeJS.Timeout | undefined;
   const drop = (abs: string) => {
-    for (const [d, w] of dirs) if (d === abs || d.startsWith(abs + path.sep)) { w.close(); dirs.delete(d); }
+    for (const [d, w] of dirs)
+      if (d === abs || d.startsWith(abs + path.sep)) {
+        w.close();
+        dirs.delete(d);
+      }
   };
   const fallBack = (e: NodeJS.ErrnoException) => {
     if (poll) return;
-    console.error(`julix: can't watch ${root} (${e.code}: too many folders for the system's watch limit); scanning it every 2 s instead`);
+    console.error(
+      `julix: can't watch ${root} (${e.code}: too many folders for the system's watch limit); scanning it every 2 s instead`,
+    );
     drop(root);
     let seen = scan(root, skip);
     poll = setInterval(() => {
@@ -222,29 +310,55 @@ export function watchTree(root: string, changed: (rel: string) => void, watch: t
         const abs = path.join(dir, f.toString());
         changed(relOf(abs));
         // a folder made, moved in or out, or gone: watched from now on, or no longer (a link to one is not followed)
-        if (ev === "rename") { drop(abs); try { if (fs.lstatSync(abs).isDirectory()) add(abs); } catch { /* gone */ } }
+        if (ev === "rename") {
+          drop(abs);
+          try {
+            if (fs.lstatSync(abs).isDirectory()) add(abs);
+          } catch {
+            /* gone */
+          }
+        }
       });
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
       if (code === "EMFILE" || code === "ENFILE" || code === "ENOSPC") fallBack(e as NodeJS.ErrnoException);
-      return;   // else gone already, or not readable
+      return; // else gone already, or not readable
     }
     w.on("error", () => drop(dir));
     dirs.set(dir, w);
-    try { for (const d of fs.readdirSync(dir, { withFileTypes: true })) if (d.isDirectory() && !skip(d.name)) add(path.join(dir, d.name)); } catch { /* gone */ }
+    try {
+      for (const d of fs.readdirSync(dir, { withFileTypes: true }))
+        if (d.isDirectory() && !skip(d.name)) add(path.join(dir, d.name));
+    } catch {
+      /* gone */
+    }
   };
   add(root);
-  return { close: () => { clearInterval(poll); drop(root); } };
+  return {
+    close: () => {
+      clearInterval(poll);
+      drop(root);
+    },
+  };
 }
 
 /** Every file and folder under `dir` (links not followed) and its mtime and size: what the fallback compares. */
 function scan(dir: string, skip: (name: string) => boolean, out = new Map<string, string>()): Map<string, string> {
   let ents: fs.Dirent[];
-  try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  try {
+    ents = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
   for (const d of ents) {
     if (skip(d.name)) continue;
     const abs = path.join(dir, d.name);
-    try { const st = fs.lstatSync(abs); out.set(abs, `${st.mtimeMs}:${st.size}`); } catch { continue; }
+    try {
+      const st = fs.lstatSync(abs);
+      out.set(abs, `${st.mtimeMs}:${st.size}`);
+    } catch {
+      continue;
+    }
     if (d.isDirectory()) scan(abs, skip, out);
   }
   return out;

@@ -8,7 +8,9 @@ export const MAKE_WHY = "choose files in Files first: Shift or Ctrl click";
 export const MAKE_FOLDER = "julix.make.folder";
 
 /** Over the fields: what Julix makes of them (the mockup's Julix card). */
-export const makeLead = "From Julix: the scripts you selected. They become a Julia package that includes them and exports their top-level functions; add files of other kinds if you like.";
+export const makeLead =
+  "From Julix: the scripts you selected. They become a Julia package that includes them and exports their top-level functions; add files of other kinds if you like.";
 
 /** Beside the licence when it is all code: a Julia package alone. A mix keeps the kit's own words. */
-export const licenceHint = (kinds: readonly string[]) => (kinds.length === 1 && kinds[0] === "julia-package" ? "code: MIT; free, always" : undefined);
+export const licenceHint = (kinds: readonly string[]) =>
+  kinds.length === 1 && kinds[0] === "julia-package" ? "code: MIT; free, always" : undefined;

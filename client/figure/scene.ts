@@ -199,8 +199,7 @@ export type FigureScene = {
   layout: SceneGridBlock;
 };
 
-const isBufRef = (v: unknown): v is BufRef =>
-  typeof v === "object" && v !== null && (v as BufRef).buf === true;
+const isBufRef = (v: unknown): v is BufRef => typeof v === "object" && v !== null && (v as BufRef).buf === true;
 
 function readF32(v: unknown, bytes?: Uint8Array): Float32Array {
   if (isBufRef(v)) {
@@ -331,7 +330,14 @@ function unpackPlot2D(p: RawRec, bytes?: Uint8Array): Plot2DLayer | null {
     };
   }
   if (kind === "band") {
-    return { kind, label, x: readF32(p.x, bytes), lo: readF32(p.lo, bytes), hi: readF32(p.hi, bytes), color: typeof p.color === "string" ? p.color : undefined };
+    return {
+      kind,
+      label,
+      x: readF32(p.x, bytes),
+      lo: readF32(p.lo, bytes),
+      hi: readF32(p.hi, bytes),
+      color: typeof p.color === "string" ? p.color : undefined,
+    };
   }
   if (kind === "area") {
     return {
@@ -604,22 +610,20 @@ export function unpackScene(raw: Record<string, unknown>, bytes?: Uint8Array): F
 const textOf = (s: string, interpreter: Interpreter = "tex"): PlotText | undefined =>
   s ? { text: s, interpreter } : undefined;
 
-const scaleOf = (s: string): "linear" | "log" =>
-  s === "log10" || s === "log2" || s === "ln" ? "log" : "linear";
+const scaleOf = (s: string): "linear" | "log" => (s === "log10" || s === "log2" || s === "ln" ? "log" : "linear");
 
 const toPlotLegendEntries = (lg: SceneLegend): PlotLegendEntry[] =>
   lg.entries.map((e) => ({
     label: e.label,
     line: e.line ? { color: e.line.color, linestyle: e.line.linestyle, linewidth: e.line.linewidth } : undefined,
-    marker: e.marker ? { shape: e.marker.shape, color: e.marker.color, size: e.marker.size, strokecolor: e.marker.strokecolor } : undefined,
+    marker: e.marker
+      ? { shape: e.marker.shape, color: e.marker.color, size: e.marker.size, strokecolor: e.marker.strokecolor }
+      : undefined,
     patch: e.patch ? { color: e.patch.color, strokecolor: e.patch.strokecolor } : undefined,
   }));
 
 /** Convert one 2D Julia `Axis` (plus optional right-hand overlaid `twinx` `Axis`) into `Plot2D` props. */
-export function axis2dToPlotProps(
-  ax: SceneAxis2D,
-  twinx?: SceneAxis2D,
-): { layers: Plot2DLayer[]; axes: PlotAxes } {
+export function axis2dToPlotProps(ax: SceneAxis2D, twinx?: SceneAxis2D): { layers: Plot2DLayer[]; axes: PlotAxes } {
   const layers: Plot2DLayer[] = [...ax.plots];
   if (twinx) {
     for (const p of twinx.plots) layers.push({ ...p, secondaryY: true });
@@ -660,12 +664,12 @@ export function axis2dToPlotProps(
     background: ax.backgroundcolor !== "transparent" ? ax.backgroundcolor : undefined,
     axis: ax.aspect === "data" ? "equal" : undefined,
     legend: lg
-      ? {
+      ? ({
           show: true,
           position: undefined,
           location: lg.position,
           entries: toPlotLegendEntries(lg),
-        } as PlotAxes["legend"] & { location?: string }
+        } as PlotAxes["legend"] & { location?: string })
       : undefined,
     interpreter: "tex",
   };
@@ -673,7 +677,11 @@ export function axis2dToPlotProps(
 }
 
 /** Convert Julia `(azimuth, elevation)` spherical camera to Three.js Y-up `eye`/`target`/`fov`/`projection`. */
-export function axis3CameraFor(ax: SceneAxis3D, az = ax.azimuth, el = ax.elevation): {
+export function axis3CameraFor(
+  ax: SceneAxis3D,
+  az = ax.azimuth,
+  el = ax.elevation,
+): {
   fov: number;
   eye: [number, number, number];
   target: [number, number, number];
@@ -712,13 +720,22 @@ export function isCameraAtHome(
   cur: { eye: readonly [number, number, number]; target: readonly [number, number, number] },
   home: { eye: readonly [number, number, number]; target: readonly [number, number, number] },
 ): boolean {
-  const dx0 = home.eye[0] - home.target[0], dy0 = home.eye[1] - home.target[1], dz0 = home.eye[2] - home.target[2];
-  const dx1 = cur.eye[0] - cur.target[0], dy1 = cur.eye[1] - cur.target[1], dz1 = cur.eye[2] - cur.target[2];
-  const d0 = Math.hypot(dx0, dy0, dz0), d1 = Math.hypot(dx1, dy1, dz1);
+  const dx0 = home.eye[0] - home.target[0],
+    dy0 = home.eye[1] - home.target[1],
+    dz0 = home.eye[2] - home.target[2];
+  const dx1 = cur.eye[0] - cur.target[0],
+    dy1 = cur.eye[1] - cur.target[1],
+    dz1 = cur.eye[2] - cur.target[2];
+  const d0 = Math.hypot(dx0, dy0, dz0),
+    d1 = Math.hypot(dx1, dy1, dz1);
   if (d0 <= 1e-9 || d1 <= 1e-9) return true;
   const dot = (dx0 * dx1 + dy0 * dy1 + dz0 * dz1) / (d0 * d1);
   const distErr = Math.abs(d1 - d0) / d0;
-  const targetErr = Math.hypot(cur.target[0] - home.target[0], cur.target[1] - home.target[1], cur.target[2] - home.target[2]);
+  const targetErr = Math.hypot(
+    cur.target[0] - home.target[0],
+    cur.target[1] - home.target[1],
+    cur.target[2] - home.target[2],
+  );
   return dot > 0.9999 && distErr < 0.02 && targetErr < 0.02;
 }
 
@@ -769,7 +786,7 @@ export function sceneYUpToXYZ(
 export function axis3ToSceneData(
   ax: SceneAxis3D,
   gridVisible: boolean,
-  paper: { ink: string; grid: string },   // the paper's --paper-ink and --paper-grid (FigureView reads them)
+  paper: { ink: string; grid: string }, // the paper's --paper-ink and --paper-grid (FigureView reads them)
 ): { layers: ScenePlotLayer[]; labels: SceneLabel[] } {
   const [x0, x1, y0, y1, z0, z1] = ax.limits;
   const [hx, hy, hz] = ax.half;
@@ -837,16 +854,29 @@ export function axis3ToSceneData(
   const yStep = Math.max(1, Math.ceil(ax.yticks.length / maxLabels));
   for (let i = 0; i < ax.yticks.length; i += yStep) {
     const lbl = ax.yticklabels[i];
-    if (lbl) labels.push({ text: lbl, pos: [frontX + offX, -hz - 0.06, -normY(ax.yticks[i])], color: ink, size: 0.085 });
+    if (lbl)
+      labels.push({ text: lbl, pos: [frontX + offX, -hz - 0.06, -normY(ax.yticks[i])], color: ink, size: 0.085 });
   }
   const zStep = Math.max(1, Math.ceil(ax.zticks.length / maxLabels));
   for (let i = 0; i < ax.zticks.length; i += zStep) {
     const lbl = ax.zticklabels[i];
-    if (lbl) labels.push({ text: lbl, pos: [backX + (backX > 0 ? 0.13 : -0.13), normZ(ax.zticks[i]), frontZ], color: ink, size: 0.085 });
+    if (lbl)
+      labels.push({
+        text: lbl,
+        pos: [backX + (backX > 0 ? 0.13 : -0.13), normZ(ax.zticks[i]), frontZ],
+        color: ink,
+        size: 0.085,
+      });
   }
   if (ax.xlabel) labels.push({ text: ax.xlabel, pos: [0, -hz - 0.18, frontZ + offZ * 1.9], color: ink, size: 0.1 });
   if (ax.ylabel) labels.push({ text: ax.ylabel, pos: [frontX + offX * 2.1, -hz - 0.18, 0], color: ink, size: 0.1 });
-  if (ax.zlabel) labels.push({ text: ax.zlabel, pos: [backX + (backX > 0 ? 0.28 : -0.28), 0, frontZ + offZ * 0.4], color: ink, size: 0.1 });
+  if (ax.zlabel)
+    labels.push({
+      text: ax.zlabel,
+      pos: [backX + (backX > 0 ? 0.28 : -0.28), 0, frontZ + offZ * 0.4],
+      color: ink,
+      size: 0.1,
+    });
 
   // Plot data layers transformed into Y-up normalized cube
   ax.plots.forEach((p, idx) => {
@@ -871,7 +901,14 @@ export function axis3ToSceneData(
         strokecolor: p.strokecolor,
       });
     } else if (p.kind === "wireframe") {
-      layers.push({ id, kind: "linesegments", positions: pos, indices: p.indices, color: p.color, linewidth: p.linewidth });
+      layers.push({
+        id,
+        kind: "linesegments",
+        positions: pos,
+        indices: p.indices,
+        color: p.color,
+        linewidth: p.linewidth,
+      });
     } else if (p.kind === "lines" || p.kind === "linesegments") {
       layers.push({
         id,
@@ -882,20 +919,59 @@ export function axis3ToSceneData(
         linewidth: p.linewidth,
       });
     } else if (p.kind === "scatter") {
-      layers.push({ id, kind: "points", positions: pos, vertexColors: p.vertexcolors, color: p.color, size: p.markersize ?? 6 });
+      layers.push({
+        id,
+        kind: "points",
+        positions: pos,
+        vertexColors: p.vertexcolors,
+        color: p.color,
+        size: p.markersize ?? 6,
+      });
     } else if (p.kind === "scatterlines") {
-      layers.push({ id: `${id}:l`, kind: "line", positions: pos, vertexColors: p.vertexcolors, color: p.color, linewidth: p.linewidth });
-      layers.push({ id: `${id}:m`, kind: "points", positions: pos, vertexColors: p.vertexcolors, color: p.color, size: p.markersize ?? 6 });
+      layers.push({
+        id: `${id}:l`,
+        kind: "line",
+        positions: pos,
+        vertexColors: p.vertexcolors,
+        color: p.color,
+        linewidth: p.linewidth,
+      });
+      layers.push({
+        id: `${id}:m`,
+        kind: "points",
+        positions: pos,
+        vertexColors: p.vertexcolors,
+        color: p.color,
+        size: p.markersize ?? 6,
+      });
     } else if (p.kind === "stem") {
       const zOff = p.offset ?? 0;
       const nyOff = normZ(zOff);
       const stalks = new Float32Array((pos.length / 3) * 6);
       for (let i = 0, k = 0; i + 2 < pos.length; i += 3, k += 6) {
-        stalks[k] = pos[i]; stalks[k + 1] = nyOff; stalks[k + 2] = pos[i + 2];
-        stalks[k + 3] = pos[i]; stalks[k + 4] = pos[i + 1]; stalks[k + 5] = pos[i + 2];
+        stalks[k] = pos[i];
+        stalks[k + 1] = nyOff;
+        stalks[k + 2] = pos[i + 2];
+        stalks[k + 3] = pos[i];
+        stalks[k + 4] = pos[i + 1];
+        stalks[k + 5] = pos[i + 2];
       }
-      layers.push({ id: `${id}:s`, kind: "linesegments", positions: stalks, vertexColors: p.vertexcolors, color: p.color, linewidth: p.linewidth });
-      layers.push({ id: `${id}:m`, kind: "points", positions: pos, vertexColors: p.vertexcolors, color: p.color, size: p.markersize ?? 6 });
+      layers.push({
+        id: `${id}:s`,
+        kind: "linesegments",
+        positions: stalks,
+        vertexColors: p.vertexcolors,
+        color: p.color,
+        linewidth: p.linewidth,
+      });
+      layers.push({
+        id: `${id}:m`,
+        kind: "points",
+        positions: pos,
+        vertexColors: p.vertexcolors,
+        color: p.color,
+        size: p.markersize ?? 6,
+      });
     }
     void ptYUp;
   });

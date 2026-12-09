@@ -10,19 +10,46 @@ import { say } from "../shared/messages.ts";
 import { PACKAGES } from "./commands.ts";
 export { PACKAGES };
 
-
-export function JuliaRuntimes({ running, starting, version }: { running: boolean; starting: boolean; version: number }) {
+export function JuliaRuntimes({
+  running,
+  starting,
+  version,
+}: {
+  running: boolean;
+  starting: boolean;
+  version: number;
+}) {
   const { peek, error, act, onOpenChange } = useRuntimesPeek(api.runtimes, version);
-  const s = peek?.sessions[0], name = `Julia ${peek?.julia?.version ?? ""}`.trim();
-  const rows: Runtime[] | undefined = !peek ? undefined : !peek.julia && !s ? [] : [s
-    ? sessionRuntime(s, { id: "jl", name, lang: "julia", busy: !!s.running,
-        now: s.running ? `${baseName(s.running.source)}${s.running.kind === "console" ? "" : `, line ${s.running.line}`}` : undefined,
-        onInterrupt: () => act(api.interrupt), onRestart: () => act(api.restart) })
-    : { id: "jl", name, lang: "julia", state: "off" }];
+  const s = peek?.sessions[0],
+    name = `Julia ${peek?.julia?.version ?? ""}`.trim();
+  const rows: Runtime[] | undefined = !peek
+    ? undefined
+    : !peek.julia && !s
+      ? []
+      : [
+          s
+            ? sessionRuntime(s, {
+                id: "jl",
+                name,
+                lang: "julia",
+                busy: !!s.running,
+                now: s.running
+                  ? `${baseName(s.running.source)}${s.running.kind === "console" ? "" : `, line ${s.running.line}`}`
+                  : undefined,
+                onInterrupt: () => act(api.interrupt),
+                onRestart: () => act(api.restart),
+              })
+            : { id: "jl", name, lang: "julia", state: "off" },
+        ];
   return (
-    <RuntimesKey scope="this folder" runtimes={rows} count={peek?.sessions.length} live={running || starting}
+    <RuntimesKey
+      scope="this folder"
+      runtimes={rows}
+      count={peek?.sessions.length}
+      live={running || starting}
       error={error || (peek && !peek.julia && !s ? say("julix.msg.no-julia-runtime").title : undefined)}
       onOpenChange={onOpenChange}
-      footer={() => <span>This folder is the Julia project. {PACKAGES}.</span>} />
+      footer={() => <span>This folder is the Julia project. {PACKAGES}.</span>}
+    />
   );
 }

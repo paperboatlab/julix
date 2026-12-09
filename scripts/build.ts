@@ -13,7 +13,9 @@ const dist = path.join(root, "dist");
 const watch = process.argv.includes("--watch");
 fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(dist, { recursive: true });
-fs.cpSync(path.join(root, "node_modules/@paperboatlab/ui/src/marks/julix"), path.join(dist, "marks/julix"), { recursive: true });
+fs.cpSync(path.join(root, "node_modules/@paperboatlab/ui/src/marks/julix"), path.join(dist, "marks/julix"), {
+  recursive: true,
+});
 const page = (js: string, css: string) => `<!doctype html>
 <html lang="en" data-app="julix">
 <head>
@@ -28,9 +30,20 @@ const page = (js: string, css: string) => `<!doctype html>
 `;
 const options: esbuild.BuildOptions = {
   entryPoints: [path.join(root, "client/main.tsx")],
-  bundle: true, format: "esm", splitting: true, outdir: dist, jsx: "automatic", target: "es2022", minify: !watch, metafile: true,
-  entryNames: watch ? "[name]" : "[name]-[hash]", chunkNames: "[name]-[hash]",   // beside the entry: AppMark, in a chunk, finds marks/ beside itself (QA J1)
-  sourcemap: true, loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" }, assetNames: "fonts/[name]-[hash]", logLevel: "warning",
+  bundle: true,
+  format: "esm",
+  splitting: true,
+  outdir: dist,
+  jsx: "automatic",
+  target: "es2022",
+  minify: !watch,
+  metafile: true,
+  entryNames: watch ? "[name]" : "[name]-[hash]",
+  chunkNames: "[name]-[hash]", // beside the entry: AppMark, in a chunk, finds marks/ beside itself (QA J1)
+  sourcemap: true,
+  loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" },
+  assetNames: "fonts/[name]-[hash]",
+  logLevel: "warning",
 };
 /** index.html for a build: its entry's script and stylesheet, as esbuild named them. */
 function index(meta: esbuild.Metafile) {

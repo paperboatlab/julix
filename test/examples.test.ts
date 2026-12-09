@@ -7,14 +7,27 @@ import path from "node:path";
 import { test } from "node:test";
 import { serve } from "../server/main.ts";
 
-const ENTRY = { id: "julix/01-matrices", app: "julix", kind: "julix", name: "01 Matrices", description: "Arrays and linear algebra", path: "/x/julix/01-matrices" };
+const ENTRY = {
+  id: "julix/01-matrices",
+  app: "julix",
+  kind: "julix",
+  name: "01 Matrices",
+  description: "Arrays and linear algebra",
+  path: "/x/julix/01-matrices",
+};
 
-test("GET /api/examples lists them; open one in place, copy one, or say why not", { skip: process.platform === "win32" }, async () => {
+test("GET /api/examples lists them; open one in place, copy one, or say why not", {
+  skip: process.platform === "win32",
+}, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-examples-")));
-  const cli = path.join(tmp, "paperboat"), seen = path.join(tmp, "args"), work = path.join(tmp, "work");
+  const cli = path.join(tmp, "paperboat"),
+    seen = path.join(tmp, "args"),
+    work = path.join(tmp, "work");
   fs.mkdirSync(work);
   const COPY = { ...ENTRY, path: path.join(work, "01-matrices"), session: "s2" };
-  fs.writeFileSync(cli, `#!/bin/sh
+  fs.writeFileSync(
+    cli,
+    `#!/bin/sh
 echo "$*" >> ${seen}
 case "$*" in
   "example list --app julix --json") echo '${JSON.stringify([ENTRY, { name: "no id" }])}' ;;
@@ -24,44 +37,79 @@ case "$*" in
   "example copy julix/01-matrices --to /there --open --json") echo '{"error": "/there/01-matrices is there already; copy it to another folder"}'; exit 2 ;;
   *) echo '{"error": "no example; paperboat example list shows them"}'; exit 2 ;;
 esac
-`, { mode: 0o755 });
+`,
+    { mode: 0o755 },
+  );
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.PAPERBOAT_BIN = cli;
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  process.env.PAPERBOAT_BIN = cli;
   const { server } = serve(null, 0);
   try {
     await new Promise((r) => server.once("listening", r));
     const port = (server.address() as { port: number }).port;
     const call = async (method: string, url: string, body?: unknown) => {
-      const r = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      const r = await fetch(`http://127.0.0.1:${port}${url}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
       return { status: r.status, json: await r.json() };
     };
     assert.deepEqual(await call("GET", "/api/examples"), { status: 200, json: [ENTRY] });
-    assert.deepEqual(await call("POST", "/api/examples/open", { id: "julix/01-matrices" }), { status: 200, json: { ...ENTRY, session: "s1" } });
-    assert.deepEqual(await call("POST", "/api/examples/open", { id: "julix/nope" }), { status: 502, json: { error: "no example; paperboat example list shows them", id: "julix.msg.paperboat-failed" } });
-    assert.equal((await call("POST", "/api/examples/open", { id: "--app" })).status, 502);   // never passed on as an option
+    assert.deepEqual(await call("POST", "/api/examples/open", { id: "julix/01-matrices" }), {
+      status: 200,
+      json: { ...ENTRY, session: "s1" },
+    });
+    assert.deepEqual(await call("POST", "/api/examples/open", { id: "julix/nope" }), {
+      status: 502,
+      json: { error: "no example; paperboat example list shows them", id: "julix.msg.paperboat-failed" },
+    });
+    assert.equal((await call("POST", "/api/examples/open", { id: "--app" })).status, 502); // never passed on as an option
     // the banner's Copy: into a whole folder, the CLI's words when it can't
-    assert.deepEqual(await call("POST", "/api/examples/copy", { id: "julix/01-matrices", to: work }), { status: 200, json: COPY });
-    assert.deepEqual(await call("POST", "/api/examples/copy", { id: "julix/01-matrices", to: "/there" }),
-      { status: 502, json: { error: "/there/01-matrices is there already; copy it to another folder", id: "julix.msg.paperboat-failed" } });
-    for (const to of ["--open", "-x", "work", "", 7]) assert.equal((await call("POST", "/api/examples/copy", { id: "julix/01-matrices", to })).status, 400);   // never reaches the CLI
+    assert.deepEqual(await call("POST", "/api/examples/copy", { id: "julix/01-matrices", to: work }), {
+      status: 200,
+      json: COPY,
+    });
+    assert.deepEqual(await call("POST", "/api/examples/copy", { id: "julix/01-matrices", to: "/there" }), {
+      status: 502,
+      json: {
+        error: "/there/01-matrices is there already; copy it to another folder",
+        id: "julix.msg.paperboat-failed",
+      },
+    });
+    for (const to of ["--open", "-x", "work", "", 7])
+      assert.equal((await call("POST", "/api/examples/copy", { id: "julix/01-matrices", to })).status, 400); // never reaches the CLI
     assert.equal((await call("POST", "/api/examples/copy", { id: "--open", to: work })).status, 502);
     // with a folder open, the example's Copy goes there
     assert.equal((await call("POST", "/api/workspace", { kind: "folder", path: work })).status, 200);
-    assert.deepEqual(await call("POST", "/api/examples/open", { id: "julix/01-matrices" }), { status: 200, json: { ...ENTRY, session: "s1" } });
+    assert.deepEqual(await call("POST", "/api/examples/open", { id: "julix/01-matrices" }), {
+      status: 200,
+      json: { ...ENTRY, session: "s1" },
+    });
     // an example's window passes its own folder on (its workspace is the examples checkout), or none (null)
     assert.equal((await call("POST", "/api/examples/open", { id: "julix/01-matrices", to: "/there" })).status, 200);
     assert.equal((await call("POST", "/api/examples/open", { id: "julix/01-matrices", to: null })).status, 200);
-    assert.equal((await call("POST", "/api/examples/open", { id: "julix/01-matrices", to: "work" })).status, 400);   // never reaches the CLI
+    assert.equal((await call("POST", "/api/examples/open", { id: "julix/01-matrices", to: "work" })).status, 400); // never reaches the CLI
     assert.deepEqual(fs.readFileSync(seen, "utf8").trim().split("\n"), [
-      "example list --app julix --index --json", "example list --app julix --json",   // a CLI before --index (paperboat#296): what is installed
-      "example open julix/01-matrices --json", "example open julix/nope --json",
-      `example copy julix/01-matrices --to ${work} --open --json`, "example copy julix/01-matrices --to /there --open --json",
-      `example open julix/01-matrices --to ${work} --json`,   // a plain folder opens without asking for the hubs
-      "example open julix/01-matrices --to /there --json", "example open julix/01-matrices --json",
+      "example list --app julix --index --json",
+      "example list --app julix --json", // a CLI before --index (paperboat#296): what is installed
+      "example open julix/01-matrices --json",
+      "example open julix/nope --json",
+      `example copy julix/01-matrices --to ${work} --open --json`,
+      "example copy julix/01-matrices --to /there --open --json",
+      `example open julix/01-matrices --to ${work} --json`, // a plain folder opens without asking for the hubs
+      "example open julix/01-matrices --to /there --json",
+      "example open julix/01-matrices --json",
     ]);
     // read once, as the server starts (the examples' folders are the read-only ones, server/examples.ts)
     assert.deepEqual(await call("GET", "/api/examples"), { status: 200, json: [ENTRY] });
-    assert.equal(fs.readFileSync(seen, "utf8").split("\n").filter((l) => l === "example list --app julix --json").length, 1);
+    assert.equal(
+      fs
+        .readFileSync(seen, "utf8")
+        .split("\n")
+        .filter((l) => l === "example list --app julix --json").length,
+      1,
+    );
     // no Paperboat: no examples, and Julix works on
     process.env.PAPERBOAT_BIN = path.join(tmp, "no-such-paperboat");
     const bare = serve(null, 0).server;
@@ -69,23 +117,59 @@ esac
       await new Promise((r) => bare.once("listening", r));
       const r = await fetch(`http://127.0.0.1:${(bare.address() as { port: number }).port}/api/examples`);
       assert.deepEqual(await r.json(), []);
-    } finally { bare.close(); }
+    } finally {
+      bare.close();
+    }
   } finally {
     server.close();
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
 // A package's examples (paperboat#296): `example list --index` brings those of packages you don't have; opening one says
 // what installs it (409, the CLI's `install`), its plan is the install's dry run, and Install installs it and reads the list again.
-test("examples of packages you don't have: listed, offered on open, planned, installed, then listed as installed", { skip: process.platform === "win32" }, async () => {
+test("examples of packages you don't have: listed, offered on open, planned, installed, then listed as installed", {
+  skip: process.platform === "win32",
+}, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-pkg-examples-")));
-  const cli = path.join(tmp, "paperboat"), seen = path.join(tmp, "args"), done = path.join(tmp, "installed");
-  const OFFERED = { id: "julixplot/03-plots", app: "julix", kind: "", name: "03-plots", description: "Plots", path: null, root: null, source: "index", package: "julixplot", version: "0.2.0", index: "paperboatlab" };
-  const HAVE = { ...OFFERED, kind: "julix", name: "03 Plots", path: path.join(tmp, "home/examples/julixplot/03-plots"), root: path.join(tmp, "home/examples"), source: "package" };
-  const PLAN = { dry_run: true, ok: true, addons: [{ kind: "julia-package", name: "JulixPlot", state: "install" }, { kind: "example", name: "julixplot/03-plots", state: "install" }] };
-  fs.writeFileSync(cli, `#!/bin/sh
+  const cli = path.join(tmp, "paperboat"),
+    seen = path.join(tmp, "args"),
+    done = path.join(tmp, "installed");
+  const OFFERED = {
+    id: "julixplot/03-plots",
+    app: "julix",
+    kind: "",
+    name: "03-plots",
+    description: "Plots",
+    path: null,
+    root: null,
+    source: "index",
+    package: "julixplot",
+    version: "0.2.0",
+    index: "paperboatlab",
+  };
+  const HAVE = {
+    ...OFFERED,
+    kind: "julix",
+    name: "03 Plots",
+    path: path.join(tmp, "home/examples/julixplot/03-plots"),
+    root: path.join(tmp, "home/examples"),
+    source: "package",
+  };
+  const PLAN = {
+    dry_run: true,
+    ok: true,
+    addons: [
+      { kind: "julia-package", name: "JulixPlot", state: "install" },
+      { kind: "example", name: "julixplot/03-plots", state: "install" },
+    ],
+  };
+  fs.writeFileSync(
+    cli,
+    `#!/bin/sh
 echo "$*" >> ${seen}
 case "$*" in
   "example list --app julix --index --json") if [ -e ${done} ]; then echo '${JSON.stringify([ENTRY, HAVE])}'; else echo '${JSON.stringify([ENTRY, OFFERED])}'; fi ;;
@@ -95,31 +179,51 @@ case "$*" in
   "package install julixplot --json") touch ${done}; echo '{"ok": true}' ;;
   *) echo '{"error": "no"}'; exit 2 ;;
 esac
-`, { mode: 0o755 });
+`,
+    { mode: 0o755 },
+  );
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.PAPERBOAT_BIN = cli;
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  process.env.PAPERBOAT_BIN = cli;
   const { server } = serve(null, 0);
   try {
     await new Promise((r) => server.once("listening", r));
     const port = (server.address() as { port: number }).port;
     const call = async (method: string, url: string, body?: unknown) => {
-      const r = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      const r = await fetch(`http://127.0.0.1:${port}${url}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
       return { status: r.status, json: await r.json() };
     };
     const { path: _p, root: _r, ...offered } = OFFERED;
     assert.deepEqual(await call("GET", "/api/examples"), { status: 200, json: [ENTRY, { ...offered, path: "" }] });
     const open = await call("POST", "/api/examples/open", { id: "julixplot/03-plots" });
     assert.equal(open.status, 409);
-    assert.deepEqual(open.json.install, { package: "julixplot", version: "0.2.0", command: "paperboat package install julixplot" });
+    assert.deepEqual(open.json.install, {
+      package: "julixplot",
+      version: "0.2.0",
+      command: "paperboat package install julixplot",
+    });
     assert.deepEqual(await call("POST", "/api/examples/plan", { package: "julixplot" }), { status: 200, json: PLAN });
-    for (const pkg of ["--json", "-x", "Julix Plot", "", 7]) assert.notEqual((await call("POST", "/api/examples/plan", { package: pkg })).status, 200);   // a name, never an option
+    for (const pkg of ["--json", "-x", "Julix Plot", "", 7])
+      assert.notEqual((await call("POST", "/api/examples/plan", { package: pkg })).status, 200); // a name, never an option
     const after = await call("POST", "/api/examples/install", { package: "julixplot" });
     assert.equal(after.status, 200);
-    assert.deepEqual(after.json.map((e: { id: string; source?: string }) => [e.id, e.source]), [["julix/01-matrices", undefined], ["julixplot/03-plots", "package"]]);
+    assert.deepEqual(
+      after.json.map((e: { id: string; source?: string }) => [e.id, e.source]),
+      [
+        ["julix/01-matrices", undefined],
+        ["julixplot/03-plots", "package"],
+      ],
+    );
     assert.ok(!fs.readFileSync(seen, "utf8").includes("package install --json"), "never without a name");
   } finally {
     server.close();
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

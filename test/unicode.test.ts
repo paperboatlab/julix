@@ -8,7 +8,9 @@ import path from "node:path";
 import { test } from "node:test";
 import { serve } from "../server/main.ts";
 
-test("a UTF-8 script round-trips: non-ASCII and astral text, a BOM, CRLF, a name that isn't ASCII", { skip: process.platform === "win32" }, async () => {
+test("a UTF-8 script round-trips: non-ASCII and astral text, a BOM, CRLF, a name that isn't ASCII", {
+  skip: process.platform === "win32",
+}, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-uni-")));
   const dir = path.join(tmp, "Modèles");
   fs.mkdirSync(dir);
@@ -21,11 +23,18 @@ test("a UTF-8 script round-trips: non-ASCII and astral text, a BOM, CRLF, a name
     await new Promise((r) => server.once("listening", r));
     const port = (server.address() as { port: number }).port;
     const call = async (method: string, url: string, body?: unknown) => {
-      const r = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      const r = await fetch(`http://127.0.0.1:${port}${url}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
       return { status: r.status, json: await r.json() };
     };
     await ready;
-    assert.deepEqual((await call("GET", "/api/tree")).json.files.map((f: { path: string }) => f.path), ["θ.jl"]);
+    assert.deepEqual(
+      (await call("GET", "/api/tree")).json.files.map((f: { path: string }) => f.path),
+      ["θ.jl"],
+    );
     const opened = (await call("GET", `/api/file?path=${encodeURIComponent("θ.jl")}`)).json;
     assert.equal(opened.text, text, "read as it is: the BOM and the CRLFs kept");
     const edited = `${opened.text}β = "∑ 😄"\r\n`;
@@ -35,7 +44,8 @@ test("a UTF-8 script round-trips: non-ASCII and astral text, a BOM, CRLF, a name
     assert.equal(fs.readFileSync(path.join(dir, "naïve 😀.jl"), "utf8"), "ü = 1\n");
   } finally {
     server.close();
-    if (env === undefined) delete process.env.PAPERBOAT_HOME; else process.env.PAPERBOAT_HOME = env;
+    if (env === undefined) delete process.env.PAPERBOAT_HOME;
+    else process.env.PAPERBOAT_HOME = env;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

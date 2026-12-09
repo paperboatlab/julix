@@ -9,7 +9,15 @@ import path from "node:path";
 import { Control, type Lease } from "./control.ts";
 import { Folder, FolderError } from "./folder.ts";
 import { Runtime, RuntimeError } from "./runtime.ts";
-import { addJulixPlot, depsVolume, hasJulixPlot, installJulixPlotPackage, instantiate, missing, userHasJulixPlot } from "./packages.ts";
+import {
+  addJulixPlot,
+  depsVolume,
+  hasJulixPlot,
+  installJulixPlotPackage,
+  instantiate,
+  missing,
+  userHasJulixPlot,
+} from "./packages.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
 import { say, type MessageId } from "../shared/messages.ts";
 
@@ -19,35 +27,65 @@ export type Kind = "file" | "cell" | "line" | "console";
 /** A breakpoint in a file (paperboat docs/runtime.md "Debugging"): a line, and Julia code that must be true. */
 export type Breakpoint = { line: number; condition?: string; enabled?: boolean };
 /** Where a debug run waits: what the runtime said when it stopped (frames innermost first, the top one's locals). */
-export type Paused = { run: string; source: string; reason: string; line: number; frames: { id: number; name: string; line: number }[]; locals: Variable[] };
+export type Paused = {
+  run: string;
+  source: string;
+  reason: string;
+  line: number;
+  frames: { id: number; name: string; line: number }[];
+  locals: Variable[];
+};
 export type Output =
   | { type: "stream"; name: string; text: string }
   | { type: "result"; data: Record<string, string> }
   | { type: "figure"; n: number; mime: string }
   | { type: "error"; error: { type?: string; message: string; traceback?: string } };
 export type Run = {
-  id: string; kind: Kind; source: string; line: number; code: string;
-  state: "queued" | "running" | "done" | "failed"; started?: string; ms?: number; outputs: Output[];
+  id: string;
+  kind: Kind;
+  source: string;
+  line: number;
+  code: string;
+  state: "queued" | "running" | "done" | "failed";
+  started?: string;
+  ms?: number;
+  outputs: Output[];
   runtime?: { name: string; version: string; backend: string };
   debug?: boolean;
 };
 export type Variable = { name: string; type: string; summary: string; size?: number };
 /** A variable as another app takes it (Simplicial's live variables, paperboat/0 `Variable`): a matrix by its rows. */
-export type SharedVariable = { name: string; type: "number" | "boolean" | "text" | "matrix"; value?: number | boolean | string; note?: string };
+export type SharedVariable = {
+  name: string;
+  type: "number" | "boolean" | "text" | "matrix";
+  value?: number | boolean | string;
+  note?: string;
+};
 /** Arrays up to this many values are shared whole; a larger one goes with a note instead (as Squero MX did). */
 export const LIVE_LIMIT = 4096;
 /** A name a station variable can have (Simplicial's `valid_variable_name`; the engine checks the rest). */
 const STATION_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-export type Figure = { run: string; n: number; mime: string; source: string; kind: Kind; time: string; thumb?: boolean };
+export type Figure = {
+  run: string;
+  n: number;
+  mime: string;
+  source: string;
+  kind: Kind;
+  time: string;
+  thumb?: boolean;
+};
 /** `source`: the file the session last entered (enter), `cell` its absolute path there. */
 type Session = { lease: Lease; rt: Runtime; source?: string; cell?: string };
-export type Values = { kind: "scalar"; value: number } | { kind: "vector"; values: number[] } | { kind: "matrix"; rows: number[][] };
+export type Values =
+  | { kind: "scalar"; value: number }
+  | { kind: "vector"; values: number[] }
+  | { kind: "matrix"; rows: number[][] };
 /** A Julia string literal: JSON's escapes, and `$` taken literally. */
 const jl = (s: string) => JSON.stringify(s).replaceAll("$", "\\$");
 
 const INTERRUPT_GRACE_MS = 3000;
 /** How often a run's new output goes to the page (heavy printing: a few events a second, not one per chunk). */
-const OUTPUT_MS = 50;   // after an interrupt with no reply, the session restarts (paperboat docs/runtime.md)
+const OUTPUT_MS = 50; // after an interrupt with no reply, the session restarts (paperboat docs/runtime.md)
 // A JulixPlot figure first (drawn by the page, interactive), then images; one file per figure.
 export const FIGURE = "application/vnd.paperboat.figure+json";
 const IMAGES = [FIGURE, "image/svg+xml", "image/png"] as const;
@@ -59,7 +97,10 @@ const OWNER = (f: Pick<Folder, "root">) => `julix:${f.root}`;
  *  CSV), as the user, beside the script (`policy.writable_project`, as Articula's omc asks; the owner, 2026-12-08).
  *  An example opened in place is read-only instead (`readonly`, paperboat#85). */
 export const sessionLease = (f: Pick<Folder, "root" | "readOnly">) => ({
-  runtime: "julia", mode: "session", project: f.root, owner: OWNER(f),
+  runtime: "julia",
+  mode: "session",
+  project: f.root,
+  owner: OWNER(f),
   ...(f.readOnly ? { readonly: true } : { policy: { writable_project: true } }),
 });
 
@@ -168,7 +209,8 @@ export function splitAt(code: string): { code: string; line: number; then?: "cle
 }
 
 /** `include` in the session's namespace, as a module's own: the runtime's (a bare `Module(:Session)`) has none. */
-const INCLUDE = "isdefined(@__MODULE__, :include) || Core.eval(@__MODULE__, :(include(p::AbstractString) = Base.include(@__MODULE__, p); include(f::Function, p::AbstractString) = Base.include(f, @__MODULE__, p)))";
+const INCLUDE =
+  "isdefined(@__MODULE__, :include) || Core.eval(@__MODULE__, :(include(p::AbstractString) = Base.include(@__MODULE__, p); include(f::Function, p::AbstractString) = Base.include(f, @__MODULE__, p)))";
 
 /** A run's setup: its code starts in its file's folder in the workspace (the lease mounts the workspace); an
  *  example's (`scratch`) in the same folder in a copy of it the session makes once, in its own temp folder (a tmpfs
@@ -188,7 +230,8 @@ export function enter(source: string, scratch = false): string {
 }
 
 let seq = 0;
-const runId = () => `${new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-")}-${(++seq).toString().padStart(3, "0")}`;
+const runId = () =>
+  `${new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-")}-${(++seq).toString().padStart(3, "0")}`;
 
 export class Sessions {
   private session?: Promise<Session>;
@@ -203,7 +246,10 @@ export class Sessions {
   state: "stopped" | "starting" | "running" = "stopped";
   /** Why the last session didn't start (the page offers Retry); cleared when one starts. */
   error?: string;
-  private set(state: Sessions["state"]) { this.state = state; this.emit({ type: "session", state, ...(this.error ? { error: this.error } : {}) }); }
+  private set(state: Sessions["state"]) {
+    this.state = state;
+    this.emit({ type: "session", state, ...(this.error ? { error: this.error } : {}) });
+  }
 
   private folder: Folder;
   private control: Control;
@@ -215,18 +261,31 @@ export class Sessions {
    *  a test's starts with its first run. */
   private eager: boolean;
 
-  constructor(folder: Folder, control: Control, emit: (e: Record<string, unknown>) => void, opts: { eager?: boolean } = {}) {
+  constructor(
+    folder: Folder,
+    control: Control,
+    emit: (e: Record<string, unknown>) => void,
+    opts: { eager?: boolean } = {},
+  ) {
     this.eager = opts.eager ?? false;
     this.folder = folder;
     this.control = control;
     this.emit = emit;
     control.onEvent = (e) => {
       this.emit({ type: "runtime", event: e });
-      const news = packageNews(e, KINDS);   // a package of a kind Julix uses, installed or removed anywhere
+      const news = packageNews(e, KINDS); // a package of a kind Julix uses, installed or removed anywhere
       if (news) this.emit({ ...news, ...newsNote(news) });
-      if (e.event === "runtime.exited" || e.event === "runtime.failed") this.starting.get(String(e.lease))?.(new Error(say("julix.msg.julia-stopped-starting", { why: e.error ? `: ${e.error}` : "" }).title));
+      if (e.event === "runtime.exited" || e.event === "runtime.failed")
+        this.starting.get(String(e.lease))?.(
+          new Error(say("julix.msg.julia-stopped-starting", { why: e.error ? `: ${e.error}` : "" }).title),
+        );
       if ((e.event === "runtime.exited" || e.event === "runtime.failed") && this.session)
-        this.session.then((s) => { if (s.lease.id === e.lease || s.lease.id === (e as any).id) this.drop(); }, () => {});
+        this.session.then(
+          (s) => {
+            if (s.lease.id === e.lease || s.lease.id === (e as any).id) this.drop();
+          },
+          () => {},
+        );
     };
     control.onClose = () => this.drop();
   }
@@ -242,12 +301,17 @@ export class Sessions {
       // JulixPlot comes from the julixplot package, for the user and every folder (paperboat#260); a project gets it
       // itself only on a paperboat or indexes without that package (or one that wouldn't bring JulixPlot: nothing is
       // attempted then, julix#151's QA), or with a JulixPlot checkout to develop (JULIXPLOT=<path>)
-      const root = this.folder.root, step = (detail: string) => this.emit({ type: "session", state: "starting", detail });
+      const root = this.folder.root,
+        step = (detail: string) => this.emit({ type: "session", state: "starting", detail });
       const needs = !this.folder.readOnly && !hasJulixPlot(root);
-      const packaged = needs && !process.env.JULIXPLOT
-        && (await userHasJulixPlot() || (step("Installing JulixPlot"), await installJulixPlotPackage()));
-      if (needs && !packaged) { step("Adding JulixPlot"); await addJulixPlot(this.control, this.folder, step); }
-      else {
+      const packaged =
+        needs &&
+        !process.env.JULIXPLOT &&
+        ((await userHasJulixPlot()) || (step("Installing JulixPlot"), await installJulixPlotPackage()));
+      if (needs && !packaged) {
+        step("Adding JulixPlot");
+        await addJulixPlot(this.control, this.folder, step);
+      } else {
         const lacking = missing(root, await depsVolume(this.control, root));
         if (lacking.length) {
           step(`Installing ${lacking.length === 1 ? lacking[0] : `${lacking.length} packages`} from the Manifest`);
@@ -260,11 +324,20 @@ export class Sessions {
         // backend (:ro in a container, Landlock natively), so a write by absolute path fails too; an older paperboatd
         // ignores it, and the scratch copy (enter) still keeps relative writes out of the example
         const lease = await this.control.call<Lease>("acquire", sessionLease(this.folder));
-        if (lease.state === "failed") throw new Error(say("julix.msg.julia-failed", { error: lease.error ?? "Julia failed to start" }).title);
+        if (lease.state === "failed")
+          throw new Error(say("julix.msg.julia-failed", { error: lease.error ?? "Julia failed to start" }).title);
         const ended = new Promise<never>((_, reject) => this.starting.set(lease.id, reject));
-        try { return { lease, rt: await Promise.race([Runtime.connect(path.join(lease.ipc, "runtime.sock"), 120_000), ended]) }; }
-        catch (e) { this.control.call("release", { lease: lease.id }).catch(() => {}); throw e; }
-        finally { this.starting.delete(lease.id); }
+        try {
+          return {
+            lease,
+            rt: await Promise.race([Runtime.connect(path.join(lease.ipc, "runtime.sock"), 120_000), ended]),
+          };
+        } catch (e) {
+          this.control.call("release", { lease: lease.id }).catch(() => {});
+          throw e;
+        } finally {
+          this.starting.delete(lease.id);
+        }
       };
       const { lease, rt } = await start().catch(() => start());
       rt.onClose = () => this.drop();
@@ -272,21 +345,29 @@ export class Sessions {
       // JulixPlot (when the project has it) is what precompiles, the first time: the run notch says so
       step("Precompiling");
       await rt.request("eval", { code: WARMUP, cell: "julix: warm-up" }).catch(() => {});
-      this.kept.clear(); this.shown = 0;
-      await rt.request("eval", { code: KEEP, cell: "julix: figures kept" }).catch(() => {});   // after the warm-up's figures
+      this.kept.clear();
+      this.shown = 0;
+      await rt.request("eval", { code: KEEP, cell: "julix: figures kept" }).catch(() => {}); // after the warm-up's figures
       await rt.request("variables").catch(() => {});
       this.error = undefined;
       this.set("running");
       return { lease, rt };
     })();
     // a session that didn't start says why, once: Retry (POST /api/session/start) or the next run tries again
-    this.session.catch((e) => { this.session = undefined; this.error = String((e as Error)?.message ?? e); this.set("stopped"); });
+    this.session.catch((e) => {
+      this.session = undefined;
+      this.error = String((e as Error)?.message ?? e);
+      this.set("stopped");
+    });
     return this.session;
   }
 
   /** Starts the session in the background, warmed up, so it is ready by the time the user runs something
    *  (#43): when the workspace opens, on Retry, and after Restart. Nothing when one runs or is starting. */
-  start() { this.open().catch(() => {}); return {}; }
+  start() {
+    this.open().catch(() => {});
+    return {};
+  }
 
   /** The JulixPlot figures this session keeps (KEEP), by `run/n`: their count among the figures shown, and their id. */
   private kept = new Map<string, { seq: number; id: string }>();
@@ -296,27 +377,47 @@ export class Sessions {
   private drop() {
     const p = this.session;
     this.session = undefined;
-    this.kept.clear(); this.shown = 0;
+    this.kept.clear();
+    this.shown = 0;
     this.variables = [];
     this.runs = [];
     this.paused = undefined;
     this.error = undefined;
-    p?.then((s) => { s.rt.close(); this.control.call("release", { lease: s.lease.id }).catch(() => {}); }, () => {});
+    p?.then(
+      (s) => {
+        s.rt.close();
+        this.control.call("release", { lease: s.lease.id }).catch(() => {});
+      },
+      () => {},
+    );
     this.set("stopped");
     this.emit({ type: "variables", variables: [] });
   }
 
-  figuresDir(run?: string) { return path.join(this.folder.data, "figures", ...(run ? [run] : [])); }
+  figuresDir(run?: string) {
+    return path.join(this.folder.data, "figures", ...(run ? [run] : []));
+  }
 
   /** Runs `code` from `source` (a workspace path, or "console") at `line`; runs go one after another. */
   run(kind: Kind, source: string, code: string, line = 1, debug?: { breakpoints: Breakpoint[] }): Run {
-    const run: Run = { id: runId(), kind, source, line, code, state: "queued", outputs: [], ...(debug ? { debug: true } : {}) };
+    const run: Run = {
+      id: runId(),
+      kind,
+      source,
+      line,
+      code,
+      state: "queued",
+      outputs: [],
+      ...(debug ? { debug: true } : {}),
+    };
     this.runs = [...this.runs.slice(-299), run];
     // what a run prints and shows goes to the page as it comes, as `output` events: only what is new (stream text
     // run together), at most every OUTPUT_MS; the whole run goes with each change of its state (queued, running, done)
-    let fresh: Output[] = [], later: NodeJS.Timeout | undefined;
+    let fresh: Output[] = [],
+      later: NodeJS.Timeout | undefined;
     const flush = () => {
-      clearTimeout(later); later = undefined;
+      clearTimeout(later);
+      later = undefined;
       if (fresh.length) this.emit({ type: "output", run: run.id, outputs: fresh });
       fresh = [];
     };
@@ -328,15 +429,22 @@ export class Sessions {
       }
       later ??= setTimeout(flush, OUTPUT_MS);
     };
-    const send = () => { flush(); this.emit({ type: "run", run }); };
+    const send = () => {
+      flush();
+      this.emit({ type: "run", run });
+    };
     send();
     let figures = 0;
     const figure = (data: Record<string, string>, seq?: number) => {
       const mime = IMAGES.find((m) => data[m]);
       if (!mime) return false;
-      const n = ++figures, dir = this.figuresDir(run.id);
+      const n = ++figures,
+        dir = this.figuresDir(run.id);
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(path.join(dir, `${n}.${EXT[mime]}`), mime === "image/png" ? Buffer.from(data[mime], "base64") : data[mime]);
+      fs.writeFileSync(
+        path.join(dir, `${n}.${EXT[mime]}`),
+        mime === "image/png" ? Buffer.from(data[mime], "base64") : data[mime],
+      );
       // shown (display): JulixKeep counted it too; a run's last value: kept after the run (keep(ans)), its count given
       if (mime === FIGURE) this.remember(`${run.id}/${n}`, seq ?? ++this.shown, data[mime]);
       put({ type: "figure", n, mime });
@@ -346,7 +454,7 @@ export class Sessions {
       let state: "done" | "failed";
       let t0 = Date.now();
       try {
-        const s = await this.open();   // while Julia starts the run stays queued: the page says it waits for Julia
+        const s = await this.open(); // while Julia starts the run stays queued: the page says it waits for Julia
         run.state = "running";
         run.started = new Date().toISOString();
         this.running = run;
@@ -355,57 +463,96 @@ export class Sessions {
         const enterFolder = async () => {
           if (s.source === source) return;
           let cell = "";
-          await s.rt.request("eval", { code: enter(source, this.folder.readOnly), cell: "julix: the script's folder" }, (n) => { if (n.type === "stream") cell += n.text; });
-          s.source = source; s.cell = cell || source;
+          await s.rt.request(
+            "eval",
+            { code: enter(source, this.folder.readOnly), cell: "julix: the script's folder" },
+            (n) => {
+              if (n.type === "stream") cell += n.text;
+            },
+          );
+          s.source = source;
+          s.cell = cell || source;
         };
         await enterFolder();
-        run.runtime = { name: s.rt.hello!.runtime.name, version: s.rt.hello!.runtime.version, backend: s.lease.backend };
-        const evalPart = (at: string) => s.rt.request<{ data: Record<string, string> | null; stopped?: boolean }>("eval",
-          { code: at, cell: s.cell!, ...(debug ? { debug: true, breakpoints: debug.breakpoints } : {}) }, (note) => {
-          if (note.type === "debug") {
-            this.paused = note.event === "stopped" ? { run: run.id, source, reason: String(note.reason), line: Number(note.line),
-              frames: note.frames as Paused["frames"], locals: note.locals as Variable[] } : undefined;
-            this.emit({ type: "debug", paused: this.paused ?? null, run: run.id });
-            return;
-          }
-          if (note.type === "stream") put({ type: "stream", name: note.name, text: note.text });
-          else if (note.type === "display" && !figure(note.data)) put({ type: "result", data: note.data });
-        });
+        run.runtime = {
+          name: s.rt.hello!.runtime.name,
+          version: s.rt.hello!.runtime.version,
+          backend: s.lease.backend,
+        };
+        const evalPart = (at: string) =>
+          s.rt.request<{ data: Record<string, string> | null; stopped?: boolean }>(
+            "eval",
+            { code: at, cell: s.cell!, ...(debug ? { debug: true, breakpoints: debug.breakpoints } : {}) },
+            (note) => {
+              if (note.type === "debug") {
+                this.paused =
+                  note.event === "stopped"
+                    ? {
+                        run: run.id,
+                        source,
+                        reason: String(note.reason),
+                        line: Number(note.line),
+                        frames: note.frames as Paused["frames"],
+                        locals: note.locals as Variable[],
+                      }
+                    : undefined;
+                this.emit({ type: "debug", paused: this.paused ?? null, run: run.id });
+                return;
+              }
+              if (note.type === "stream") put({ type: "stream", name: note.name, text: note.text });
+              else if (note.type === "display" && !figure(note.data)) put({ type: "result", data: note.data });
+            },
+          );
         // a debug run goes as one; any other in parts, at its clear() and clc() (splitAt)
         const parts = debug ? [{ code, line: 1 } as ReturnType<typeof splitAt>[number]] : splitAt(code);
         let result: { data: Record<string, string> | null; stopped?: boolean } | undefined;
         for (const part of parts) {
           if (part.code.trim()) result = await evalPart(atLine(part.code, line + part.line - 1));
-          if (part.then) result = undefined;   // its value is the last statement's: clear() and clc() have none
+          if (part.then) result = undefined; // its value is the last statement's: clear() and clc() have none
           if (part.then === "clear") {
-            await s.rt.request("reset");   // a fresh namespace: no variables
+            await s.rt.request("reset"); // a fresh namespace: no variables
             s.source = undefined;
             await enterFolder();
             await this.refreshVariables();
           } else if (part.then === "clc") {
-            run.outputs = []; fresh = [];
+            run.outputs = [];
+            fresh = [];
             this.runs = [run];
             this.emit({ type: "clc", run: run.id });
           }
         }
-        if (result?.data?.[FIGURE]) {   // a run's last value: kept from `ans` (the keep prints its count, `ans` stays)
+        if (result?.data?.[FIGURE]) {
+          // a run's last value: kept from `ans` (the keep prints its count, `ans` stays)
           let seq = "";
-          await s.rt.request("eval", { code: "print(Main.JulixKeep.keep(ans)); nothing", cell: "julix: figure kept" },
-            (n) => { if (n.type === "stream") seq += n.text; }).catch(() => {});
+          await s.rt
+            .request("eval", { code: "print(Main.JulixKeep.keep(ans)); nothing", cell: "julix: figure kept" }, (n) => {
+              if (n.type === "stream") seq += n.text;
+            })
+            .catch(() => {});
           if (Number(seq) > 0) this.shown = Number(seq);
           figure(result.data, Number(seq) > 0 ? Number(seq) : -1);
         } else if (result?.data && !figure(result.data)) run.outputs.push({ type: "result", data: result.data });
         if (result?.stopped) run.outputs.push({ type: "stream", name: "stdout", text: "debugging stopped\n" });
         state = "done";
       } catch (e) {
-        run.outputs.push({ type: "error", error: e instanceof RuntimeError ? e.error : { type: "julix", message: String((e as Error).message ?? e) } });
+        run.outputs.push({
+          type: "error",
+          error: e instanceof RuntimeError ? e.error : { type: "julix", message: String((e as Error).message ?? e) },
+        });
         state = "failed";
       }
       run.ms = Date.now() - t0;
-      if (debug) { this.paused = undefined; this.emit({ type: "debug", paused: null, run: run.id, ended: true }); }
-      await this.refreshVariables();   // before "done", so a finished run never shows the variables before it
+      if (debug) {
+        this.paused = undefined;
+        this.emit({ type: "debug", paused: null, run: run.id, ended: true });
+      }
+      await this.refreshVariables(); // before "done", so a finished run never shows the variables before it
       run.state = state;
-      if (figures) fs.writeFileSync(path.join(this.figuresDir(run.id), "run.json"), JSON.stringify({ ...run, outputs: undefined }));
+      if (figures)
+        fs.writeFileSync(
+          path.join(this.figuresDir(run.id), "run.json"),
+          JSON.stringify({ ...run, outputs: undefined }),
+        );
       if (this.running === run) this.running = undefined;
       send();
     });
@@ -426,7 +573,11 @@ export class Sessions {
   async refreshVariables() {
     const s = await this.session?.catch(() => undefined);
     if (!s) return;
-    try { this.variables = await s.rt.request<Variable[]>("variables"); } catch { return; }
+    try {
+      this.variables = await s.rt.request<Variable[]>("variables");
+    } catch {
+      return;
+    }
     this.variables.sort((a, b) => a.name.localeCompare(b.name));
     this.emit({ type: "variables", variables: this.variables });
   }
@@ -447,21 +598,26 @@ export class Sessions {
       const s = start ? await this.open() : await this.session?.catch(() => undefined);
       if (!s) return "";
       let text = "";
-      await s.rt.request("eval", { code, cell: `julix: ${label}` }, (n) => { if (n.type === "stream") text += n.text; });
+      await s.rt.request("eval", { code, cell: `julix: ${label}` }, (n) => {
+        if (n.type === "stream") text += n.text;
+      });
       return text;
     });
     this.queue = out.catch(() => {});
     return out;
   }
 
-  private known(name: string) { return this.variables.some((v) => v.name === name); }   // only a name the session listed
+  private known(name: string) {
+    return this.variables.some((v) => v.name === name);
+  } // only a name the session listed
   private ref = (name: string) => `getfield(@__MODULE__, Symbol(${jl(name)}))`;
 
   /** A variable's numbers (the Workspace plot, the variable editor): a real scalar, vector (up to 100 000)
    *  or matrix (up to 400 × 400); null for anything else. */
   async values(name: string): Promise<Values | null> {
     if (!this.known(name)) return null;
-    const text = await this.quiet(`let v = ${this.ref(name)}
+    const text = await this.quiet(
+      `let v = ${this.ref(name)}
   if v isa Real
     print("s", Float64(v))
   elseif v isa AbstractVector{<:Real} && length(v) <= 100_000
@@ -469,13 +625,19 @@ export class Sessions {
   elseif v isa AbstractMatrix{<:Real} && all(<=(400), size(v))
     print("m", size(v, 2), ";", join(Float64.(vec(permutedims(v))), ","))
   end
-end;`, "workspace", false).catch(() => "");
-    const num = (x: string) => (x === "Inf" ? Infinity : x === "-Inf" ? -Infinity : Number(x));   // NaN reads as NaN
+end;`,
+      "workspace",
+      false,
+    ).catch(() => "");
+    const num = (x: string) => (x === "Inf" ? Infinity : x === "-Inf" ? -Infinity : Number(x)); // NaN reads as NaN
     if (text.startsWith("s")) return { kind: "scalar", value: num(text.slice(1)) };
-    if (text.startsWith("v")) return { kind: "vector", values: text.length > 1 ? text.slice(1).split(",").map(num) : [] };
+    if (text.startsWith("v"))
+      return { kind: "vector", values: text.length > 1 ? text.slice(1).split(",").map(num) : [] };
     const m = /^m(\d+);(.*)$/s.exec(text);
     if (!m) return null;
-    const cols = Number(m[1]), all = m[2] ? m[2].split(",").map(num) : [], rows: number[][] = [];
+    const cols = Number(m[1]),
+      all = m[2] ? m[2].split(",").map(num) : [],
+      rows: number[][] = [];
     for (let i = 0; i < all.length; i += cols) rows.push(all.slice(i, i + cols));
     return { kind: "matrix", rows };
   }
@@ -484,9 +646,12 @@ end;`, "workspace", false).catch(() => "");
    *  Bool, a line of text, a real vector or matrix as its rows ("1 2; 3 4", a vector a column) up to LIVE_LIMIT
    *  values, a larger one with no value and a note. One quiet eval; nothing while no session runs. */
   async shared(): Promise<SharedVariable[]> {
-    const names = this.variables.map((v) => v.name).filter((n) => STATION_NAME.test(n) && !["t", "pi", "e"].includes(n));
+    const names = this.variables
+      .map((v) => v.name)
+      .filter((n) => STATION_NAME.test(n) && !["t", "pi", "e"].includes(n));
     if (!names.length) return [];
-    const text = await this.quiet(`let out = IOBuffer()
+    const text = await this.quiet(
+      `let out = IOBuffer()
   for s in (${names.map((n) => `:${n}`).join(", ")},)
     isdefined(@__MODULE__, s) || continue
     v = getfield(@__MODULE__, s)
@@ -506,7 +671,10 @@ end;`, "workspace", false).catch(() => "");
     end
   end
   print(String(take!(out)))
-end;`, "shared variables", false).catch(() => "");
+end;`,
+      "shared variables",
+      false,
+    ).catch(() => "");
     return parseShared(text);
   }
 
@@ -514,18 +682,25 @@ end;`, "shared variables", false).catch(() => "");
   async setValues(name: string, value: number | number[] | number[][]): Promise<void> {
     if (!this.known(name)) throw new Error(`${name} isn't a variable of the session`);
     const ints = /^(Int|Vector\{Int|Matrix\{Int|Array\{Int)/.test(this.variables.find((v) => v.name === name)!.type);
-    const lit = (x: number) => { if (!Number.isFinite(x)) return x !== x ? "NaN" : x > 0 ? "Inf" : "-Inf"; return ints ? String(Math.round(x)) : String(x).includes(".") || /e/i.test(String(x)) ? String(x) : `${x}.0`; };
+    const lit = (x: number) => {
+      if (!Number.isFinite(x)) return x !== x ? "NaN" : x > 0 ? "Inf" : "-Inf";
+      return ints ? String(Math.round(x)) : String(x).includes(".") || /e/i.test(String(x)) ? String(x) : `${x}.0`;
+    };
     const T = ints ? "Int" : "Float64";
-    const code = typeof value === "number" ? lit(value)
-      : Array.isArray(value[0]) ? `${T}[${(value as number[][]).map((r) => r.map(lit).join(" ")).join("; ")}]`
-      : `${T}[${(value as number[]).map(lit).join(", ")}]`;
+    const code =
+      typeof value === "number"
+        ? lit(value)
+        : Array.isArray(value[0])
+          ? `${T}[${(value as number[][]).map((r) => r.map(lit).join(" ")).join("; ")}]`
+          : `${T}[${(value as number[]).map(lit).join(", ")}]`;
     await this.quiet(`Core.eval(@__MODULE__, :(${name} = ${code}));`, "variable editor", false);
     await this.refreshVariables();
   }
 
   /** Help (F1): names that match in the session and the modules it loaded, and a name's docstring as HTML. */
   async helpItems(query: string): Promise<{ id: string; title: string; kind: string; summary: string }[]> {
-    const text = await this.quiet(`let q = lowercase(${jl(query)}), n = 0, mods = unique!([@__MODULE__, Base, Core, values(Base.loaded_modules)...])
+    const text = await this.quiet(
+      `let q = lowercase(${jl(query)}), n = 0, mods = unique!([@__MODULE__, Base, Core, values(Base.loaded_modules)...])
   hits = Tuple{Int, String, String, String}[]
   for m in mods, s in names(m)
     t = string(s)
@@ -537,15 +712,30 @@ end;`, "shared variables", false).catch(() => "");
   for (_, m, t, kind) in first(sort!(unique!(hits)), 60)
     println(m, "\\t", t, "\\t", kind)
   end
-end;`, "help", true);
-    return text.split("\n").filter(Boolean).map((l) => { const [m, t, kind] = l.split("\t"); return { id: `${m}.${t}`, title: t, kind, summary: m }; });
+end;`,
+      "help",
+      true,
+    );
+    return text
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => {
+        const [m, t, kind] = l.split("\t");
+        return { id: `${m}.${t}`, title: t, kind, summary: m };
+      });
   }
 
   async helpPage(id: string): Promise<string> {
-    const dot = id.lastIndexOf("."), mod = id.slice(0, dot), name = id.slice(dot + 1);
-    return this.quiet(`let mods = unique!([@__MODULE__, Base, Core, values(Base.loaded_modules)...]), i = findfirst(m -> string(nameof(m)) == ${jl(mod)}, mods)
+    const dot = id.lastIndexOf("."),
+      mod = id.slice(0, dot),
+      name = id.slice(dot + 1);
+    return this.quiet(
+      `let mods = unique!([@__MODULE__, Base, Core, values(Base.loaded_modules)...]), i = findfirst(m -> string(nameof(m)) == ${jl(mod)}, mods)
   i === nothing || print(sprint(show, MIME"text/html"(), Base.Docs.doc(Base.Docs.Binding(mods[i], Symbol(${jl(name)})))))
-end;`, "help", true);
+end;`,
+      "help",
+      true,
+    );
   }
 
   /** Every figure kept, newest run first. */
@@ -555,11 +745,23 @@ end;`, "help", true);
     const out: Figure[] = [];
     for (const id of fs.readdirSync(root).sort().reverse()) {
       let meta: Run;
-      try { meta = JSON.parse(fs.readFileSync(path.join(root, id, "run.json"), "utf8")); } catch { continue; }   // a run still writing, or damaged
+      try {
+        meta = JSON.parse(fs.readFileSync(path.join(root, id, "run.json"), "utf8"));
+      } catch {
+        continue;
+      } // a run still writing, or damaged
       for (const f of fs.readdirSync(path.join(root, id))) {
         const m = /^(\d+)\.(json|svg|png)$/.exec(f);
-        if (m) out.push({ run: id, n: Number(m[1]), mime: MIME_OF[m[2]], source: meta.source, kind: meta.kind, time: meta.started ?? "",
-          thumb: fs.existsSync(path.join(root, id, `${m[1]}.thumb.png`)) });
+        if (m)
+          out.push({
+            run: id,
+            n: Number(m[1]),
+            mime: MIME_OF[m[2]],
+            source: meta.source,
+            kind: meta.kind,
+            time: meta.started ?? "",
+            thumb: fs.existsSync(path.join(root, id, `${m[1]}.thumb.png`)),
+          });
       }
     }
     return out.sort((a, b) => (a.run === b.run ? a.n - b.n : a.run < b.run ? 1 : -1));
@@ -567,8 +769,15 @@ end;`, "help", true);
 
   figureFile(run: string, n: number, thumb = false): string {
     if (!/^[\w-]+$/.test(run)) throw new Error("bad run");
-    if (thumb) { const p = path.join(this.figuresDir(run), `${n}.thumb.png`); if (fs.existsSync(p)) return p; throw new Error("no preview"); }
-    for (const ext of ["json", "svg", "png"]) { const p = path.join(this.figuresDir(run), `${n}.${ext}`); if (fs.existsSync(p)) return p; }
+    if (thumb) {
+      const p = path.join(this.figuresDir(run), `${n}.thumb.png`);
+      if (fs.existsSync(p)) return p;
+      throw new Error("no preview");
+    }
+    for (const ext of ["json", "svg", "png"]) {
+      const p = path.join(this.figuresDir(run), `${n}.${ext}`);
+      if (fs.existsSync(p)) return p;
+    }
     throw new FolderError(say("julix.msg.figure-unknown"), 404);
   }
 
@@ -576,18 +785,27 @@ end;`, "help", true);
   saveThumb(run: string, n: number, png: string) {
     const bytes = Buffer.from(png, "base64");
     if (!/^[\w-]+$/.test(run) || !Number.isInteger(n) || n < 1) throw new Error("bad figure");
-    if (bytes.length > 512 << 10 || bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new Error("a preview is a small PNG");
-    if (!fs.existsSync(path.join(this.figuresDir(run), `${n}.json`))) throw new FolderError(say("julix.msg.figure-unknown"), 404);
+    if (bytes.length > 512 << 10 || bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a")
+      throw new Error("a preview is a small PNG");
+    if (!fs.existsSync(path.join(this.figuresDir(run), `${n}.json`)))
+      throw new FolderError(say("julix.msg.figure-unknown"), 404);
     fs.writeFileSync(path.join(this.figuresDir(run), `${n}.thumb.png`), bytes);
   }
 
   /** A JulixPlot figure kept to save (KEEP): its count and its id, which its scene carries; the newest KEPT. */
   private remember(key: string, seq: number, json: string) {
     let id = "";
-    try { id = String(JSON.parse(json)?.scene?.id ?? ""); } catch { /* not kept */ }
+    try {
+      id = String(JSON.parse(json)?.scene?.id ?? "");
+    } catch {
+      /* not kept */
+    }
     if (seq < 1 || !id) return;
     this.kept.set(key, { seq, id });
-    for (const k of this.kept.keys()) { if (this.kept.size <= KEPT) break; this.kept.delete(k); }   // the oldest first
+    for (const k of this.kept.keys()) {
+      if (this.kept.size <= KEPT) break;
+      this.kept.delete(k);
+    } // the oldest first
   }
 
   /** What a figure saves as: an image figure as it came (its SVG or PNG); a JulixPlot figure as SVG or PNG from
@@ -597,7 +815,9 @@ end;`, "help", true);
     if (file.endsWith(".svg")) return { formats: ["svg"] };
     if (file.endsWith(".png")) return { formats: ["png"] };
     if (this.kept.has(`${run}/${n}`)) return { formats: ["svg", "png"] };
-    const why = this.session ? say("julix.msg.figure-svg-not-kept", { kept: KEPT, mb: KEPT_BYTES / 2 ** 20 }) : say("julix.msg.figure-svg-no-session");
+    const why = this.session
+      ? say("julix.msg.figure-svg-not-kept", { kept: KEPT, mb: KEPT_BYTES / 2 ** 20 })
+      : say("julix.msg.figure-svg-no-session");
     return { formats: ["png"], why: why.title, whyId: why.id };
   }
 
@@ -611,16 +831,23 @@ end;`, "help", true);
     const draw = this.queue.then(async () => {
       const s = await this.session!;
       let out = "";
-      await s.rt.request("eval", { code: `Main.JulixKeep.render(${k.seq}, ${jl(k.id)}, :${format})`, cell: "julix: save a figure" },
-        (note) => { if (note.type === "stream" && note.name === "stdout") out += note.text; });
-      if (!out) this.kept.delete(`${run}/${n}`);   // the session didn't keep it (too large, or dropped for the budget): PNG only now
+      await s.rt.request(
+        "eval",
+        { code: `Main.JulixKeep.render(${k.seq}, ${jl(k.id)}, :${format})`, cell: "julix: save a figure" },
+        (note) => {
+          if (note.type === "stream" && note.name === "stdout") out += note.text;
+        },
+      );
+      if (!out) this.kept.delete(`${run}/${n}`); // the session didn't keep it (too large, or dropped for the budget): PNG only now
       return out ? Buffer.from(out, "base64") : null;
     });
     this.queue = draw.catch(() => {});
     return draw;
   }
 
-  removeFigures(run: string) { if (/^[\w-]+$/.test(run)) fs.rmSync(this.figuresDir(run), { recursive: true, force: true }); }
+  removeFigures(run: string) {
+    if (/^[\w-]+$/.test(run)) fs.rmSync(this.figuresDir(run), { recursive: true, force: true });
+  }
 
   /** Stops the running code: SIGINT through the daemon; a runtime that doesn't answer soon restarts. */
   async interrupt() {
@@ -628,26 +855,49 @@ end;`, "help", true);
     if (!this.session || !run) return { interrupted: false };
     const s = await this.session;
     await this.control.call("interrupt", { lease: s.lease.id }).catch(() => s.rt.request("interrupt").catch(() => {}));
-    setTimeout(() => { if (this.running === run) this.restart(); }, INTERRUPT_GRACE_MS);
+    setTimeout(() => {
+      if (this.running === run) this.restart();
+    }, INTERRUPT_GRACE_MS);
     return { interrupted: true };
   }
 
   /** A fresh session: the variables are lost; an eager one starts again at once, else the next run starts it.
    *  `again: false` only ends this one (the workspace moved on). */
-  restart(again = true) { this.drop(); if (again && this.eager) this.start(); return {}; }
+  restart(again = true) {
+    this.drop();
+    if (again && this.eager) this.start();
+    return {};
+  }
 
-  close() { this.drop(); this.control.close(); }
+  close() {
+    this.drop();
+    this.control.close();
+  }
 
   /** The runtimes key's peek: this workspace's session with its stats. */
   async peek() {
     const leases = await this.control.call<Lease[]>("ps");
     const mine = leases.filter((l) => l.owner === OWNER(this.folder));
-    const sessions = await Promise.all(mine.map(async (l) => ({
-      ...l,
-      stats: await this.control.call("stats", { lease: l.id }).then((r: any) => r.stats, () => null),
-      running: this.running ? { source: this.running.source, kind: this.running.kind, line: this.running.line, since: this.running.started } : null,
-    })));
-    const list = await this.control.call<{ runtimes: { name: string; version: string; modes: string[] }[] }>("runtimes.list");
+    const sessions = await Promise.all(
+      mine.map(async (l) => ({
+        ...l,
+        stats: await this.control.call("stats", { lease: l.id }).then(
+          (r: any) => r.stats,
+          () => null,
+        ),
+        running: this.running
+          ? {
+              source: this.running.source,
+              kind: this.running.kind,
+              line: this.running.line,
+              since: this.running.started,
+            }
+          : null,
+      })),
+    );
+    const list = await this.control.call<{ runtimes: { name: string; version: string; modes: string[] }[] }>(
+      "runtimes.list",
+    );
     return { sessions, julia: list.runtimes.find((r) => r.name === "julia" && r.modes.includes("session")) ?? null };
   }
 }
@@ -662,7 +912,12 @@ export function parseShared(text: string): SharedVariable[] {
     else if (kind === "n") out.push({ name, type: "number", value: Number(value) });
     else if (kind === "t") out.push({ name, type: "text", value });
     else if (kind === "m") out.push({ name, type: "matrix", value });
-    else if (kind === "big") out.push({ name, type: "matrix", note: `${value}: too large to share live (${count} values, limit ${LIVE_LIMIT}); share a slice such as ${name}[1:10, 1:10]` });
+    else if (kind === "big")
+      out.push({
+        name,
+        type: "matrix",
+        note: `${value}: too large to share live (${count} values, limit ${LIVE_LIMIT}); share a slice such as ${name}[1:10, 1:10]`,
+      });
   }
   return out;
 }

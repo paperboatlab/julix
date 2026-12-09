@@ -12,10 +12,12 @@ import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
 async function hello(base: string): Promise<unknown> {
-  const stop = new AbortController(), late = setTimeout(() => stop.abort(), 5000);  // a server that says nothing
+  const stop = new AbortController(),
+    late = setTimeout(() => stop.abort(), 5000); // a server that says nothing
   try {
     const r = await fetch(`${base}/events`, { signal: stop.signal });
-    const reader = r.body!.getReader(), dec = new TextDecoder();
+    const reader = r.body!.getReader(),
+      dec = new TextDecoder();
     let text = "";
     for (;;) {
       const { value, done } = await reader.read();
@@ -32,16 +34,19 @@ async function hello(base: string): Promise<unknown> {
   }
 }
 
-test("/events says first which server it is: the same on a reconnect, another for another server", { skip: process.platform === "win32" }, async () => {
-  const one = serve(null, 0).server, two = serve(null, 0).server;
+test("/events says first which server it is: the same on a reconnect, another for another server", {
+  skip: process.platform === "win32",
+}, async () => {
+  const one = serve(null, 0).server,
+    two = serve(null, 0).server;
   try {
     await Promise.all([one, two].map((s) => new Promise((r) => s.once("listening", r))));
     const at = (s: typeof one) => `http://127.0.0.1:${(s.address() as { port: number }).port}`;
-    const a = await hello(at(one)) as { type: string; id: string };
+    const a = (await hello(at(one))) as { type: string; id: string };
     assert.equal(a.type, "server");
     assert.equal(typeof a.id, "string");
     assert.deepEqual(await hello(at(one)), a);
-    assert.notEqual((await hello(at(two)) as { id: string }).id, a.id);
+    assert.notEqual(((await hello(at(two))) as { id: string }).id, a.id);
   } finally {
     one.close();
     two.close();
@@ -58,19 +63,42 @@ test("a folder is shown in the file manager by the kit's reveal, without the ses
   assert.doesNotMatch(main, /xdg-open/);
 });
 
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
 
-test("in the page: behind \"Julix stopped\" no command runs, nothing is written in the new server's folder (QA K1)", { skip, timeout: 120_000 }, async () => {
+test('in the page: behind "Julix stopped" no command runs, nothing is written in the new server\'s folder (QA K1)', {
+  skip,
+  timeout: 120_000,
+}, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-gone-")));
-  const jx = path.join(tmp, "jx"), jx2 = path.join(tmp, "jx2"), bin = path.join(tmp, "paperboat");
-  fs.mkdirSync(jx); fs.mkdirSync(jx2);
+  const jx = path.join(tmp, "jx"),
+    jx2 = path.join(tmp, "jx2"),
+    bin = path.join(tmp, "paperboat");
+  fs.mkdirSync(jx);
+  fs.mkdirSync(jx2);
   fs.writeFileSync(path.join(jx, "plot.jl"), "x = 1\n");
   fs.writeFileSync(path.join(jx2, "other.jl"), "y = 2\n");
   fs.writeFileSync(bin, "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
+  const env = {
+    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
+    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
+  };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  process.env.PAPERBOAT_BIN = bin;
   const one = serve(jx, 0, new Control(path.join(tmp, "one.sock"), false)).server;
   await new Promise((r) => one.once("listening", r));
   const port = (one.address() as { port: number }).port;
@@ -82,10 +110,10 @@ test("in the page: behind \"Julix stopped\" no command runs, nothing is written 
     await page.getByRole("treeitem", { name: /plot\.jl/ }).click();
     await page.locator(".cm-content").waitFor();
     await page.locator(".cm-content").click();
-    const closed = new Promise((r) => one.close(r));   // its session stopped
+    const closed = new Promise((r) => one.close(r)); // its session stopped
     one.closeAllConnections();
     await closed;
-    two = serve(jx2, port, new Control(path.join(tmp, "two.sock"), false)).server;   // another takes the port
+    two = serve(jx2, port, new Control(path.join(tmp, "two.sock"), false)).server; // another takes the port
     await new Promise((r) => two!.once("listening", r));
     const card = page.getByRole("dialog", { name: "Julix stopped" });
     await card.waitFor({ timeout: 15_000 });
@@ -95,15 +123,31 @@ test("in the page: behind \"Julix stopped\" no command runs, nothing is written 
     await page.keyboard.type("stale_write");
     await new Promise((r) => setTimeout(r, 500));
     assert.equal(await page.getByRole("dialog").count(), 1, "no search, no New script: the card only");
-    assert.equal(await page.locator(".cm-content").innerText().then((t) => t.includes("stale")), false, "nothing typed behind it");
-    await page.keyboard.press("Enter");   // the card's Reload has the focus: the new server's page, not a new script
+    assert.equal(
+      await page
+        .locator(".cm-content")
+        .innerText()
+        .then((t) => t.includes("stale")),
+      false,
+      "nothing typed behind it",
+    );
+    await page.keyboard.press("Enter"); // the card's Reload has the focus: the new server's page, not a new script
     await page.getByRole("treeitem", { name: /other\.jl/ }).waitFor({ timeout: 10_000 });
-    assert.deepEqual(fs.readdirSync(jx2).filter((f) => !f.startsWith(".")), ["other.jl"], "nothing written in the new server's folder");
+    assert.deepEqual(
+      fs.readdirSync(jx2).filter((f) => !f.startsWith(".")),
+      ["other.jl"],
+      "nothing written in the new server's folder",
+    );
   } finally {
     await browser.close();
     one.closeAllConnections();
-    if (two) { two.close(); two.closeAllConnections(); }
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    if (two) {
+      two.close();
+      two.closeAllConnections();
+    }
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

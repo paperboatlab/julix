@@ -13,4 +13,10 @@ document.documentElement.dataset.app = "julix";
 // the settings first (theme, size: the first frame has them), then the app; the editor's old copy here goes (julix.toml
 // was its source, and loadSettings moves that)
 writeStored("julix.editor", null);
-void loadSettings(settingsIO).then((settings) => createRoot(document.getElementById("root")!).render(<StrictMode><App settings={settings} /></StrictMode>));
+void loadSettings(settingsIO).then((settings) =>
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <App settings={settings} />
+    </StrictMode>,
+  ),
+);

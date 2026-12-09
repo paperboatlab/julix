@@ -27,8 +27,16 @@ function preview(stage: HTMLElement): string | null {
 /** A figure that throws while drawn (a 3D axis with no WebGL context) fails here, alone: the page stays. */
 class FigureBoundary extends Component<{ children: ReactNode }, { error: string }> {
   state = { error: "" };
-  static getDerivedStateFromError(e: unknown) { return { error: String((e as Error)?.message ?? e) }; }
-  render() { return this.state.error ? <p className="empty-state">This figure couldn't be drawn: {this.state.error}</p> : this.props.children; }
+  static getDerivedStateFromError(e: unknown) {
+    return { error: String((e as Error)?.message ?? e) };
+  }
+  render() {
+    return this.state.error ? (
+      <p className="empty-state">This figure couldn't be drawn: {this.state.error}</p>
+    ) : (
+      this.props.children
+    );
+  }
 }
 
 export function Figure({ f, label, resetSeq }: { f: FigureRef; label: string; resetSeq: number }) {
@@ -40,18 +48,39 @@ export function Figure({ f, label, resetSeq }: { f: FigureRef; label: string; re
     let live = true;
     setScene(null);
     setError("");
-    fetch(api.figure(f)).then((r) => r.json()).then((j) => live && setScene(readFigure(j)), (e) => live && setError(String(e.message ?? e)));
-    return () => { live = false; };
+    fetch(api.figure(f))
+      .then((r) => r.json())
+      .then(
+        (j) => live && setScene(readFigure(j)),
+        (e) => live && setError(String(e.message ?? e)),
+      );
+    return () => {
+      live = false;
+    };
   }, [key, f.mime]);
   // once drawn, the figure leaves its preview for the Figures list (ponytail: only figures shown here get one)
   const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!scene || f.thumb) return;
-    const t = setTimeout(() => { const png = stage.current && preview(stage.current); if (png) api.saveThumb(f.run, f.n, png).catch(() => {}); }, 1200);
+    const t = setTimeout(() => {
+      const png = stage.current && preview(stage.current);
+      if (png) api.saveThumb(f.run, f.n, png).catch(() => {});
+    }, 1200);
     return () => clearTimeout(t);
   }, [scene, key, f.thumb]);
   // the hooks above run on every render: an image figure and a JulixPlot one share this pane
-  if (f.mime !== FIGURE) return <div className="screen"><img src={api.figure(f)} alt={label} /></div>;
+  if (f.mime !== FIGURE)
+    return (
+      <div className="screen">
+        <img src={api.figure(f)} alt={label} />
+      </div>
+    );
   if (error) return <p className="empty-state">This figure couldn't be read: {error}</p>;
-  return <div className="figstage" ref={stage}><FigureBoundary key={key}><FigureView figureKey={key} scene={scene} label={label} resetSeq={resetSeq} /></FigureBoundary></div>;
+  return (
+    <div className="figstage" ref={stage}>
+      <FigureBoundary key={key}>
+        <FigureView figureKey={key} scene={scene} label={label} resetSeq={resetSeq} />
+      </FigureBoundary>
+    </div>
+  );
 }

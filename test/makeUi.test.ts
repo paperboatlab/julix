@@ -13,20 +13,38 @@ import { chromium } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
 
-test("Make a package from these…: two scripts chosen in Files, made in the hub and installed for you", { skip, timeout: 90_000 }, async () => {
+test("Make a package from these…: two scripts chosen in Files, made in the hub and installed for you", {
+  skip,
+  timeout: 90_000,
+}, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-makeui-")));
-  const hub = path.join(tmp, "hub"), cli = path.join(tmp, "paperboat"), said = path.join(tmp, "said");
+  const hub = path.join(tmp, "hub"),
+    cli = path.join(tmp, "paperboat"),
+    said = path.join(tmp, "said");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_pump"\nname = "Pump study"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "fit.jl"), "fit(x) = 2x\n");
   fs.writeFileSync(path.join(hub, "plot.jl"), "show_fit() = 1\n");
   fs.writeFileSync(path.join(hub, "notes.txt"), "a note\n");
   fs.writeFileSync(path.join(hub, "util.jl"), "helper() = 3\n");
-  fs.writeFileSync(cli, `#!/usr/bin/env node
+  fs.writeFileSync(
+    cli,
+    `#!/usr/bin/env node
 const fs = require("node:fs"), path = require("node:path"), args = process.argv.slice(2).filter((x) => x !== "--json");
 fs.appendFileSync(${JSON.stringify(said)}, args.join(" ") + "\\n");
 const [a, b] = args, opt = (k) => args[args.indexOf(k) + 1];
@@ -42,9 +60,17 @@ else if (a === "package" && b === "make") console.log(JSON.stringify({ name: arg
 // the install skips its add-on, as paperboat 0.3.1 did (QA's B2): the toast says so, never the dry run's 1 add-on
 else if (a === "package" && b === "install") console.log(JSON.stringify({ name: "mytools", version: "0.2.0", installed: [], pending: [], skipped: [{ kind: "julia-package", name: "Mytools" }] }));
 else console.log("[]");
-`, { mode: 0o755 });
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = cli;
+`,
+    { mode: 0o755 },
+  );
+  const env = {
+    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
+    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
+  };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  process.env.PAPERBOAT_BIN = cli;
   const { server, ready } = serve(hub, 0, new Control(path.join(tmp, "control.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -58,13 +84,20 @@ else console.log("[]");
     // nothing chosen: the command search's item says how to choose
     await page.keyboard.press("Control+k");
     await page.keyboard.type("Make a package from these");
-    await page.locator('.search-row[aria-disabled="true"][title="choose files in Files first: Shift or Ctrl click"]', { hasText: "Make a package from these…" }).first().waitFor({ timeout: 5000 });
+    await page
+      .locator('.search-row[aria-disabled="true"][title="choose files in Files first: Shift or Ctrl click"]', {
+        hasText: "Make a package from these…",
+      })
+      .first()
+      .waitFor({ timeout: 5000 });
     await page.keyboard.press("Escape");
 
     // a click, then Ctrl click: both chosen; the command search makes from them
     await row("fit.jl").click();
     await row("plot.jl").click({ modifiers: ["Control"] });
-    await page.waitForFunction(() => document.querySelectorAll('.files-tree [role="treeitem"][aria-selected="true"]').length === 2);
+    await page.waitForFunction(
+      () => document.querySelectorAll('.files-tree [role="treeitem"][aria-selected="true"]').length === 2,
+    );
     await page.keyboard.press("Control+k");
     await page.keyboard.type("Make a package from these");
     await page.locator(".search-row", { hasText: "2 files" }).first().click();
@@ -75,7 +108,7 @@ else console.log("[]");
     // the menu on one of them: Make a package from these…, 2 files
     await row("plot.jl").click({ button: "right" });
     const item = page.locator(".file-menu").getByRole("menuitem", { name: /Make a package from these/ });
-    assert.match(await item.textContent() ?? "", /2 files/);
+    assert.match((await item.textContent()) ?? "", /2 files/);
     await item.click();
     const dlg = page.getByRole("dialog", { name: "Make a package from 2 files" });
     await dlg.waitFor({ timeout: 5000 });
@@ -85,7 +118,7 @@ else console.log("[]");
     // a name you have a package of already: warned, from where it came; another name, no warning
     await dlg.getByRole("textbox", { name: "Name" }).fill("control");
     await dlg.getByText("A package named control is installed").waitFor({ timeout: 5000 });
-    assert.match(await dlg.locator(".make-taken").textContent() ?? "", /from paperboat-index/);
+    assert.match((await dlg.locator(".make-taken").textContent()) ?? "", /from paperboat-index/);
     await dlg.getByRole("textbox", { name: "Name" }).fill("mytools");
     await dlg.locator(".make-taken").waitFor({ state: "detached" });
     // Add files…: the folder's other files something takes (util.jl), unticked; notes.txt nothing takes, not offered
@@ -93,23 +126,35 @@ else console.log("[]");
     const util = dlg.getByRole("group", { name: "Files" }).locator(".choice-row", { hasText: "util.jl" });
     await util.waitFor({ timeout: 5000 });
     assert.equal(await util.locator("input").isChecked(), false, "added unticked");
-    assert.equal(await dlg.getByRole("group", { name: "Files" }).locator(".choice-row", { hasText: "notes.txt" }).count(), 0);
-    await dlg.getByText("Julia package · julia").waitFor({ timeout: 5000 });   // what it becomes
+    assert.equal(
+      await dlg.getByRole("group", { name: "Files" }).locator(".choice-row", { hasText: "notes.txt" }).count(),
+      0,
+    );
+    await dlg.getByText("Julia package · julia").waitFor({ timeout: 5000 }); // what it becomes
     await dlg.getByText("Mytools").first().waitFor();
     await dlg.getByText("In this hub: Pump study/packages/mytools").waitFor();
     assert.equal(await dlg.getByText("code: MIT; free, always").count(), 1);
     await dlg.getByRole("button", { name: "Make package" }).click();
 
-    await page.getByText("mytools 0.2.0 made").first().waitFor({ timeout: 10_000 });   // the version make's answer says
-    await page.getByText("in Pump study/packages/mytools · installed, but no add-on went in · paperboat package status mytools").waitFor({ timeout: 10_000 });
+    await page.getByText("mytools 0.2.0 made").first().waitFor({ timeout: 10_000 }); // the version make's answer says
+    await page
+      .getByText("in Pump study/packages/mytools · installed, but no add-on went in · paperboat package status mytools")
+      .waitFor({ timeout: 10_000 });
     await page.getByRole("button", { name: "Show in Packages" }).first().waitFor();
     const lines = fs.readFileSync(said, "utf8");
-    assert.ok(lines.includes(`package make mytools ${path.join(hub, "fit.jl")} ${path.join(hub, "plot.jl")} --hub ${hub} --license MIT`), lines);
+    assert.ok(
+      lines.includes(
+        `package make mytools ${path.join(hub, "fit.jl")} ${path.join(hub, "plot.jl")} --hub ${hub} --license MIT`,
+      ),
+      lines,
+    );
     assert.ok(lines.includes(`package install --from ${path.join(hub, "packages", "mytools")} --hub ${hub}`), lines);
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

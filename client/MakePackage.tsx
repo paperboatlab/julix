@@ -17,16 +17,30 @@ const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export const julixMake: MakeCalls = {
   make: async ({ name, files, dry, to, license }) => {
     if (dry) return api.makeDry(name, files);
-    const made = await api.makePackage({ name, files, licence: license ?? "", where: to ? "folder" : "hub", folder: to });
-    return { name: made.name, folder: made.folder, version: made.version } as MakeDry;  // the dry run's add-ons; make's version
+    const made = await api.makePackage({
+      name,
+      files,
+      licence: license ?? "",
+      where: to ? "folder" : "hub",
+      folder: to,
+    });
+    return { name: made.name, folder: made.folder, version: made.version } as MakeDry; // the dry run's add-ons; make's version
   },
-  install: async (folder) => (await api.installMade(folder)).installed,   // how many add-ons went in: the toast says it
+  install: async (folder) => (await api.installMade(folder)).installed, // how many add-ons went in: the toast says it
   pack: async (folder, to) => (await api.packPackage(folder, to)).file ?? `in ${to}`,
   openPackages: async () => void (await api.showPackages()),
   others: async () => (await api.makeFiles()).filter((f) => f.takes).map((f) => f.path),
 };
 
-export function MakePackage({ paths, root, hub, show, pickFolder, onMade, onClose }: {
+export function MakePackage({
+  paths,
+  root,
+  hub,
+  show,
+  pickFolder,
+  onMade,
+  onClose,
+}: {
   /** The files (or folders) chosen in Files, as paths in the folder. */
   paths: string[];
   /** The folder on this computer: the dry run's paths are under it. */
@@ -43,11 +57,28 @@ export function MakePackage({ paths, root, hub, show, pickFolder, onMade, onClos
   // a folder chosen stands for its files something takes; a file, itself (greyed when nothing takes it)
   const [files, setFiles] = useState<string[] | null>(null);
   useEffect(() => {
-    api.makeFiles(paths).then((r) => setFiles(r.map((f) => f.path)), (e) => { show(kitToast("kit.msg.make-files-unreadable", { error: words(e) })); onClose(); });
-  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+    api.makeFiles(paths).then(
+      (r) => setFiles(r.map((f) => f.path)),
+      (e) => {
+        show(kitToast("kit.msg.make-files-unreadable", { error: words(e) }));
+        onClose();
+      },
+    );
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!files) return null;
   return (
-    <KitMakePackage paths={files} root={root} hub={hub} lead={makeLead} licenceHint={licenceHint} calls={julixMake} show={show}
-      pickFolder={pickFolder} folderKey={MAKE_FOLDER} onMade={() => onMade?.()} onClose={onClose} />
+    <KitMakePackage
+      paths={files}
+      root={root}
+      hub={hub}
+      lead={makeLead}
+      licenceHint={licenceHint}
+      calls={julixMake}
+      show={show}
+      pickFolder={pickFolder}
+      folderKey={MAKE_FOLDER}
+      onMade={() => onMade?.()}
+      onClose={onClose}
+    />
   );
 }

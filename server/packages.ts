@@ -14,11 +14,20 @@ import { say, type MessageId, type Said } from "../shared/messages.ts";
 
 export type Package = { name: string; version: string };
 /** The folder's packages couldn't be made ready, as a catalogue message (shared/messages.ts). */
-export class PackageError extends Error { readonly id: MessageId; constructor(said: Said) { super(said.title); this.id = said.id; } }
+export class PackageError extends Error {
+  readonly id: MessageId;
+  constructor(said: Said) {
+    super(said.title);
+    this.id = said.id;
+  }
+}
 
 // The release the julixplot package pins (JulixPlot.jl v0.2.0, paperboat#260); a project gets it from here only on a
 // paperboat or indexes without that package
-const JULIXPLOT = { url: "https://github.com/paperboatlab/JulixPlot.jl", rev: "d7426c1c3104eb1ee28faadf6499cebfb0f0fe87" };
+const JULIXPLOT = {
+  url: "https://github.com/paperboatlab/JulixPlot.jl",
+  rev: "d7426c1c3104eb1ee28faadf6499cebfb0f0fe87",
+};
 
 /** Whether the user has JulixPlot from the julixplot package: its julia-package add-on is recorded, owned by the
  *  package (then it is in every folder's sessions, paperboat's user scope, and no project needs to list it). A
@@ -26,7 +35,10 @@ const JULIXPLOT = { url: "https://github.com/paperboatlab/JulixPlot.jl", rev: "d
 export async function userHasJulixPlot(): Promise<boolean> {
   try {
     const list = await paperboat(["addon", "list", "julia-package"], 30_000);
-    return Array.isArray(list) && list.some((a) => a?.name === "JulixPlot" && a?.owner === "julixplot" && (a?.state ?? "installed") === "installed");
+    return (
+      Array.isArray(list) &&
+      list.some((a) => a?.name === "JulixPlot" && a?.owner === "julixplot" && (a?.state ?? "installed") === "installed")
+    );
   } catch {
     return false;
   }
@@ -40,10 +52,21 @@ export async function userHasJulixPlot(): Promise<boolean> {
 export async function installJulixPlotPackage(): Promise<boolean> {
   try {
     const found = await paperboat(["package", "search", "julixplot"], 60_000);
-    const listed = Array.isArray(found) && found.some((p) => p?.name === "julixplot" && !p?.shadowed
-      && Array.isArray(p?.addons) && p.addons.some((a: { kind?: unknown; name?: unknown }) => a?.kind === "julia-package" && a?.name === "JulixPlot"));
+    const listed =
+      Array.isArray(found) &&
+      found.some(
+        (p) =>
+          p?.name === "julixplot" &&
+          !p?.shadowed &&
+          Array.isArray(p?.addons) &&
+          p.addons.some(
+            (a: { kind?: unknown; name?: unknown }) => a?.kind === "julia-package" && a?.name === "JulixPlot",
+          ),
+      );
     if (!listed) return false;
-    const plan = await paperboat(["package", "install", "julixplot", "--dry-run"], 5 * 60_000) as { addons?: { name?: unknown; state?: unknown }[] };
+    const plan = (await paperboat(["package", "install", "julixplot", "--dry-run"], 5 * 60_000)) as {
+      addons?: { name?: unknown; state?: unknown }[];
+    };
     if (!plan?.addons?.some((a) => a?.name === "JulixPlot" && a?.state === "install")) return false;
     await paperboat(["package", "install", "julixplot"], 30 * 60_000);
   } catch {
@@ -54,18 +77,26 @@ export async function installJulixPlotPackage(): Promise<boolean> {
 
 /** Whether the folder's project lists JulixPlot (whether it is installed is `missing`'s question). */
 export function hasJulixPlot(root: string): boolean {
-  try { return /^\s*JulixPlot\s*=/m.test(fs.readFileSync(path.join(root, "Project.toml"), "utf8")); } catch { return false; }
+  try {
+    return /^\s*JulixPlot\s*=/m.test(fs.readFileSync(path.join(root, "Project.toml"), "utf8"));
+  } catch {
+    return false;
+  }
 }
 
-const LIST = 'for p in values(Pkg.dependencies()); p.is_direct_dep && println("PKG ", p.name, " ", something(p.version, "")); end; println("JULIX-DONE")';
+const LIST =
+  'for p in values(Pkg.dependencies()); p.is_direct_dep && println("PKG ", p.name, " ", something(p.version, "")); end; println("JULIX-DONE")';
 
 /** The Julia code that adds JulixPlot (not registered yet: from its repository, or a local checkout copied into
  * the folder), then lists the direct dependencies and says it finished. */
 export function recipe(local = false): string {
-  return 'import Pkg; Pkg.activate(ENV["PAPERBOAT_PROJECT"]; io=devnull); '
-    + (local ? 'Pkg.develop(path=joinpath(ENV["PAPERBOAT_PROJECT"], ".julix", "JulixPlot.jl")); '
-      : `Pkg.add(Pkg.PackageSpec(url="${JULIXPLOT.url}", rev="${JULIXPLOT.rev}")); `)
-    + LIST;
+  return (
+    'import Pkg; Pkg.activate(ENV["PAPERBOAT_PROJECT"]; io=devnull); ' +
+    (local
+      ? 'Pkg.develop(path=joinpath(ENV["PAPERBOAT_PROJECT"], ".julix", "JulixPlot.jl")); '
+      : `Pkg.add(Pkg.PackageSpec(url="${JULIXPLOT.url}", rev="${JULIXPLOT.rev}")); `) +
+    LIST
+  );
 }
 
 /** The Julia code that installs what the folder's Manifest records, then lists and says it finished. */
@@ -95,21 +126,37 @@ export function recorded(manifest: string): { name: string; uuid: string; tree: 
 
 // Pkg's folder for a version, `packages/<name>/<slug>`: Base.version_slug, five base-62 digits of the crc32c of
 // the uuid (a UInt128's bytes, little-endian) and then the tree hash
-const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? (n >>> 1) ^ 0x82f63b78 : n >>> 1; return n >>> 0; });
-const crc32c = (bytes: Buffer, crc = 0) => { crc = ~crc >>> 0; for (const b of bytes) crc = CRC[(crc ^ b) & 0xff] ^ (crc >>> 8); return ~crc >>> 0; };
+const CRC = Array.from({ length: 256 }, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? (n >>> 1) ^ 0x82f63b78 : n >>> 1;
+  return n >>> 0;
+});
+const crc32c = (bytes: Buffer, crc = 0) => {
+  crc = ~crc >>> 0;
+  for (const b of bytes) crc = CRC[(crc ^ b) & 0xff] ^ (crc >>> 8);
+  return ~crc >>> 0;
+};
 export function slug(uuid: string, tree: string): string {
   let y = crc32c(Buffer.from(tree, "hex"), crc32c(Buffer.from(uuid.replace(/-/g, ""), "hex").reverse()));
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
   let s = "";
-  for (let i = 0; i < 5; i++) { s += chars[y % 62]; y = Math.floor(y / 62); }
+  for (let i = 0; i < 5; i++) {
+    s += chars[y % 62];
+    y = Math.floor(y / 62);
+  }
   return s;
 }
 
 /** The packages the folder's Manifest records that the deps volume (its host folder, or null: none yet) lacks. */
 export function missing(root: string, deps: string | null): string[] {
   let manifest: string;
-  try { manifest = fs.readFileSync(path.join(root, "Manifest.toml"), "utf8"); } catch { return []; }
-  return recorded(manifest).filter((p) => !deps || !fs.existsSync(path.join(deps, "packages", p.name, slug(p.uuid, p.tree)))).map((p) => p.name);
+  try {
+    manifest = fs.readFileSync(path.join(root, "Manifest.toml"), "utf8");
+  } catch {
+    return [];
+  }
+  return recorded(manifest)
+    .filter((p) => !deps || !fs.existsSync(path.join(deps, "packages", p.name, slug(p.uuid, p.tree))))
+    .map((p) => p.name);
 }
 
 /** The folder's julia deps volume on the host, or null while it doesn't exist (paperboatd makes it on a first lease). */
@@ -129,7 +176,11 @@ export function instantiate(control: Control, folder: Folder, progress?: (line: 
 }
 
 /** Adds JulixPlot to the folder's project (which installs the rest of its Manifest too). */
-export async function addJulixPlot(control: Control, folder: Folder, progress?: (line: string) => void): Promise<Package[]> {
+export async function addJulixPlot(
+  control: Control,
+  folder: Folder,
+  progress?: (line: string) => void,
+): Promise<Package[]> {
   // a JulixPlot checkout to develop (JULIXPLOT=<path>): the container sees only the folder, so it is copied in
   const checkout = process.env.JULIXPLOT;
   if (checkout) {
@@ -142,22 +193,40 @@ export async function addJulixPlot(control: Control, folder: Folder, progress?: 
 
 /** The last line of Pkg's log worth showing ("Installed Cairo ─ v1.1.1", "Precompiling project…"). */
 export function latest(log: string): string | undefined {
-  return log.split(/[\r\n]/).map((l) => l.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").trim()).filter((l) => l && !/^(PKG |JULIX-DONE$)/.test(l)).at(-1);
+  return log
+    .split(/[\r\n]/)
+    .map((l) => l.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").trim())
+    .filter((l) => l && !/^(PKG |JULIX-DONE$)/.test(l))
+    .at(-1);
 }
 
-async function exec(control: Control, folder: Folder, code: string, policy: Record<string, boolean>, progress?: (line: string) => void): Promise<Package[]> {
+async function exec(
+  control: Control,
+  folder: Folder,
+  code: string,
+  policy: Record<string, boolean>,
+  progress?: (line: string) => void,
+): Promise<Package[]> {
   const lease = await control.call<Lease>("acquire", {
-    runtime: "julia", mode: "exec", project: folder.root, owner: `julix:${folder.root}:packages`,
-    command: ["julia", "--startup-file=no", "-e", code], policy,
-    ...(folder.readOnly && !policy.writable_project ? { readonly: true } : {}),   // an example's Manifest installs into the deps volume only
+    runtime: "julia",
+    mode: "exec",
+    project: folder.root,
+    owner: `julix:${folder.root}:packages`,
+    command: ["julia", "--startup-file=no", "-e", code],
+    policy,
+    ...(folder.readOnly && !policy.writable_project ? { readonly: true } : {}), // an example's Manifest installs into the deps volume only
   });
   try {
-    for (let state = lease.state, shown = ""; state !== "exited" && state !== "failed";) {   // ponytail: polls; the lease events when Control fans them out
+    for (let state = lease.state, shown = ""; state !== "exited" && state !== "failed"; ) {
+      // ponytail: polls; the lease events when Control fans them out
       await new Promise((z) => setTimeout(z, 400));
       state = (await control.call<Lease[]>("ps")).find((l) => l.id === lease.id)?.state ?? "exited";
       if (progress) {
-        const line = latest((await control.call<{ text: string }>("logs", { lease: lease.id, tail: 20 }).catch(() => ({ text: "" }))).text);
-        if (line && line !== shown) progress(shown = line);
+        const line = latest(
+          (await control.call<{ text: string }>("logs", { lease: lease.id, tail: 20 }).catch(() => ({ text: "" })))
+            .text,
+        );
+        if (line && line !== shown) progress((shown = line));
       }
     }
     const { text } = await control.call<{ text: string }>("logs", { lease: lease.id, tail: 4000 });

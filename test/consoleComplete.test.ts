@@ -13,6 +13,6 @@ test("several matches: what they all start with, only when it adds to what was t
   assert.equal(completed("x_q", 0, 3, ["x_qa"]), "x_qa");
   assert.equal(completed("pri", 0, 3, ["print", "println", "printstyled"]), "print");
   assert.equal(completed("print", 0, 5, ["print", "println"]), null);
-  assert.equal(completed("\\al", 0, 3, ["ℵ", "α"]), null);   // nothing in common: the list shows, the text stays
+  assert.equal(completed("\\al", 0, 3, ["ℵ", "α"]), null); // nothing in common: the list shows, the text stays
   assert.equal(completed("x", 0, 1, []), null);
 });

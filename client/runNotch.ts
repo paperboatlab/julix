@@ -17,11 +17,13 @@ export const lastRun = (runs: Run[]) => runs.findLast((r) => r.state === "done" 
 const errorOf = (r: Run) => r.outputs.find((o) => o.type === "error")?.error;
 /** It was stopped: an interrupt (Interrupt, Ctrl C in the console), or a debug run's Stop (the server's last line), not
  *  an error of its own. */
-export const stopped = (r: Run) => /InterruptException/.test(`${errorOf(r)?.type ?? ""} ${errorOf(r)?.message ?? ""}`) ||
+export const stopped = (r: Run) =>
+  /InterruptException/.test(`${errorOf(r)?.type ?? ""} ${errorOf(r)?.message ?? ""}`) ||
   (!!r.debug && r.outputs.some((o) => o.type === "stream" && o.text.endsWith("debugging stopped\n")));
 /** The script's line its error came from: the innermost frame in that file. */
 export function errorLine(r: Run): number | undefined {
-  const tb = errorOf(r)?.traceback ?? "", file = (r.source.split("/").pop() ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const tb = errorOf(r)?.traceback ?? "",
+    file = (r.source.split("/").pop() ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const m = tb.match(new RegExp(`${file}:(\\d+)`));
   return m ? Number(m[1]) : undefined;
 }
@@ -37,11 +39,27 @@ export function errorText(r: Run) {
  * time; Julia starting (precompiling once its detail says so); else the last run: ✓ its time, ■ where it was
  * stopped, ⚠ in red at its line; none yet, ▶ Run.
  */
-export function peekOf({ session, detail, runs, paused, now }: { session: Session; detail?: string; runs: Run[]; paused: Paused | null; now: number }): NotchPeek {
+export function peekOf({
+  session,
+  detail,
+  runs,
+  paused,
+  now,
+}: {
+  session: Session;
+  detail?: string;
+  runs: Run[];
+  paused: Paused | null;
+  now: number;
+}): NotchPeek {
   if (paused) return { icon: "debug-pause", tone: "accent", text: "line", unit: String(paused.line) };
   const going = runs.find((r) => r.state === "running");
-  if (going) { const [t, u] = seconds(now - Date.parse(going.started ?? "")); return { ring: 1, tone: "accent", text: t, unit: u }; }
-  if (session === "starting") return { icon: "pulse", tone: "accent", text: /precompil/i.test(detail ?? "") ? "precompiling" : "starting" };
+  if (going) {
+    const [t, u] = seconds(now - Date.parse(going.started ?? ""));
+    return { ring: 1, tone: "accent", text: t, unit: u };
+  }
+  if (session === "starting")
+    return { icon: "pulse", tone: "accent", text: /precompil/i.test(detail ?? "") ? "precompiling" : "starting" };
   const last = lastRun(runs);
   if (!last) return { icon: "play", tone: "accent", text: "Run" };
   const [t, u] = seconds(last.ms ?? 0);

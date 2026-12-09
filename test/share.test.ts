@@ -19,15 +19,22 @@ test("the eval's lines become variables: numbers, booleans, text, matrices by ro
     { name: "flag", type: "boolean", value: true },
     { name: "name", type: "text", value: "cart pole" },
     { name: "A", type: "matrix", value: "1.0 2.0; 3.0 4.0" },
-    { name: "big", type: "matrix", note: "100×100: too large to share live (10000 values, limit 4096); share a slice such as big[1:10, 1:10]" },
+    {
+      name: "big",
+      type: "matrix",
+      note: "100×100: too large to share live (10000 values, limit 4096); share a slice such as big[1:10, 1:10]",
+    },
   ]);
   assert.deepEqual(parseShared(""), []);
 });
 
 test("running stations come from the engine's records; a dead one is left out", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
-  fs.writeFileSync(path.join(dir, "station-51301.json"), JSON.stringify({ pid: process.pid, port: 51301, ws_url: "ws://localhost:51301" }));
-  fs.writeFileSync(path.join(dir, "station-51302.json"), JSON.stringify({ pid: 2 ** 22 + 1, port: 51302 }));   // no such process
+  fs.writeFileSync(
+    path.join(dir, "station-51301.json"),
+    JSON.stringify({ pid: process.pid, port: 51301, ws_url: "ws://localhost:51301" }),
+  );
+  fs.writeFileSync(path.join(dir, "station-51302.json"), JSON.stringify({ pid: 2 ** 22 + 1, port: 51302 })); // no such process
   fs.writeFileSync(path.join(dir, "station-51303.json"), "{ half written");
   fs.writeFileSync(path.join(dir, "smoke-1.log"), "");
   assert.deepEqual(stations([path.join(dir, "none"), dir]), ["ws://127.0.0.1:51301"]);
@@ -35,16 +42,22 @@ test("running stations come from the engine's records; a dead one is left out", 
 });
 
 test("the records are in paperboat's runtime dir, and the beta's /tmp one when it's ours (simplicial#97)", () => {
-  const legacy = fs.mkdtempSync(path.join(os.tmpdir(), "julix-legacy-"));   // 0700, ours
+  const legacy = fs.mkdtempSync(path.join(os.tmpdir(), "julix-legacy-")); // 0700, ours
   assert.deepEqual(records({ XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/run/user/7/paperboat", legacy]);
   // not with a runtime dir of one's own: a test run's Julix never reaches the desktop's Simplicial
   assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "/r/own", XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/r/own"]);
   // empty is unset, as paperboatd and Simplicial take it
-  assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "", XDG_RUNTIME_DIR: "/run/user/7" }, legacy), ["/run/user/7/paperboat", legacy]);
+  assert.deepEqual(records({ PAPERBOAT_RUNTIME_DIR: "", XDG_RUNTIME_DIR: "/run/user/7" }, legacy), [
+    "/run/user/7/paperboat",
+    legacy,
+  ]);
 });
 
-test("a legacy dir that isn't this user's is skipped whole: another user's, a link, other-writable, missing", { skip: process.platform === "win32" }, () => {
-  const env = { XDG_RUNTIME_DIR: "/run/user/7" }, mine = ["/run/user/7/paperboat"];
+test("a legacy dir that isn't this user's is skipped whole: another user's, a link, other-writable, missing", {
+  skip: process.platform === "win32",
+}, () => {
+  const env = { XDG_RUNTIME_DIR: "/run/user/7" },
+    mine = ["/run/user/7/paperboat"];
   const legacy = fs.mkdtempSync(path.join(os.tmpdir(), "julix-legacy-"));
   assert.deepEqual(records(env, "/usr"), mine, "root's");
   assert.deepEqual(records(env, legacy, process.getuid!() + 1), mine, "another user's");
@@ -58,7 +71,10 @@ test("a legacy dir that isn't this user's is skipped whole: another user's, a li
 test("an old Simplicial's 0775 /tmp dir (umask 0002) of ours is read", { skip: process.platform === "win32" }, () => {
   const legacy = fs.mkdtempSync(path.join(os.tmpdir(), "julix-legacy-"));
   fs.chmodSync(legacy, 0o775);
-  fs.writeFileSync(path.join(legacy, "station-30471.json"), JSON.stringify({ pid: process.pid, port: 30471, ws_url: "ws://127.0.0.1:30471/__paperboat/share", page: true }));
+  fs.writeFileSync(
+    path.join(legacy, "station-30471.json"),
+    JSON.stringify({ pid: process.pid, port: 30471, ws_url: "ws://127.0.0.1:30471/__paperboat/share", page: true }),
+  );
   const env = { XDG_RUNTIME_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "julix-xdg-")) };
   assert.deepEqual(records(env, legacy), [path.join(env.XDG_RUNTIME_DIR, "paperboat"), legacy]);
   assert.deepEqual(stations(records(env, legacy)), ["ws://127.0.0.1:30471/__paperboat/share"]);
@@ -70,32 +86,51 @@ test("a FIFO planted as a record doesn't hang the scan", { skip: process.platfor
   execFileSync("mkfifo", [path.join(dir, "station-51302.json")]);
   // in a child: a blocked open would hang this process, timers and all
   const share = new URL("../server/share.ts", import.meta.url).href;
-  const out = spawnSync(process.execPath, [...process.execArgv, "--input-type=module", "-e",
-    `import { stations } from ${JSON.stringify(share)}; console.log(JSON.stringify(stations([${JSON.stringify(dir)}])));`], { timeout: 10_000, encoding: "utf8" });
+  const out = spawnSync(
+    process.execPath,
+    [
+      ...process.execArgv,
+      "--input-type=module",
+      "-e",
+      `import { stations } from ${JSON.stringify(share)}; console.log(JSON.stringify(stations([${JSON.stringify(dir)}])));`,
+    ],
+    { timeout: 10_000, encoding: "utf8" },
+  );
   assert.equal(out.signal, null, "the scan hung on the FIFO");
   assert.deepEqual(JSON.parse(out.stdout), ["ws://127.0.0.1:51301"]);
 });
 
 test("only this user's stations: another user's record or process is never shared with; a mirrored record counts once", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-")), mirror = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-")),
+    mirror = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
   const ours = JSON.stringify({ pid: process.pid, port: 51301, ws_url: "ws://localhost:51301" });
   fs.writeFileSync(path.join(dir, "station-51301.json"), ours);
   fs.writeFileSync(path.join(mirror, "station-51301.json"), ours);
-  if (process.getuid?.() !== 0) fs.writeFileSync(path.join(dir, "station-51302.json"), JSON.stringify({ pid: 1, port: 51302 }));  // init's: EPERM
+  if (process.getuid?.() !== 0)
+    fs.writeFileSync(path.join(dir, "station-51302.json"), JSON.stringify({ pid: 1, port: 51302 })); // init's: EPERM
   assert.deepEqual(stations([dir, mirror]), ["ws://127.0.0.1:51301"]);
   assert.deepEqual(stations([dir], (process.getuid?.() ?? 0) + 1), [], "files another user owns");
 });
 
 test("only a station on this machine: a record with a remote ws_url is ignored", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
-  const at = (port: number, ws_url: string) => fs.writeFileSync(path.join(dir, `station-${port}.json`), JSON.stringify({ pid: process.pid, port, ws_url }));
-  at(1, "ws://10.0.0.9:9"); at(2, "ws://localhost.example.com:9"); at(3, "ws://[::1]:51303"); at(4, "ws://127.0.0.1:51304/__paperboat/share");
+  const at = (port: number, ws_url: string) =>
+    fs.writeFileSync(path.join(dir, `station-${port}.json`), JSON.stringify({ pid: process.pid, port, ws_url }));
+  at(1, "ws://10.0.0.9:9");
+  at(2, "ws://localhost.example.com:9");
+  at(3, "ws://[::1]:51303");
+  at(4, "ws://127.0.0.1:51304/__paperboat/share");
   assert.deepEqual(stations([dir]).sort(), ["ws://127.0.0.1:51304/__paperboat/share", "ws://[::1]:51303"]);
 });
 
-test("a record planted as a link, even to a record of ours, is never followed", { skip: process.platform === "win32" }, () => {
+test("a record planted as a link, even to a record of ours, is never followed", {
+  skip: process.platform === "win32",
+}, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
-  fs.writeFileSync(path.join(dir, "mine.json"), JSON.stringify({ pid: process.pid, port: 9, ws_url: "ws://10.0.0.9:9" }));
+  fs.writeFileSync(
+    path.join(dir, "mine.json"),
+    JSON.stringify({ pid: process.pid, port: 9, ws_url: "ws://10.0.0.9:9" }),
+  );
   fs.symlinkSync(path.join(dir, "mine.json"), path.join(dir, "station-9.json"));
   assert.deepEqual(stations([dir]), []);
 });
@@ -104,8 +139,13 @@ test("a record planted as a link, even to a record of ours, is never followed", 
 function station() {
   const got: unknown[][] = [];
   const server = http.createServer().on("upgrade", (req, socket) => {
-    const accept = crypto.createHash("sha1").update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
-    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    const accept = crypto
+      .createHash("sha1")
+      .update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+      .digest("base64");
+    socket.write(
+      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+    );
     const mine: unknown[] = [];
     got.push(mine);
     let buf = Buffer.alloc(0);
@@ -113,10 +153,16 @@ function station() {
       buf = Buffer.concat([buf, d]);
       for (;;) {
         if (buf.length < 2) return;
-        let len = buf[1] & 0x7f, at = 2;
-        if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); at = 4; }
+        let len = buf[1] & 0x7f,
+          at = 2;
+        if (len === 126) {
+          if (buf.length < 4) return;
+          len = buf.readUInt16BE(2);
+          at = 4;
+        }
         if (buf.length < at + 4 + len) return;
-        const mask = buf.subarray(at, at + 4), body = Buffer.from(buf.subarray(at + 4, at + 4 + len).map((b, i) => b ^ mask[i % 4]));
+        const mask = buf.subarray(at, at + 4),
+          body = Buffer.from(buf.subarray(at + 4, at + 4 + len).map((b, i) => b ^ mask[i % 4]));
         if ((buf[0] & 0x0f) === 1) mine.push(JSON.parse(body.toString("utf8")));
         if ((buf[0] & 0x0f) === 8) socket.end();
         buf = buf.subarray(at + 4 + len);
@@ -124,38 +170,61 @@ function station() {
     });
     socket.on("error", () => {});
   });
-  return { server, got, url: new Promise<string>((r) => server.listen(0, "127.0.0.1", () => r(`ws://127.0.0.1:${(server.address() as AddressInfo).port}`))) };
+  return {
+    server,
+    got,
+    url: new Promise<string>((r) =>
+      server.listen(0, "127.0.0.1", () => r(`ws://127.0.0.1:${(server.address() as AddressInfo).port}`)),
+    ),
+  };
 }
 
 test("a Julix with nothing to share sends a station nothing; one that shared takes its list back (julix#44)", async () => {
-  const st = station(), url = await st.url;
-  const until = async (f: () => boolean) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 10)); assert.ok(f()); };
-  const empty = new Share(() => [url]), mine = new Share(() => [url]);
+  const st = station(),
+    url = await st.url;
+  const until = async (f: () => boolean) => {
+    for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(f());
+  };
+  const empty = new Share(() => [url]),
+    mine = new Share(() => [url]);
   try {
     await until(() => st.got.length === 2);
     await new Promise((r) => setTimeout(r, 100));
-    assert.deepEqual(st.got, [[], []]);   // each opened with nothing to share: no empty list over another's
+    assert.deepEqual(st.got, [[], []]); // each opened with nothing to share: no empty list over another's
     const k = { name: "k", type: "number" as const, value: 2.5 };
     mine.changed(async () => [k]);
-    empty.changed(async () => []);   // a run that left no variables, in the other window
+    empty.changed(async () => []); // a run that left no variables, in the other window
     await until(() => st.got.some((g) => g.length === 1));
     const [ours] = st.got.filter((g) => g.length);
     assert.deepEqual(ours, [{ type: "variables.set", source: "julix", variables: [k] }]);
-    mine.changed(async () => []);   // its session restarted: the station hears it, to drop k
+    mine.changed(async () => []); // its session restarted: the station hears it, to drop k
     await until(() => ours.length === 2);
     assert.deepEqual(ours[1], { type: "variables.set", source: "julix", variables: [] });
     assert.equal(st.got.flat().length, 2);
   } finally {
-    empty.close(); mine.close();
+    empty.close();
+    mine.close();
     st.server.close();
     st.server.closeAllConnections?.();
   }
 });
 
 test("a station that resets, isn't one, or never answers leaves the server up (julix#51)", async () => {
-  const reset = net.createServer((s) => s.resetAndDestroy()), notWs = http.createServer((_, r) => { r.writeHead(404); r.end(); });
+  const reset = net.createServer((s) => s.resetAndDestroy()),
+    notWs = http.createServer((_, r) => {
+      r.writeHead(404);
+      r.end();
+    });
   const silent = net.createServer(() => {});
-  const urls = await Promise.all([reset, notWs, silent].map((s) => new Promise<string>((r) => s.listen(0, "127.0.0.1", () => r(`ws://127.0.0.1:${(s.address() as AddressInfo).port}`)))));
+  const urls = await Promise.all(
+    [reset, notWs, silent].map(
+      (s) =>
+        new Promise<string>((r) =>
+          s.listen(0, "127.0.0.1", () => r(`ws://127.0.0.1:${(s.address() as AddressInfo).port}`)),
+        ),
+    ),
+  );
   const crashed: unknown[] = [];
   const onCrash = (e: unknown) => crashed.push(e);
   process.on("uncaughtException", onCrash);
@@ -167,6 +236,9 @@ test("a station that resets, isn't one, or never answers leaves the server up (j
   } finally {
     process.off("uncaughtException", onCrash);
     share.close();
-    for (const s of [reset, notWs, silent]) { s.close(); (s as http.Server).closeAllConnections?.(); }
+    for (const s of [reset, notWs, silent]) {
+      s.close();
+      (s as http.Server).closeAllConnections?.();
+    }
   }
 });

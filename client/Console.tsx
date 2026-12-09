@@ -12,34 +12,96 @@ import { HELP } from "./help.ts";
 
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
-
 function What({ r }: { r: Run }) {
-  if (r.kind === "console") return <div>{r.code.split("\n").map((l, i) => <div key={i}><span className="pr">{i ? "       " : "julia> "}</span>{l}</div>)}</div>;
-  const where = r.kind === "file" ? baseName(r.source) : `${baseName(r.source)}, ${r.kind === "cell" ? "cell at line" : "line"} ${r.line}`;
+  if (r.kind === "console")
+    return (
+      <div>
+        {r.code.split("\n").map((l, i) => (
+          <div key={i}>
+            <span className="pr">{i ? "       " : "julia> "}</span>
+            {l}
+          </div>
+        ))}
+      </div>
+    );
+  const where =
+    r.kind === "file"
+      ? baseName(r.source)
+      : `${baseName(r.source)}, ${r.kind === "cell" ? "cell at line" : "line"} ${r.line}`;
   return <div className="d">run {where}</div>;
 }
 
 /** One run in the console: drawn again only when it changes (new output, its state), not when another does.
  *  `waiting`: Julia is still starting (a queued run waits for it). */
-const RunLines = memo(function RunLines({ r, waiting, onFigure }: { r: Run; waiting: boolean; onFigure: (run: string, n: number) => void }) {
+const RunLines = memo(function RunLines({
+  r,
+  waiting,
+  onFigure,
+}: {
+  r: Run;
+  waiting: boolean;
+  onFigure: (run: string, n: number) => void;
+}) {
   return (
     <div className="crun">
       <What r={r} />
       {r.outputs.map((o, i) => {
-        if (o.type === "stream") return <pre key={i} className={o.name === "stderr" ? "er" : ""}>{o.text}</pre>;
+        if (o.type === "stream")
+          return (
+            <pre key={i} className={o.name === "stderr" ? "er" : ""}>
+              {o.text}
+            </pre>
+          );
         if (o.type === "result") return <pre key={i}>{o.data["text/plain"]}</pre>;
-        if (o.type === "figure") return <button key={i} type="button" className="fig" onClick={() => onFigure(r.id, o.n)}>→ figure {o.n}</button>;
-        return <div key={i}><pre className="er">{o.error.type ? `${o.error.type}: ` : ""}{o.error.message}</pre>{o.error.traceback && <pre className="tb">{ours(o.error.traceback)}</pre>}</div>;
+        if (o.type === "figure")
+          return (
+            <button key={i} type="button" className="fig" onClick={() => onFigure(r.id, o.n)}>
+              → figure {o.n}
+            </button>
+          );
+        return (
+          <div key={i}>
+            <pre className="er">
+              {o.error.type ? `${o.error.type}: ` : ""}
+              {o.error.message}
+            </pre>
+            {o.error.traceback && <pre className="tb">{ours(o.error.traceback)}</pre>}
+          </div>
+        );
       })}
-      {r.state === "queued" && (waiting ? <div className="d run"><Spinner size={12} /> waiting for Julia to start…</div> : <div className="d">queued</div>)}
-      {r.state === "running" && <div className="d run"><Spinner size={12} /> running…</div>}
+      {r.state === "queued" &&
+        (waiting ? (
+          <div className="d run">
+            <Spinner size={12} /> waiting for Julia to start…
+          </div>
+        ) : (
+          <div className="d">queued</div>
+        ))}
+      {r.state === "running" && (
+        <div className="d run">
+          <Spinner size={12} /> running…
+        </div>
+      )}
     </div>
   );
 });
 
-export function Console({ runs, running, state, hidden, onHidden, onFigure, onRun }: {
-  runs: Run[]; running: boolean; state: "stopped" | "starting" | "running"; hidden: boolean; onHidden: (h: boolean) => void;
-  onFigure: (run: string, n: number) => void; onRun: (code: string) => void;
+export function Console({
+  runs,
+  running,
+  state,
+  hidden,
+  onHidden,
+  onFigure,
+  onRun,
+}: {
+  runs: Run[];
+  running: boolean;
+  state: "stopped" | "starting" | "running";
+  hidden: boolean;
+  onHidden: (h: boolean) => void;
+  onFigure: (run: string, n: number) => void;
+  onRun: (code: string) => void;
 }) {
   const fig = useRef(onFigure);
   fig.current = onFigure;
@@ -48,8 +110,11 @@ export function Console({ runs, running, state, hidden, onHidden, onFigure, onRu
   const [hint, setHint] = useState("");
   const history = useRef<string[]>(readStored("julix.console.history", isList) ?? []);
   const at = useRef(-1);
-  const end = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [runs]);
+  const end = useRef<HTMLDivElement>(null),
+    field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [runs]);
 
   const submit = () => {
     const code = input.trim();
@@ -62,43 +127,106 @@ export function Console({ runs, running, state, hidden, onHidden, onFigure, onRu
     onRun(code);
   };
   const recall = (d: number) => {
-    const h = history.current, i = Math.max(-1, Math.min(h.length - 1, at.current + d));
+    const h = history.current,
+      i = Math.max(-1, Math.min(h.length - 1, at.current + d));
     at.current = i;
     setInput(i < 0 ? "" : h[i]);
   };
   const complete = async () => {
     const pos = field.current?.selectionStart ?? input.length;
     let r: Completions | null;
-    try { r = await julia.complete!(input, pos, session); } catch { setHint("completions need the session: run something first"); return; }
-    if (!r) { setHint("no completions"); return; }
+    try {
+      r = await julia.complete!(input, pos, session);
+    } catch {
+      setHint("completions need the session: run something first");
+      return;
+    }
+    if (!r) {
+      setHint("no completions");
+      return;
+    }
     // one match, or what every match starts with, goes in; the rest are listed under the line
     const labels = r.options.map((o) => o.label);
     const next = completed(input, r.from, r.to, labels);
     if (next !== null) setInput(next);
-    setHint(labels.length > 1 ? labels.slice(0, 40).join("  ") + (labels.length > 40 ? `  … ${labels.length - 40} more` : "") : "");
+    setHint(
+      labels.length > 1
+        ? labels.slice(0, 40).join("  ") + (labels.length > 40 ? `  … ${labels.length - 40} more` : "")
+        : "",
+    );
   };
 
   return (
-    <Panel help={HELP.console} name="Console" side="bottom" hidden={hidden} onHidden={onHidden} className="cons" count={runs.length ? `${runs.length} runs` : "julia"}>
-      <div className="cbody" inert={hidden || undefined} onClick={() => getSelection()?.isCollapsed && field.current?.focus()}>
+    <Panel
+      help={HELP.console}
+      name="Console"
+      side="bottom"
+      hidden={hidden}
+      onHidden={onHidden}
+      className="cons"
+      count={runs.length ? `${runs.length} runs` : "julia"}
+    >
+      <div
+        className="cbody"
+        inert={hidden || undefined}
+        onClick={() => getSelection()?.isCollapsed && field.current?.focus()}
+      >
         <div className="clines">
-          {runs.length === 0 && <div className="d">{state === "starting" ? "Julia is starting: F5 runs the open script, or type below; runs wait for it."
-            : state === "running" ? "Julia is ready: F5 runs the open script, or type below." : "Julia starts with the first run: F5 runs the open script, or type below."}</div>}
-          {runs.map((r) => <RunLines key={r.id} r={r} waiting={state === "starting"} onFigure={figure} />)}
+          {runs.length === 0 && (
+            <div className="d">
+              {state === "starting"
+                ? "Julia is starting: F5 runs the open script, or type below; runs wait for it."
+                : state === "running"
+                  ? "Julia is ready: F5 runs the open script, or type below."
+                  : "Julia starts with the first run: F5 runs the open script, or type below."}
+            </div>
+          )}
+          {runs.map((r) => (
+            <RunLines key={r.id} r={r} waiting={state === "starting"} onFigure={figure} />
+          ))}
           <div ref={end} />
         </div>
         {hint && <div className="hint">{hint}</div>}
-        <form className="cin" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <form
+          className="cin"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
           <span className="pr">julia&gt;</span>
-          <input ref={field} value={input} onChange={(e) => { setInput(e.target.value); setHint(""); }} placeholder="an expression · \pi then Tab · ↑ history"
-            aria-label="Julia expression" autoComplete="off" spellCheck={false}
+          <input
+            ref={field}
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value);
+              setHint("");
+            }}
+            placeholder="an expression · \pi then Tab · ↑ history"
+            aria-label="Julia expression"
+            autoComplete="off"
+            spellCheck={false}
             onKeyDown={(e) => {
-              if (e.key === "ArrowUp") { e.preventDefault(); recall(1); }
-              else if (e.key === "ArrowDown") { e.preventDefault(); recall(-1); }
-              else if (e.key === "Tab") { e.preventDefault(); complete(); }
-              else if (e.key === "c" && e.ctrlKey && running && !getSelection()?.toString()) { e.preventDefault(); api.interrupt().catch(() => {}); }
-            }} />
-          {running && <span className="ac"><Spinner size={12} /> Ctrl C interrupts</span>}
+              if (e.key === "ArrowUp") {
+                e.preventDefault();
+                recall(1);
+              } else if (e.key === "ArrowDown") {
+                e.preventDefault();
+                recall(-1);
+              } else if (e.key === "Tab") {
+                e.preventDefault();
+                complete();
+              } else if (e.key === "c" && e.ctrlKey && running && !getSelection()?.toString()) {
+                e.preventDefault();
+                api.interrupt().catch(() => {});
+              }
+            }}
+          />
+          {running && (
+            <span className="ac">
+              <Spinner size={12} /> Ctrl C interrupts
+            </span>
+          )}
         </form>
       </div>
     </Panel>
