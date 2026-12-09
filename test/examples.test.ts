@@ -100,7 +100,7 @@ esac
     );
     // no Paperboat: no examples, and Julix works on
     process.env.PAPERBOAT_BIN = path.join(tmp, "no-such-paperboat");
-    const bare = serve(null, 0).server;
+    const bare = serve(null, { port: 0 }).server;
     try {
       await new Promise((r) => bare.once("listening", r));
       const r = await fetch(`http://127.0.0.1:${(bare.address() as { port: number }).port}/api/examples`);

@@ -96,7 +96,7 @@ function places() {
 
 async function started(dir: string, tmp: string) {
   // no Julia: a Control on a socket nothing listens on, never started
-  const { server, ready } = serve(dir, 0, new Control(path.join(tmp, "control.sock"), false));
+  const { server, ready } = serve(dir, { port: 0, control: new Control(path.join(tmp, "control.sock"), false) });
   await listening(server);
   await ready;
   const port = portOf(server);

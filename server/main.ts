@@ -37,18 +37,33 @@ const IN_FOLDER = new Map(
   Object.entries<Handler<FolderCtx>>({ ...fileRoutes, ...runRoutes, ...figureRoutes, ...makeRoutes }),
 );
 
-/** `share`: the session's variables go live to every running Simplicial station (the julix command shares; a test
- *  doesn't, so it never reaches a station the machine is running). `eager`: the folder's Julia session starts, warmed
- *  up, as soon as the folder opens (#43; the julix command's; a test's starts with its first run). An example's starts
- *  as a run would (server/session.ts: nothing is written into it). `known`: where the examples are; the folder is
- *  one when $PAPERBOAT_EXAMPLE says so (`paperboat example open` started this server on it, paperboat#85). */
+/** How a server runs; each has its default (a test's: port 0, its own Control, no share, not eager). */
+export type ServeOptions = {
+  /** The port it listens on (0: any free one). */
+  port?: number;
+  /** paperboatd's control socket, where the Julia sessions run. */
+  control?: Control;
+  /** The session's variables go live to every running Simplicial station (the julix command shares; a test doesn't,
+   *  so it never reaches a station the machine is running). */
+  share?: Share | null;
+  /** Where the examples are; the folder is one when $PAPERBOAT_EXAMPLE says so (`paperboat example open` started
+   *  this server on it, paperboat#85). */
+  known?: Examples;
+  /** The folder's Julia session starts, warmed up, as soon as the folder opens (#43; the julix command's; a test's
+   *  starts with its first run). An example's starts as a run would (server/session.ts: nothing is written into it). */
+  eager?: boolean;
+};
+
+/** Julix's server on `dir` (null: the Start page, no folder). */
 export function serve(
   dir: string | null,
-  port = DEFAULT_PORT,
-  control = new Control(),
-  share: Share | null = null,
-  known = new Examples(examples, { id: process.env.PAPERBOAT_EXAMPLE, folder: dir }),
-  eager = false,
+  {
+    port = DEFAULT_PORT,
+    control = new Control(),
+    share = null,
+    known = new Examples(examples, { id: process.env.PAPERBOAT_EXAMPLE, folder: dir }),
+    eager = false,
+  }: ServeOptions = {},
 ) {
   let ws: Workspace | null = null;
   let folder: Folder | null = null;
@@ -261,14 +276,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   delete process.env.PAPERBOAT_EXAMPLE;
   // the package changes Julix makes through paperboat say so in the Launcher's bell (paperboat#258); `app open` sets it
   process.env.PAPERBOAT_FROM ||= "julix";
-  const { server } = serve(
-    dir,
+  const { server } = serve(dir, {
     port,
-    undefined,
-    new Share(),
-    new Examples(examples, { id: example, folder: dir }),
-    true,
-  );
+    share: new Share(),
+    known: new Examples(examples, { id: example, folder: dir }),
+    eager: true,
+  });
   server.on("listening", () => console.log(`Julix${dir ? `: ${path.resolve(dir)}` : ""} on http://127.0.0.1:${port}/`));
   server.on("error", (e) => {
     console.error(`julix: ${e.message}`);
