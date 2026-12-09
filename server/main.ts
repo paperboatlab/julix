@@ -4,57 +4,35 @@
 // page (Origin), so a web page elsewhere can't drive it.
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Control, ControlError, paperboatVersion } from "./control.ts";
+import { Control, ControlError } from "./control.ts";
 import { Examples, scratchFor } from "./examples.ts";
 import { Folder, FolderError, exampleLocked, hashOf, watchTree } from "./folder.ts";
 import { say } from "../shared/messages.ts";
 import { reveal, serverHello } from "@paperboatlab/ui/app-server";
 import type { Stamp } from "@paperboatlab/ui/trash-server";
-import {
-  cli,
-  cliFailed,
-  copyExample,
-  examples,
-  holds,
-  hubs,
-  installedApps,
-  installPackage,
-  openExample,
-  packagePlan,
-  paperboat,
-} from "./hubs.ts";
-import { forget, readConfigFile, recent, remember, settings, watchSettings } from "./store.ts";
+import { cli, examples, hubs } from "./hubs.ts";
+import { remember, settings, watchSettings } from "./store.ts";
 import { PackageError } from "./packages.ts";
 import { Sessions } from "./session.ts";
 import type { Kind, ServerEvent, Workspace } from "../shared/types.ts";
 import { Share } from "./share.ts";
 import { file, json, refusal, send, TYPES } from "./responses.ts";
-import { absolute, documents, real, within } from "./paths.ts";
+import { absolute, real, within } from "./paths.ts";
+import { ANSWERED, type Ctx, type Handler, Reply } from "./routes/context.ts";
+import { exampleRoutes } from "./routes/exampleRoutes.ts";
+import { hubRoutes } from "./routes/hubRoutes.ts";
+import { packRoutes } from "./routes/makeRoutes.ts";
+import { workspaceRoutes } from "./routes/workspaceRoutes.ts";
 import { LICENCE, NAME, installMade, make, makeDry, makeFiles } from "./make.ts";
 
 export const DEFAULT_PORT = 30473; // Julix's home port (paperboat/apps.toml); other folders get --port from the CLI (30500–30599)
-/** Julix's version: package.json's (the release ships it beside server/), so About says what is installed (QA 0.4.0 N1). */
-export const VERSION: string = (() => {
-  try {
-    return JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version ?? "unknown";
-  } catch {
-    return "unknown";
-  }
-})();
-/** The version of the docs F1 and Learn more open: a release's own (scripts/pack.sh writes `docs` into the
- *  package.json it ships, when the commit is the release's tag), else "next": a checkout or a build of main. */
-export const DOCS_VERSION: string = (() => {
-  try {
-    const v = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).docs;
-    return typeof v === "string" && v ? v : "next";
-  } catch {
-    return "next";
-  }
-})();
+export { DOCS_VERSION, VERSION } from "./version.ts";
 const KINDS = new Set<Kind>(["file", "cell", "line", "console"]);
+const WITHOUT_FOLDER = new Map(
+  Object.entries<Handler<Ctx>>({ ...workspaceRoutes, ...hubRoutes, ...exampleRoutes, ...packRoutes }),
+);
 
 /** `share`: the session's variables go live to every running Simplicial station (the julix command shares; a test
  *  doesn't, so it never reaches a station the machine is running). `eager`: the folder's Julia session starts, warmed
@@ -221,209 +199,32 @@ export function serve(
         if (typeof v !== "string") throw new FolderError(say("julix.msg.bad-request", { why: `missing ${k}` }));
         return v;
       };
-      switch (
-        `${req.method} ${url.pathname}` // what works with no workspace (the Start page)
-      ) {
-        case "GET /api/workspace": {
-          await ready;
-          return send(res, 200, {
-            workspace: ws,
-            home: os.homedir(),
-            documents: documents(),
-            version: VERSION,
-            docs: DOCS_VERSION,
-            session: sessions?.state ?? "stopped",
-            ...(sessions?.error ? { error: sessions.error } : {}),
-          });
-        }
-        case "POST /api/workspace": {
-          // { kind: "folder", path } | { kind: "hub", id } | { kind: null }: Close
-          if (body.kind === "folder") return send(res, 200, await openFolder(str("path")));
-          if (body.kind !== "hub") return send(res, 200, workIn(null));
-          const h = (await userHubs()).find((x) => x.id === str("id"));
-          if (!h) throw new FolderError(say("julix.msg.hub-unknown"), 404);
-          if (h.missing) throw new FolderError(say("julix.msg.hub-missing", { name: h.name, path: h.shown }), 410);
-          return send(res, 200, workIn(h.path, h));
-        }
-        case "POST /api/open":
-          return send(res, 200, await openFile(str("path"))); // a file by its whole path (the shell's, or typed)
-        case "POST /api/saveas": {
-          // { path, text, new? }: a file written by its whole path, then opened (new: never over one)
-          const abs = absolute(str("path"));
-          await known.ready;
-          if (known.locked(abs)) throw exampleLocked(str("path"));
-          if (body.new === true && fs.existsSync(abs))
-            throw new FolderError(say("julix.msg.exists", { path: str("path") }), 409);
-          fs.mkdirSync(path.dirname(abs), { recursive: true });
-          const tmp = `${abs}.${process.pid}.tmp`;
-          fs.writeFileSync(tmp, str("text"));
-          fs.renameSync(tmp, abs);
-          return send(res, 200, await openFile(abs));
-        }
-        case "GET /api/recent": {
-          await known.ready;
-          return send(res, 200, { version: 1, recent: recent().filter((e) => !known.locked(e.path)) });
-        }
-        case "POST /api/recent": {
-          // a file of the workspace opened in the editor
-          if (!folder) throw new FolderError(say("julix.msg.no-folder-open"), 409);
-          const abs = folder.resolve(str("path"));
-          if (!folder.readOnly && !known.locked(abs)) remember({ kind: "file", path: abs, hub: ws?.hub });
-          return send(res, 200, {});
-        }
-        case "POST /api/recent/clear": {
-          forget();
-          return send(res, 200, {});
-        }
-        case "GET /api/settings":
-          return send(res, 200, settings());
-        // a patch, the keys that changed: `paperboat settings set` merges it under the lock every app's writes share
-        // (another app's keys stay; last writer wins per key); the kit's schema checks the values as the page reads them
-        case "PUT /api/settings":
-          return send(
-            res,
-            200,
-            await paperboat(["settings", "set"], 10_000, JSON.stringify(body)).catch((e) => {
-              throw cliFailed(e);
-            }),
-          );
-        case "GET /api/apps":
-          return send(res, 200, await installedApps());
-        case "GET /api/sessions":
-          return send(res, 200, await paperboat(["session", "list"]).catch(() => [])); // what runs now: Switch app… (paperboat-ui#129)   // with the file types each opens (apps.toml opens)
-        case "POST /api/apps/open": {
-          // a file another app opens: its page on this workspace, at that file (morph mode)
-          if (!folder || !ws) throw new FolderError(say("julix.msg.no-folder-open"), 409);
-          const app = str("app"),
-            abs = folder.resolve(str("path"));
-          if (!(await installedApps()).some((a) => a.name === app))
-            throw new FolderError(say("julix.msg.app-not-installed", { app }), 409);
-          if (!fs.existsSync(abs) || !fs.statSync(abs).isFile())
-            throw new FolderError(say("julix.msg.no-file", { path: str("path") }), 404);
-          const s = (await paperboat(["app", "open", app, folder.root, "--no-open"], 60_000).catch((e) => {
-            throw cliFailed(e);
-          })) as { url: string };
-          return send(res, 200, {
-            url: `${s.url.replace(/\/?$/, "/")}?open=${encodeURIComponent(path.relative(folder.root, abs).split(path.sep).join("/"))}`,
-          });
-        }
-        case "GET /api/config":
-          return send(res, 200, readConfigFile()); // julix.toml: the editor settings as kept before settings.json, read once to move them
-        case "GET /api/hubs": {
-          // with what each holds, for Connect to a hub
-          const list = await userHubs();
-          return send(
-            res,
-            200,
-            list.map((h) => (h.missing ? h : { ...h, holds: holds(h.path) })),
-          );
-        }
-        case "POST /api/hubs/new": {
-          // New hub…: Malachite makes it (paperboat hub new), Julix works in it
-          const name = str("name").trim();
-          if (!name || /[\\/"]/.test(name)) throw new FolderError(say("julix.msg.hub-name"));
-          const made = (await paperboat(["hub", "new", name]).catch((e) => {
-            throw cliFailed(e);
-          })) as { id: string; path: string };
-          return send(res, 200, workIn(made.path, { id: made.id, name }));
-        }
-        case "POST /api/hubs/malachite": {
-          // Open in Malachite: its page on the hub; the page morphs or opens a window as
-          // the setting says (the kit's openInApp), never a window the CLI opens (QA of Morph mode, B3; articula#175)
-          const h = (await hubs()).find((x) => x.id === str("id") && !x.missing);
-          if (!h) throw new FolderError(say("julix.msg.hub-unknown"), 404);
-          const s = (await paperboat(["app", "open", "malachite", h.path, "--no-open"], 60_000).catch((e) => {
-            throw cliFailed(e);
-          })) as { url: string };
-          return send(res, 200, { url: s.url });
-        }
-        case "POST /api/launcher": {
-          // Manage runtimes…: the Launcher on Runtimes › julia (paperboat#69); Show in Packages (julix#114)
-          const page = body.page === "packages" ? ["--page", "packages"] : ["--page", "runtimes", "--runtime", "julia"];
-          await paperboat(["launcher", ...page]).catch((e) => {
-            throw cliFailed(e);
-          });
-          return send(res, 200, {});
-        }
-        case "POST /api/make/pack": {
-          // Save as .pbpkg… (`package pack`): a made package's folder, into a folder
-          const from = madeFolder(str("folder")),
-            to = str("to");
-          for (const f of [from, to])
-            if (!path.isAbsolute(f) || !fs.statSync(f, { throwIfNoEntry: false })?.isDirectory())
-              throw new FolderError(say("julix.msg.not-a-folder", { path: f }));
-          return send(
-            res,
-            200,
-            await paperboat(["package", "pack", from, "--to", to], 5 * 60_000).catch((e) => {
-              throw cliFailed(e);
-            }),
-          );
-        }
-        case "GET /api/examples":
-          return send(res, 200, await known.all()); // Open example: in Ctrl K (paperboat#72)
-        case "POST /api/examples/plan": // the offer to install an example's package (paperboat#296): what it adds
-          return send(
-            res,
-            200,
-            await packagePlan(str("package")).catch((e) => {
-              throw cliFailed(e);
-            }),
-          );
-        case "POST /api/examples/install": {
-          // Install and open: the package, then the list again (its examples, their root)
-          await installPackage(str("package")).catch((e) => {
-            throw cliFailed(e);
-          });
-          await known.refresh();
-          return send(res, 200, await known.all());
-        }
-        case "POST /api/examples/open": {
-          // in place; its Copy goes to `to` (an example's window passes its own on,
-          // null: none), else this workspace's folder, if one is open (paperboat#75)
-          // (an example open here is no place for one: its Copy then asks where)
-          await known.ready;
-          const to = !("to" in body)
-            ? ws?.readOnly
-              ? undefined
-              : ws?.root
-            : body.to == null
-              ? undefined
-              : absolute(str("to"));
-          if (to && known.locked(to)) throw exampleLocked(to);
-          const r = await openExample(str("id"), to).catch((e: Error & { extra?: { install?: unknown } }) => {
-            if (e.extra?.install) return { error: e.message, install: e.extra.install }; // a package's you don't have: the page offers it
-            throw cliFailed(e);
-          });
-          return send(res, r && typeof r === "object" && "install" in r ? 409 : 200, r);
-        }
-        case "POST /api/examples/copy": {
-          // the banner's Copy: into `to`, the copy opened in a new window
-          const to = absolute(str("to")); // a whole path, so never an option
-          await known.ready;
-          if (known.locked(to)) throw exampleLocked(str("to")); // a copy goes outside the examples
-          return send(
-            res,
-            200,
-            await copyExample(str("id"), to).catch((e) => {
-              throw cliFailed(e);
-            }),
-          );
-        }
-        case "GET /api/paperboat":
-          return send(res, 200, { version: await paperboatVersion() });
-        case "GET /api/runtimes": {
-          // the runtimes key: this workspace's session, or only whether Julia is there
-          if (sessions) return send(res, 200, await sessions.peek());
-          const list = await control.call<{ runtimes: { name: string; version: string; modes: string[] }[] }>(
-            "runtimes.list",
-          );
-          return send(res, 200, {
-            sessions: [],
-            julia: list.runtimes.find((r) => r.name === "julia" && r.modes.includes("session")) ?? null,
-          });
-        }
-      }
+      const route = `${req.method} ${url.pathname}`;
+      const c: Ctx = {
+        body,
+        url,
+        q,
+        str,
+        req,
+        res,
+        route,
+        emit,
+        control,
+        known,
+        ready,
+        workspace: () => ws,
+        folder: () => folder,
+        sessions: () => sessions,
+        workIn,
+        openFolder,
+        openFile,
+        userHubs,
+        madeHere,
+        madeFolder,
+      };
+      // what works with no workspace (the Start page); the rest needs a folder open
+      const free = WITHOUT_FOLDER.get(route);
+      if (free) return respond(res, await free(c));
       if (!folder || !sessions) throw new FolderError(say("julix.msg.no-folder-open"), 409);
       switch (`${req.method} ${url.pathname}`) {
         case "GET /api/tree":
@@ -734,4 +535,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
       server.close();
       process.exit(0);
     });
+}
+
+/** A route's result as the response: its JSON (200 unless a `Reply` says otherwise), or nothing when the route has
+ *  answered itself. */
+function respond(res: http.ServerResponse, out: unknown) {
+  if (out === ANSWERED) return;
+  return out instanceof Reply ? send(res, out.status, out.body) : send(res, 200, out);
 }
