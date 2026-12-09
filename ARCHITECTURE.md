@@ -83,6 +83,8 @@ flowchart LR
 | `client/api.ts` | Every server call, typed (`api`), the event stream (`listen`), and the session the editor lints and completes through. |
 | `client/commands.ts` | The command registry (`julixCommands`): the menu bar, Ctrl K, shortcuts and Settings › Shortcuts all read it. Pure, so the docs export can run it. It also lists the panels that show and hide (`PANELS`, by `PanelId`: `l` Files, `f` Figure, `b` Console, `r` Workspace). |
 | `client/Code.tsx` | The script editor: the kit's `Editor` plus cells, run keys, inline results, breakpoints. |
+| `client/TopBar.tsx` | The window's bar: the mark, the menu bar, the workspace well, the runtimes key, the notifications, the Panels key, the window keys. |
+| `client/FilesPanel.tsx` | The Files panel: the workspace's tree, New script, New folder and Files' ⋯ in its head, where the files live at its foot. |
 | `client/ScriptPanel.tsx` | The script panel: the editor's tabs, the open script (`Code`) and its footer (line, column, cell), the breakpoint gutter's menu. |
 | `client/DocumentDialogs.tsx` | The open script's two questions: unsaved changes before it closes, and a change on disk while it has unsaved typing. |
 | `client/OpenDialogs.tsx` | The dialogs that open and save: Connect to a hub, Open file…, a hub's own pickers, and a whole path typed. |

@@ -1,0 +1,98 @@
+// The Files panel: the workspace's tree (the kit's FileTree), New script, New folder and Files' ⋯ (undo, redo, the
+// trash) in its head, and where the files live at its foot.
+import { Icon, Key, Panel, type MenuEntry, type usePanelFit } from "@paperboatlab/ui";
+import { FileTree, FilesMoreKey, fileIconFor, type FileActions, type FileEntry } from "@paperboatlab/ui/files";
+import { HubMark } from "@paperboatlab/ui/hub";
+import { tilde } from "@paperboatlab/ui/workspace";
+import type { Entry, Workspace } from "./api.ts";
+import { files as filesOf, rows } from "./entries.ts";
+import { HELP } from "./help.ts";
+import { FILES_W } from "./layout.ts";
+import { usePage } from "./state/page.tsx";
+
+/** A folder's icon, in the file tree's folder colour. */
+function FolderGlyph() {
+  const { icon, tone } = fileIconFor("", "folder");
+  return (
+    <span className="fi" style={{ color: `var(--file-${tone})` }}>
+      <Icon name={icon} size={14} />
+    </span>
+  );
+}
+
+export function FilesPanel({
+  files: tree,
+  readOnly,
+  onNewScript,
+  onNewFolder,
+  more,
+  actions,
+  menu,
+  onChosen,
+  ws,
+  home,
+  ...panel
+}: ReturnType<ReturnType<typeof usePanelFit>["panel"]> & {
+  /** The server's tree. */
+  files: Entry[];
+  readOnly: boolean;
+  onNewScript: () => void;
+  onNewFolder: () => void;
+  /** Files' ⋯ menu: undo and redo, the trash. */
+  more: MenuEntry[];
+  actions: FileActions;
+  menu: (e?: FileEntry, chosen?: FileEntry[]) => MenuEntry[];
+  /** The files chosen (Shift or Ctrl click), for Make a package. */
+  onChosen: (paths: string[]) => void;
+  ws: Workspace;
+  home: string | undefined;
+}) {
+  const { current } = usePage().state.tabs;
+  return (
+    <Panel
+      help={HELP.files}
+      name="Files"
+      count={`${filesOf(tree).length}`}
+      side="left"
+      {...panel}
+      icon="folder"
+      width={FILES_W}
+      className="filesp"
+      tools={
+        readOnly ? undefined : (
+          <>
+            <Key size="sm" kind="quiet" round icon="new-file" label="New script (Ctrl N)" onClick={onNewScript} />
+            <Key size="sm" kind="quiet" round icon="new-folder" label="New folder" onClick={onNewFolder} />
+            <FilesMoreKey items={more} />
+          </>
+        )
+      }
+    >
+      <FileTree
+        entries={rows(tree)}
+        active={current ?? undefined}
+        actions={actions}
+        menu={menu}
+        ariaLabel="Files"
+        onSelect={(c) => onChosen(c.filter((e) => e.kind === "file").map((e) => e.path))}
+        labels={{
+          newFile: "New script",
+          empty: "No files yet: make a script (Ctrl N), or open an example (Ctrl K).",
+        }}
+      />
+      <div className="sfoot" title={ws.root}>
+        {ws.kind === "hub" ? (
+          <>
+            <HubMark size={14} />
+            <code>history kept by Malachite</code>
+          </>
+        ) : (
+          <>
+            <FolderGlyph />
+            <code>{tilde(ws.root, home)}</code>
+          </>
+        )}
+      </div>
+    </Panel>
+  );
+}
