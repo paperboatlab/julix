@@ -4,10 +4,10 @@
 // figure, kept in `.julix/figures/<run>/` with the run's record beside it. An example (read-only, server/examples.ts)
 // runs in a read-only lease (a write into it fails, paperboat#85) and in a scratch copy, so what its code writes
 // beside itself (`out/`) works and never lands in it; its figures go to scratch too.
-import fs from "node:fs";
 import path from "node:path";
 import { Control, type Lease } from "./control.ts";
-import { Folder, FolderError } from "./folder.ts";
+import { Figures, KEEP } from "./figures.ts";
+import { Folder } from "./folder.ts";
 import { julia } from "./julia.ts";
 import { Runtime, RuntimeError } from "./runtime.ts";
 import {
@@ -20,11 +20,10 @@ import {
   userHasJulixPlot,
 } from "./packages.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
-import { say, type MessageId } from "../shared/messages.ts";
+import { say } from "../shared/messages.ts";
 import {
   type Breakpoint,
   FIGURE,
-  type Figure,
   type Kind,
   type Output,
   type Paused,
@@ -56,10 +55,6 @@ const jl = (s: string) => JSON.stringify(s).replaceAll("$", "\\$");
 const INTERRUPT_GRACE_MS = 3000;
 /** How often a run's new output goes to the page (heavy printing: a few events a second, not one per chunk). */
 const OUTPUT_MS = 50; // after an interrupt with no reply, the session restarts (paperboat docs/runtime.md)
-// A JulixPlot figure first (drawn by the page, interactive), then images; one file per figure.
-const IMAGES = [FIGURE, "image/svg+xml", "image/png"] as const;
-const EXT: Record<string, string> = { [FIGURE]: "json", "image/svg+xml": "svg", "image/png": "png" };
-const MIME_OF: Record<string, string> = Object.fromEntries(Object.entries(EXT).map(([m, e]) => [e, m]));
 const OWNER = (f: Pick<Folder, "root">) => `julix:${f.root}`;
 
 /** The session's lease. The folder the user opened is theirs: its scripts write into it (`save("figure.svg", fig)`, a
@@ -72,21 +67,6 @@ export const sessionLease = (f: Pick<Folder, "root" | "readOnly">) => ({
   owner: OWNER(f),
   ...(f.readOnly ? { readonly: true } : { policy: { writable_project: true } }),
 });
-
-/** How many JulixPlot figures a session keeps to save as SVG (the newest; an older one saves as PNG, as drawn). */
-export const KEPT = 20;
-/** And at most this many bytes of them, together (`Base.summarysize`): a figure of millions of points is a copy of them
- *  each, and the session's memory is limited (4g). One larger than this isn't kept; the oldest go first. */
-export const KEPT_BYTES = 512 * 2 ** 20;
-
-/** What a session keeps of its JulixPlot figures, to save one as SVG (or PNG from JulixPlot itself) later: the runtime
- *  sends a figure as its scene (paperboat docs/runtime.md "Figures"), and JulixPlot draws SVG only from the figure.
- *  A display above the runtime's keeps a copy of each JulixPlot figure shown (`deepcopy`, no render) and passes it on;
- *  `keep(ans)` keeps a run's last value. Each copy has the session's count of figures shown (the server counts the
- *  same) and the figure's id, which its scene carries too: a copy is saved only when both match. The newest
- *  ${KEPT} are kept. In Main, so a `clear()` (a fresh namespace) keeps them. Installed after the warm-up, whose
- *  figures aren't counted. */
-export const KEEP = julia("keep", { KEPT, KEPT_BYTES });
 
 /** What a new session runs before it says it is ready (#43), so the first run doesn't pay Julia's compile time:
  *  JulixPlot loaded (not bound: the script's own `using` stays the one that brings its names) and a figure drawn
@@ -164,6 +144,8 @@ export class Sessions {
   /** A lease still starting: its runtime ending rejects the wait for its socket (no two-minute freeze). */
   private starting = new Map<string, (e: Error) => void>();
   private emit: (e: ServerEvent) => void;
+  /** The figures the runs showed, and what each saves as (server/figures.ts). */
+  readonly figures: Figures;
 
   /** Whether the session starts as soon as the workspace opens, and again after Restart (#43): the julix command's;
    *  a test's starts with its first run. */
@@ -174,6 +156,10 @@ export class Sessions {
     this.folder = folder;
     this.control = control;
     this.emit = emit;
+    this.figures = new Figures(path.join(folder.data, "figures"), {
+      up: () => !!this.session,
+      draw: (seq, id, format) => this.drawKept(seq, id, format),
+    });
     control.onEvent = (e) => {
       this.emit({ type: "runtime", event: e });
       const news = packageNews(e, KINDS); // a package of a kind Julix uses, installed or removed anywhere
@@ -248,8 +234,7 @@ export class Sessions {
       // JulixPlot (when the project has it) is what precompiles, the first time: the run notch says so
       step("Precompiling");
       await rt.request("eval", { code: WARMUP, cell: "julix: warm-up" }).catch(() => {});
-      this.kept.clear();
-      this.shown = 0;
+      this.figures.forget();
       await rt.request("eval", { code: KEEP, cell: "julix: figures kept" }).catch(() => {}); // after the warm-up's figures
       await rt.request("variables").catch(() => {});
       this.error = undefined;
@@ -272,16 +257,10 @@ export class Sessions {
     return {};
   }
 
-  /** The JulixPlot figures this session keeps (KEEP), by `run/n`: their count among the figures shown, and their id. */
-  private kept = new Map<string, { seq: number; id: string }>();
-  /** How many JulixPlot figures this session has shown, as JulixKeep counts them. */
-  private shown = 0;
-
   private drop() {
     const p = this.session;
     this.session = undefined;
-    this.kept.clear();
-    this.shown = 0;
+    this.figures.forget();
     this.variables = [];
     this.runs = [];
     this.paused = undefined;
@@ -295,10 +274,6 @@ export class Sessions {
     );
     this.set("stopped");
     this.emit({ type: "variables", variables: [] });
-  }
-
-  figuresDir(run?: string) {
-    return path.join(this.folder.data, "figures", ...(run ? [run] : []));
   }
 
   /** Runs `code` from `source` (a workspace path, or "console") at `line`; runs go one after another. */
@@ -339,18 +314,9 @@ export class Sessions {
     send();
     let figures = 0;
     const figure = (data: Record<string, string>, seq?: number) => {
-      const mime = IMAGES.find((m) => data[m]);
+      const mime = this.figures.save(run.id, figures + 1, data, seq);
       if (!mime) return false;
-      const n = ++figures,
-        dir = this.figuresDir(run.id);
-      fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(
-        path.join(dir, `${n}.${EXT[mime]}`),
-        mime === "image/png" ? Buffer.from(data[mime], "base64") : data[mime],
-      );
-      // shown (display): JulixKeep counted it too; a run's last value: kept after the run (keep(ans)), its count given
-      if (mime === FIGURE) this.remember(`${run.id}/${n}`, seq ?? ++this.shown, data[mime]);
-      put({ type: "figure", n, mime });
+      put({ type: "figure", n: ++figures, mime });
       return true;
     };
     this.queue = this.queue.then(async () => {
@@ -432,7 +398,7 @@ export class Sessions {
               if (n.type === "stream") seq += n.text;
             })
             .catch(() => {});
-          if (Number(seq) > 0) this.shown = Number(seq);
+          if (Number(seq) > 0) this.figures.shown = Number(seq);
           figure(result.data, Number(seq) > 0 ? Number(seq) : -1);
         } else if (result?.data && !figure(result.data)) run.outputs.push({ type: "result", data: result.data });
         if (result?.stopped) run.outputs.push({ type: "stream", name: "stdout", text: "debugging stopped\n" });
@@ -451,11 +417,7 @@ export class Sessions {
       }
       await this.refreshVariables(); // before "done", so a finished run never shows the variables before it
       run.state = state;
-      if (figures)
-        fs.writeFileSync(
-          path.join(this.figuresDir(run.id), "run.json"),
-          JSON.stringify({ ...run, outputs: undefined }),
-        );
+      if (figures) this.figures.record(run);
       if (this.running === run) this.running = undefined;
       send();
     });
@@ -588,115 +550,22 @@ export class Sessions {
     return this.quiet(julia("help-page", { MODULE: jl(mod), NAME: jl(name) }), "help", true);
   }
 
-  /** Every figure kept, newest run first. */
-  figures(): Figure[] {
-    const root = this.figuresDir();
-    if (!fs.existsSync(root)) return [];
-    const out: Figure[] = [];
-    for (const id of fs.readdirSync(root).sort().reverse()) {
-      let meta: Run;
-      try {
-        meta = JSON.parse(fs.readFileSync(path.join(root, id, "run.json"), "utf8"));
-      } catch {
-        continue;
-      } // a run still writing, or damaged
-      for (const f of fs.readdirSync(path.join(root, id))) {
-        const m = /^(\d+)\.(json|svg|png)$/.exec(f);
-        if (m)
-          out.push({
-            run: id,
-            n: Number(m[1]),
-            mime: MIME_OF[m[2]],
-            source: meta.source,
-            kind: meta.kind,
-            time: meta.started ?? "",
-            thumb: fs.existsSync(path.join(root, id, `${m[1]}.thumb.png`)),
-          });
-      }
-    }
-    return out.sort((a, b) => (a.run === b.run ? a.n - b.n : a.run < b.run ? 1 : -1));
-  }
-
-  figureFile(run: string, n: number, thumb = false): string {
-    if (!/^[\w-]+$/.test(run)) throw new Error("bad run");
-    if (thumb) {
-      const p = path.join(this.figuresDir(run), `${n}.thumb.png`);
-      if (fs.existsSync(p)) return p;
-      throw new Error("no preview");
-    }
-    for (const ext of ["json", "svg", "png"]) {
-      const p = path.join(this.figuresDir(run), `${n}.${ext}`);
-      if (fs.existsSync(p)) return p;
-    }
-    throw new FolderError(say("julix.msg.figure-unknown"), 404);
-  }
-
-  /** A JulixPlot figure's preview, as the page drew it (the runtime sends a scene, never an image). */
-  saveThumb(run: string, n: number, png: string) {
-    const bytes = Buffer.from(png, "base64");
-    if (!/^[\w-]+$/.test(run) || !Number.isInteger(n) || n < 1) throw new Error("bad figure");
-    if (bytes.length > 512 << 10 || bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a")
-      throw new Error("a preview is a small PNG");
-    if (!fs.existsSync(path.join(this.figuresDir(run), `${n}.json`)))
-      throw new FolderError(say("julix.msg.figure-unknown"), 404);
-    fs.writeFileSync(path.join(this.figuresDir(run), `${n}.thumb.png`), bytes);
-  }
-
-  /** A JulixPlot figure kept to save (KEEP): its count and its id, which its scene carries; the newest KEPT. */
-  private remember(key: string, seq: number, json: string) {
-    let id = "";
-    try {
-      id = String(JSON.parse(json)?.scene?.id ?? "");
-    } catch {
-      /* not kept */
-    }
-    if (seq < 1 || !id) return;
-    this.kept.set(key, { seq, id });
-    for (const k of this.kept.keys()) {
-      if (this.kept.size <= KEPT) break;
-      this.kept.delete(k);
-    } // the oldest first
-  }
-
-  /** What a figure saves as: an image figure as it came (its SVG or PNG); a JulixPlot figure as SVG or PNG from
-   *  JulixPlot while this session keeps it, else PNG only, as the page drew it (`why` says so in one line). */
-  formats(run: string, n: number): { formats: ("svg" | "png")[]; why?: string; whyId?: MessageId } {
-    const file = this.figureFile(run, n);
-    if (file.endsWith(".svg")) return { formats: ["svg"] };
-    if (file.endsWith(".png")) return { formats: ["png"] };
-    if (this.kept.has(`${run}/${n}`)) return { formats: ["svg", "png"] };
-    const why = this.session
-      ? say("julix.msg.figure-svg-not-kept", { kept: KEPT, mb: KEPT_BYTES / 2 ** 20 })
-      : say("julix.msg.figure-svg-no-session");
-    return { formats: ["png"], why: why.title, whyId: why.id };
-  }
-
-  /** A figure's bytes in `format`: an image figure's own file; a kept JulixPlot figure drawn by JulixPlot in the session
-   *  (queued after what runs); null when neither (a JulixPlot figure no longer kept: the page sends its PNG). */
-  async figureBytes(run: string, n: number, format: "svg" | "png"): Promise<Buffer | null> {
-    const file = this.figureFile(run, n);
-    if (file.endsWith(`.${format}`)) return fs.readFileSync(file);
-    const k = this.kept.get(`${run}/${n}`);
-    if (!file.endsWith(".json") || !k || !this.session) return null;
+  /** A figure the session keeps, drawn by JulixPlot as `format` (base64 on stdout), queued after what runs. */
+  private drawKept(seq: number, id: string, format: "svg" | "png"): Promise<string> {
     const draw = this.queue.then(async () => {
       const s = await this.session!;
       let out = "";
       await s.rt.request(
         "eval",
-        { code: `Main.JulixKeep.render(${k.seq}, ${jl(k.id)}, :${format})`, cell: "julix: save a figure" },
+        { code: `Main.JulixKeep.render(${seq}, ${jl(id)}, :${format})`, cell: "julix: save a figure" },
         (note) => {
           if (note.type === "stream" && note.name === "stdout") out += note.text;
         },
       );
-      if (!out) this.kept.delete(`${run}/${n}`); // the session didn't keep it (too large, or dropped for the budget): PNG only now
-      return out ? Buffer.from(out, "base64") : null;
+      return out;
     });
     this.queue = draw.catch(() => {});
     return draw;
-  }
-
-  removeFigures(run: string) {
-    if (/^[\w-]+$/.test(run)) fs.rmSync(this.figuresDir(run), { recursive: true, force: true });
   }
 
   /** Stops the running code: SIGINT through the daemon; a runtime that doesn't answer soon restarts. */

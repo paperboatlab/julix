@@ -20,7 +20,8 @@ flowchart LR
   P[page: client/] -- "HTTP JSON + /events (SSE)" --> M
   subgraph S[server/]
     M[main.ts: routes, workspace] --> F[folder.ts: files]
-    M --> X[session.ts: runs, figures, variables]
+    M --> X[session.ts: runs, variables]
+    X --> G[figures.ts]
     X --> C[control.ts]
     X --> R[runtime.ts]
   end
@@ -55,7 +56,8 @@ flowchart LR
 | `server/version.ts` | Julix's version and the docs version F1 opens, from `package.json`. |
 | `server/paths.ts` | Paths the server is given: a whole path the page typed (`absolute`, `~` the home folder), `real`, `within`, the documents folder. |
 | `server/folder.ts` | `Folder`: every path from the page goes through `resolve` (kept inside the workspace); the tree, read, atomic write, create, rename, duplicate, trash (`.julix/trash`). Errors are `FolderError`, with an HTTP status and a message id. |
-| `server/session.ts` | `Sessions`: the one Julia session lease of the workspace. Starts and warms it (`WARMUP`), queues runs (a file, a cell, a line or a console expression), streams output, turns images into figures in `.julix/figures/<run>/`, keeps JulixPlot figures for a later Save (`KEEP`), lists variables, interrupts, restarts, and steers a debug run. |
+| `server/session.ts` | `Sessions`: the one Julia session lease of the workspace. Starts and warms it (`WARMUP`), queues runs (a file, a cell, a line or a console expression), streams output (each image a figure, `Figures`), lists variables, interrupts, restarts, and steers a debug run. |
+| `server/figures.ts` | `Figures`: a session's figures in `.julix/figures/<run>/`, one file each with the run's record beside it, the page's previews, and what each saves as. The session keeps the newest JulixPlot figures (`KEEP`) so JulixPlot can draw one as SVG or PNG for Save. |
 | `server/julia.ts`, `server/julia/*.jl` | The Julia code `Sessions` sends: the warm-up, the figure keeper, a variable's numbers, the shared variables, Help. Each `.jl` file's leading comments say what it does; `julia(name, values)` reads it and fills in its `{{KEY}}`s. |
 | `server/control.ts` | The `paperboat-control/0` client: one connection to `paperboatd` for the server's life; leases belong to it. |
 | `server/runtime.ts` | The `paperboat-runtime/0` client: length-prefixed JSON frames on the session's socket. |
@@ -98,7 +100,7 @@ What happens when the user presses F5:
    line numbers match the editor (`atLine`). The session was leased from `paperboatd` through `server/control.ts`
    when the workspace opened.
 4. Output and displays arrive as runtime notifications. `Sessions` emits `output`, `run`, `debug` and `variables`
-   events and writes each image or JulixPlot figure under `.julix/figures/<run>/`.
+   events, and `Figures` (`server/figures.ts`) writes each image or JulixPlot figure under `.julix/figures/<run>/`.
 5. `main.ts` sends the events on `/events`; the page's `listen` (in `api.ts`) hands them to `App`, which updates the
    Console, the inline results, the Workspace card and the Figure panel. Every event is one case of `ServerEvent` in
    `shared/types.ts`: a new event, or a new field, is added there and both sides are checked against it.
@@ -117,7 +119,7 @@ and events back when something changes.
   `say(id, values)`. Then `npm run docs:export`, and the message appears in the docs' Messages page.
 - **Add a panel or dialog.** Its help id in `INTERFACE` in `client/help.ts`, and a section with that id in the docs
   (see [docs/technical/index.rst](docs/technical/index.rst)); the docs build fails without it.
-- **Change how code runs** (queueing, output, figures, variables, debugging). `server/session.ts`. The Julia it sends is in `server/julia/`.
+- **Change how code runs** (queueing, output, variables, debugging). `server/session.ts`; a run's figures, `server/figures.ts`. The Julia it sends is in `server/julia/`.
 - **Change file actions or which paths are allowed.** `server/folder.ts`; read-only examples in `server/examples.ts`.
 - **Change how a figure is drawn or saved.** `client/figure/`; the saved file is written by `POST /api/figure/save`. A change to `unpackScene` shows in `test/scene.test.ts`'s snapshots (`UPDATE_SCENES=1` rewrites them).
 - **Change something in the editor, file tree, plots, dialogs or settings window.** Usually the kit,
