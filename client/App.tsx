@@ -122,6 +122,7 @@ import {
   type Workspace,
 } from "./api.ts";
 import { cellAt, cells } from "./cells.ts";
+import { day, entryAt, kitHub, rows } from "./entries.ts";
 import { FigurePanel } from "./FigurePanel.tsx";
 import { ScriptPanel } from "./ScriptPanel.tsx";
 import { store } from "./store.ts";
@@ -172,12 +173,6 @@ const FILES_W = 250,
 // the Figure kept longest, then Files; what the row takes besides: the bay's edges and padding, the Split's gutter
 const SCRIPT_MIN = 320,
   ROW_FIXED = 2 + 3 * 14;
-/** The server's tree as the kit's FileTree takes it: one row per entry, its depth beside it. */
-const rows = (es: Entry[], depth = 0): FileEntry[] =>
-  es.flatMap((e) => [
-    { path: e.path, name: e.name, depth, kind: e.kind === "dir" ? "folder" : "file" } as FileEntry,
-    ...(e.kind === "dir" ? rows(e.children ?? [], depth + 1) : []),
-  ]);
 /** A folder's icon, in the file tree's folder colour. */
 function FolderGlyph() {
   const { icon, tone } = fileIconFor("", "folder");
@@ -187,31 +182,6 @@ function FolderGlyph() {
     </span>
   );
 }
-const kitHub = (h: HubInfo): Hub => ({
-  id: h.id,
-  name: h.name,
-  place: h.place,
-  path: h.shown,
-  missing: h.missing,
-  conflicts: h.conflicts,
-  holds: h.holds,
-});
-/** The entry at a path in the server's tree. */
-const entryAt = (es: Entry[], p: string): Entry | undefined => {
-  for (const e of es) {
-    if (e.path === p) return e;
-    const c = e.children && entryAt(e.children, p);
-    if (c) return c;
-  }
-};
-/** When a file changed: "today 14:12", else the day and time. */
-const day = (ms: number) => {
-  const d = new Date(ms),
-    hm = d.toTimeString().slice(0, 5);
-  return d.toDateString() === new Date().toDateString()
-    ? `today ${hm}`
-    : `${d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })} ${hm}`;
-};
 /** The editor on the page (CodeMirror's view), for the Edit menu. */
 const editorView = () => {
   const el = document.querySelector<HTMLElement>(".ed .cm-editor");
