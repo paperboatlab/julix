@@ -38,7 +38,14 @@ export const leaveExample = () => history.replaceState(history.state, "", locati
 export const inside = (root: string, abs: string) => (abs.startsWith(`${root}/`) ? abs.slice(root.length + 1) : null);
 
 /** The offer to install the package of an example you don't have (paperboat#296). */
-type OfferState = { id: string; name: string; pkg: string; version?: string; index?: string; adds?: OfferedAddon[] };
+export type OfferState = {
+  id: string;
+  name: string;
+  pkg: string;
+  version?: string;
+  index?: string;
+  adds?: OfferedAddon[];
+};
 
 /** What switching needs of the window. */
 export type WorkspaceOf = {
