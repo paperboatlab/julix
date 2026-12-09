@@ -73,8 +73,9 @@ flowchart LR
 
 | Module | Owns |
 | --- | --- |
-| `client/main.tsx` | The entry: the kit's styles, `app.css`, then `App`. |
-| `client/App.tsx` | The window and most of its state: the workspace, open tabs and the document being edited (load, save, autosave, the changed-on-disk conflict), runs and events, menus, dialogs, Settings, the Start page with no workspace. |
+| `client/main.tsx` | The entry: the kit's styles, `app.css`, then `App` inside `PageProvider`. |
+| `client/App.tsx` | The window and most of its state: the workspace, open tabs and the document being edited (load, save, autosave, the changed-on-disk conflict), the server's events, menus, dialogs, Settings, the Start page with no workspace. |
+| `client/state/` | The page's shared state: one reducer (`page.tsx`: `PageProvider`, `usePage()`) over pure parts, each with its own unit test. `session.ts`: the runs and what they printed, whether Julia is up, the variables, a debug run's stop, each file's inline results. |
 | `client/api.ts` | Every server call, typed (`api`), the event stream (`listen`), and the session the editor lints and completes through. |
 | `client/commands.ts` | The command registry (`julixCommands`): the menu bar, Ctrl K, shortcuts and Settings › Shortcuts all read it. Pure, so the docs export can run it. It also lists the panels that show and hide (`PANELS`, by `PanelId`: `l` Files, `f` Figure, `b` Console, `r` Workspace). |
 | `client/Code.tsx` | The script editor: the kit's `Editor` plus cells, run keys, inline results, breakpoints. |
@@ -101,8 +102,9 @@ What happens when the user presses F5:
    when the workspace opened.
 4. Output and displays arrive as runtime notifications. `JuliaSession` emits `output`, `run`, `debug` and `variables`
    events, and `Figures` (`server/figures.ts`) writes each image or JulixPlot figure under `.julix/figures/<run>/`.
-5. `main.ts` sends the events on `/events`; the page's `listen` (in `api.ts`) hands them to `App`, which updates the
-   Console, the inline results, the Workspace card and the Figure panel. Every event is one case of `ServerEvent` in
+5. `main.ts` sends the events on `/events`; the page's `listen` (in `api.ts`) hands them to `App`, which passes the run's
+   events to the page's reducer (`client/state/session.ts`: the Console, the inline results, the variables) and shows
+   the Figure panel. Every event is one case of `ServerEvent` in
    `shared/types.ts`: a new event, or a new field, is added there and both sides are checked against it.
 
 Every other feature follows the same path: a call in `api.ts`, a route in `server/routes/`, the work in a server module,
@@ -145,7 +147,7 @@ and events back when something changes.
 `npm test` runs every `test/*.test.ts` with `node --test`, inside `scripts/sandbox.sh` so no test touches your own
 Paperboat home. There are three kinds:
 
-- **Unit tests** of pure modules (`cells.test.ts`, `results.test.ts`, `notchState.test.ts`, `folder.test.ts`, …): no
+- **Unit tests** of pure modules (`cells.test.ts`, `results.test.ts`, `notchState.test.ts`, `sessionState.test.ts`, `folder.test.ts`, …): no
   build, no browser. The pattern to follow for new logic.
 - **Browser tests** that drive the built page in Chrome with `playwright-core` (`keys.test.ts`, `notch.test.ts`, …):
   they need `npm run build` and a Chrome or Chromium (`CHROME=` to point at one), and skip otherwise. Their setup is
