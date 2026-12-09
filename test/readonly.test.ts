@@ -4,13 +4,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { Examples, scratchFor } from "../server/examples.ts";
 import { Folder, FolderError } from "../server/folder.ts";
 import { enter, sessionLease } from "../server/session.ts";
-import { serve } from "../server/main.ts";
+import { setEnv, tempDir } from "./helpers.ts";
+import { startServer } from "./server.ts";
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8" });
@@ -32,7 +32,7 @@ function checkout(tmp: string) {
 }
 
 test("a Folder refuses every write to an example's path, and keeps its data outside it", () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-ro-")));
+  const tmp = tempDir("julix-ro-");
   try {
     const { root, ex } = checkout(tmp);
     const locked = (p: string) => p === root || p.startsWith(root + path.sep);
@@ -92,15 +92,10 @@ test("the session's lease: the opened folder read-write, an example read-only (t
 });
 
 test("where the examples are: the CLI's `root`; an older CLI's guessed from the list, $PAPERBOAT_EXAMPLES_DIR, the cache", async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-ro-")));
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    PAPERBOAT_EXAMPLES_DIR: process.env.PAPERBOAT_EXAMPLES_DIR,
-  };
+  const tmp = tempDir("julix-ro-");
+  const restore = setEnv({ PAPERBOAT_HOME: path.join(tmp, "home"), PAPERBOAT_EXAMPLES_DIR: undefined });
   try {
     const { root, ex, hub } = checkout(tmp);
-    process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-    delete process.env.PAPERBOAT_EXAMPLES_DIR;
     const cached = path.join(tmp, "home", "cache", "examples", "julix", "02-notebook");
     fs.mkdirSync(cached, { recursive: true });
     fs.writeFileSync(path.join(cached, "example.toml"), 'name = "02 Notebook"\n');
@@ -177,9 +172,7 @@ test("where the examples are: the CLI's `root`; an older CLI's guessed from the 
     assert.equal(new Examples(async () => [], { folder: somewhere }).locked(somewhere), false);
     assert.equal(new Examples(async () => [], { id: "julix/03-x", folder: null }).locked(somewhere), false);
   } finally {
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+    restore();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
@@ -187,7 +180,7 @@ test("where the examples are: the CLI's `root`; an older CLI's guessed from the 
 test("the server: an example opened in place takes no write, stays out of recent and hubs; its Copy is a normal folder", {
   skip: process.platform === "win32",
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-ro-")));
+  const tmp = tempDir("julix-ro-");
   const { root, ex, hub } = checkout(tmp);
   const home = path.join(tmp, "home"),
     work = path.join(tmp, "work"),
@@ -218,14 +211,6 @@ esac
 `,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-    PAPERBOAT_EXAMPLES_DIR: process.env.PAPERBOAT_EXAMPLES_DIR,
-  };
-  process.env.PAPERBOAT_HOME = home;
-  process.env.PAPERBOAT_BIN = cli;
-  delete process.env.PAPERBOAT_EXAMPLES_DIR;
   // an example another app put in recent.json before is not shown
   fs.mkdirSync(home, { recursive: true });
   fs.writeFileSync(
@@ -238,19 +223,15 @@ esac
       ],
     }),
   );
-  const { server, ready } = serve(ex, 0); // as `paperboat example open` starts it: on the example's folder
+  // as `paperboat example open` starts it: on the example's folder
+  const { call, close } = await startServer(ex, {
+    tmp,
+    home,
+    bin: cli,
+    daemon: "real",
+    env: { PAPERBOAT_EXAMPLES_DIR: undefined },
+  });
   try {
-    await new Promise((r) => server.once("listening", r));
-    const port = (server.address() as { port: number }).port;
-    const call = async (method: string, url: string, body?: unknown) => {
-      const r = await fetch(`http://127.0.0.1:${port}${url}`, {
-        method,
-        headers: { "content-type": "application/json" },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      return { status: r.status, json: await r.json() };
-    };
-    await ready;
     assert.deepEqual((await call("GET", "/api/workspace")).json.workspace, {
       kind: "folder",
       root: ex,
@@ -307,18 +288,14 @@ esac
     assert.equal((await call("POST", "/api/workspace", { kind: "folder", path: ex })).json.readOnly, true);
     assert.equal(git(root, "status", "--porcelain", "--ignored"), "");
   } finally {
-    server.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
 test("the server started with $PAPERBOAT_EXAMPLE: its folder is that example wherever it is, with no ?example= (paperboat#85)", {
   skip: process.platform === "win32",
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-ro-")));
+  const tmp = tempDir("julix-ro-");
   const { root, ex } = checkout(tmp);
   const home = path.join(tmp, "home"),
     cli = path.join(tmp, "paperboat"),
@@ -345,29 +322,15 @@ esac
 `,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-    PAPERBOAT_EXAMPLES_DIR: process.env.PAPERBOAT_EXAMPLES_DIR,
-    PAPERBOAT_EXAMPLE: process.env.PAPERBOAT_EXAMPLE,
-  };
-  process.env.PAPERBOAT_HOME = home;
-  process.env.PAPERBOAT_BIN = cli;
-  delete process.env.PAPERBOAT_EXAMPLES_DIR;
-  process.env.PAPERBOAT_EXAMPLE = "julix/01-numerics"; // as `paperboat example open julix/01-numerics` starts it
-  const { server, ready } = serve(ex, 0);
+  const { call, close } = await startServer(ex, {
+    tmp,
+    home,
+    bin: cli,
+    daemon: "real",
+    // as `paperboat example open julix/01-numerics` starts it
+    env: { PAPERBOAT_EXAMPLES_DIR: undefined, PAPERBOAT_EXAMPLE: "julix/01-numerics" },
+  });
   try {
-    await new Promise((r) => server.once("listening", r));
-    const port = (server.address() as { port: number }).port;
-    const call = async (method: string, url: string, body?: unknown) => {
-      const r = await fetch(`http://127.0.0.1:${port}${url}`, {
-        method,
-        headers: { "content-type": "application/json" },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      return { status: r.status, json: await r.json() };
-    };
-    await ready;
     // the page has the banner and Copy from this alone
     assert.deepEqual((await call("GET", "/api/workspace")).json.workspace, {
       kind: "folder",
@@ -396,10 +359,6 @@ esac
     assert.equal((await call("PUT", "/api/file?path=a.jl", { text: "1\n" })).status, 200);
     assert.equal(git(root, "status", "--porcelain", "--ignored"), "");
   } finally {
-    server.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });

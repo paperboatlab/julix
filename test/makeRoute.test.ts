@@ -5,17 +5,14 @@
 // words. Save as .pbpkg… is `package pack`; Show in Packages opens the Launcher on Packages.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
-
-const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
+import { tempDir } from "./helpers.ts";
+import { startServer } from "./server.ts";
 
 /** A stand-in paperboat that says what it was asked in `said`; `hubDir` is the one hub it lists. */
 function standIn(hubDir: string): { bin: string; said: string } {
-  const dir = tmp("julix-make-bin-"),
+  const dir = tempDir("julix-make-bin-"),
     bin = path.join(dir, "paperboat"),
     said = path.join(dir, "said");
   fs.writeFileSync(
@@ -71,38 +68,25 @@ async function withServer(
   bin: string,
   body: (post: (url: string, b: object) => Promise<{ status: number; json: any }>) => Promise<void>,
 ) {
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_BIN = bin;
-  process.env.PAPERBOAT_HOME = tmp("julix-make-pb-");
-  process.env.XDG_CONFIG_HOME = tmp("julix-make-cfg-");
-  const { server, ready } = serve(dir, 0, new Control(path.join(tmp("julix-make-sock-"), "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  await ready;
-  const port = (server.address() as import("node:net").AddressInfo).port;
+  const { url: base, close } = await startServer(dir, { tmp: tempDir("julix-make-srv-"), bin });
+  const origin = base.replace(/\/$/, "");
   const post = (url: string, b: object) =>
-    fetch(`http://127.0.0.1:${port}${url}`, {
+    fetch(`${origin}${url}`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}` },
+      headers: { "content-type": "application/json", origin },
       body: JSON.stringify(b),
     }).then(async (r) => ({ status: r.status, json: await r.json() }));
   try {
     await body(post);
   } finally {
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+    await close();
   }
 }
 
 test("Make a package in a folder: the files something takes, what they become, made in a folder you pick, installed as its own step", {
   skip: process.platform === "win32",
 }, async () => {
-  const dir = tmp("julix-make-ws-");
+  const dir = tempDir("julix-make-ws-");
   write(dir, {
     "src/fit.jl": "fit(x) = 2x\n",
     "src/plot.jl": "show_fit() = 1\n",
@@ -110,7 +94,7 @@ test("Make a package in a folder: the files something takes, what they become, m
     "lib/tank.pss": "{}\n",
     "packages/old/x.jl": "x = 1\n",
   });
-  const { bin, said } = standIn(tmp("julix-make-nohub-"));
+  const { bin, said } = standIn(tempDir("julix-make-nohub-"));
   await withServer(dir, bin, async (post) => {
     // the chosen ones, taken or not (greyed: nothing takes .csv); a folder chosen stands for its files something takes
     const some = await post("/api/make/files", { paths: ["src/fit.jl", "data/flow.csv"] });
@@ -177,7 +161,7 @@ test("Make a package in a folder: the files something takes, what they become, m
     );
 
     // made in a folder you pick: no install in the same call
-    const out = tmp("julix-make-out-");
+    const out = tempDir("julix-make-out-");
     const made = await post("/api/make", {
       name: "mytools",
       files: ["src/fit.jl", "src/plot.jl"],
@@ -271,7 +255,7 @@ test("Make a package in a folder: the files something takes, what they become, m
     assert.equal((await post("/api/make/install", { folder: "relative/x" })).status, 400);
     // only a folder this server's make wrote is installed or packed from here (as Simplicial's, Articula's and
     // Malachite's servers): another package's folder is refused, the CLI never asked
-    const other = tmp("julix-make-other-");
+    const other = tempDir("julix-make-other-");
     fs.writeFileSync(path.join(other, "paperboat-package.toml"), "paperboat-package = 1\n");
     assert.equal((await post("/api/make/install", { folder: other })).status, 400);
     assert.equal((await post("/api/make/pack", { folder: other, to: out })).status, 400);
@@ -295,7 +279,7 @@ test("Make a package in a folder: the files something takes, what they become, m
 test("Make a package in a hub: packages/<name> there through --hub, installed from the hub", {
   skip: process.platform === "win32",
 }, async () => {
-  const dir = tmp("julix-make-hub-");
+  const dir = tempDir("julix-make-hub-");
   write(dir, {
     ".malachite/hub.toml": 'id = "h_pump"\nname = "Pump study"\nschema = 3\n',
     "src/fit.jl": "fit(x) = 2x\n",

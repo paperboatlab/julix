@@ -1,21 +1,19 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { hubs } from "../server/hubs.ts";
+import { fakeCli, setEnv, tempDir } from "./helpers.ts";
 
 /** A fake `paperboat` that prints `out` (and exits with `code`). */
 function fake(out: string, code = 0) {
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "julix-pb-")), "paperboat");
-  fs.writeFileSync(f, `#!/bin/sh\ncat <<'EOF'\n${out}\nEOF\nexit ${code}\n`, { mode: 0o755 });
-  return f;
+  return fakeCli(path.join(tempDir("julix-pb-"), "paperboat"), `#!/bin/sh\ncat <<'EOF'\n${out}\nEOF\nexit ${code}\n`);
 }
 
 test("no Malachite, no hub: a missing or failing CLI means no hubs", {
   skip: process.platform === "win32",
 }, async () => {
-  const was = process.env.PAPERBOAT_BIN;
+  const restore = setEnv({ PAPERBOAT_BIN: undefined });
   try {
     process.env.PAPERBOAT_BIN = path.join(os.tmpdir(), "no-such-paperboat");
     assert.deepEqual(await hubs(), []);
@@ -24,13 +22,12 @@ test("no Malachite, no hub: a missing or failing CLI means no hubs", {
     process.env.PAPERBOAT_BIN = fake("not json");
     assert.deepEqual(await hubs(), []);
   } finally {
-    if (was === undefined) delete process.env.PAPERBOAT_BIN;
-    else process.env.PAPERBOAT_BIN = was;
+    restore();
   }
 });
 
 test("hub list --json is read as the kit's hubs", { skip: process.platform === "win32" }, async () => {
-  const was = process.env.PAPERBOAT_BIN;
+  const restore = setEnv({ PAPERBOAT_BIN: undefined });
   try {
     process.env.PAPERBOAT_BIN = fake(
       JSON.stringify([
@@ -60,7 +57,6 @@ test("hub list --json is read as the kit's hubs", { skip: process.platform === "
       { id: "c001", path: "/gone/old", name: "old", shown: "/gone/old", place: "local", missing: true },
     ]);
   } finally {
-    if (was === undefined) delete process.env.PAPERBOAT_BIN;
-    else process.env.PAPERBOAT_BIN = was;
+    restore();
   }
 });

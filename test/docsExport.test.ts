@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { MESSAGES, say } from "../shared/messages.ts";
-import { quietCli } from "./helpers.ts";
+import { quietCli, tempDir } from "./helpers.ts";
 
 const root = path.join(import.meta.dirname, "..");
 const read = (dir: string) =>
@@ -161,38 +161,22 @@ test("docs/export is as the code makes it, and holds every id", () => {
 });
 
 test("the server's refusal names its message; the docs version is next in a checkout", async () => {
-  const os = await import("node:os");
-  const { serve, DOCS_VERSION } = await import("../server/main.ts");
-  const { Control } = await import("../server/control.ts");
+  const { DOCS_VERSION } = await import("../server/main.ts");
+  const { startServer } = await import("./server.ts");
   assert.equal(DOCS_VERSION, "next");
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-docs-")));
+  const tmp = tempDir("julix-docs-");
   const ws = path.join(tmp, "ws"),
     cli = path.join(tmp, "paperboat");
   fs.mkdirSync(ws);
   quietCli(cli);
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = cli;
-  const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
+  const { call, close } = await startServer(ws, { tmp, bin: cli });
   try {
-    await ready;
-    const at = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    const w = await (await fetch(`${at}/api/workspace`)).json();
-    assert.equal(w.docs, "next");
-    const r = await fetch(`${at}/api/file?path=${encodeURIComponent("gone.jl")}`);
-    assert.equal(r.status, 404);
-    assert.deepEqual(await r.json(), { error: "gone.jl not found", id: "julix.msg.file-not-found" });
+    assert.equal((await call("GET", "/api/workspace")).json.docs, "next");
+    assert.deepEqual(await call("GET", `/api/file?path=${encodeURIComponent("gone.jl")}`), {
+      status: 404,
+      json: { error: "gone.jl not found", id: "julix.msg.file-not-found" },
+    });
   } finally {
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
