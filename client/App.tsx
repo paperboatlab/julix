@@ -8,8 +8,6 @@ import {
   useBarFit,
   DocsScope,
   HelpScope,
-  formatBytes,
-  Dialog,
   HelpWindow,
   Icon,
   Key,
@@ -75,18 +73,16 @@ import {
   type FileStep,
   type TrashItem,
 } from "@paperboatlab/ui/files";
-import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
+import { HubMark, folderOf, type Hub } from "@paperboatlab/ui/hub";
 import { makeItem } from "@paperboatlab/ui/packages";
 import { type ShotFile, useScreenshot } from "@paperboatlab/ui/annotate";
 import {
   AppSwitcher,
-  AskOpen,
   Morph,
   ServerGone,
   useSettings,
   Start,
   TypedPath,
-  Unsaved,
   WorkspaceWell,
   baseName,
   focusFiles,
@@ -122,7 +118,9 @@ import {
   type Workspace,
 } from "./api.ts";
 import { cellAt, cells } from "./cells.ts";
-import { day, entryAt, kitHub, rows } from "./entries.ts";
+import { DocumentDialogs } from "./DocumentDialogs.tsx";
+import { OpenDialogs, TYPES } from "./OpenDialogs.tsx";
+import { kitHub, rows } from "./entries.ts";
 import { FigurePanel } from "./FigurePanel.tsx";
 import { ScriptPanel } from "./ScriptPanel.tsx";
 import { store } from "./store.ts";
@@ -145,8 +143,6 @@ import { MAKE_WHY } from "./makeWords.ts";
 import { HELP, docsAt, f1, setDocsVersion, toast } from "./help.ts";
 import { say } from "../shared/messages.ts";
 
-/** What Julix opens: the pickers' types. */
-const TYPES = ["jl", "mx"];
 /** The file menu's entries that change the folder: off in an example. */
 const WRITES = new Set(["new", "folder", "rename", "dup", "trash"]);
 // an example's window (paperboat#75): read before anything rewrites the URL
@@ -2017,196 +2013,45 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             />
           </HelpScope>
         )}
-        {dialog === "hub" && (
-          <HelpScope id={HELP["connect-hub"]}>
-            <ConnectHub
-              app="Julix"
-              hubs={hubs.map(kitHub)}
-              opening={opener.opening}
-              onClose={() => setDialog(null)}
-              onConnect={(id) => {
-                setDialog(null);
-                if (id !== ws?.hub) toHub(id);
-              }}
-              onNew={() => {
-                setDialog(null);
-                newHub();
-              }}
-            />
-          </HelpScope>
-        )}
-        {dialog === "ask" && (
-          <HelpScope id={HELP["open-file"]}>
-            <AskOpen
-              what="a script"
-              types={TYPES}
-              hubs={hubs.length}
-              onLocal={pickLocal}
-              onConnect={connect}
-              onClose={() => setDialog(null)}
-            />
-          </HelpScope>
-        )}
-        {dialog === "open" && (
-          <HelpScope id={HELP["open-from-hub"]}>
-            <OpenFile
-              what="a script"
-              types={TYPES}
-              kinds="Scripts"
-              hub={pickHub}
-              list={async () => rows(tree.files)}
-              onClose={() => setDialog(null)}
-              describe={(e) => {
-                const f = entryAt(tree.files, e.path);
-                return (
-                  f && (
-                    <dl className="facts">
-                      {f.mtime && (
-                        <>
-                          <dt>changed</dt>
-                          <dd>{day(f.mtime)}</dd>
-                        </>
-                      )}
-                      {f.size !== undefined && (
-                        <>
-                          <dt>size</dt>
-                          <dd>{formatBytes(f.size)}</dd>
-                        </>
-                      )}
-                    </dl>
-                  )
-                );
-              }}
-              onOpen={(p) => {
-                setDialog(null);
+        <OpenDialogs
+          dialog={dialog}
+          onClose={() => setDialog(null)}
+          hubs={hubs}
+          opening={opener.opening}
+          wsHub={ws?.hub}
+          onHub={toHub}
+          onNewHub={newHub}
+          onLocal={pickLocal}
+          onConnect={connect}
+          pickHub={pickHub}
+          files={tree.files}
+          current={current}
+          onOpen={(p) => open(p)}
+          onSave={(p) => {
+            if (p === current) save(current, textNow());
+            else
+              api.save(p, textNow()).then(() => {
+                reload();
                 open(p);
-              }}
-            />
-          </HelpScope>
-        )}
-        {dialog === "save" && current && (
-          <HelpScope id={HELP["save-to-hub"]}>
-            <SaveFile
-              what={baseName(current)}
-              types={TYPES}
-              name={baseName(current).replace(/(\.\w+)?$/, "-v2$1")}
-              hub={pickHub}
-              list={async () => rows(tree.files)}
-              onClose={() => setDialog(null)}
-              onSave={(p) => {
-                setDialog(null);
-                if (p === current) save(current, textNow());
-                else
-                  api.save(p, textNow()).then(() => {
-                    reload();
-                    open(p);
-                  }, fail);
-              }}
-            />
-          </HelpScope>
-        )}
-        <HelpScope id={HELP["typed-path"]}>
-          {dialog === "folder" && (
-            <TypedPath
-              title="Open folder"
-              onClose={() => setDialog(null)}
-              onOpen={(p) => {
-                setDialog(null);
-                switchTo({ name: baseName(p), path: p }, () => api.workIn({ kind: "folder", path: p }));
-              }}
-            />
-          )}
-          {dialog === "copy" && (
-            <TypedPath
-              title="Copy the example to"
-              onClose={() => setDialog(null)}
-              onOpen={(p) => {
-                setDialog(null);
-                copyTo(p);
-              }}
-            />
-          )}
-          {dialog === "file" && (
-            <TypedPath
-              title="Open a local file"
-              what="file"
-              onClose={() => setDialog(null)}
-              onOpen={(p) => {
-                setDialog(null);
-                openAbs(p);
-              }}
-            />
-          )}
-        </HelpScope>
-        {closing && current && (
-          <HelpScope id={HELP.unsaved}>
-            <Unsaved
-              name={baseName(current)}
-              closing={closing.what}
-              onClose={() => setClosing(null)}
-              onSave={() => {
-                const then = closing.then;
-                setClosing(null);
-                save(current, textNow()).then((ok) => ok && then());
-              }}
-              onDiscard={() => {
-                const then = closing.then;
-                setClosing(null);
-                putDraft(null);
-                then();
-              }}
-            />
-          </HelpScope>
-        )}
-        {theirs && (
-          <Dialog
-            help={HELP["changed-on-disk"]}
-            title={`${baseName(theirs.path)} changed on disk`}
-            wait
-            onClose={() => {
-              setTheirs(null);
-              held.current = theirs;
-            }}
-            actions={
-              <>
-                <Key
-                  onClick={() => {
-                    putDraft(null);
-                    fromDisk(theirs);
-                    setTheirs(null);
-                  }}
-                >
-                  Load from disk
-                </Key>
-                <Key
-                  onClick={() => {
-                    const t = draftRef.current;
-                    setTheirs(null);
-                    if (current && t !== null) save(current, t, true);
-                  }}
-                >
-                  Keep mine
-                </Key>
-                {/* focused, not the kit's first key: it opens as someone types, and Enter or Space must lose nothing */}
-                <Key
-                  shortcut="Esc"
-                  autoFocus
-                  onClick={() => {
-                    setTheirs(null);
-                    held.current = theirs;
-                  }}
-                >
-                  Not now
-                </Key>
-              </>
-            }
-          >
-            <p>
-              It was changed outside Julix while it has unsaved changes here. Load from disk drops yours; Keep mine
-              saves yours over it. Not now saves neither: Julix asks again when you save or run.
-            </p>
-          </Dialog>
-        )}
+              }, fail);
+          }}
+          onFolder={(p) => switchTo({ name: baseName(p), path: p }, () => api.workIn({ kind: "folder", path: p }))}
+          onCopy={copyTo}
+          onFile={openAbs}
+        />
+        <DocumentDialogs
+          current={current}
+          closing={closing}
+          onClosing={() => setClosing(null)}
+          theirs={theirs}
+          setTheirs={setTheirs}
+          held={held}
+          save={save}
+          putDraft={putDraft}
+          fromDisk={fromDisk}
+          draftRef={draftRef}
+          text={textNow}
+        />
         {dialog === "trash" && ws && (
           <HelpScope id={HELP.trash}>
             <TrashDialog

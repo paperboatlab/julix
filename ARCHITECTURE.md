@@ -83,6 +83,8 @@ flowchart LR
 | `client/commands.ts` | The command registry (`julixCommands`): the menu bar, Ctrl K, shortcuts and Settings › Shortcuts all read it. Pure, so the docs export can run it. It also lists the panels that show and hide (`PANELS`, by `PanelId`: `l` Files, `f` Figure, `b` Console, `r` Workspace). |
 | `client/Code.tsx` | The script editor: the kit's `Editor` plus cells, run keys, inline results, breakpoints. |
 | `client/ScriptPanel.tsx` | The script panel: the editor's tabs, the open script (`Code`) and its footer (line, column, cell), the breakpoint gutter's menu. |
+| `client/DocumentDialogs.tsx` | The open script's two questions: unsaved changes before it closes, and a change on disk while it has unsaved typing. |
+| `client/OpenDialogs.tsx` | The dialogs that open and save: Connect to a hub, Open file…, a hub's own pickers, and a whole path typed. |
 | `client/entries.ts` | The server's records as the kit's pieces take them: the tree's rows, a hub, when a file changed. |
 | `client/store.ts` | A small store outside React: the editor's cursor, which only its footer redraws for. |
 | `client/FigurePanel.tsx` | The Figure panel: the figure shown, Reset view and Save; the figure code loads with the first figure. |
