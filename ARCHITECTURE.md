@@ -75,7 +75,7 @@ flowchart LR
 | --- | --- |
 | `client/main.tsx` | The entry: the kit's styles, `app.css`, then `App` inside `PageProvider`. |
 | `client/App.tsx` | The window and most of its state: the workspace, open tabs and the document being edited (load, save, autosave, the changed-on-disk conflict), the server's events, menus, dialogs, Settings, the Start page with no workspace. |
-| `client/state/` | The page's shared state: one reducer (`page.tsx`: `PageProvider`, `usePage()`) over pure parts, each with its own unit test. `session.ts`: the runs and what they printed, whether Julia is up, the variables, a debug run's stop, each file's inline results. |
+| `client/state/` | The page's shared state: one reducer (`page.tsx`: `PageProvider`, `usePage()`) over pure parts, each with its own unit test. `session.ts`: the runs and what they printed, whether Julia is up, the variables, a debug run's stop, each file's inline results. `tabs.ts`: the tab strip (open, preview, pinned). |
 | `client/api.ts` | Every server call, typed (`api`), the event stream (`listen`), and the session the editor lints and completes through. |
 | `client/commands.ts` | The command registry (`julixCommands`): the menu bar, Ctrl K, shortcuts and Settings › Shortcuts all read it. Pure, so the docs export can run it. It also lists the panels that show and hide (`PANELS`, by `PanelId`: `l` Files, `f` Figure, `b` Console, `r` Workspace). |
 | `client/Code.tsx` | The script editor: the kit's `Editor` plus cells, run keys, inline results, breakpoints. |
@@ -147,8 +147,9 @@ and events back when something changes.
 `npm test` runs every `test/*.test.ts` with `node --test`, inside `scripts/sandbox.sh` so no test touches your own
 Paperboat home. There are three kinds:
 
-- **Unit tests** of pure modules (`cells.test.ts`, `results.test.ts`, `notchState.test.ts`, `sessionState.test.ts`, `folder.test.ts`, …): no
-  build, no browser. The pattern to follow for new logic.
+- **Unit tests** of pure modules (`cells.test.ts`, `results.test.ts`, `notchState.test.ts`, `sessionState.test.ts`, `tabsState.test.ts`, `folder.test.ts`, …): no
+  build, no browser. The pattern to follow for new logic. A page module that imports the kit is bundled with it first
+  (`test/bundle.ts`), since node doesn't strip the kit's TypeScript.
 - **Browser tests** that drive the built page in Chrome with `playwright-core` (`keys.test.ts`, `notch.test.ts`, …):
   they need `npm run build` and a Chrome or Chromium (`CHROME=` to point at one), and skip otherwise. Their setup is
   `test/browser.ts`: `skip`, and `startApp`, which adds a browser to `startServer`.
