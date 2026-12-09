@@ -49,8 +49,8 @@ flowchart LR
 
 | Module | Owns |
 | --- | --- |
-| `server/main.ts` | The HTTP server: the Host and Origin checks, the `/events` stream, the route tables (and, for now, a `switch` on `"METHOD /path"` for the routes that need a folder open), and the workspace: `workIn` switches it at runtime (a new `Folder`, `Sessions` and file watcher). |
-| `server/routes/` | The API routes, one table of `"METHOD /path"` to a handler per file: `workspaceRoutes.ts` (the workspace, opening, Save as, recent, settings, the other apps), `hubRoutes.ts` (hubs, the Launcher), `exampleRoutes.ts`, `makeRoutes.ts`. `context.ts` says what a handler is given (`Ctx`) and may answer (`Reply`). |
+| `server/main.ts` | The HTTP server: the Host and Origin checks, the `/events` stream, the route tables (those that work with no folder open, then those that need one), and the workspace: `workIn` switches it at runtime (a new `Folder`, `Sessions` and file watcher). |
+| `server/routes/` | The API routes, one table of `"METHOD /path"` to a handler per file: `workspaceRoutes.ts` (the workspace, opening, Save as, recent, settings, the other apps), `hubRoutes.ts` (hubs, the Launcher), `exampleRoutes.ts`, `makeRoutes.ts` (Make a package, Save as .pbpkg), and the open folder's: `fileRoutes.ts` (files, the trash, screenshots), `runRoutes.ts` (runs, debugging, variables, Help), `figureRoutes.ts`. `context.ts` says what a handler is given (`Ctx`, or `FolderCtx` with the folder open) and may answer (`Reply`). |
 | `server/responses.ts` | Writing a response: JSON (`send`), a refusal's body, a request's JSON body, and the page's own files from `dist/`. |
 | `server/version.ts` | Julix's version and the docs version F1 opens, from `package.json`. |
 | `server/paths.ts` | Paths the server is given: a whole path the page typed (`absolute`, `~` the home folder), `real`, `within`, the documents folder. |
@@ -64,7 +64,7 @@ flowchart LR
 | `server/hubs.ts` | Calls to the `paperboat` CLI (`paperboat`, and `cli`/`cliFailed`, its refusal as a 502): hubs, examples, package install plans, installed apps. A missing CLI means no hubs and no examples. |
 | `server/make.ts` | Make a package from chosen files: gathers them; the `paperboat package make` / `install` commands do the work. |
 | `server/share.ts` | `Share`: sends the session's variables to every running Simplicial station over a WebSocket. |
-| `server/store.ts` | The files every Paperboat app shares under `$PAPERBOAT_HOME`: `recent.json` (folders, hubs and files opened) and `settings.json` (theme, scale, editor settings). Writes to `settings.json` go through `paperboat settings set` (see `PUT /api/settings` in `main.ts`). |
+| `server/store.ts` | The files every Paperboat app shares under `$PAPERBOAT_HOME`: `recent.json` (folders, hubs and files opened) and `settings.json` (theme, scale, editor settings). Writes to `settings.json` go through `paperboat settings set` (see `PUT /api/settings` in `server/routes/workspaceRoutes.ts`). |
 
 ## Page modules
 
@@ -91,7 +91,7 @@ flowchart LR
 What happens when the user presses F5:
 
 1. `client/App.tsx` handles the key and calls `api.run("file", …)` in `client/api.ts`: `POST /api/run`.
-2. `server/main.ts` resolves the path through the `Folder` and calls `Sessions.run` in `server/session.ts`, which
+2. `POST /api/run` (`server/routes/runRoutes.ts`) resolves the path through the `Folder` and calls `Sessions.run` in `server/session.ts`, which
    queues the run and answers at once with its id.
 3. `Sessions` sends the code to the Julia session through `server/runtime.ts`, with blank lines before it so the
    line numbers match the editor (`atLine`). The session was leased from `paperboatd` through `server/control.ts`
@@ -102,7 +102,7 @@ What happens when the user presses F5:
    Console, the inline results, the Workspace card and the Figure panel. Every event is one case of `ServerEvent` in
    `shared/types.ts`: a new event, or a new field, is added there and both sides are checked against it.
 
-Every other feature follows the same path: a call in `api.ts`, a route in `main.ts`, the work in a server module,
+Every other feature follows the same path: a call in `api.ts`, a route in `server/routes/`, the work in a server module,
 and events back when something changes.
 
 ## Where to change things
