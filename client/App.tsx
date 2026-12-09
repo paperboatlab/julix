@@ -137,10 +137,8 @@ import {
   type Entry,
   type Figure,
   type HubInfo,
-  type Output,
   type Paused,
   type Run,
-  type Variable,
   type Workspace,
 } from "./api.ts";
 import { cellAt, cells, type Cell } from "./cells.ts";
@@ -150,7 +148,8 @@ import { JuliaRuntimes, PACKAGES } from "./JuliaRuntimes.tsx";
 import { RunNotch } from "./RunNotch.tsx";
 import { WorkspacePanel, type FigureRef, type WorkspaceTab } from "./WorkspacePanel.tsx";
 import { Debug } from "./Debug.tsx";
-import { applyRun, type Result } from "./results.ts";
+import { usePage } from "./state/page.tsx";
+import { busyLines, running as isRunning } from "./state/session.ts";
 import { FIGURE } from "../shared/types.ts";
 import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
 import { MakePackage } from "./MakePackage.tsx";
@@ -252,18 +251,6 @@ async function saveShots(files: ShotFile[]) {
 const inside = (root: string, abs: string) => (abs.startsWith(`${root}/`) ? abs.slice(root.length + 1) : null);
 const NEW_SCRIPT =
   "# A Julia script. F5 runs it; Ctrl Enter runs the cell at the cursor (a cell starts at ##).\n\n## First cell\n";
-
-/** A run's outputs with the new ones after them: a stream goes on in the last one of its name, as the server keeps them. */
-function appended(outputs: Output[], more: Output[]): Output[] {
-  const out = [...outputs];
-  for (const o of more) {
-    const last = out.at(-1);
-    if (o.type === "stream" && last?.type === "stream" && last.name === o.name)
-      out[out.length - 1] = { ...last, text: last.text + o.text };
-    else out.push(o);
-  }
-  return out;
-}
 
 /** A value a few parts of the page read (useSyncExternalStore), set without redrawing the rest. */
 function store<T extends Record<string, unknown>>(first: T) {
@@ -431,19 +418,15 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [hidden, setHidden] = useState<Record<PanelId, boolean>>(
     () => readStored("julix.panels", isHidden) ?? { l: false, f: false, b: false, r: false },
   );
-  const [runs, setRuns] = useState<Run[]>([]);
-  const [session, setSession] = useState<"stopped" | "starting" | "running">("stopped");
-  const [detail, setDetail] = useState<string>(); // what a starting session is doing (the run notch says precompiling)
-  const [variables, setVariables] = useState<Variable[]>([]);
+  const { state: page, dispatch } = usePage();
+  const { runs, state: session, detail, variables, paused, results, peekVersion } = page.session;
   const [figures, setFigures] = useState<Figure[]>([]);
   const [shown, setShown] = useState<FigureRef | null>(null);
-  const [results, setResults] = useState<Record<string, Result[]>>({}); // per file: what its lines made when they last ran
   const [wtab, setWtab] = useState<WorkspaceTab>("vars");
   // the debugger: breakpoints per file (kept in the browser), and where a debug run waits
   const [bps, setBps] = useState<Record<string, Breakpoint[]>>(
     () => readStored("julix.breakpoints", (v): v is Record<string, Breakpoint[]> => !!v && typeof v === "object") ?? {},
   );
-  const [paused, setPaused] = useState<Paused | null>(null);
   useEffect(() => writeStored("julix.breakpoints", bps), [bps]);
   const [resetSeq, setResetSeq] = useState(0);
   // the figure pane's default: 45% of what Files and Workspace leave the editor and it (less the four 14 px
@@ -465,7 +448,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     fixed: ROW_FIXED,
   });
   const laid = fit.hidden as Record<PanelId, boolean>;
-  const [peekVersion, setPeekVersion] = useState(0);
   const [search, setSearch] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [dialog, setDialog] = useState<
@@ -557,7 +539,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // a debug run waits (or goes on): the Debug tab shows, and the file it waits in
   const stopped = useCallback(
     (p: Paused | null) => {
-      setPaused(p);
+      dispatch({ type: "paused", paused: p });
       if (p) {
         setWtab("debug");
         setHidden((h) => (h.r ? { ...h, r: false } : h));
@@ -585,7 +567,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     api.workspace().then((v) => {
       setDocsVersion(v.docs);
       setInfo(v);
-      setSession(v.session);
+      dispatch({ type: "opened", state: v.session });
       // the server starts the folder's session as it opens (#43): this page may come while it starts, or after it failed
       if (v.session === "starting")
         starting.current ??= show({ ...toast("julix.msg.julia-starting"), state: "working" });
@@ -603,12 +585,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       writeStored("julix.root", v.workspace.root);
       reload();
       reloadFigures();
-      api.variables().then(setVariables, () => {});
+      api.variables().then(
+        (variables) => dispatch({ type: "variables", variables }),
+        () => {},
+      );
       api.runs().then(
-        (rs) => {
-          setRuns(rs);
-          setResults(rs.reduce(applyRun, {}));
-        },
+        (runs) => dispatch({ type: "runs", runs }),
         () => {},
       );
       api.paused().then(
@@ -688,27 +670,16 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           if (c && e.changed.includes(c)) reread(c);
         } else if (e.type === "run") {
           const r = e.run;
-          setRuns((rs) => {
-            const i = rs.findIndex((x) => x.id === r.id);
-            return i < 0 ? [...rs, r].slice(-300) : rs.map((x, j) => (j === i ? r : x));
-          });
+          dispatch(e);
           if (r.state === "done" || r.state === "failed") {
-            setPeekVersion((v) => v + 1);
             const figs = r.outputs.filter((o) => o.type === "figure");
-            setResults((m) => applyRun(m, r));
             if (figs.length) {
               reloadFigures();
               setShown({ run: r.id, n: (figs.at(-1) as { n: number }).n });
               setHidden((h) => (h.f ? { ...h, f: false } : h));
             }
           }
-        } else if (e.type === "clc") {
-          // clc(): the console cleared, this run's output so far too
-          setRuns((rs) => rs.filter((x) => x.id === e.run).map((x) => ({ ...x, outputs: [] })));
-        } else if (e.type === "output") {
-          // what a run printed or showed since the last: added to the run's outputs
-          setRuns((rs) => rs.map((x) => (x.id === e.run ? { ...x, outputs: appended(x.outputs, e.outputs) } : x)));
-        } else if (e.type === "variables") setVariables(e.variables);
+        } else if (e.type === "clc" || e.type === "output" || e.type === "variables") dispatch(e);
         else if (e.type === "figures") reloadFigures();
         // a Julia package installed or removed anywhere (paperboat#258): a new one is ready in this session, no restart; an
         // update takes effect after a session restart, offered here
@@ -737,9 +708,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           location.reload();
         } // another page moved the server to another workspace
         else if (e.type === "session") {
-          setSession(e.state);
-          setDetail(e.detail);
-          if (!e.detail) setPeekVersion((v) => v + 1);
+          dispatch(e);
           // the session starts in the background as the folder opens (#43): one toast, working to its end; its packages
           // first, when the folder's deps volume lacks them: the detail follows Pkg's latest line
           if (e.state === "starting") {
@@ -760,15 +729,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           }
         }
       }),
-    [reload, reloadFigures, reread, show, notStarted],
+    [reload, reloadFigures, reread, show, notStarted, dispatch],
   );
 
-  const running = runs.some((r) => r.state === "running" || r.state === "queued");
-  const now = runs.find((r) => r.state === "running"); // the run the session is on; queued ones wait behind it
-  const busy =
-    now && now.kind !== "console"
-      ? { path: now.source, from: now.line, to: now.line + now.code.split("\n").length - 1 }
-      : undefined;
+  const running = isRunning(page.session),
+    busy = busyLines(page.session);
 
   // a deep link opens a file (the Launcher and other apps use it): /?open=<path in the workspace>, or a whole
   // path, which brings its folder or hub as File › Open file… does
