@@ -94,6 +94,7 @@ import {
 } from "@paperboatlab/ui/files";
 import { ConnectHub, HubMark, OpenFile, SaveFile, folderOf, type Hub } from "@paperboatlab/ui/hub";
 import { makeItem } from "@paperboatlab/ui/packages";
+import { type ShotFile, useScreenshot } from "@paperboatlab/ui/annotate";
 import {
   AppSwitcher,
   AskOpen,
@@ -237,6 +238,17 @@ const editorView = () => {
   return el ? EditorView.findFromDOM(el) : null;
 };
 /** The script's path in the workspace, when a whole path lies inside it. */
+/** Screenshot and annotate's files, as base64 for the server (POST /api/screenshots). */
+async function saveShots(files: ShotFile[]) {
+  const base64 = async (b: Blob) => {
+    const bytes = new Uint8Array(await b.arrayBuffer());
+    let s = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  };
+  await api.saveShots(await Promise.all(files.map(async (f) => ({ path: f.path, data: await base64(f.data) }))));
+}
+
 const inside = (root: string, abs: string) => (abs.startsWith(`${root}/`) ? abs.slice(root.length + 1) : null);
 const NEW_SCRIPT =
   "# A Julia script. F5 runs it; Ctrl Enter runs the cell at the cursor (a cell starts at ##).\n\n## First cell\n";
@@ -1609,6 +1621,14 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     return () => removeEventListener("keydown", on);
   }, [run, paused, debugging, command]);
 
+  // Screenshot and annotate (Alt S, the kit's): Save writes into the folder's screenshots/; none in an example
+  const shot = useScreenshot({
+    app: "julix",
+    folder: ws?.name,
+    save: ws && !ro ? saveShots : null,
+    notify: show,
+  });
+
   // the command registry: the menu bar, the command search and the shortcuts read it (REBRAND "Menu bar")
   const view = editorView;
   const commands: Command[] = julixCommands({
@@ -1701,6 +1721,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         offerExample({ id: e.id, name: e.name, pkg: e.package!, version: e.version ?? undefined, index: e.index }),
     },
   });
+  commands.push(...shot.commands);
   useShortcuts(commands);
   const searchItems: SearchItem[] = [
     ...files(tree.files).map(
@@ -2646,6 +2667,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             <AboutJulix version={info?.version ?? ""} julia={julia} onClose={() => setDialog(null)} />
           </HelpScope>
         )}
+        {shot.element}
         <Toasts toasts={toasts} onDismiss={dismiss} />
         <HelpScope id={HELP["server-gone"]}>
           <ServerGone app="Julix" />
