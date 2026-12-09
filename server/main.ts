@@ -10,7 +10,7 @@ import { Control, ControlError } from "./control.ts";
 import { Examples, scratchFor } from "./examples.ts";
 import { Folder, FolderError, watchTree } from "./folder.ts";
 import { say } from "../shared/messages.ts";
-import { serverHello } from "@paperboatlab/ui/app-server";
+import { PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
 import { examples, hubs } from "./hubs.ts";
 import { remember, settings, watchSettings } from "./store.ts";
 import { PackageError } from "./packages.ts";
@@ -184,6 +184,8 @@ export function serve(
         return send(res, 421, refusal(say("julix.msg.bad-request", { why: "wrong host" })));
       if (req.method !== "GET" && req.headers.origin && !hosts().some((h) => req.headers.origin === `http://${h}`))
         return send(res, 403, refusal(say("julix.msg.bad-request", { why: "wrong origin" })));
+      // a web page in the folder, for the user's browser (the kit's Open in browser): sandboxed, its files beside it
+      if (url.pathname.startsWith(PAGE_ROUTE)) return servePage(req, res, folder?.root, url.pathname);
       if (!url.pathname.startsWith("/api/") && url.pathname !== "/events") return file(req, res, url.pathname);
       if (url.pathname === "/events") {
         res.writeHead(200, {

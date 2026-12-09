@@ -387,6 +387,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     });
 
   const {
+    revealed,
     appLabels,
     askFolder,
     chosenFiles,
@@ -657,6 +658,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               ]}
               actions={treeActions}
               menu={menuFor}
+              reveal={revealed}
               onChosen={setChosenFiles}
               ws={ws}
               home={home}
