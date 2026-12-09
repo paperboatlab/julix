@@ -8,8 +8,9 @@ import path from "node:path";
 import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
-import { launch, portOf, skip } from "./browser.ts";
+import { launch, skip } from "./browser.ts";
 import { setEnv, tempDir } from "./helpers.ts";
+import { caller, listening, portOf } from "./server.ts";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 
@@ -30,18 +31,11 @@ function places() {
 async function started(dir: string, tmp: string) {
   // no Julia: a Control on a socket nothing listens on, never started
   const { server, ready } = serve(dir, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
+  await listening(server);
   await ready;
   const port = portOf(server);
-  const call = async (body: unknown) => {
-    const r = await fetch(`http://127.0.0.1:${port}/api/screenshots`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    return { status: r.status, json: await r.json() };
-  };
-  return { server, port, call };
+  const post = caller(`http://127.0.0.1:${port}`);
+  return { server, port, call: (body: unknown) => post("POST", "/api/screenshots", body) };
 }
 
 test("the server writes screenshots and their scene into screenshots/, and nothing else", {

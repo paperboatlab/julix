@@ -3,21 +3,20 @@
 // reaches the page on /events at once.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { serve } from "../server/main.ts";
+import { fakeCli, tempDir } from "./helpers.ts";
+import { startServer } from "./server.ts";
 
 test("settings.json: the file as it is, a per-key patch, and every change pushed to the page", {
   skip: process.platform === "win32",
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-settings-")));
+  const tmp = tempDir("julix-settings-");
   const home = path.join(tmp, "home"),
     file = path.join(home, "settings.json");
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
   const cli = path.join(tmp, "paperboat"),
     seen = path.join(tmp, "args");
-  fs.writeFileSync(
+  fakeCli(
     cli,
     `#!/usr/bin/env node
 const fs = require("node:fs"), f = ${JSON.stringify(file)};
@@ -30,17 +29,13 @@ s.rev = (s.rev ?? 0) + 1;
 fs.writeFileSync(f, JSON.stringify(s));
 console.log(JSON.stringify(s));
 `,
-    { mode: 0o755 },
   );
-  process.env.PAPERBOAT_HOME = home;
-  process.env.PAPERBOAT_BIN = cli;
   fs.mkdirSync(home);
   fs.writeFileSync(file, JSON.stringify({ version: 1, theme: "dark", "malachite.noteSize": 1.25 }));
-  const { server } = serve(null, 0);
+  const { url, close } = await startServer(null, { tmp, home, bin: cli, daemon: "real" });
+  const base = url.replace(/\/$/, "");
   const events = new AbortController();
   try {
-    await new Promise((r) => server.once("listening", r));
-    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
     const put = (b: object) =>
       fetch(`${base}/api/settings`, {
         method: "PUT",
@@ -99,10 +94,6 @@ console.log(JSON.stringify(s));
     assert.deepEqual(got.at(-1), theirs); // (this page's own PUT is heard too, before it)
   } finally {
     events.abort();
-    server.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });

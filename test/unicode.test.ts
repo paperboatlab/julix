@@ -3,34 +3,21 @@
 // offsets are the kit's tests: paperboat-ui test/editor/unicode.test.ts.)
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { serve } from "../server/main.ts";
+import { tempDir } from "./helpers.ts";
+import { startServer } from "./server.ts";
 
 test("a UTF-8 script round-trips: non-ASCII and astral text, a BOM, CRLF, a name that isn't ASCII", {
   skip: process.platform === "win32",
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-uni-")));
+  const tmp = tempDir("julix-uni-");
   const dir = path.join(tmp, "Modèles");
   fs.mkdirSync(dir);
   const text = '﻿α = 1\r\nprintln("héllo 中文 😀 👩‍🔬 x̂", α)\r\n';
   fs.writeFileSync(path.join(dir, "θ.jl"), text);
-  const env = process.env.PAPERBOAT_HOME;
-  process.env.PAPERBOAT_HOME = path.join(tmp, "pbhome");
-  const { server, ready } = serve(dir, 0);
+  const { call, close } = await startServer(dir, { tmp, home: path.join(tmp, "pbhome"), daemon: "real" });
   try {
-    await new Promise((r) => server.once("listening", r));
-    const port = (server.address() as { port: number }).port;
-    const call = async (method: string, url: string, body?: unknown) => {
-      const r = await fetch(`http://127.0.0.1:${port}${url}`, {
-        method,
-        headers: { "content-type": "application/json" },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      return { status: r.status, json: await r.json() };
-    };
-    await ready;
     assert.deepEqual(
       (await call("GET", "/api/tree")).json.files.map((f: { path: string }) => f.path),
       ["θ.jl"],
@@ -43,9 +30,6 @@ test("a UTF-8 script round-trips: non-ASCII and astral text, a BOM, CRLF, a name
     assert.equal((await call("POST", "/api/new", { path: "naïve 😀.jl", text: "ü = 1\n" })).json.path, "naïve 😀.jl");
     assert.equal(fs.readFileSync(path.join(dir, "naïve 😀.jl"), "utf8"), "ü = 1\n");
   } finally {
-    server.close();
-    if (env === undefined) delete process.env.PAPERBOAT_HOME;
-    else process.env.PAPERBOAT_HOME = env;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });

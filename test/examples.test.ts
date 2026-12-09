@@ -2,10 +2,11 @@
 // [--to <the workspace folder>]` and, for the banner's Copy, `example copy <id> --to <folder> --open`.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { serve } from "../server/main.ts";
+import { tempDir } from "./helpers.ts";
+import { startServer } from "./server.ts";
 
 const ENTRY = {
   id: "julix/01-matrices",
@@ -19,7 +20,7 @@ const ENTRY = {
 test("GET /api/examples lists them; open one in place, copy one, or say why not", {
   skip: process.platform === "win32",
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-examples-")));
+  const tmp = tempDir("julix-examples-");
   const cli = path.join(tmp, "paperboat"),
     seen = path.join(tmp, "args"),
     work = path.join(tmp, "work");
@@ -40,21 +41,8 @@ esac
 `,
     { mode: 0o755 },
   );
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.PAPERBOAT_BIN = cli;
-  const { server } = serve(null, 0);
+  const { call, close } = await startServer(null, { tmp, bin: cli, daemon: "real" });
   try {
-    await new Promise((r) => server.once("listening", r));
-    const port = (server.address() as { port: number }).port;
-    const call = async (method: string, url: string, body?: unknown) => {
-      const r = await fetch(`http://127.0.0.1:${port}${url}`, {
-        method,
-        headers: { "content-type": "application/json" },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      return { status: r.status, json: await r.json() };
-    };
     assert.deepEqual(await call("GET", "/api/examples"), { status: 200, json: [ENTRY] });
     assert.deepEqual(await call("POST", "/api/examples/open", { id: "julix/01-matrices" }), {
       status: 200,
@@ -121,11 +109,7 @@ esac
       bare.close();
     }
   } finally {
-    server.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -134,7 +118,7 @@ esac
 test("examples of packages you don't have: listed, offered on open, planned, installed, then listed as installed", {
   skip: process.platform === "win32",
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-pkg-examples-")));
+  const tmp = tempDir("julix-pkg-examples-");
   const cli = path.join(tmp, "paperboat"),
     seen = path.join(tmp, "args"),
     done = path.join(tmp, "installed");
@@ -182,21 +166,8 @@ esac
 `,
     { mode: 0o755 },
   );
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.PAPERBOAT_BIN = cli;
-  const { server } = serve(null, 0);
+  const { call, close } = await startServer(null, { tmp, bin: cli, daemon: "real" });
   try {
-    await new Promise((r) => server.once("listening", r));
-    const port = (server.address() as { port: number }).port;
-    const call = async (method: string, url: string, body?: unknown) => {
-      const r = await fetch(`http://127.0.0.1:${port}${url}`, {
-        method,
-        headers: { "content-type": "application/json" },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      return { status: r.status, json: await r.json() };
-    };
     const { path: _p, root: _r, ...offered } = OFFERED;
     assert.deepEqual(await call("GET", "/api/examples"), { status: 200, json: [ENTRY, { ...offered, path: "" }] });
     const open = await call("POST", "/api/examples/open", { id: "julixplot/03-plots" });
@@ -220,10 +191,6 @@ esac
     );
     assert.ok(!fs.readFileSync(seen, "utf8").includes("package install --json"), "never without a name");
   } finally {
-    server.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
