@@ -74,7 +74,7 @@ flowchart LR
 | Module | Owns |
 | --- | --- |
 | `client/main.tsx` | The entry: the kit's styles, `app.css`, then `App` inside `PageProvider`. |
-| `client/App.tsx` | The window and what ties its parts together: the workspace and switching it, the runs and the debugger's keys, the commands, menus, dialogs, the Start page with no workspace. |
+| `client/App.tsx` | The window and what ties its parts together: the workspace, the runs and the debugger's keys, the commands, menus, dialogs, the Start page with no workspace. |
 | `client/useDocument.ts` | The script shown as a document: read from disk and again as it changes there, saved over the text it was read with (a change from elsewhere asks first), autosave, the save before another script shows, and the Unsaved guard. |
 | `client/useServerEvents.ts` | The server's events to the page: the page's reducer takes runs, output, variables and the session; the hook reads the tree, the open file and the figures again, and shows the toasts. |
 | `client/useDraft.ts` | The open script's unsaved typing (`useDraft`) and a change on disk waiting for an answer (`useTheirs`), which save, autosave and reread in `App.tsx` use. |
@@ -86,6 +86,7 @@ flowchart LR
 | `client/ScriptPanel.tsx` | The script panel: the editor's tabs, the open script (`Code`) and its footer (line, column, cell), the breakpoint gutter's menu. |
 | `client/DocumentDialogs.tsx` | The open script's two questions: unsaved changes before it closes, and a change on disk while it has unsaved typing. |
 | `client/OpenDialogs.tsx` | The dialogs that open and save: Connect to a hub, Open file…, a hub's own pickers, and a whole path typed. |
+| `client/useWorkspace.ts` | The one file workflow: switching the workspace (a folder, a hub, none) and reloading in it; Open folder…, Open file…, a whole path, the examples (open, offer, install, copy), the hubs and the recent list. |
 | `client/useFiles.ts` | Files' steps (new, rename, move, duplicate, the trash), each one to undo; the tree's actions and menus, a tab's menu, Make a package, Switch app, and a file another app opens. |
 | `client/entries.ts` | The server's records as the kit's pieces take them: the tree's rows, a hub, when a file changed. |
 | `client/store.ts` | A small store outside React: the editor's cursor, which only its footer redraws for. |
