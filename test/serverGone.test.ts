@@ -37,8 +37,8 @@ async function hello(base: string): Promise<unknown> {
 test("/events says first which server it is: the same on a reconnect, another for another server", {
   skip: process.platform === "win32",
 }, async () => {
-  const one = serve(null, 0).server,
-    two = serve(null, 0).server;
+  const one = serve(null, { port: 0 }).server,
+    two = serve(null, { port: 0 }).server;
   try {
     await Promise.all([one, two].map((s) => new Promise((r) => s.once("listening", r))));
     const at = (s: typeof one) => `http://127.0.0.1:${portOf(s)}`;
@@ -91,7 +91,7 @@ test('in the page: behind "Julix stopped" no command runs, nothing is written in
     const closed = new Promise((r) => one.close(r)); // its session stopped
     one.closeAllConnections();
     await closed;
-    two = serve(jx2, port, new Control(path.join(tmp, "two.sock"), false)).server; // another takes the port
+    two = serve(jx2, { port, control: new Control(path.join(tmp, "two.sock"), false) }).server; // another takes the port
     await new Promise((r) => two!.once("listening", r));
     const card = page.getByRole("dialog", { name: "Julix stopped" });
     await card.waitFor({ timeout: 15_000 });

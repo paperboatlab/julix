@@ -73,7 +73,7 @@ test("k = 2.5 in Julix shows in Simplicial's live variables, a flow using k runs
   const st = spawn(station!, ["--port", String(port)], { cwd: tmp, stdio: "ignore" });
   const listen = (s: ReturnType<typeof serve>["server"]) =>
     new Promise<number>((r) => s.on("listening", () => r((s.address() as AddressInfo).port)));
-  const julix = serve(tmp, 0, undefined, new Share(() => [url]));
+  const julix = serve(tmp, { port: 0, share: new Share(() => [url]) });
   const listening = listen(julix.server);
   let start: ReturnType<typeof serve> | undefined;
   try {
@@ -104,7 +104,7 @@ test("k = 2.5 in Julix shows in Simplicial's live variables, a flow using k runs
 
     // another Julix window opens now (a Start page: nothing to share) and finds the station: k stays
     const share = new Share(() => [url]);
-    start = serve(null, 0, undefined, share);
+    start = serve(null, { port: 0, share });
     await until("the other window to connect", () => share.count || undefined, 10_000);
     await sleep(5000); // the station answers a new socket's messages after its handshake (a second or two)
     assert.equal(valueOf(heard, "k"), 2.5);

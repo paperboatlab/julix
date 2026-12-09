@@ -74,7 +74,7 @@ export async function startServer(dir: string | null, o: ServerOptions): Promise
   });
   const control =
     o.daemon === "real" ? new Control() : new Control(o.daemon ?? path.join(o.tmp, "control.sock"), false);
-  const { server, ready } = serve(dir, 0, control, o.share, o.known);
+  const { server, ready } = serve(dir, { port: 0, control, share: o.share, known: o.known });
   await listening(server);
   await ready;
   const url = `http://127.0.0.1:${portOf(server)}/`;
