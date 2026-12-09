@@ -22,6 +22,19 @@ jobs:
       - run: npm run build   # before the tests: keys.test.ts drives the built page in Chrome
       - run: npm test
 
+  # the docs as the site builds them (paperboatlab.github.io's docs/site/build.py, the docs design's spine): warnings
+  # are errors, and a help id in docs/export/ without its section fails this pull request, not the site's next build
+  docs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: paperboatlab/paperboatlab.github.io, path: site }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install sphinx shibuya
+      - run: python3 site/docs/site/build.py docs "$RUNNER_TEMP/docs" --name apps/julix --title Julix --version next --unreleased -
+
   # julix#44 end to end: a real Julia session (the newest paperboat's paperboatd, podman) and a real Simplicial station
   # (its newest release), in a sandbox. npm test skips it here (no paperboatd): this job fails if it skips.
   handoff:

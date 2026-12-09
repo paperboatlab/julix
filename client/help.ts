@@ -44,8 +44,8 @@ export const INTERFACE = [
   { id: "julix.dialog.save-figure", kind: "dialog", title: "Save the figure" },
 ] as const satisfies readonly HelpEntry[];
 
-/** F1 in the script's text stays Julia's docs (Help): the editor asks Julia, not the docs. */
-export const keepsF1 = (el: Element) => !!el.closest(".cm-editor");
+/** F1 in the script's text and in the console line stays Julia's docs (Help): both ask Julia, not the docs. */
+export const keepsF1 = (el: Element) => !!el.closest(".cm-editor, .cin");
 
 /** The ids by name (`HELP.files`), the docs at the server's version (`setDocsVersion`: a release's own, else "next"),
  *  and a catalogue message as a toast with Learn more: the kit's appDocs, from Julix's ids and messages. */

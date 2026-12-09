@@ -148,3 +148,41 @@ test("the hub well's Open in Malachite morphs this window; the CLI opens no wind
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("Files' menu: Open in Malachite on a .md opens it there, as a click does (the Doc bot, julix#175)", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-morph-menu-")));
+  const ws = path.join(tmp, "ws");
+  fs.mkdirSync(ws);
+  fs.writeFileSync(path.join(ws, "fit.jl"), "x = 1\n");
+  fs.writeFileSync(path.join(ws, "note.md"), "# Note\n");
+  const s = await standIns(tmp);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = s.cli;
+  const { server, ready } = serve(ws, 0);
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    await ready;
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    // a script's menu has no Open in: Julix opens it
+    await page.getByRole("treeitem", { name: /fit\.jl/ }).first().click({ button: "right" });
+    const menu = page.locator(".file-menu");
+    await menu.getByRole("menuitem", { name: /^Open\b/ }).first().waitFor();
+    assert.equal(await menu.getByRole("menuitem", { name: /Open in/ }).count(), 0);
+    await page.keyboard.press("Escape");
+    // a .md's names the app the manifests say owns it, and isn't greyed
+    await page.getByRole("treeitem", { name: /note\.md/ }).first().click({ button: "right" });
+    const item = page.locator(".file-menu").getByRole("menuitem", { name: /Open in Malachite/ });
+    await item.waitFor();
+    assert.equal(await item.isEnabled(), true);
+    await item.click();
+    await page.waitForURL((u) => u.href.startsWith(`${s.there}/?open=note.md&morph=`), { timeout: 15_000 });
+    assert.match(s.said(), new RegExp(`app open malachite ${ws} --no-open`));
+  } finally {
+    await browser.close();
+    server.close(); s.malachite.close();
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

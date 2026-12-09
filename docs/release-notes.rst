@@ -10,8 +10,9 @@ Not released yet
 On ``main`` after 0.3.0:
 
 - **F1 opens these docs** on a panel or a dialog, at the section of what has the focus, and a notification's
-  **Learn more** opens its entry in :doc:`reference/messages`; in the script's text, F1 still opens Julia's docs
-  (julix#171). See :doc:`reference/interface`.
+  **Learn more** opens its entry in :doc:`reference/messages`; in the script's text and the Console's line, F1 still
+  opens Julia's docs (julix#171). See :doc:`reference/interface`.
+- **Files › Open in Articula, Simplicial or Malachite** opens the file there, as a click on it does; it was greyed.
 - **A narrow window**: the bar's keys show their icons only, and the menus fold into one key (julix#169).
 - **A window whose server another took the place of** says so (julix#167).
 

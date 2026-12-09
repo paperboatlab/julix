@@ -49,7 +49,7 @@ test("F1: the docs' page of the focused panel or dialog; in the script's text, H
     // Settings › Shortcuts says what F1 does, in both places
     await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Shortcuts" }).click();
     const f1Row = page.locator(".key-row", { has: page.locator("kbd", { hasText: /^F1$/ }) });
-    assert.match(await f1Row.innerText(), /In the script: Julia's docs\.[\s\S]*On a panel or dialog: its page in the Interface reference/);
+    assert.match(await f1Row.innerText(), /In the script or the console line: Julia's docs\.[\s\S]*On a panel or dialog: its page in the Interface reference/);
     await page.keyboard.press("Escape");
     await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" });
 
@@ -63,6 +63,13 @@ test("F1: the docs' page of the focused panel or dialog; in the script's text, H
     // the script's text keeps F1 for Julia's docs: Help, and no page opened
     await page.getByRole("treeitem", { name: /pump\.jl/ }).click();
     await page.locator(".cm-content", { hasText: "pump_rate" }).click();
+    await page.keyboard.press("F1");
+    await page.getByRole("dialog", { name: "Help" }).waitFor();
+    assert.deepEqual(await opened(), []);
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog", { name: "Help" }).waitFor({ state: "detached" });
+    // so does the console line, as the script's text (the PM, julix#175): Help, not the Console's page
+    await page.getByRole("textbox", { name: "Julia expression" }).focus();
     await page.keyboard.press("F1");
     await page.getByRole("dialog", { name: "Help" }).waitFor();
     assert.deepEqual(await opened(), []);

@@ -11,7 +11,7 @@ const root = path.join(import.meta.dirname, "..");
 const entry = `
 import { KIT_MESSAGES } from "@paperboatlab/ui";
 import { docsExport } from "@paperboatlab/ui/export";
-import { EDITOR_KEYS, MENUS, julixCommands } from "./client/commands.ts";
+import { EDITOR_KEYS, GROUP_TITLES, MENUS, julixCommands } from "./client/commands.ts";
 import { APP, INTERFACE } from "./client/help.ts";
 import { MESSAGES } from "./shared/messages.ts";
 const version = JSON.parse(${JSON.stringify(fs.readFileSync(path.join(root, "package.json"), "utf8"))}).version;
@@ -24,7 +24,12 @@ const commands = julixCommands({
   editor: { keymap: "standard" }, setEditor: none, shown: () => true, focus: { on: false, onToggle: none }, theme: "system",
   running: false, debugging: false, chosen: 0, examples: [], on,
 });
-export const files = docsExport({ app: APP, version, commands: [...commands, ...EDITOR_KEYS], menus: MENUS, ids: [...INTERFACE],
+const made = docsExport({ app: APP, version, commands: [...commands, ...EDITOR_KEYS], menus: MENUS, ids: [...INTERFACE],
   messages: [...MESSAGES], kitMessages: KIT_MESSAGES, pages: { julix: "Julix" } });
+// a command under a group's heading has the heading in its menu path, as the bar shows it (View › Theme › Light)
+const titled = new Map(commands.filter((c) => GROUP_TITLES[c.group]).map((c) => [c.id, GROUP_TITLES[c.group]]));
+const listed = JSON.parse(made["commands.json"]);
+for (const c of listed.commands) if (titled.has(c.id) && c.menu.length) c.menu = [...c.menu, titled.get(c.id)];
+export const files = { ...made, "commands.json": \`\${JSON.stringify(listed, null, 2)}\\n\` };
 `;
 process.exit(await runDocsExport({ root, entry }));

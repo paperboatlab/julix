@@ -241,7 +241,8 @@
       "id": "view.theme.light",
       "label": "Light",
       "menu": [
-        "View"
+        "View",
+        "Theme"
       ],
       "keys": []
     },
@@ -249,7 +250,8 @@
       "id": "view.theme.dark",
       "label": "Dark",
       "menu": [
-        "View"
+        "View",
+        "Theme"
       ],
       "keys": []
     },
@@ -257,7 +259,8 @@
       "id": "view.theme.system",
       "label": "System",
       "menu": [
-        "View"
+        "View",
+        "Theme"
       ],
       "keys": []
     },
