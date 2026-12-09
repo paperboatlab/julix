@@ -16,7 +16,7 @@ import type { HubInfo, Workspace } from "./api.ts";
 import { GROUP_TITLES, MENUS, PANELS } from "./commands.ts";
 import { kitHub } from "./entries.ts";
 import { JuliaRuntimes } from "./JuliaRuntimes.tsx";
-import { LAYOUT } from "./layout.ts";
+import { LAYOUT } from "./panelLayout.ts";
 import { usePage } from "./state/page.tsx";
 
 export function TopBar({

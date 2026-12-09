@@ -80,7 +80,7 @@ import { editorView, useDocument } from "./useDocument.ts";
 import type { How } from "./state/tabs.ts";
 import { OpenDialogs, TYPES } from "./OpenDialogs.tsx";
 import { files } from "./entries.ts";
-import { FILES_W, ROW_FIXED, SCRIPT_MIN, WORKSPACE_W, isHidden } from "./layout.ts";
+import { FILES_W, ROW_FIXED, SCRIPT_MIN, WORKSPACE_W, isHidden } from "./panelLayout.ts";
 import { FigurePanel } from "./FigurePanel.tsx";
 import { ScriptPanel } from "./ScriptPanel.tsx";
 import { store } from "./store.ts";

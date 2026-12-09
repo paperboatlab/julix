@@ -7,7 +7,7 @@ import { tilde } from "@paperboatlab/ui/workspace";
 import type { Entry, Workspace } from "./api.ts";
 import { files as filesOf, rows } from "./entries.ts";
 import { HELP } from "./help.ts";
-import { FILES_W } from "./layout.ts";
+import { FILES_W } from "./panelLayout.ts";
 import { usePage } from "./state/page.tsx";
 
 /** A folder's icon, in the file tree's folder colour. */
