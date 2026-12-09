@@ -164,16 +164,6 @@ export class Folder {
     fs.renameSync(tmp, abs);
   }
 
-  /** Writes bytes whole (atomic), as `write` writes text: the screenshots Screenshot and annotate saves. */
-  writeBytes(rel: string, bytes: Uint8Array) {
-    const abs = this.writable(rel);
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
-    const tmp = `${abs}.${process.pid}.tmp`;
-    fs.rmSync(tmp, { force: true }); // a link left at the temporary name goes, never written through
-    fs.writeFileSync(tmp, bytes);
-    fs.renameSync(tmp, abs);
-  }
-
   /** A new file; a free name (`-2`, `-3`…) if this one is taken. Returns its path. */
   create(rel: string, text = ""): string {
     const ext = path.posix.extname(rel),

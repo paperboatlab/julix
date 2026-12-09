@@ -2,7 +2,7 @@
 // Files, showing a folder in the file manager, and Screenshot and annotate's Save.
 import fs from "node:fs";
 import path from "node:path";
-import { reveal } from "@paperboatlab/ui/app-server";
+import { reveal, ShotError, writeShots } from "@paperboatlab/ui/app-server";
 import type { Stamp } from "@paperboatlab/ui/trash-server";
 import { say } from "../../shared/messages.ts";
 import { FolderError, hashOf } from "../folder.ts";
@@ -58,27 +58,21 @@ export const fileRoutes: Routes<FolderCtx> = {
     return {};
   },
   // { files: [{ path, data }] }: Screenshot and annotate's Save (the kit's useScreenshot), base64 bytes into the
-  // folder's screenshots/: its images and the scene beside them, all checked before any is written
+  // folder's screenshots/: its images and the scene beside them, all checked before any is written, by the kit's rule
+  // (`writeShots`: the names, the kinds, the size, never through a link, each written whole)
   "POST /api/screenshots": async ({ body, folder }) => {
-    const files = Array.isArray(body.files) ? (body.files as { path?: unknown; data?: unknown }[]) : [];
-    if (!files.length) throw new FolderError(say("julix.msg.bad-request", { why: "no files" }));
-    const checked = files.map((f) => {
-      const p = typeof f.path === "string" ? f.path : "",
-        kind = /^screenshots\/[^/\\]+\.(webp|png|scene\.toml)$/.exec(p)?.[1];
-      if (!kind || typeof f.data !== "string")
+    const files = (Array.isArray(body.files) ? (body.files as { path?: unknown; data?: unknown }[]) : []).map((f) => {
+      const p = typeof f.path === "string" ? f.path : "";
+      if (typeof f.data !== "string")
         throw new FolderError(say("julix.msg.bad-request", { why: `not a screenshot: ${p}` }));
-      const bytes = Buffer.from(f.data, "base64");
-      const ok =
-        kind === "png"
-          ? bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a"
-          : kind === "webp"
-            ? bytes.subarray(0, 4).toString() === "RIFF" && bytes.subarray(8, 12).toString() === "WEBP"
-            : !bytes.includes(0);
-      if (!ok) throw new FolderError(say("julix.msg.bad-request", { why: `not a ${kind}: ${p}` }));
-      folder.writable(p); // never into an example
-      return { p, bytes };
+      return { path: p, bytes: Buffer.from(f.data, "base64") };
     });
-    for (const f of checked) folder.writeBytes(f.p, f.bytes);
-    return { paths: checked.map((f) => f.p) };
+    if (files.length) folder.writable("screenshots"); // never into an example
+    try {
+      return { paths: writeShots(folder.root, files) };
+    } catch (e) {
+      if (e instanceof ShotError) throw new FolderError(say("julix.msg.bad-request", { why: e.message }));
+      throw e;
+    }
   },
 };

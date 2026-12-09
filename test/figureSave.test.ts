@@ -279,3 +279,47 @@ test("in a browser: the Figure panel's Save key opens the save dialog in the fol
     restore();
   }
 });
+
+test("in a browser with no Paperboat window: Save asks for the path typed (~ the home folder), and writes there", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const { tmp, ws, restore } = places();
+  const restoreHome = setEnv({ HOME: tmp }); // the server's home folder: ~ is the temporary folder
+  figures(path.join(ws, ".julix"));
+  const one = await started(ws, tmp);
+  const browser = await launch();
+  try {
+    const p = await (await browser.newContext()).newPage();
+    await p.goto(`http://127.0.0.1:${one.port}/`);
+    await showFigure(p, 1);
+    await p.getByRole("button", { name: "Save the figure… (SVG or PNG)" }).click();
+    // the kit's TypedPath in save mode: the default beside the folder, with the home folder as ~
+    const ask = p.getByRole("dialog", { name: "Save the figure" });
+    const where = ask.getByRole("textbox", { name: "Where to save, a whole path" });
+    assert.equal(await where.inputValue(), "~/work/plot-figure-1.svg");
+    // not a whole path: said, nothing written
+    await where.fill("typed.svg");
+    await where.press("Enter");
+    await ask.getByText("A whole path").waitFor();
+    // ~ is the home folder
+    await where.fill("~/work/typed.svg");
+    await where.press("Enter");
+    await p.getByText("Saved typed.svg").waitFor();
+    assert.equal(fs.readFileSync(path.join(ws, "typed.svg"), "utf8"), SVG);
+    assert.equal(fs.existsSync(path.join(ws, "typed.svg.svg")), false);
+    // Cancel: nothing asked, nothing written
+    await p.getByRole("button", { name: "Save the figure… (SVG or PNG)" }).click();
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await ask.waitFor({ state: "detached" });
+    assert.deepEqual(
+      fs.readdirSync(ws).filter((f) => f.endsWith(".svg")),
+      ["typed.svg"],
+    );
+  } finally {
+    await browser.close();
+    one.server.close();
+    restoreHome();
+    restore();
+  }
+});
