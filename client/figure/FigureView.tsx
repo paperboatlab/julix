@@ -38,14 +38,11 @@ import {
   type SceneAxis2D,
   type SceneAxis3D,
   type SceneBlock,
-  type SceneColorbar,
   type SceneGridBlock,
-  type SceneLabelBlock,
-  type SceneLayoutItem,
   type SceneLegend,
-  type SceneTrack,
   type FigureScene,
 } from "./scene.ts";
+import { colorbarCellStyle, cssTracks, gapsOf, gridCells, type ColorbarPair } from "./layout.ts";
 
 /** A CSS colour laid over `under`, as the one opaque hex three.js reads (the dark paper's grid has alpha). */
 function opaque(color: string, under: string): string {
@@ -59,16 +56,6 @@ function opaque(color: string, under: string): string {
   const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
   return `#${((1 << 24) | (r << 16) | (gr << 8) | b).toString(16).slice(1)}`;
 }
-
-const cssTracks = (tracks: readonly SceneTrack[]) =>
-  tracks
-    .map((t) => {
-      if (t.kind === "fixed") return `${t.value}px`;
-      if (t.kind === "relative") return `${(t.value * 100).toFixed(2)}%`;
-      if (t.kind === "auto") return "auto";
-      return `minmax(0, ${Math.max(0.05, t.value)}fr)`;
-    })
-    .join(" ");
 
 function LegendCell({ legend }: { legend: SceneLegend }) {
   const horiz = legend.orientation === "horizontal";
@@ -517,210 +504,147 @@ export function FigureView({
   }
 
   const paperBg = scene.background !== "transparent" ? scene.background : "#ffffff";
-
-  type ColorbarPair = { side: "left" | "right"; pull: number; axis?: SceneAxis2D };
-
-  const renderBlock = (blk: SceneBlock, key: string, twinx?: SceneAxis2D, cbPair?: ColorbarPair) => {
-    if (blk.kind === "grid") return renderGrid(blk, key);
-    if (blk.kind === "axis") {
-      return (
-        <Axis2DCell
-          key={key}
-          ax={blk}
-          twinx={twinx}
-          resetKey={resetSeq}
-          linkedX={blk.linkX != null ? linkedX[blk.linkX] : undefined}
-          linkedY={blk.linkY != null ? linkedY[blk.linkY] : undefined}
-          onLinkX={handleLinkX}
-          onLinkY={handleLinkY}
-          onAxisViewChange={handleAxisViewChange}
-        />
-      );
-    }
-    if (blk.kind === "axis3") {
-      return (
-        <Axis3Cell
-          key={key}
-          ax={blk}
-          background={paperBg}
-          globalResetKey={resetSeq}
-          onAxisViewChange={handleAxisViewChange}
-        />
-      );
-    }
-    if (blk.kind === "colorbar") {
-      const cb = blk as SceneColorbar;
-      const cellStyle: CSSProperties | undefined = cb.vertical
-        ? (() => {
-            const ax = cbPair?.axis;
-            const top = ax
-              ? Math.max(cb.label ? 22 : 8, 8 + (ax.title ? 20 : 0) + (ax.subtitle ? 16 : 0))
-              : cb.label
-                ? 24
-                : 20;
-            const bottom = ax ? 24 + (ax.xticklabelsvisible ? 24 : 10) + (ax.xlabel ? 18 : 0) : 28;
-            return {
-              justifyContent: cbPair?.side === "right" ? "flex-end" : "flex-start",
-              paddingTop: `${top}px`,
-              paddingBottom: `${bottom}px`,
-              ...(cbPair?.side === "left" && cbPair.pull > 0 ? { marginLeft: `-${cbPair.pull}px` } : {}),
-              ...(cbPair?.side === "right" && cbPair.pull > 0 ? { marginRight: `-${cbPair.pull}px` } : {}),
-            };
-          })()
-        : undefined;
-      return (
-        <div key={key} className={`fig-colorbar-cell${cb.vertical ? " vert" : " horiz"}`} style={cellStyle}>
-          <Colorbar
-            range={cb.limits}
-            colormap={cb.colormap}
-            ticks={cb.ticks}
-            ticklabels={cb.ticklabels}
-            label={cb.label || undefined}
-            vertical={cb.vertical}
-            interpreter="tex"
-          />
-        </div>
-      );
-    }
-    if (blk.kind === "label") {
-      const lbl = blk as SceneLabelBlock;
-      const rotated = Math.abs(Math.abs(lbl.rotation) - Math.PI / 2) < 0.25;
-      return (
-        <div
-          key={key}
-          className={`fig-label-cell${rotated ? " rotated" : ""}`}
-          style={{
-            fontSize: `${Math.max(11, Math.min(18, lbl.fontsize))}px`,
-            fontWeight: lbl.bold ? 600 : 400,
-            color: lbl.color && lbl.color !== "transparent" ? lbl.color : undefined,
-          }}
-        >
-          <TexText text={lbl.text} />
-        </div>
-      );
-    }
-    if (blk.kind === "legend") {
-      return <LegendCell key={key} legend={blk as SceneLegend} />;
-    }
-    return null;
+  const links: FigureLinks = {
+    paperBg,
+    resetSeq,
+    linkedX,
+    linkedY,
+    onLinkX: handleLinkX,
+    onLinkY: handleLinkY,
+    onAxisViewChange: handleAxisViewChange,
   };
-
-  const renderGrid = (grid: SceneGridBlock, prefix: string) => {
-    // Coalesce overlaid right-hand twinx axes in the exact same grid cell into one interactive Plot2D.
-    const slotKey = (it: SceneLayoutItem) => `${it.row}:${it.rowEnd}:${it.col}:${it.colEnd}`;
-    const bySlot = new Map<string, SceneLayoutItem[]>();
-    for (const it of grid.items) {
-      const k = slotKey(it);
-      const list = bySlot.get(k);
-      if (list) list.push(it);
-      else bySlot.set(k, [it]);
-    }
-
-    const colGap = Math.max(4, Math.round(grid.colgap * 0.5));
-    const rowGap = Math.max(4, Math.round(grid.rowgap * 0.55));
-    const slots = Array.from(bySlot.entries());
-    const cells: React.ReactNode[] = [];
-    for (const [sKey, items] of slots) {
-      const first = items[0];
-      const cellStyle: CSSProperties = {
-        gridRow: `${first.row} / ${first.rowEnd}`,
-        gridColumn: `${first.col} / ${first.colEnd}`,
-        minWidth: 0,
-        minHeight: 0,
-        display: "flex",
-        flexDirection: "column",
-      };
-      if (items.length === 2 && items[0].block.kind === "axis" && items[1].block.kind === "axis") {
-        const a = items[0].block as SceneAxis2D;
-        const b = items[1].block as SceneAxis2D;
-        if (b.yaxisposition === "right" && a.yaxisposition !== "right") {
-          cells.push(
-            <div key={`${prefix}:${sKey}`} className="fig-grid-cell" style={cellStyle}>
-              {renderBlock(a, `${prefix}:${sKey}:ax`, b)}
-            </div>,
-          );
-          continue;
-        }
-        if (a.yaxisposition === "right" && b.yaxisposition !== "right") {
-          cells.push(
-            <div key={`${prefix}:${sKey}`} className="fig-grid-cell" style={cellStyle}>
-              {renderBlock(b, `${prefix}:${sKey}:ax`, a)}
-            </div>,
-          );
-          continue;
-        }
-      }
-      if (items.length === 1) {
-        let cbPair: ColorbarPair | undefined;
-        if (first.block.kind === "colorbar" && first.block.vertical) {
-          const preferLeft = first.block.flipaxis;
-          const adjSide = (side: "left" | "right") =>
-            slots.find(([, sItems]) => {
-              const sf = sItems[0];
-              if (Math.max(sf.row, first.row) >= Math.min(sf.rowEnd, first.rowEnd)) return false;
-              const adjacentCol = side === "left" ? sf.colEnd === first.col : sf.col === first.colEnd;
-              return adjacentCol && sItems.some((it) => it.block.kind === "axis" || it.block.kind === "axis3");
-            });
-          const leftAdj = adjSide("left");
-          const rightAdj = adjSide("right");
-          const chosen = preferLeft
-            ? leftAdj
-              ? { side: "left" as const, slot: leftAdj }
-              : rightAdj
-                ? { side: "right" as const, slot: rightAdj }
-                : null
-            : rightAdj
-              ? { side: "right" as const, slot: rightAdj }
-              : leftAdj
-                ? { side: "left" as const, slot: leftAdj }
-                : null;
-          if (chosen) {
-            const axItem =
-              chosen.slot[1].find((it) => it.block.kind === "axis" && it.block.yaxisposition !== "right") ??
-              chosen.slot[1].find((it) => it.block.kind === "axis");
-            cbPair = {
-              side: chosen.side,
-              pull: Math.max(0, colGap - 2),
-              axis: axItem?.block.kind === "axis" ? axItem.block : undefined,
-            };
-          }
-        }
-        cells.push(
-          <div key={`${prefix}:${sKey}`} className="fig-grid-cell" style={cellStyle}>
-            {renderBlock(first.block, `${prefix}:${sKey}:0`, undefined, cbPair)}
-          </div>,
-        );
-      } else {
-        cells.push(
-          <div
-            key={`${prefix}:${sKey}`}
-            className="fig-grid-cell stacked"
-            style={{ ...cellStyle, position: "relative" }}
-          >
-            {items.map((it, idx) => renderBlock(it.block, `${prefix}:${sKey}:${idx}`))}
-          </div>,
-        );
-      }
-    }
-
-    return (
-      <div
-        className="fig-grid"
-        style={{
-          gridTemplateColumns: cssTracks(grid.cols),
-          gridTemplateRows: cssTracks(grid.rows),
-          columnGap: `${colGap}px`,
-          rowGap: `${rowGap}px`,
-        }}
-      >
-        {cells}
-      </div>
-    );
-  };
-
   return (
     <div className={`figure-interactive-stage ${paperClass(paperBg)}`} style={{ background: paperBg }}>
-      {renderGrid(scene.layout, figureKey)}
+      <FigureGrid grid={scene.layout} id={figureKey} links={links} />
     </div>
   );
+}
+
+/** What every axis of a figure shares: the paper, the reset, the limits of linked axes, and where a view's change goes. */
+type FigureLinks = {
+  paperBg: string;
+  resetSeq: number;
+  linkedX: Record<number, [number, number]>;
+  linkedY: Record<number, [number, number]>;
+  onLinkX: (groupId: number, lim: [number, number] | null) => void;
+  onLinkY: (groupId: number, lim: [number, number] | null) => void;
+  onAxisViewChange: (patches: ViewAxisState[], modified: boolean) => void;
+};
+
+/** A grid of the figure's layout: each cell (layout.ts gridCells) in its rows and columns. `id` names it in the figure. */
+function FigureGrid({ grid, id, links }: { grid: SceneGridBlock; id: string; links: FigureLinks }) {
+  const { colGap, rowGap } = gapsOf(grid);
+  return (
+    <div
+      className="fig-grid"
+      style={{
+        gridTemplateColumns: cssTracks(grid.cols),
+        gridTemplateRows: cssTracks(grid.rows),
+        columnGap: `${colGap}px`,
+        rowGap: `${rowGap}px`,
+      }}
+    >
+      {gridCells(grid).map((c) => {
+        const key = `${id}:${c.key}`;
+        const style: CSSProperties = {
+          gridRow: `${c.area.row} / ${c.area.rowEnd}`,
+          gridColumn: `${c.area.col} / ${c.area.colEnd}`,
+          minWidth: 0,
+          minHeight: 0,
+          display: "flex",
+          flexDirection: "column",
+        };
+        if (c.kind === "stacked")
+          return (
+            <div key={key} className="fig-grid-cell stacked" style={{ ...style, position: "relative" }}>
+              {c.blocks.map((b, i) => (
+                <FigureBlock key={`${key}:${i}`} block={b} id={`${key}:${i}`} links={links} />
+              ))}
+            </div>
+          );
+        return (
+          <div key={key} className="fig-grid-cell" style={style}>
+            {c.kind === "twin" ? (
+              <FigureBlock block={c.axis} id={`${key}:ax`} links={links} twin={c.twin} />
+            ) : (
+              <FigureBlock block={c.block} id={`${key}:0`} links={links} colorbar={c.colorbar} />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One block of the layout: an axis (with its twin), a 3D axis, a colour bar, a label, a legend, or a grid in it. */
+function FigureBlock({
+  block,
+  id,
+  links,
+  twin,
+  colorbar,
+}: {
+  block: SceneBlock;
+  id: string;
+  links: FigureLinks;
+  twin?: SceneAxis2D;
+  colorbar?: ColorbarPair;
+}) {
+  if (block.kind === "grid") return <FigureGrid grid={block} id={id} links={links} />;
+  if (block.kind === "axis")
+    return (
+      <Axis2DCell
+        ax={block}
+        twinx={twin}
+        resetKey={links.resetSeq}
+        linkedX={block.linkX != null ? links.linkedX[block.linkX] : undefined}
+        linkedY={block.linkY != null ? links.linkedY[block.linkY] : undefined}
+        onLinkX={links.onLinkX}
+        onLinkY={links.onLinkY}
+        onAxisViewChange={links.onAxisViewChange}
+      />
+    );
+  if (block.kind === "axis3")
+    return (
+      <Axis3Cell
+        ax={block}
+        background={links.paperBg}
+        globalResetKey={links.resetSeq}
+        onAxisViewChange={links.onAxisViewChange}
+      />
+    );
+  if (block.kind === "colorbar")
+    return (
+      <div
+        className={`fig-colorbar-cell${block.vertical ? " vert" : " horiz"}`}
+        style={colorbarCellStyle(block, colorbar)}
+      >
+        <Colorbar
+          range={block.limits}
+          colormap={block.colormap}
+          ticks={block.ticks}
+          ticklabels={block.ticklabels}
+          label={block.label || undefined}
+          vertical={block.vertical}
+          interpreter="tex"
+        />
+      </div>
+    );
+  if (block.kind === "label") {
+    const rotated = Math.abs(Math.abs(block.rotation) - Math.PI / 2) < 0.25;
+    return (
+      <div
+        className={`fig-label-cell${rotated ? " rotated" : ""}`}
+        style={{
+          fontSize: `${Math.max(11, Math.min(18, block.fontsize))}px`,
+          fontWeight: block.bold ? 600 : 400,
+          color: block.color && block.color !== "transparent" ? block.color : undefined,
+        }}
+      >
+        <TexText text={block.text} />
+      </div>
+    );
+  }
+  if (block.kind === "legend") return <LegendCell legend={block} />;
+  return null;
 }
