@@ -167,12 +167,13 @@ test("Files' menu: Open in Malachite on a .md opens it there, as a click does (t
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
     // a script's menu has no Open in: Julix opens it
     await page.getByRole("treeitem", { name: /fit\.jl/ }).first().click({ button: "right" });
-    await page.getByRole("menuitem", { name: /^Open$/ }).waitFor();
-    assert.equal(await page.getByRole("menuitem", { name: /Open in/ }).count(), 0);
+    const menu = page.locator(".file-menu");
+    await menu.getByRole("menuitem", { name: /^Open\b/ }).first().waitFor();
+    assert.equal(await menu.getByRole("menuitem", { name: /Open in/ }).count(), 0);
     await page.keyboard.press("Escape");
     // a .md's names the app the manifests say owns it, and isn't greyed
     await page.getByRole("treeitem", { name: /note\.md/ }).first().click({ button: "right" });
-    const item = page.getByRole("menuitem", { name: /Open in Malachite/ });
+    const item = page.locator(".file-menu").getByRole("menuitem", { name: /Open in Malachite/ });
     await item.waitFor();
     assert.equal(await item.isEnabled(), true);
     await item.click();
