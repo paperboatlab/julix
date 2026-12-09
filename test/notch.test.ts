@@ -5,12 +5,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
+import { skip as browserSkip, startApp } from "./browser.ts";
+import { fakeCli, tempDir } from "./helpers.ts";
 
 const daemon =
   process.env.PAPERBOATD ??
@@ -19,39 +17,20 @@ const daemon =
     .map((d) => path.join(d, "paperboatd"))
     .find((p) => fs.existsSync(p));
 if (daemon) execFileSync(new URL("../scripts/sandbox.sh", import.meta.url).pathname, ["--check"], { stdio: "inherit" });
-// the browser itself, not a wrapper script that outlives close() (Fedora's /usr/bin/chromium-browser)
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !daemon
-      ? "no paperboatd"
-      : !built
-        ? "no dist/ (npm run build)"
-        : !chrome && "no Chrome (set CHROME)";
+const skip = browserSkip || (!daemon && "no paperboatd");
 
 const SCRIPT = "x = 0\nfor i in 1:3\n    global x += i\nend\ny = 10x\n";
 // a loop that allocates, so Julia usually takes the interrupt in it (a sleep's interrupt is paperboat's item 71)
 const SLOW = "n = 0.0\nt = time()\nwhile time() - t < 120\n    global n = rand()\nend\n";
 
 test("the run notch runs, interrupts and steers a debug run (#95)", { skip, timeout: 900_000 }, async () => {
-  const ws = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-notch-")));
+  const ws = tempDir("julix-notch-");
   fs.writeFileSync(path.join(ws, "a.jl"), SCRIPT);
   fs.writeFileSync(path.join(ws, "slow.jl"), SLOW);
-  const { server, ready } = serve(ws, 0);
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  // the sandbox's own home and paperboatd, where Julia is
+  const app = await startApp(ws, { tmp: ws, home: false, config: false, daemon: "real" });
   try {
-    await ready;
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    const page = await app.page({ viewport: { width: 1440, height: 900 } });
     const peek = page.locator(".notch-peek");
     const notch = page.locator(".notch");
     // every word the key at rest says, however briefly (precompiling lasts as long as the session's warm-up)
@@ -221,40 +200,24 @@ test("the run notch runs, interrupts and steers a debug run (#95)", { skip, time
     await open();
     assert.match(await notch.locator(".rn-time").innerText(), /^stopped at /);
   } finally {
-    await browser.close();
-    server.closeAllConnections(); // the page's /events stream
-    server.close();
-    fs.rmSync(ws, { recursive: true, force: true });
+    await app.close();
   }
 });
 
-// No Julia here: a Control on a socket nothing listens on, never started, and a stand-in `paperboat settings`
-const uiSkip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+// No Julia here: startApp's paperboatd that never answers, and a stand-in `paperboat settings`
 test("Tab reaches the run notch before the console's line, which keeps Tab for completion (#95)", {
-  skip: uiSkip,
+  skip: browserSkip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-notch-tab-")));
+  const tmp = tempDir("julix-notch-tab-");
   const ws = path.join(tmp, "ws"),
     cli = path.join(tmp, "paperboat");
   fs.mkdirSync(ws);
   fs.writeFileSync(path.join(ws, "a.jl"), SCRIPT);
-  fs.writeFileSync(cli, `#!/bin/sh\n[ "$1" = settings ] && echo '{"rev":1}' || echo '[]'\n`, { mode: 0o755 });
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.PAPERBOAT_BIN = cli;
-  const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  fakeCli(cli, `#!/bin/sh\n[ "$1" = settings ] && echo '{"rev":1}' || echo '[]'\n`);
+  const app = await startApp(ws, { tmp, bin: cli });
   try {
-    await ready;
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    const page = await app.page({ viewport: { width: 1440, height: 900 } });
     await page.getByRole("treeitem", { name: /a\.jl/ }).first().click();
     await page.locator(".cm-content").filter({ hasText: "global x" }).waitFor();
     // forward from the Figure panel's key (the script's editor keeps Tab to indent): the notch's key comes before the
@@ -282,11 +245,6 @@ test("Tab reaches the run notch before the console's line, which keeps Tab for c
     }
     assert.equal(at, "cin");
   } finally {
-    await browser.close();
-    server.closeAllConnections();
-    server.close();
-    Object.assign(process.env, env);
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k];
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await app.close();
   }
 });

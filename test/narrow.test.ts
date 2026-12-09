@@ -7,27 +7,11 @@
 // it. Skipped without either. PB_SHOTS=<dir> saves the screenshots.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import type { Page } from "playwright-core";
+import { skip, startApp } from "./browser.ts";
+import { tempDir } from "./helpers.ts";
 
 const MAIN = 320; // the script's minimum (App.tsx SCRIPT_MIN)
 type Box = { name: string; x: number; y: number; w: number; h: number };
@@ -56,25 +40,13 @@ test("a narrow window: the side panels fold so the script keeps its width, and n
   skip,
   timeout: 180_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "julix-narrow-")));
+  const tmp = tempDir("julix-narrow-");
   const ws = path.join(tmp, "ws");
   fs.mkdirSync(ws);
   fs.writeFileSync(path.join(ws, "a.jl"), "x = 1\ny = 2\n");
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = path.join(tmp, "no-paperboat");
-  const { server, ready } = serve(ws, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const app = await startApp(ws, { tmp, bin: path.join(tmp, "no-paperboat") });
   try {
-    await ready;
-    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    const page = await app.page({ viewport: { width: 1280, height: 800 } });
     await page.getByRole("treeitem", { name: /a\.jl/ }).first().click();
     await page.locator(".cm-content").waitFor();
     const settle = () => page.waitForTimeout(900); // the panels' slide
@@ -200,11 +172,6 @@ test("a narrow window: the side panels fold so the script keeps its width, and n
       "wide again after the looks: the same layout",
     );
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await app.close();
   }
 });
