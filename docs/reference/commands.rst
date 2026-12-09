@@ -5,6 +5,10 @@ The commands of Julix's menus and of the command search, :kbd:`Ctrl K`, and the 
 
 .. pb-reference:: commands
 
+**View** also has the screenshot commands, the same in every app: **Screenshot and annotate…** (:kbd:`Alt S`),
+**Screenshot the window to the clipboard** and **Retake the last screenshot** (newer than 0.3.0). See
+:doc:`../guides/take-a-screenshot`.
+
 In the command search only
 --------------------------
 
