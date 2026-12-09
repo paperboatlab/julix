@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type Figure, type Variable } from "./api.ts";
 import { FIGURE } from "../shared/types.ts";
 
-export type FigureRef = { run: string; n: number };
+import type { FigureRef } from "./state/figures.ts";
 const time = (iso: string) => (iso ? new Date(iso).toTimeString().slice(0, 5) : "");
 
 /** What a type is, briefly: `Matrix{Float64}` stays, a long parametric type keeps its head. */
