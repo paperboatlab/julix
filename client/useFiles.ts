@@ -22,6 +22,7 @@ import {
   switchItems,
   type AppEntry,
   type Opening,
+  type PickSave,
   type RecentEntry,
   type shell,
   type SwitchItem,
@@ -61,6 +62,8 @@ export type FilesOf = {
     ask?: boolean,
   ) => unknown;
   systemDialogs: ReturnType<typeof shell>;
+  /** Where to save a file: the system's dialog, or a typed path (the kit's `usePickSave`). */
+  pickSave: (o: PickSave) => Promise<string | null>;
   setAsk: (a: Ask | null) => void;
   setHidden: Dispatch<SetStateAction<Record<PanelId, boolean>>>;
   toggle: (id: string, hide?: boolean) => void;
@@ -95,6 +98,7 @@ export function useFiles(o: FilesOf) {
     reload,
     switchTo,
     systemDialogs,
+    pickSave,
     setAsk,
     setHidden,
     toggle,
@@ -186,20 +190,16 @@ export function useFiles(o: FilesOf) {
       return;
     }
     if (!ws) {
-      if (systemDialogs)
-        systemDialogs
-          .pickSave("untitled.jl", ["jl"], "New script")
-          .then((p) => p && switchTo(null, () => api.saveAs(p, NEW_SCRIPT)), fail);
-      else
-        setAsk({
-          help: HELP["new-script"],
-          title: "New script",
-          label: "Whole path",
-          value: `${home ? "~" : ""}/untitled.jl`,
-          ok: "Create",
-          run: (p) =>
-            switchTo(null, () => api.saveAs(home && /^~(\/|$)/.test(p) ? home + p.slice(1) : p, NEW_SCRIPT, true)),
-        });
+      // a typed path is new (refused over a file there); the system's dialog asks before replacing one itself
+      pickSave({
+        name: "untitled.jl",
+        types: ["jl"],
+        title: "New script",
+        home,
+        typed: `${home ? "~" : ""}/untitled.jl`,
+        ok: "Create",
+        help: HELP["new-script"],
+      }).then((p) => p && switchTo(null, () => api.saveAs(p, NEW_SCRIPT, !systemDialogs)), fail);
       return;
     }
     setAsk({

@@ -39,6 +39,7 @@ import {
   shell,
   tilde,
   useOpening,
+  usePickSave,
   type AppEntry,
   type LoadedSettings,
 } from "@paperboatlab/ui/workspace";
@@ -296,6 +297,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // the one file workflow: the server switches the workspace (a folder, a hub, none), the page reloads on it
   const home = info?.home;
   const systemDialogs = shell();
+  // where to save a file: the system's dialog, or the path typed in a browser (New script, Save the figure)
+  const pickSave = usePickSave();
   const {
     switchTo,
     openAbs,
@@ -428,6 +431,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     reload,
     switchTo,
     systemDialogs,
+    pickSave: pickSave.pick,
     setAsk,
     setHidden,
     toggle,
@@ -722,7 +726,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                   {...fit.panel("f")}
                   width={figW}
                   onSave={(f) =>
-                    saveFigure(f, { ws, documents: info?.documents, home, systemDialogs, setAsk, show, fail })
+                    saveFigure(f, { ws, documents: info?.documents, home, pickSave: pickSave.pick, show, fail })
                   }
                 />
               </Split>
@@ -849,6 +853,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           setTrashVersion={setTrashVersion}
           version={info?.version ?? ""}
         />
+        {pickSave.element}
         <OpenDialogs
           dialog={dialog}
           onClose={() => setDialog(null)}

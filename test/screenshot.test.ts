@@ -76,6 +76,16 @@ test("the server writes screenshots and their scene into screenshots/, and nothi
     }
     assert.equal(fs.readFileSync(path.join(ws, "main.jl"), "utf8"), "x = 1\n");
     assert.equal(fs.existsSync(path.join(ws, "screenshots", "b-light.png")), false);
+    // the kit's rule (writeShots): a name from a dot, and never through a link, out of the folder or in a file's place
+    assert.equal((await call({ files: [{ path: "screenshots/.c.png", data: PNG.toString("base64") }] })).status, 400);
+    const out = path.join(tmp, "out");
+    fs.mkdirSync(out);
+    fs.symlinkSync(path.join(out, "d.png"), path.join(ws, "screenshots", "d.png"));
+    assert.equal((await call({ files: [{ path: "screenshots/d.png", data: PNG.toString("base64") }] })).status, 400);
+    fs.rmSync(path.join(ws, "screenshots"), { recursive: true });
+    fs.symlinkSync(out, path.join(ws, "screenshots"));
+    assert.equal((await call({ files: [{ path: "screenshots/e.png", data: PNG.toString("base64") }] })).status, 400);
+    assert.deepEqual(fs.readdirSync(out), []);
   } finally {
     server.close();
     restore();
