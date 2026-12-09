@@ -80,7 +80,7 @@ flowchart LR
 | `client/help.ts` | Help ids for every panel, page and dialog (`INTERFACE`), and F1 and Learn more into the docs. |
 | `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image), `FigureView.tsx` and `scene.ts` (drawing a JulixPlot scene, 2D and 3D), `save.ts` (the Figure panel's Save). |
 | `shared/messages.ts` | The message catalogue: every toast the page shows and every error the server sends, each with an id, what it means and what to do. |
-| `shared/types.ts` | What the server sends the page, declared once: the workspace, the tree, runs and their output, variables, figures (and `FIGURE`, a JulixPlot figure's MIME), breakpoints, hubs and made packages. `client/api.ts` re-exports them. |
+| `shared/types.ts` | What the server sends the page, declared once: the workspace, the tree, runs and their output, variables, figures (and `FIGURE`, a JulixPlot figure's MIME), breakpoints, hubs and made packages, and every event on `/events` (`ServerEvent`). `client/api.ts` re-exports them. |
 
 ## A run, end to end
 
@@ -95,7 +95,8 @@ What happens when the user presses F5:
 4. Output and displays arrive as runtime notifications. `Sessions` emits `output`, `run`, `debug` and `variables`
    events and writes each image or JulixPlot figure under `.julix/figures/<run>/`.
 5. `main.ts` sends the events on `/events`; the page's `listen` (in `api.ts`) hands them to `App`, which updates the
-   Console, the inline results, the Workspace card and the Figure panel.
+   Console, the inline results, the Workspace card and the Figure panel. Every event is one case of `ServerEvent` in
+   `shared/types.ts`: a new event, or a new field, is added there and both sides are checked against it.
 
 Every other feature follows the same path: a call in `api.ts`, a route in `main.ts`, the work in a server module,
 and events back when something changes.

@@ -28,6 +28,8 @@ import {
   type Output,
   type Paused,
   type Run,
+  type ServerEvent,
+  type SessionState,
   type Values,
   type Variable,
 } from "../shared/types.ts";
@@ -209,7 +211,7 @@ export class Sessions {
   runs: Run[] = [];
   variables: Variable[] = [];
   /** Whether Julia is up, for a page that opens later than the event that said so. */
-  state: "stopped" | "starting" | "running" = "stopped";
+  state: SessionState = "stopped";
   /** Why the last session didn't start (the page offers Retry); cleared when one starts. */
   error?: string;
   private set(state: Sessions["state"]) {
@@ -221,18 +223,13 @@ export class Sessions {
   private control: Control;
   /** A lease still starting: its runtime ending rejects the wait for its socket (no two-minute freeze). */
   private starting = new Map<string, (e: Error) => void>();
-  private emit: (e: Record<string, unknown>) => void;
+  private emit: (e: ServerEvent) => void;
 
   /** Whether the session starts as soon as the workspace opens, and again after Restart (#43): the julix command's;
    *  a test's starts with its first run. */
   private eager: boolean;
 
-  constructor(
-    folder: Folder,
-    control: Control,
-    emit: (e: Record<string, unknown>) => void,
-    opts: { eager?: boolean } = {},
-  ) {
+  constructor(folder: Folder, control: Control, emit: (e: ServerEvent) => void, opts: { eager?: boolean } = {}) {
     this.eager = opts.eager ?? false;
     this.folder = folder;
     this.control = control;

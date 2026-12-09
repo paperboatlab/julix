@@ -27,7 +27,7 @@ import {
 import { forget, readConfigFile, recent, remember, settings, watchSettings } from "./store.ts";
 import { PackageError } from "./packages.ts";
 import { Sessions } from "./session.ts";
-import type { Kind, Workspace } from "../shared/types.ts";
+import type { Kind, ServerEvent, Workspace } from "../shared/types.ts";
 import { Share } from "./share.ts";
 import { LICENCE, NAME, installMade, make, makeDry, makeFiles } from "./make.ts";
 
@@ -122,7 +122,7 @@ export function serve(
   const clients = new Set<http.ServerResponse>();
   // who this server is, first on each /events connection (the kit's ServerHello; ServerGone in the page, QA N1)
   const hello = serverHello();
-  const emit = (e: Record<string, unknown>) => {
+  const emit = (e: ServerEvent) => {
     const s = `data: ${JSON.stringify(e)}\n\n`;
     for (const c of clients) c.write(s);
     // the variables changed (a run ended, a session started or ended): the stations take them as they are now

@@ -1,9 +1,10 @@
 // The run notch's words and its key visual (RunNotch.tsx, on the kit's Notch and NotchKey, #95), from the session and
 // its runs: no React and no kit at run time, so tested on its own. A Julia run has no known end: no ring that fills, no grabber.
 import type { NotchPeek } from "@paperboatlab/ui";
-import type { Paused, Run } from "./api.ts";
+import type { Paused, Run, SessionState } from "../shared/types.ts";
 
-export type Session = "stopped" | "starting" | "running";
+/** Whether Julia is up. */
+export type Session = SessionState;
 
 /** A time in seconds as the notch says it: "3.4 s", "2 min 5 s". */
 export function seconds(ms: number): [string, string] {
