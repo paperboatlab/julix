@@ -6,22 +6,11 @@
 // Nothing here writes a package itself. What they become is worded by the kit's MakePackage, from the dry run (julix#126).
 import fs from "node:fs";
 import path from "node:path";
+import type { Made, MakeFile } from "../shared/types.ts";
 
 /** The CLI, `--json` added (hubs.ts `paperboat`): its answer, or a throw in its words. */
 export type Run = (args: string[]) => Promise<any>;
 export type Kind = { kind: string; by: string; label: string; make?: string[] };
-/** A file as the dialog lists it: what takes it (its kind's label), or null (greyed: nothing takes it). */
-export type MakeFile = { path: string; takes: string | null; kind: string | null };
-/** A make: where it went (`shown`: "Pump study/packages/mytools" in a hub, else the folder). `installed` and `why`
- *  are the page's to fill after the install (null here: Malachite's shape, so the words are the same). */
-export type Made = {
-  name: string;
-  version: string;
-  folder: string;
-  shown: string;
-  installed: number | null;
-  why: string | null;
-};
 
 /** The kind a file goes to: the longest ending some kind's `make` has (`x.runtime.toml` is a runtime's even when an
  *  app takes every `.toml`), as the CLI chooses. */

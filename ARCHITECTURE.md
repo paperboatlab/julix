@@ -40,7 +40,7 @@ flowchart LR
 | `server/` | The app server. TypeScript run directly by Node 22: no build step, and no package at run time but a few server modules of the kit (`@paperboatlab/ui/messages-server`, `trash-server`, `app-server`). |
 | `client/` | The page: React on `@paperboatlab/ui`, bundled by `scripts/build.ts` into `dist/`. |
 | `client/figure/` | Drawing a figure; a separate bundle, loaded with the first figure shown (it carries three.js). |
-| `shared/` | Code the page and the server both run: the message catalogue. |
+| `shared/` | Code the page and the server both use: the message catalogue and the wire types. The page imports nothing from `server/`, and `shared/` nothing from either side (`test/layers.test.ts`). |
 | `test/` | `node --test` files: unit tests, browser tests and end-to-end tests (see [Tests](#tests)). |
 | `scripts/` | Build, docs export, packing and the test sandbox; [scripts/README.md](scripts/README.md) lists each and when CI runs it. |
 | `docs/` | The user docs (reStructuredText), built by the [site](https://github.com/paperboatlab/paperboatlab.github.io). `docs/export/` is generated from the code; `docs/shots/` holds the screenshot scenes; `docs/technical/` is for contributors. |
@@ -78,8 +78,9 @@ flowchart LR
 | `client/Keys.tsx` | The runtimes key in the top bar. |
 | `client/MakePackage.tsx`, `client/makeWords.ts` | Make a package: the kit's dialog with Julix's calls and words. |
 | `client/help.ts` | Help ids for every panel, page and dialog (`INTERFACE`), and F1 and Learn more into the docs. |
-| `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image), `FigureView.tsx` and `scene.ts` (drawing a JulixPlot scene, 2D and 3D), `save.ts` (the Figure panel's Save), `mime.ts`. |
+| `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image), `FigureView.tsx` and `scene.ts` (drawing a JulixPlot scene, 2D and 3D), `save.ts` (the Figure panel's Save). |
 | `shared/messages.ts` | The message catalogue: every toast the page shows and every error the server sends, each with an id, what it means and what to do. |
+| `shared/types.ts` | What the server sends the page, declared once: the workspace, the tree, runs and their output, variables, figures (and `FIGURE`, a JulixPlot figure's MIME), breakpoints, hubs and made packages. `client/api.ts` re-exports them. |
 
 ## A run, end to end
 
@@ -102,7 +103,7 @@ and events back when something changes.
 ## Where to change things
 
 - **Add a server call.** A `case "METHOD /api/…"` in `server/main.ts`, the work in the module that owns it, and one
-  line in `api` in `client/api.ts` with its response type.
+  line in `api` in `client/api.ts` with its response type (in `shared/types.ts` when the server builds it too).
 - **Add a command, menu item or shortcut.** `julixCommands` in `client/commands.ts`; `App.tsx` passes what it does.
   Then `npm run docs:export`: the docs' shortcut and command pages read `docs/export/`.
 - **Add a toast or a server error.** An entry in `shared/messages.ts`; the page calls `toast(id, values)`, the server

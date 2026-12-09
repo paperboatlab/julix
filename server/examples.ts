@@ -14,9 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { examples, type Example } from "./hubs.ts";
 import { paperboatHome } from "./store.ts";
-
-/** An example as a workspace says it: its id and name, and `cache` when it is GitHub's copy in the cache. */
-export type ExampleInfo = { id: string; name: string; cache: boolean };
+import type { ExampleInfo } from "../shared/types.ts";
 
 /** Where `p` really is: its nearest folder that exists, symlinks resolved, with the rest (not made yet) after it, so a
  *  new file through a symlink into an example is the example's. */

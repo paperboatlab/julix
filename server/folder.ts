@@ -8,15 +8,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { FolderTrash, TrashError, stampOf, type Stamp, type TrashEntry } from "@paperboatlab/ui/trash-server";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
+import type { Entry } from "../shared/types.ts";
 
-export type Entry = {
-  path: string;
-  name: string;
-  kind: "dir" | "file";
-  size?: number;
-  mtime?: number;
-  children?: Entry[];
-};
 /** A refusal the page shows: a catalogue message (shared/messages.ts), sent as `{error, id}` with its HTTP status. */
 export class FolderError extends Error {
   readonly status: number;

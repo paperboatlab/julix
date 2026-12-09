@@ -20,40 +20,20 @@ import {
 } from "./packages.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
 import { say, type MessageId } from "../shared/messages.ts";
+import {
+  type Breakpoint,
+  FIGURE,
+  type Figure,
+  type Kind,
+  type Output,
+  type Paused,
+  type Run,
+  type Values,
+  type Variable,
+} from "../shared/types.ts";
 
 const KINDS = usedKinds();
 
-export type Kind = "file" | "cell" | "line" | "console";
-/** A breakpoint in a file (paperboat docs/runtime.md "Debugging"): a line, and Julia code that must be true. */
-export type Breakpoint = { line: number; condition?: string; enabled?: boolean };
-/** Where a debug run waits: what the runtime said when it stopped (frames innermost first, the top one's locals). */
-export type Paused = {
-  run: string;
-  source: string;
-  reason: string;
-  line: number;
-  frames: { id: number; name: string; line: number }[];
-  locals: Variable[];
-};
-export type Output =
-  | { type: "stream"; name: string; text: string }
-  | { type: "result"; data: Record<string, string> }
-  | { type: "figure"; n: number; mime: string }
-  | { type: "error"; error: { type?: string; message: string; traceback?: string } };
-export type Run = {
-  id: string;
-  kind: Kind;
-  source: string;
-  line: number;
-  code: string;
-  state: "queued" | "running" | "done" | "failed";
-  started?: string;
-  ms?: number;
-  outputs: Output[];
-  runtime?: { name: string; version: string; backend: string };
-  debug?: boolean;
-};
-export type Variable = { name: string; type: string; summary: string; size?: number };
 /** A variable as another app takes it (Simplicial's live variables, paperboat/0 `Variable`): a matrix by its rows. */
 export type SharedVariable = {
   name: string;
@@ -65,21 +45,8 @@ export type SharedVariable = {
 export const LIVE_LIMIT = 4096;
 /** A name a station variable can have (Simplicial's `valid_variable_name`; the engine checks the rest). */
 const STATION_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-export type Figure = {
-  run: string;
-  n: number;
-  mime: string;
-  source: string;
-  kind: Kind;
-  time: string;
-  thumb?: boolean;
-};
 /** `source`: the file the session last entered (enter), `cell` its absolute path there. */
 type Session = { lease: Lease; rt: Runtime; source?: string; cell?: string };
-export type Values =
-  | { kind: "scalar"; value: number }
-  | { kind: "vector"; values: number[] }
-  | { kind: "matrix"; rows: number[][] };
 /** A Julia string literal: JSON's escapes, and `$` taken literally. */
 const jl = (s: string) => JSON.stringify(s).replaceAll("$", "\\$");
 
@@ -87,7 +54,6 @@ const INTERRUPT_GRACE_MS = 3000;
 /** How often a run's new output goes to the page (heavy printing: a few events a second, not one per chunk). */
 const OUTPUT_MS = 50; // after an interrupt with no reply, the session restarts (paperboat docs/runtime.md)
 // A JulixPlot figure first (drawn by the page, interactive), then images; one file per figure.
-export const FIGURE = "application/vnd.paperboat.figure+json";
 const IMAGES = [FIGURE, "image/svg+xml", "image/png"] as const;
 const EXT: Record<string, string> = { [FIGURE]: "json", "image/svg+xml": "svg", "image/png": "png" };
 const MIME_OF: Record<string, string> = Object.fromEntries(Object.entries(EXT).map(([m, e]) => [e, m]));

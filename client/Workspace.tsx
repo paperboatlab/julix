@@ -5,7 +5,7 @@ import { baseName } from "@paperboatlab/ui/workspace";
 import { Heatmap, Plot2D } from "@paperboatlab/ui/plot";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type Figure, type Variable } from "./api.ts";
-import { FIGURE } from "./figure/mime.ts";
+import { FIGURE } from "../shared/types.ts";
 
 export type FigureRef = { run: string; n: number };
 const time = (iso: string) => (iso ? new Date(iso).toTimeString().slice(0, 5) : "");

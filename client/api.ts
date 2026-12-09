@@ -1,11 +1,23 @@
 // The app server's API (server/main.ts), typed for the page.
-import type { Made } from "../server/make.ts";
 import type { MakeDry } from "@paperboatlab/ui/packages";
 import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
-import type { HubPlace } from "@paperboatlab/ui/hub";
 import type { FileOpReason, FileOps, Stamp, TrashItem } from "@paperboatlab/ui/files";
 import { docsUrl } from "./help.ts";
+import type {
+  Breakpoint,
+  Entry,
+  Figure,
+  HubInfo,
+  Kind,
+  Made,
+  MakeFile,
+  Paused,
+  Run,
+  Values,
+  Variable,
+  Workspace,
+} from "../shared/types.ts";
 import {
   eventStream,
   httpSettingsIO,
@@ -13,79 +25,22 @@ import {
   type RecentStore,
   type AppSession,
 } from "@paperboatlab/ui/workspace";
-export type Entry = {
-  path: string;
-  name: string;
-  kind: "dir" | "file";
-  size?: number;
-  mtime?: number;
-  children?: Entry[];
-};
-export type Kind = "file" | "cell" | "line" | "console";
-export type Output =
-  | { type: "stream"; name: string; text: string }
-  | { type: "result"; data: Record<string, string> }
-  | { type: "figure"; n: number; mime: string }
-  | { type: "error"; error: { type?: string; message: string; traceback?: string } };
-export type Run = {
-  id: string;
-  kind: Kind;
-  source: string;
-  line: number;
-  code: string;
-  state: "queued" | "running" | "done" | "failed";
-  started?: string;
-  ms?: number;
-  outputs: Output[];
-  runtime?: { name: string; version: string; backend: string };
-  debug?: boolean;
-};
-export type Values =
-  | { kind: "scalar"; value: number }
-  | { kind: "vector"; values: number[] }
-  | { kind: "matrix"; rows: number[][] };
-/** A hub Malachite knows (server/hubs.ts, from `paperboat hub list`). */
-export type HubInfo = {
-  id: string;
-  name: string;
-  path: string;
-  shown: string;
-  place: HubPlace;
-  missing?: boolean;
-  conflicts?: number;
-  holds?: string;
-};
-/** What Julix works in (server/main.ts): a folder, a hub, or null (the Start page). */
-/** `readOnly`: an example opened in place (the server refuses every write in it); `example`: which, when known. */
-export type Workspace = {
-  kind: "folder" | "hub";
-  root: string;
-  name: string;
-  hub?: string;
-  readOnly?: true;
-  example?: { id: string; name: string; cache: boolean };
-};
-export type Variable = { name: string; type: string; summary: string; size?: number };
-export type Breakpoint = { line: number; condition?: string; enabled?: boolean };
-/** Where a debug run waits (paperboat docs/runtime.md "Debugging"): frames innermost first, the top one's locals. */
-export type Paused = {
-  run: string;
-  source: string;
-  reason: string;
-  line: number;
-  frames: { id: number; name: string; line: number }[];
-  locals: Variable[];
-};
+export type {
+  Breakpoint,
+  Entry,
+  Figure,
+  HubInfo,
+  Kind,
+  Made,
+  MakeFile,
+  Output,
+  Paused,
+  Run,
+  Values,
+  Variable,
+  Workspace,
+} from "../shared/types.ts";
 export type DebugCommand = "continue" | "over" | "into" | "out" | "pause" | "stop";
-export type Figure = {
-  run: string;
-  n: number;
-  mime: string;
-  source: string;
-  kind: Kind;
-  time: string;
-  thumb?: boolean;
-};
 export type Peek = {
   sessions: (RuntimeSession & { running: { source: string; kind: Kind; line: number; since?: string } | null })[];
   julia: { name: string; version: string } | null;
@@ -153,12 +108,7 @@ export const api = {
   manageRuntimes: () => call("POST", "/api/launcher", {}),
   /** Make a package from these… (julix#114, server/make.ts): `paths` as chosen (taken or not), else the folder's files
    *  something takes (Add files…). */
-  makeFiles: (paths?: string[]) =>
-    call<{ path: string; takes: string | null; kind: string | null }[]>(
-      "POST",
-      "/api/make/files",
-      paths ? { paths } : {},
-    ),
+  makeFiles: (paths?: string[]) => call<MakeFile[]>("POST", "/api/make/files", paths ? { paths } : {}),
   /** The dry run (`package make --dry-run`) as the kit's MakePackage takes it, with `installed`: the package of that
    *  name you have already, else null. */
   makeDry: (name: string, files: string[]) => call<MakeDry>("POST", "/api/make/dry", { name, files }),

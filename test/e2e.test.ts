@@ -11,7 +11,8 @@ import { Control, type Lease } from "../server/control.ts";
 import { Examples, scratchFor } from "../server/examples.ts";
 import { Folder } from "../server/folder.ts";
 import { depsVolume } from "../server/packages.ts";
-import { Sessions, type Run } from "../server/session.ts";
+import { Sessions } from "../server/session.ts";
+import type { Run } from "../shared/types.ts";
 
 const daemon =
   process.env.PAPERBOATD ??

@@ -151,7 +151,7 @@ import { RunNotch } from "./RunNotch.tsx";
 import { Workspace, type FigureRef, type WorkspaceTab } from "./Workspace.tsx";
 import { Debug } from "./Debug.tsx";
 import { applyRun, type Result } from "./results.ts";
-import { FIGURE } from "./figure/mime.ts";
+import { FIGURE } from "../shared/types.ts";
 import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
 import { MakePackage } from "./MakePackage.tsx";
 import { EDITOR_KEYS, GROUP_TITLES, MENUS, PANELS, julixCommands, type Side } from "./commands.ts";

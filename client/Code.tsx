@@ -25,7 +25,7 @@ import {
 } from "@codemirror/view";
 import { useMemo, useRef } from "react";
 import { cellAround, cellAt, isHead } from "./cells.ts";
-import { api, type Variable } from "./api.ts";
+import { api, type Breakpoint, type Variable } from "./api.ts";
 import { short, type Result } from "./results.ts";
 
 function cellLines(view: EditorView): DecorationSet {
@@ -274,7 +274,6 @@ function chips(results: Result[], vars: Variable[], onFigure: (run: string, n: n
 
 // The debugger in the editor: breakpoints in a gutter left of the line numbers (the accent; a condition
 // rings it, a disabled one is hollow), toggled by a click or F9, a right click its menu (App); the line a debug run waits at, tinted.
-export type Breakpoint = { line: number; condition?: string; enabled?: boolean };
 class Dot extends GutterMarker {
   cls: string;
   constructor(cls: string) {
