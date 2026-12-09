@@ -579,6 +579,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       if (readStored("julix.root", (x): x is string => typeof x === "string") !== v.workspace.root) {
         setStrip({ tabs: [], current: null, preview: null });
         setPinned(new Set());
+        // the file this page was opened on (?open=, a morph's) was asked for in this workspace: it stays (Morph QA N1)
+        const asked = new URLSearchParams(location.search).get("open");
+        if (asked && !/^(\/|~)/.test(asked)) open(asked);
       }
       writeStored("julix.root", v.workspace.root);
       reload();
@@ -596,7 +599,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         () => {},
       );
     }, fail);
-  }, [reload, reloadFigures, readHubs, readRecent, fail, stopped, notStarted, show]);
+  }, [reload, reloadFigures, readHubs, readRecent, fail, stopped, notStarted, show, open]);
 
   // the window's kept editor states (paperboat-ui#205): a script's undo, cursor and scroll while another shows
   const [docStates] = useState(() => new DocStates());
