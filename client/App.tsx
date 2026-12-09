@@ -3,23 +3,16 @@
 // notch (Run, Interrupt, a debug run's keys) in the middle bay's bottom edge; Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  AppMark,
   AskDialog,
   useBarFit,
   DocsScope,
   HelpScope,
   HelpWindow,
-  Icon,
-  Key,
-  MenuBar,
-  Notifications,
   Panel,
-  PanelsKey,
   Search,
   SLIM_WIDTH,
   Split,
   Toasts,
-  WindowKeys,
   ExampleBanner,
   ExampleOffer,
   EXAMPLES_TO_INSTALL,
@@ -39,21 +32,12 @@ import {
   type Command,
   type Example,
   type HelpProvider,
-  type PaneRect,
   type SearchItem,
   type Theme,
 } from "@paperboatlab/ui";
 import { editorOf, editorPatch, type EditorSettings } from "@paperboatlab/ui/editor";
-import {
-  extOf,
-  FilesMoreKey,
-  FileTree,
-  TrashDialog,
-  fileIconFor,
-  fileStepMenu,
-  trashMenuItem,
-} from "@paperboatlab/ui/files";
-import { HubMark, folderOf } from "@paperboatlab/ui/hub";
+import { extOf, TrashDialog, fileStepMenu, trashMenuItem } from "@paperboatlab/ui/files";
+import { folderOf } from "@paperboatlab/ui/hub";
 import { type ShotFile, useScreenshot } from "@paperboatlab/ui/annotate";
 import {
   AppSwitcher,
@@ -62,7 +46,6 @@ import {
   useSettings,
   Start,
   TypedPath,
-  WorkspaceWell,
   baseName,
   openInApp,
   shell,
@@ -88,18 +71,20 @@ import {
 } from "./api.ts";
 import { cells } from "./cells.ts";
 import { DocumentDialogs } from "./DocumentDialogs.tsx";
+import { FilesPanel } from "./FilesPanel.tsx";
+import { TopBar } from "./TopBar.tsx";
 import { useFiles } from "./useFiles.ts";
 import { useRunKeys, useRuns } from "./useRuns.ts";
 import { inside, leaveExample, opened, useWorkspace } from "./useWorkspace.ts";
 import { editorView, useDocument } from "./useDocument.ts";
 import type { How } from "./state/tabs.ts";
 import { OpenDialogs, TYPES } from "./OpenDialogs.tsx";
-import { kitHub, rows } from "./entries.ts";
+import { files } from "./entries.ts";
+import { FILES_W, ROW_FIXED, SCRIPT_MIN, WORKSPACE_W, isHidden } from "./panelLayout.ts";
 import { FigurePanel } from "./FigurePanel.tsx";
 import { ScriptPanel } from "./ScriptPanel.tsx";
 import { store } from "./store.ts";
 import { Console } from "./Console.tsx";
-import { JuliaRuntimes } from "./JuliaRuntimes.tsx";
 import { RunNotch } from "./RunNotch.tsx";
 import { WorkspacePanel, type WorkspaceTab } from "./WorkspacePanel.tsx";
 import { useServerEvents } from "./useServerEvents.ts";
@@ -112,36 +97,10 @@ import { running as isRunning } from "./state/session.ts";
 import { FIGURE } from "../shared/types.ts";
 import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
 import { MakePackage } from "./MakePackage.tsx";
-import { GROUP_TITLES, MENUS, PANELS, julixCommands, type PanelId } from "./commands.ts";
+import { julixCommands, type PanelId } from "./commands.ts";
 import { HELP, docsAt, setDocsVersion, toast } from "./help.ts";
 import { say } from "../shared/messages.ts";
 
-/** The window as the Panels key sketches it, by panel id (commands.ts PanelId; `e` the editor). */
-const LAYOUT: Record<string, PaneRect> = {
-  l: [4, 4, 10, 36],
-  e: [16, 4, 16, 26],
-  f: [34, 4, 12, 26],
-  b: [16, 32, 30, 8],
-  r: [48, 4, 12, 36],
-};
-const isHidden = (v: unknown): v is Record<PanelId, boolean> =>
-  !!v && typeof v === "object" && PANELS.every((p) => typeof (v as any)[p.id] === "boolean");
-const files = (es: Entry[]): string[] => es.flatMap((e) => (e.kind === "dir" ? files(e.children ?? []) : [e.path]));
-const FILES_W = 250,
-  WORKSPACE_W = 300; // the side cards' widths (hidden, the kit's slim bar, SLIM_WIDTH)
-// The script's minimum width: in a narrower window the side panels fold to their slim bars (the kit's usePanelFit),
-// the Figure kept longest, then Files; what the row takes besides: the bay's edges and padding, the Split's gutter
-const SCRIPT_MIN = 320,
-  ROW_FIXED = 2 + 3 * 14;
-/** A folder's icon, in the file tree's folder colour. */
-function FolderGlyph() {
-  const { icon, tone } = fileIconFor("", "folder");
-  return (
-    <span className="fi" style={{ color: `var(--file-${tone})` }}>
-      <Icon name={icon} size={14} />
-    </span>
-  );
-}
 /** Screenshot and annotate's files, as base64 for the server (POST /api/screenshots). */
 async function saveShots(files: ShotFile[]) {
   const base64 = async (b: Blob) => {
@@ -229,7 +188,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [hidden, setHidden] = useState<Record<PanelId, boolean>>(
     () => readStored("julix.panels", isHidden) ?? { l: false, f: false, b: false, r: false },
   );
-  const { runs, state: session, detail, variables, paused, peekVersion } = page.session;
+  const { runs, state: session, detail, variables, paused } = page.session;
   const { list: figures, shown } = page.figures;
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("vars");
   // the debugger: breakpoints per file (kept in the browser), and where a debug run waits
@@ -865,6 +824,19 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     }
   };
   const julia = runs.findLast((r) => r.runtime)?.runtime;
+  // the well's Open in Malachite: the hub this window works in, in Malachite (a morph of this window, or a new one)
+  const openInMalachite =
+    hub && !hub.missing
+      ? () => {
+          void openInApp(
+            { app: "malachite", label: appLabels.malachite ?? "Malachite" },
+            () => api.hubInMalachite(hub.id),
+            { mode: shared.open, before: settle, path: "" },
+          ).then(() => {
+            if (shared.open === "window") show(toast("julix.msg.hub-opens-in-malachite", { hub: hub.name }));
+          }, fail);
+        }
+      : undefined;
   // in a window too narrow for the bar's keys: icons only (the kit's useBarFit; the menus one Menu key)
   const bar = useBarFit();
 
@@ -873,53 +845,26 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       {/* the kit's own toasts link Learn more to Julix's docs */}
       <div className="win frame">
         <Morph app="julix" label="Julix" before={settle} />
-        <header ref={bar} className="bar">
-          <span className="lk">
-            <AppMark app="julix" size={26} idle={!running} label="Julix" />
-            <span className="wm">Julix</span>
-          </span>
-          <MenuBar commands={commands} menus={MENUS} groupTitles={GROUP_TITLES} />
-          {ws && (
-            <WorkspaceWell
-              workspace={ws}
-              home={home}
-              recent={recentItems}
-              hubs={hubs.map(kitHub)}
-              opening={opener.opening}
-              onOpenFolder={openFolder}
-              onConnect={connect}
-              onClose={closeWorkspace}
-              onSwitchHub={toHub}
-              onNewHub={newHub}
-              onUseFolder={openFolder}
-              onFiles={showFiles}
-              onOpenInMalachite={
-                hub && !hub.missing
-                  ? () => {
-                      void openInApp(
-                        { app: "malachite", label: appLabels.malachite ?? "Malachite" },
-                        () => api.hubInMalachite(hub.id),
-                        { mode: shared.open, before: settle, path: "" },
-                      ).then(() => {
-                        if (shared.open === "window")
-                          show(toast("julix.msg.hub-opens-in-malachite", { hub: hub.name }));
-                      }, fail);
-                    }
-                  : undefined
-              }
-            />
-          )}
-          <span className="bend">
-            <JuliaRuntimes running={running} starting={session === "starting"} version={peekVersion} />
-            <Notifications {...notes} />
-            <PanelsKey
-              panels={PANELS.map((p) => ({ id: p.id, label: p.name, keys: p.keys, shown: fit.shown(p.id) }))}
-              layout={LAYOUT}
-              onToggle={toggle}
-            />
-            <WindowKeys />
-          </span>
-        </header>
+        <TopBar
+          barRef={bar}
+          running={running}
+          commands={commands}
+          ws={ws}
+          home={home}
+          recent={recentItems}
+          hubs={hubs}
+          opening={opener.opening}
+          onOpenFolder={openFolder}
+          onConnect={connect}
+          onCloseWorkspace={closeWorkspace}
+          onSwitchHub={toHub}
+          onNewHub={newHub}
+          onFiles={showFiles}
+          onOpenInMalachite={openInMalachite}
+          notes={notes}
+          shown={fit.shown}
+          onToggle={toggle}
+        />
 
         {info && !ws && (
           <main className="ws start">
@@ -956,71 +901,23 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         )}
         {ws && (
           <main className="ws">
-            <Panel
-              help={HELP.files}
-              name="Files"
-              count={`${files(tree.files).length}`}
-              side="left"
+            <FilesPanel
               {...fit.panel("l")}
-              icon="folder"
-              width={FILES_W}
-              className="filesp"
-              tools={
-                readOnly ? undefined : (
-                  <>
-                    <Key
-                      size="sm"
-                      kind="quiet"
-                      round
-                      icon="new-file"
-                      label="New script (Ctrl N)"
-                      onClick={() => newScript("")}
-                    />
-                    <Key
-                      size="sm"
-                      kind="quiet"
-                      round
-                      icon="new-folder"
-                      label="New folder"
-                      onClick={() => newFolder("")}
-                    />
-                    <FilesMoreKey
-                      items={[
-                        ...fileStepMenu(fileSteps),
-                        "-",
-                        trashMenuItem(trashList?.list.length ?? 0, () => setDialog("trash")),
-                      ]}
-                    />
-                  </>
-                )
-              }
-            >
-              <FileTree
-                entries={rows(tree.files)}
-                active={current ?? undefined}
-                actions={treeActions}
-                menu={menuFor}
-                ariaLabel="Files"
-                onSelect={(c) => setChosenFiles(c.filter((e) => e.kind === "file").map((e) => e.path))}
-                labels={{
-                  newFile: "New script",
-                  empty: "No files yet: make a script (Ctrl N), or open an example (Ctrl K).",
-                }}
-              />
-              <div className="sfoot" title={ws.root}>
-                {ws.kind === "hub" ? (
-                  <>
-                    <HubMark size={14} />
-                    <code>history kept by Malachite</code>
-                  </>
-                ) : (
-                  <>
-                    <FolderGlyph />
-                    <code>{tilde(ws.root, home)}</code>
-                  </>
-                )}
-              </div>
-            </Panel>
+              files={tree.files}
+              readOnly={readOnly}
+              onNewScript={() => newScript("")}
+              onNewFolder={() => newFolder("")}
+              more={[
+                ...fileStepMenu(fileSteps),
+                "-",
+                trashMenuItem(trashList?.list.length ?? 0, () => setDialog("trash")),
+              ]}
+              actions={treeActions}
+              menu={menuFor}
+              onChosen={setChosenFiles}
+              ws={ws}
+              home={home}
+            />
 
             <div className="mid bay">
               {example && (

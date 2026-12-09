@@ -34,3 +34,5 @@ export const day = (ms: number) => {
     ? `today ${hm}`
     : `${d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })} ${hm}`;
 };
+export const files = (es: Entry[]): string[] =>
+  es.flatMap((e) => (e.kind === "dir" ? files(e.children ?? []) : [e.path]));

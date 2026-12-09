@@ -83,13 +83,16 @@ flowchart LR
 | `client/api.ts` | Every server call, typed (`api`), the event stream (`listen`), and the session the editor lints and completes through. |
 | `client/commands.ts` | The command registry (`julixCommands`): the menu bar, Ctrl K, shortcuts and Settings › Shortcuts all read it. Pure, so the docs export can run it. It also lists the panels that show and hide (`PANELS`, by `PanelId`: `l` Files, `f` Figure, `b` Console, `r` Workspace). |
 | `client/Code.tsx` | The script editor: the kit's `Editor` plus cells, run keys, inline results, breakpoints. |
+| `client/TopBar.tsx` | The window's bar: the mark, the menu bar, the workspace well, the runtimes key, the notifications, the Panels key, the window keys. |
+| `client/FilesPanel.tsx` | The Files panel: the workspace's tree, New script, New folder and Files' ⋯ in its head, where the files live at its foot. |
 | `client/ScriptPanel.tsx` | The script panel: the editor's tabs, the open script (`Code`) and its footer (line, column, cell), the breakpoint gutter's menu. |
 | `client/DocumentDialogs.tsx` | The open script's two questions: unsaved changes before it closes, and a change on disk while it has unsaved typing. |
 | `client/OpenDialogs.tsx` | The dialogs that open and save: Connect to a hub, Open file…, a hub's own pickers, and a whole path typed. |
 | `client/useWorkspace.ts` | The one file workflow: switching the workspace (a folder, a hub, none) and reloading in it; Open folder…, Open file…, a whole path, the examples (open, offer, install, copy), the hubs and the recent list. |
 | `client/useRuns.ts` | Runs and the debugger: a file, a cell or a line run (saved first), the console's line, breakpoints and their gutter menu (`useRuns`); the run and debug keys (`useRunKeys`). |
 | `client/useFiles.ts` | Files' steps (new, rename, move, duplicate, the trash), each one to undo; the tree's actions and menus, a tab's menu, Make a package, Switch app, and a file another app opens. |
-| `client/entries.ts` | The server's records as the kit's pieces take them: the tree's rows, a hub, when a file changed. |
+| `client/entries.ts` | The server's records as the kit's pieces take them: the tree's rows and files, a hub, when a file changed. |
+| `client/panelLayout.ts` | The window's layout: the Panels key's sketch, the side cards' widths, the script's minimum, the panels' stored state. |
 | `client/store.ts` | A small store outside React: the editor's cursor, which only its footer redraws for. |
 | `client/FigurePanel.tsx` | The Figure panel: the figure shown, Reset view and Save; the figure code loads with the first figure. |
 | `client/cells.ts`, `client/results.ts` | Pure helpers: where cells start and end; what each top-level line of a run made. |
