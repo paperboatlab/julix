@@ -87,6 +87,7 @@ flowchart LR
 | `client/FilesPanel.tsx` | The Files panel: the workspace's tree, New script, New folder and Files' ⋯ in its head, where the files live at its foot. |
 | `client/ScriptPanel.tsx` | The script panel: the editor's tabs, the open script (`Code`) and its footer (line, column, cell), the breakpoint gutter's menu. |
 | `client/DocumentDialogs.tsx` | The open script's two questions: unsaved changes before it closes, and a change on disk while it has unsaved typing. |
+| `client/WindowDialogs.tsx` | The window's other dialogs: Switch app, Ctrl K's search, a question, the offer to install an example's package, Make a package, a typed folder, Settings, the trash, Help (with Julia's docs as its provider) and About. |
 | `client/OpenDialogs.tsx` | The dialogs that open and save: Connect to a hub, Open file…, a hub's own pickers, and a whole path typed. |
 | `client/useWorkspace.ts` | The one file workflow: switching the workspace (a folder, a hub, none) and reloading in it; Open folder…, Open file…, a whole path, the examples (open, offer, install, copy), the hubs and the recent list. |
 | `client/useRuns.ts` | Runs and the debugger: a file, a cell or a line run (saved first), the console's line, breakpoints and their gutter menu (`useRuns`); the run and debug keys (`useRunKeys`). |
@@ -103,7 +104,7 @@ flowchart LR
 | `client/JuliaRuntimes.tsx` | The runtimes key in the top bar (`JuliaRuntimes`). |
 | `client/MakePackage.tsx`, `client/makeWords.ts` | Make a package: the kit's dialog with Julix's calls and words. |
 | `client/help.ts` | Help ids for every panel, page and dialog (`INTERFACE`), and F1 and Learn more into the docs. |
-| `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image), `FigureView.tsx`, `Axis3Cell.tsx` (one 3D axis on the stage: its view's state, the stage, its foot) and `axis3.ts` (the view it reports, pure), `layout.ts` (where each block of a figure goes in its grid) and `scene.ts` (drawing a JulixPlot scene, 2D and 3D; `scene.ts`'s `PLOT2D` unpacks each 2D plot kind, tested on real figures in `test/fixtures/scenes/`), `save.ts` (the Figure panel's Save). |
+| `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image), `FigureView.tsx`, `Axis3Cell.tsx` (one 3D axis on the stage: its view's state, the stage, its foot) and `axis3.ts` (the view it reports, pure), `layout.ts` (where each block of a figure goes in its grid) and `scene.ts` (drawing a JulixPlot scene, 2D and 3D; `scene.ts`'s `PLOT2D` unpacks each 2D plot kind, tested on real figures in `test/fixtures/scenes/`), `save.ts` and `saveFigure.ts` (the Figure panel's Save: where, as SVG or PNG, and the dialog; both load with the page, not with the figure code). |
 | `shared/messages.ts` | The message catalogue: every toast the page shows and every error the server sends, each with an id, what it means and what to do. |
 | `shared/types.ts` | What the server sends the page, declared once: the workspace, the tree, runs and their output, variables, figures (and `FIGURE`, a JulixPlot figure's MIME), breakpoints, hubs and made packages, and every event on `/events` (`ServerEvent`). `client/api.ts` re-exports them. |
 

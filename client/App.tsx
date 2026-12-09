@@ -3,18 +3,14 @@
 // notch (Run, Interrupt, a debug run's keys) in the middle bay's bottom edge; Settings (File › Settings…, Ctrl ,) is the kit's window: General, Julix, Editor, Hub, Shortcuts; Files at the left; the script and its figure; the Workspace card at the right; the Console below.
 // No workspace: the Start page in the bay. Everything shown comes from the app server; the files are the record.
 import {
-  AskDialog,
   useBarFit,
   DocsScope,
   HelpScope,
-  HelpWindow,
   Panel,
-  Search,
   SLIM_WIDTH,
   Split,
   Toasts,
   ExampleBanner,
-  ExampleOffer,
   examplePackage,
   type OfferedAddon,
   readStored,
@@ -28,19 +24,16 @@ import {
   type Ask,
   type Command,
   type Example,
-  type HelpProvider,
   type Theme,
 } from "@paperboatlab/ui";
 import { editorOf, editorPatch, type EditorSettings } from "@paperboatlab/ui/editor";
-import { extOf, TrashDialog, fileStepMenu, trashMenuItem } from "@paperboatlab/ui/files";
+import { extOf, fileStepMenu, trashMenuItem } from "@paperboatlab/ui/files";
 import { type ShotFile, useScreenshot } from "@paperboatlab/ui/annotate";
 import {
-  AppSwitcher,
   Morph,
   ServerGone,
   useSettings,
   Start,
-  TypedPath,
   baseName,
   openInApp,
   shell,
@@ -54,22 +47,14 @@ import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  api,
-  settingsIO,
-  type Breakpoint,
-  type Entry,
-  type Figure,
-  type HubInfo,
-  type Paused,
-  type Workspace,
-} from "./api.ts";
+import { api, settingsIO, type Breakpoint, type Entry, type HubInfo, type Paused, type Workspace } from "./api.ts";
 import { cells } from "./cells.ts";
 import { DocumentDialogs } from "./DocumentDialogs.tsx";
+import { WindowDialogs } from "./WindowDialogs.tsx";
 import { FilesPanel } from "./FilesPanel.tsx";
 import { TopBar } from "./TopBar.tsx";
 import { useFiles } from "./useFiles.ts";
-import { exampleFooter, searchItems as searchItemsOf } from "./state/search.ts";
+import { searchItems as searchItemsOf } from "./state/search.ts";
 import { useDeepLink, useFirstLoad } from "./useStartup.ts";
 import { useRunKeys, useRuns } from "./useRuns.ts";
 import { inside, leaveExample, opened, useWorkspace } from "./useWorkspace.ts";
@@ -79,24 +64,19 @@ import { OpenDialogs, TYPES } from "./OpenDialogs.tsx";
 import { files } from "./entries.ts";
 import { FILES_W, ROW_FIXED, SCRIPT_MIN, WORKSPACE_W, isHidden } from "./panelLayout.ts";
 import { FigurePanel } from "./FigurePanel.tsx";
+import { HELP, docsAt, toast } from "./help.ts";
+import { saveFigure } from "./figure/saveFigure.ts";
 import { ScriptPanel } from "./ScriptPanel.tsx";
 import { store } from "./store.ts";
 import { Console } from "./Console.tsx";
 import { RunNotch } from "./RunNotch.tsx";
 import { WorkspacePanel, type WorkspaceTab } from "./WorkspacePanel.tsx";
 import { useServerEvents } from "./useServerEvents.ts";
-import { AboutJulix } from "./AboutJulix.tsx";
 import { Debug } from "./Debug.tsx";
-import { SettingsDialog } from "./SettingsDialog.tsx";
 import { useDraft, useTheirs } from "./useDraft.ts";
 import { usePage } from "./state/page.tsx";
 import { running as isRunning } from "./state/session.ts";
-import { FIGURE } from "../shared/types.ts";
-import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
-import { MakePackage } from "./MakePackage.tsx";
 import { julixCommands, type PanelId } from "./commands.ts";
-import { HELP, docsAt, toast } from "./help.ts";
-import { say } from "../shared/messages.ts";
 
 /** Screenshot and annotate's files, as base64 for the server (POST /api/screenshots). */
 async function saveShots(files: ShotFile[]) {
@@ -646,64 +626,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     if (search || dialog === "settings") readHubs();
   }, [search, dialog, readHubs]);
 
-  // Help (F1): Julia's own docs, from the session (the names it can reach, their docstrings); the shortcuts page
-  // is the kit's, from the keys Julix answers
-  const help = useMemo<HelpProvider>(
-    () => ({
-      items: (q) => api.helpItems(q).catch(() => []),
-      page: (id) =>
-        api.helpPage(id).then(
-          (r) => ({ title: id, kind: "docstring", html: r.html || "<p>No docstring.</p>" }),
-          () => null,
-        ),
-    }),
-    [],
-  );
-
   const isJl = !!current && extOf(current) === "jl";
   const scriptCells = useMemo(() => (isJl ? cells(text) : []), [isJl, text]);
-  // Save (the Figure panel's key): the system's dialog (a whole path typed, in a browser), in the folder opened or,
-  // for an example, the documents folder; SVG or PNG as the figure offers; Julix's server writes it
-  const saveFigure = async (f: Figure) => {
-    try {
-      const { formats, why } = await api.figureFormats(f.run, f.n);
-      const dir = saveFolder(ws, info?.documents ?? (home ? `${home}/Documents` : ""));
-      const suggested = `${dir.replace(/[\\/]+$/, "")}/${figureStem(f.source, f.n)}.${formats[0]}`;
-      const write = async (chosen: string) => {
-        const t = saveTarget(home && /^~(\/|$)/.test(chosen) ? home + chosen.slice(1) : chosen, formats);
-        if ("refused" in t)
-          return show(
-            toast("julix.msg.figure-format-refused", {
-              format: t.refused.toUpperCase(),
-              why: why ?? say("julix.msg.figure-formats", { formats: formats.join(" or ").toUpperCase() }).title,
-            }),
-          );
-        const stage =
-          f.mime === FIGURE && t.format === "png" && !formats.includes("svg")
-            ? document.querySelector<HTMLElement>(".figp .figstage")
-            : null;
-        const png = stage ? (stagePng(stage) ?? undefined) : undefined;
-        const r = await api.saveFigure(f.run, f.n, t.path, png);
-        show(toast("julix.msg.figure-saved", { name: baseName(r.path), where: why ?? tilde(r.path, home) }));
-      };
-      if (systemDialogs) {
-        const p = await systemDialogs.pickSave(suggested, formats, "Save the figure");
-        if (p) await write(p);
-      } else
-        setAsk({
-          help: HELP["save-figure"],
-          title: "Save the figure",
-          label: "Whole path",
-          value: tilde(suggested, home),
-          ok: "Save",
-          run: (p) => {
-            write(p).catch(fail);
-          },
-        });
-    } catch (e) {
-      fail(e);
-    }
-  };
   const julia = runs.findLast((r) => r.runtime)?.runtime;
   // the well's Open in Malachite: the hub this window works in, in Malachite (a morph of this window, or a new one)
   const openInMalachite =
@@ -860,7 +784,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                   }}
                 />
 
-                <FigurePanel {...fit.panel("f")} width={figW} onSave={saveFigure} />
+                <FigurePanel
+                  {...fit.panel("f")}
+                  width={figW}
+                  onSave={(f) =>
+                    saveFigure(f, { ws, documents: info?.documents, home, systemDialogs, setAsk, show, fail })
+                  }
+                />
               </Split>
 
               {/* the notch before the console in the tab order (its layer is fixed: where it sits is the bay's edge): the
@@ -942,102 +872,49 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           </main>
         )}
 
-        {switcher && (
-          <HelpScope id={HELP["app-switcher"]}>
-            <AppSwitcher
-              items={switcher}
-              example={readOnly}
-              labels={appLabels}
-              onClose={() => setSwitcher(null)}
-              onFile={(p) => {
-                setSwitcher(null);
-                void openAny(p);
-              }}
-              onApp={(it) => {
-                setSwitcher(null);
-                void openInApp(
-                  { app: it.app, label: appLabels[it.app] ?? it.app, file: it.file },
-                  async () => ({ url: it.url }),
-                  { mode: shared.open, before: settle, path: "" },
-                ).catch(fail);
-              }}
-            />
-          </HelpScope>
-        )}
-        {search && (
-          <HelpScope id={HELP.search}>
-            <Search
-              items={searchItems}
-              footer={(sel) => exampleFooter(examples, sel)}
-              scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]}
-              placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"}
-              onClose={() => setSearch(false)}
-            />
-          </HelpScope>
-        )}
-        {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
-        {offer && (
-          <HelpScope id={HELP["example-offer"]}>
-            <ExampleOffer
-              name={offer.name}
-              pkg={offer.pkg}
-              version={offer.version}
-              index={offer.index}
-              adds={offer.adds}
-              onInstall={() => installAndOpen(offer)}
-              onClose={() => setOffer(null)}
-            />
-          </HelpScope>
-        )}
-        {making && ws && (
-          <HelpScope id={HELP["make-package"]}>
-            <MakePackage
-              paths={making}
-              root={ws.root}
-              hub={ws.kind === "hub" && !readOnly ? ws.name : undefined}
-              show={show}
-              pickFolder={pickFolder}
-              onMade={() => {
-                void reload();
-              }}
-              onClose={() => setMaking(null)}
-            />
-          </HelpScope>
-        )}
-        {askFolder && (
-          <HelpScope id={HELP["typed-path"]}>
-            <TypedPath
-              title={askFolder.title}
-              onClose={() => {
-                askFolder.done(null);
-                setAskFolder(null);
-              }}
-              onOpen={(p) => {
-                askFolder.done(p);
-                setAskFolder(null);
-              }}
-            />
-          </HelpScope>
-        )}
-        {dialog === "settings" && (
-          <HelpScope id={HELP.settings}>
-            <SettingsDialog
-              page={settingsPage}
-              onClose={() => setDialog(null)}
-              shared={shared}
-              set={set}
-              editor={editor}
-              setEditor={setEditor}
-              ws={ws}
-              hub={hub}
-              home={home}
-              julia={julia}
-              commands={commands}
-              onSwitchHub={connect}
-              onCloseHub={closeWorkspace}
-            />
-          </HelpScope>
-        )}
+        <WindowDialogs
+          dialog={dialog}
+          setDialog={setDialog}
+          ws={ws}
+          home={home}
+          readOnly={readOnly}
+          show={show}
+          fail={fail}
+          switcher={switcher}
+          setSwitcher={setSwitcher}
+          appLabels={appLabels}
+          openAny={openAny}
+          shared={shared}
+          set={set}
+          settle={settle}
+          search={search}
+          setSearch={setSearch}
+          searchItems={searchItems}
+          examples={examples}
+          ask={ask}
+          setAsk={setAsk}
+          offer={offer}
+          setOffer={setOffer}
+          installAndOpen={installAndOpen}
+          making={making}
+          setMaking={setMaking}
+          pickFolder={pickFolder}
+          reload={reload}
+          askFolder={askFolder}
+          setAskFolder={setAskFolder}
+          settingsPage={settingsPage}
+          editor={editor}
+          setEditor={setEditor}
+          hub={hub}
+          julia={julia}
+          commands={commands}
+          connect={connect}
+          closeWorkspace={closeWorkspace}
+          trashList={trashList}
+          restoredHere={restoredHere}
+          setTrashVersion={setTrashVersion}
+          version={info?.version ?? ""}
+        />
         <OpenDialogs
           dialog={dialog}
           onClose={() => setDialog(null)}
@@ -1077,35 +954,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           draftRef={draftRef}
           text={textNow}
         />
-        {dialog === "trash" && ws && (
-          <HelpScope id={HELP.trash}>
-            <TrashDialog
-              where={tilde(ws.root, home)}
-              keep={trashList?.keep}
-              list={trashList?.list ?? null}
-              onClose={() => setDialog(null)}
-              onRestore={(t) =>
-                api.restore(t.id).then((r) => {
-                  reload();
-                  restoredHere(r.path);
-                  setTrashVersion((n) => n + 1);
-                }, fail)
-              }
-              onDelete={(t) => api.purge(t.id).then(() => setTrashVersion((n) => n + 1), fail)}
-              onEmpty={() => api.emptyTrash().then(() => setTrashVersion((n) => n + 1), fail)}
-            />
-          </HelpScope>
-        )}
-        {dialog === "help" && (
-          <HelpScope id={HELP.help}>
-            <HelpWindow app="Julix" provider={help} commands={commands} onClose={() => setDialog(null)} />
-          </HelpScope>
-        )}
-        {dialog === "about" && (
-          <HelpScope id={HELP.about}>
-            <AboutJulix version={info?.version ?? ""} julia={julia} onClose={() => setDialog(null)} />
-          </HelpScope>
-        )}
         {shot.element}
         <Toasts toasts={toasts} onDismiss={dismiss} />
         <HelpScope id={HELP["server-gone"]}>
