@@ -13,14 +13,12 @@ import {
   HelpWindow,
   Icon,
   Key,
-  Menu,
   MenuBar,
   Notifications,
   Panel,
   PanelsKey,
   Search,
   SLIM_WIDTH,
-  Spinner,
   Split,
   Toasts,
   WindowKeys,
@@ -54,13 +52,11 @@ import {
 } from "@paperboatlab/ui";
 import {
   DocStates,
-  EditorTabs,
   reloadText,
   orderTabs,
   tabMenu,
   editorOf,
   editorPatch,
-  type EditorPos,
   type EditorSettings,
 } from "@paperboatlab/ui/editor";
 import {
@@ -72,7 +68,6 @@ import {
   fileIconFor,
   fileStepMenu,
   trashMenuItem,
-  mediaOf,
   undoFocus,
   useFileHistory,
   type FileActions,
@@ -113,12 +108,11 @@ import {
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
   fileOps,
   settingsIO,
-  session as juliaSession,
   type Breakpoint,
   type DebugCommand,
   type Entry,
@@ -127,9 +121,10 @@ import {
   type Paused,
   type Workspace,
 } from "./api.ts";
-import { cellAt, cells, type Cell } from "./cells.ts";
-import { store, type Cursor } from "./store.ts";
-import { Code } from "./Code.tsx";
+import { cellAt, cells } from "./cells.ts";
+import { FigurePanel } from "./FigurePanel.tsx";
+import { ScriptPanel } from "./ScriptPanel.tsx";
+import { store } from "./store.ts";
 import { Console } from "./Console.tsx";
 import { JuliaRuntimes } from "./JuliaRuntimes.tsx";
 import { RunNotch } from "./RunNotch.tsx";
@@ -140,7 +135,7 @@ import { Debug } from "./Debug.tsx";
 import { SettingsDialog } from "./SettingsDialog.tsx";
 import { type Doc, useDraft, useTheirs } from "./useDraft.ts";
 import { usePage } from "./state/page.tsx";
-import { busyLines, running as isRunning } from "./state/session.ts";
+import { running as isRunning } from "./state/session.ts";
 import { FIGURE } from "../shared/types.ts";
 import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
 import { MakePackage } from "./MakePackage.tsx";
@@ -148,8 +143,6 @@ import { GROUP_TITLES, MENUS, PANELS, julixCommands, type PanelId } from "./comm
 import { MAKE_WHY } from "./makeWords.ts";
 import { HELP, docsAt, f1, setDocsVersion, toast } from "./help.ts";
 import { say } from "../shared/messages.ts";
-// the figure code (and three.js, for 3D axes) loads with the first figure shown: most of the bundle, none of the start
-const FigurePane = lazy(() => import("./figure/Figure.tsx").then((m) => ({ default: m.Figure })));
 
 /** What Julix opens: the pickers' types. */
 const TYPES = ["jl", "mx"];
@@ -240,18 +233,6 @@ const inside = (root: string, abs: string) => (abs.startsWith(`${root}/`) ? abs.
 const NEW_SCRIPT =
   "# A Julia script. F5 runs it; Ctrl Enter runs the cell at the cursor (a cell starts at ##).\n\n## First cell\n";
 
-/** The editor footer's place: line, column and the cell at the cursor (of `cells`, as drawn). */
-function Where({ cursor, cells }: { cursor: Cursor; cells: Cell[] }) {
-  const { line, col } = useSyncExternalStore(cursor.sub, cursor.get);
-  const at = cells.findIndex((c) => line >= c.from && line <= c.to);
-  return (
-    <span>
-      Ln {line}, Col {col}
-      {cells.length > 1 && at >= 0 ? ` · cell ${at + 1} of ${cells.length}` : ""}
-    </span>
-  );
-}
-
 export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // every app's settings ($PAPERBOAT_HOME/settings.json through the kit's schema), live: a change anywhere shows here
   const [shared, set] = useSettings(settingsIO, loaded);
@@ -319,7 +300,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const { tabs, current, preview, pinned } = page.tabs;
   const currentRef = useRef(current);
   currentRef.current = current;
-  const [bpAt, setBpAt] = useState<{ path: string; line: number; x: number; y: number } | null>(null); // the breakpoint gutter's right-click menu
   const [doc, setDoc] = useState<Doc | null>(null);
   const docRef = useRef(doc);
   docRef.current = doc;
@@ -338,7 +318,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [hidden, setHidden] = useState<Record<PanelId, boolean>>(
     () => readStored("julix.panels", isHidden) ?? { l: false, f: false, b: false, r: false },
   );
-  const { runs, state: session, detail, variables, paused, results, peekVersion } = page.session;
+  const { runs, state: session, detail, variables, paused, peekVersion } = page.session;
   const { list: figures, shown } = page.figures;
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("vars");
   // the debugger: breakpoints per file (kept in the browser), and where a debug run waits
@@ -346,7 +326,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     () => readStored("julix.breakpoints", (v): v is Record<string, Breakpoint[]> => !!v && typeof v === "object") ?? {},
   );
   useEffect(() => writeStored("julix.breakpoints", breakpointsByFile), [breakpointsByFile]);
-  const [resetSeq, setResetSeq] = useState(0);
   // the figure pane's default: 45% of what Files and Workspace leave the editor and it (less the four 14 px
   // --gutter around and between), never so much the editor drops under its 320; the gutter to the editor sizes it
   const figWidth = () => {
@@ -594,8 +573,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     fail,
   });
 
-  const running = isRunning(page.session),
-    busy = busyLines(page.session);
+  const running = isRunning(page.session);
 
   // a deep link opens a file (the Launcher and other apps use it): /?open=<path in the workspace>, or a whole
   // path, which brings its folder or hub as File › Open file… does
@@ -1631,7 +1609,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
   const isJl = !!current && extOf(current) === "jl";
   const scriptCells = useMemo(() => (isJl ? cells(text) : []), [isJl, text]);
-  const shownFig = shown && figures.find((f) => f.run === shown.run && f.n === shown.n);
   // Save (the Figure panel's key): the system's dialog (a whole path typed, in a browser), in the folder opened or,
   // for an example, the documents folder; SVG or PNG as the figure offers; Julix's server writes it
   const saveFigure = async (f: Figure) => {
@@ -1858,174 +1835,41 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                 onHidden={() => toggle("f", true)}
                 label="Figure width"
               >
-                <section className="panel ed" aria-label="Script" data-help={HELP.script} data-focus>
-                  <EditorTabs
-                    label="Open scripts"
-                    current={current}
-                    onShow={(p) => open(p, "look")}
-                    onClose={close}
-                    menu={tabItems}
-                    onKeep={keep}
-                    tabs={strip.map((p) => ({
-                      id: p,
-                      icon: busy?.path === p ? <Spinner size={12} label="Running" /> : undefined,
-                      dirty: p === current && draft !== null,
-                      pinned: pinned.has(p),
-                      preview: p === preview,
-                    }))}
-                    onUnpin={(p) => dispatch({ type: "tabs/pin", path: p, on: false })}
-                  >
-                    {isJl && (
-                      <Key
-                        size="sm"
-                        kind="quiet"
-                        icon="play"
-                        onClick={runCellAtCursor}
-                        title="Run the cell at the cursor (Ctrl Enter)"
-                      >
-                        Run cell
-                      </Key>
-                    )}
-                  </EditorTabs>
-                  {bpAt && (
-                    <div
-                      className="file-menu own gmenu"
-                      style={{ left: Math.min(bpAt.x, innerWidth - 290), top: Math.min(bpAt.y, innerHeight - 200) }}
-                    >
-                      <Menu
-                        label={`${baseName(bpAt.path)}:${bpAt.line}: breakpoint`}
-                        items={bpItems(bpAt)}
-                        onClose={() => setBpAt(null)}
-                      />
-                    </div>
-                  )}
-                  <div className="body">
-                    {!current && (
-                      <div className="empty-state">
-                        <div className="welcome">
-                          <AppMark app="julix" size={72} idle label="" />
-                          <p>Open a script, or make one. The examples open from Ctrl K: Open example.</p>
-                          {!readOnly && (
-                            <span>
-                              <Key kind="primary" icon="new-file" onClick={() => newScript("")}>
-                                New script
-                              </Key>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                    {doc &&
-                      doc.path === current &&
-                      (mediaOf(doc.path) === "image" ? (
-                        <p className="empty-state">An image: Julix edits scripts and text.</p>
-                      ) : (
-                        <Code
-                          key={doc.path}
-                          states={docStates}
-                          path={doc.path}
-                          text={textNow()}
-                          onChange={edited}
-                          onPos={(p: EditorPos) => cursor.set({ line: p.line, col: p.col })}
-                          busy={busy?.path === doc.path ? busy : undefined}
-                          settings={editor}
-                          breakpoints={breakpointsByFile[doc.path]}
-                          onBreakpoint={(l) => toggleBreakpoint(doc.path, l)}
-                          onBreakpointMenu={(line, x, y) => setBpAt({ path: doc.path, line, x, y })}
-                          stopAt={paused?.source === doc.path ? paused.line : undefined}
-                          results={results[doc.path]}
-                          variables={variables}
-                          onFigure={(run, n) => {
-                            dispatch({ type: "figures/show", shown: { run, n } });
-                            toggle("f", false);
-                          }}
-                          appTheme={appTheme}
-                          session={session === "running" ? juliaSession : undefined}
-                          readOnly={readOnly}
-                          run={{
-                            cell: (c, l) => run("cell", c, l),
-                            line: (c, l) => run("line", c, l),
-                            file: () => run("file"),
-                            save: () => draftRef.current !== null && current && save(current, draftRef.current),
-                          }}
-                        />
-                      ))}
-                  </div>
-                  {doc && isJl && (
-                    <div className="efoot">
-                      <Where cursor={cursor} cells={scriptCells} />
-                      <span className="efoot-keys">
-                        <span>
-                          <kbd className="kbd">Ctrl Enter</kbd> cell
-                        </span>
-                        <span>
-                          <kbd className="kbd">Shift Enter</kbd> line
-                        </span>
-                        <span>
-                          <kbd className="kbd">F5</kbd> file
-                        </span>
-                      </span>
-                    </div>
-                  )}
-                </section>
+                <ScriptPanel
+                  strip={strip}
+                  onShow={(p) => open(p, "look")}
+                  onClose={close}
+                  tabMenu={tabItems}
+                  onKeep={keep}
+                  dirty={draft !== null}
+                  isJl={isJl}
+                  onRunCell={runCellAtCursor}
+                  bpItems={bpItems}
+                  readOnly={readOnly}
+                  onNewScript={() => newScript("")}
+                  doc={doc}
+                  docStates={docStates}
+                  text={textNow()}
+                  onEdit={edited}
+                  cursor={cursor}
+                  cells={scriptCells}
+                  editor={editor}
+                  breakpoints={breakpointsByFile}
+                  onBreakpoint={toggleBreakpoint}
+                  onFigure={(run, n) => {
+                    dispatch({ type: "figures/show", shown: { run, n } });
+                    toggle("f", false);
+                  }}
+                  appTheme={appTheme}
+                  run={{
+                    cell: (c, l) => run("cell", c, l),
+                    line: (c, l) => run("line", c, l),
+                    file: () => run("file"),
+                    save: () => draftRef.current !== null && current && save(current, draftRef.current),
+                  }}
+                />
 
-                <Panel
-                  help={HELP.figure}
-                  name={shownFig ? `Figure ${shownFig.n}` : "Figure"}
-                  count={shownFig ? baseName(shownFig.source) : undefined}
-                  side="right"
-                  {...fit.panel("f")}
-                  icon="file-media"
-                  width={figW}
-                  className="figp"
-                  tools={
-                    shownFig && (
-                      <>
-                        {shownFig.mime === FIGURE && (
-                          <Key
-                            size="sm"
-                            kind="quiet"
-                            onClick={() => setResetSeq((n) => n + 1)}
-                            title="Back to the scripted view"
-                          >
-                            Reset view
-                          </Key>
-                        )}
-                        <Key
-                          round
-                          size="sm"
-                          kind="quiet"
-                          icon="desktop-download"
-                          label="Save the figure… (SVG or PNG)"
-                          onClick={() => saveFigure(shownFig)}
-                        />
-                      </>
-                    )
-                  }
-                >
-                  <div className="fbody">
-                    {shownFig ? (
-                      <Suspense
-                        fallback={
-                          <p className="empty-state">
-                            <Spinner size={12} /> Drawing the figure…
-                          </p>
-                        }
-                      >
-                        <FigurePane
-                          f={shownFig}
-                          label={`Figure ${shownFig.n} of ${baseName(shownFig.source)}`}
-                          resetSeq={resetSeq}
-                        />
-                      </Suspense>
-                    ) : (
-                      <p className="empty-state">
-                        No figure yet. A JulixPlot figure appears here to pan, zoom and orbit; anything else your code
-                        shows as SVG or PNG appears as an image.
-                      </p>
-                    )}
-                  </div>
-                </Panel>
+                <FigurePanel {...fit.panel("f")} width={figW} onSave={saveFigure} />
               </Split>
 
               {/* the notch before the console in the tab order (its layer is fixed: where it sits is the bay's edge): the
