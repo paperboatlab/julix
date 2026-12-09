@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Control, ControlError, paperboatVersion } from "./control.ts";
-import { Examples, scratchFor, type ExampleInfo } from "./examples.ts";
+import { Examples, scratchFor } from "./examples.ts";
 import { Folder, FolderError, exampleLocked, hashOf, watchTree } from "./folder.ts";
 import { say, type MessageId } from "../shared/messages.ts";
 import { reveal, serverHello } from "@paperboatlab/ui/app-server";
@@ -26,7 +26,8 @@ import {
 } from "./hubs.ts";
 import { forget, readConfigFile, recent, remember, settings, watchSettings } from "./store.ts";
 import { PackageError } from "./packages.ts";
-import { Sessions, type Kind } from "./session.ts";
+import { Sessions } from "./session.ts";
+import type { Kind, Workspace } from "../shared/types.ts";
 import { Share } from "./share.ts";
 import { LICENCE, NAME, installMade, make, makeDry, makeFiles } from "./make.ts";
 
@@ -64,17 +65,6 @@ const TYPES: Record<string, string> = {
   ".json": "application/json",
 };
 const KINDS = new Set<Kind>(["file", "cell", "line", "console"]);
-
-/** What Julix works in: a folder, a hub (`hub`: its id), or nothing (the page shows Start). An example opened in
- *  place (server/examples.ts) is `readOnly`, with `example` when it is known which. */
-export type Workspace = {
-  kind: "folder" | "hub";
-  root: string;
-  name: string;
-  hub?: string;
-  readOnly?: true;
-  example?: ExampleInfo;
-};
 
 const within = (root: string, p: string) => p === root || p.startsWith(root + path.sep);
 const real = (p: string) => {

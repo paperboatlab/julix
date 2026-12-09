@@ -6,7 +6,7 @@ import { FigureView } from "./FigureView.tsx";
 import { stagePng } from "./save.ts";
 import { unpackScene, type FigureScene } from "./scene.ts";
 
-import { FIGURE } from "./mime.ts";
+import { FIGURE } from "../../shared/types.ts";
 
 export { FIGURE };
 

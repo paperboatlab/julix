@@ -6,19 +6,8 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import type { HubInfo } from "../shared/types.ts";
 
-export type Place = "local" | "google-drive" | "onedrive" | "dropbox" | "icloud";
-/** A hub as `hub list` gives it: `path` absolute, `shown` with ~, `missing` when its folder is gone. */
-export type HubInfo = {
-  id: string;
-  name: string;
-  path: string;
-  shown: string;
-  place: Place;
-  missing?: boolean;
-  conflicts?: number;
-  holds?: string;
-};
 const PLACES = new Set<string>(["local", "google-drive", "onedrive", "dropbox", "icloud"]);
 
 /** `paperboat <args> --json` ($PAPERBOAT_BIN, else on PATH; no shell), its output parsed; rejects on any failure, the
