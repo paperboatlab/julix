@@ -680,9 +680,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         if (e.type === "files") {
           reload();
           const c = currentRef.current;
-          if (c && (e.changed as string[]).includes(c)) reread(c);
+          if (c && e.changed.includes(c)) reread(c);
         } else if (e.type === "run") {
-          const r = e.run as Run;
+          const r = e.run;
           setRuns((rs) => {
             const i = rs.findIndex((x) => x.id === r.id);
             return i < 0 ? [...rs, r].slice(-300) : rs.map((x, j) => (j === i ? r : x));
@@ -702,19 +702,17 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           setRuns((rs) => rs.filter((x) => x.id === e.run).map((x) => ({ ...x, outputs: [] })));
         } else if (e.type === "output") {
           // what a run printed or showed since the last: added to the run's outputs
-          setRuns((rs) =>
-            rs.map((x) => (x.id === e.run ? { ...x, outputs: appended(x.outputs, e.outputs as Output[]) } : x)),
-          );
+          setRuns((rs) => rs.map((x) => (x.id === e.run ? { ...x, outputs: appended(x.outputs, e.outputs) } : x)));
         } else if (e.type === "variables") setVariables(e.variables);
         else if (e.type === "figures") reloadFigures();
         // a Julia package installed or removed anywhere (paperboat#258): a new one is ready in this session, no restart; an
         // update takes effect after a session restart, offered here
         else if (e.type === "packages")
           show({
-            title: String(e.title),
-            detail: String(e.detail),
+            title: e.title,
+            detail: e.detail,
             state: "done",
-            ...(e.id ? { help: docsUrl(String(e.id)) } : {}),
+            ...(e.id ? { help: docsUrl(e.id) } : {}),
             actions: e.restart
               ? [
                   {
@@ -728,20 +726,20 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                 ]
               : undefined,
           });
-        else if (e.type === "debug") stopped(e.paused as Paused | null);
+        else if (e.type === "debug") stopped(e.paused);
         else if (e.type === "folder" && !switching.current) {
           leaveExample();
           location.reload();
         } // another page moved the server to another workspace
         else if (e.type === "session") {
           setSession(e.state);
-          setDetail(e.detail as string | undefined);
+          setDetail(e.detail);
           if (!e.detail) setPeekVersion((v) => v + 1);
           // the session starts in the background as the folder opens (#43): one toast, working to its end; its packages
           // first, when the folder's deps volume lacks them: the detail follows Pkg's latest line
           if (e.state === "starting") {
             const said = e.detail
-              ? toast("julix.msg.julia-preparing", { step: String(e.detail) })
+              ? toast("julix.msg.julia-preparing", { step: e.detail })
               : toast("julix.msg.julia-starting");
             if (starting.current === null) starting.current = show({ ...said, state: "working" });
             else if (e.detail) show({ id: starting.current, ...said, state: "working" });

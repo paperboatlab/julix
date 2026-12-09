@@ -4,6 +4,7 @@
 // with `using` in the running session, and completions are asked of the session each time. An update is different:
 // Julia keeps a module it loaded, so the new version takes effect after a session restart, which the page offers.
 import { say, type MessageId, type Said } from "../shared/messages.ts";
+import type { PackageNews } from "../shared/types.ts";
 
 /** The kinds Julix uses: PAPERBOAT_USES, which `paperboat app open` sets from apps.toml; julia packages otherwise. */
 export function usedKinds(env = process.env): string[] {
@@ -15,18 +16,6 @@ export function usedKinds(env = process.env): string[] {
 }
 
 type Addon = { kind: string; name: string; version: string };
-export type PackageNews = {
-  type: "packages";
-  /** What became ready, and what went, of the kinds Julix uses. */
-  ready: { name: string; version: string }[];
-  removed: { name: string; version: string }[];
-  /** Of those, the ones that moved to another version: a session that loaded the old one keeps it until it restarts
-   *  (Julia doesn't load a loaded module again). */
-  updated: { name: string; version: string; was: string }[];
-  /** The package that brought them, and where the change was made (paperboat's `from`). */
-  package: { name: string; version: string } | null;
-  from: string;
-};
 
 /** A `packages.changed` that touches a kind Julix uses (paperboat's eventForApp), as the page's news; null otherwise. */
 export function packageNews(e: Record<string, any>, kinds: string[]): PackageNews | null {

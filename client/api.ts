@@ -14,6 +14,8 @@ import type {
   MakeFile,
   Paused,
   Run,
+  ServerEvent,
+  SessionState,
   Values,
   Variable,
   Workspace,
@@ -77,7 +79,7 @@ export const api = {
       documents?: string;
       version: string;
       docs?: string;
-      session: "stopped" | "starting" | "running";
+      session: SessionState;
       error?: string;
     }>("GET", "/api/workspace"),
   /** Work in a folder (a whole path) or a hub (its id); null: Close, back to Start. */
@@ -195,11 +197,13 @@ export const api = {
 export const fileOps: FileOps = { move: api.move, trash: api.trash, restore: api.restore };
 
 /** Server-Sent Events: files, runs, variables, the session; one stream for the page (the kit's eventStream). */
-export const listen = eventStream("/events");
+/** The server's events (shared/types.ts `ServerEvent`), as they come: what it returns stops listening. */
+export const events = eventStream("/events");
+export const listen: (on: (e: ServerEvent) => void) => () => void = events;
 
 /** settings.json (every app's settings, the kit's schema), live: the server pushes it as it changes anywhere. */
 export const settingsIO = httpSettingsIO({
-  listen,
+  listen: events,
   // julix.toml's [editor] and [themes.*], what the user set there: moved into settings.json once
   legacy: () => api.config().then((c) => editorFromToml(c.text)),
   legacyName: "julix.toml", // moved once, then never read again

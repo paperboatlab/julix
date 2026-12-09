@@ -1,6 +1,7 @@
 // What the server sends the page: the types of its answers, declared once. The server's modules build these values
 // and client/api.ts types its calls with them.
 import type { HubPlace } from "@paperboatlab/ui/hub";
+import type { MessageId } from "./messages.ts";
 
 /** A file or folder in the workspace's tree. */
 export type Entry = {
@@ -113,3 +114,47 @@ export type Made = {
   installed: number | null;
   why: string | null;
 };
+
+/** Whether the workspace's Julia session is up. */
+export type SessionState = "stopped" | "starting" | "running";
+
+/** Julia packages that came or went, of the kinds Julix uses (server/changes.ts, from paperboat's `packages.changed`). */
+export type PackageNews = {
+  type: "packages";
+  /** What became ready, and what went, of the kinds Julix uses. */
+  ready: { name: string; version: string }[];
+  removed: { name: string; version: string }[];
+  /** Of those, the ones that moved to another version: a session that loaded the old one keeps it until it restarts
+   *  (Julia doesn't load a loaded module again). */
+  updated: { name: string; version: string; was: string }[];
+  /** The package that brought them, and where the change was made (paperboat's `from`). */
+  package: { name: string; version: string } | null;
+  from: string;
+};
+
+/** Every event the server sends on `/events` (server/main.ts `emit`; the page's `listen` in client/api.ts). The kit's
+ *  own first event, who the server is (`{ type: "server", id }`), never reaches `listen`. */
+export type ServerEvent =
+  /** Files changed on disk, by anyone: their paths in the workspace. */
+  | { type: "files"; changed: string[] }
+  /** Another page moved the server to another workspace. */
+  | { type: "folder" }
+  /** settings.json as it is now, after a change made anywhere. */
+  | { type: "settings"; settings: Record<string, unknown> }
+  /** A run started, or ended: the whole run. */
+  | { type: "run"; run: Run }
+  /** What a run printed or showed since the last of these. */
+  | { type: "output"; run: string; outputs: Output[] }
+  /** clc() in a run: the console cleared, that run's output so far too. */
+  | { type: "clc"; run: string }
+  | { type: "variables"; variables: Variable[] }
+  /** The figures changed: the page asks for the list again. */
+  | { type: "figures" }
+  /** A debug run stopped (`paused`), went on (null), or `ended`. */
+  | { type: "debug"; run: string; paused: Paused | null; ended?: true }
+  /** The session's state; `detail`: the step it is on while starting; `error`: why it didn't start. */
+  | { type: "session"; state: SessionState; detail?: string; error?: string }
+  /** paperboatd's own event, as it came (the page doesn't use it). */
+  | { type: "runtime"; event: Record<string, unknown> }
+  /** Packages came or went: the toast that says so, and whether a restart is needed to use them. */
+  | (PackageNews & { id: MessageId; title: string; detail: string; restart: boolean });
