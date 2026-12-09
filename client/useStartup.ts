@@ -1,7 +1,7 @@
 // The page as it opens: what the server says of the workspace and its session, the tabs this browser kept (when they
 // belong to it), the tree, the figures, the runs so far; and a deep link (?open=) that opens a file.
 import { type Example, readStored, type useToasts, writeStored } from "@paperboatlab/ui";
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useCallback, useEffect } from "react";
 import { api, type Paused } from "./api.ts";
 import { setDocsVersion, toast } from "./help.ts";
 import { usePage } from "./state/page.tsx";
@@ -127,4 +127,26 @@ export function useDeepLink(o: {
         fail(e);
       });
   }, [open, fail]);
+}
+
+/** A session that didn't start: its toast, why, and Retry. */
+export function useNotStarted(show: Toasts["show"], fail: Toasts["fail"]) {
+  // a session that didn't start: why, and Retry (one try each time it is pressed, never on a loop)
+  return useCallback(
+    (error: string, id: number | null) =>
+      show({
+        ...(id !== null ? { id } : {}),
+        ...toast("julix.msg.julia-not-started", { error }),
+        actions: [
+          {
+            label: "Retry",
+            primary: true,
+            run: () => {
+              api.startSession().catch(fail);
+            },
+          },
+        ],
+      }),
+    [show, fail],
+  );
 }

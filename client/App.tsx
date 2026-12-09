@@ -40,26 +40,25 @@ import {
   tilde,
   useOpening,
   type AppEntry,
-  type RecentEntry,
   type LoadedSettings,
 } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, settingsIO, type Breakpoint, type Entry, type HubInfo, type Paused, type Workspace } from "./api.ts";
+import { api, settingsIO, type Breakpoint, type Entry, type Workspace } from "./api.ts";
 import { cells } from "./cells.ts";
 import { DocumentDialogs } from "./DocumentDialogs.tsx";
 import { WindowDialogs } from "./WindowDialogs.tsx";
 import { FilesPanel } from "./FilesPanel.tsx";
 import { TopBar } from "./TopBar.tsx";
 import { useFiles } from "./useFiles.ts";
+import { useOpen, useStopped } from "./useOpen.ts";
 import { searchItems as searchItemsOf } from "./state/search.ts";
-import { useDeepLink, useFirstLoad } from "./useStartup.ts";
+import { useDeepLink, useFirstLoad, useNotStarted } from "./useStartup.ts";
 import { useRunKeys, useRuns } from "./useRuns.ts";
-import { inside, leaveExample, opened, useWorkspace } from "./useWorkspace.ts";
+import { inside, leaveExample, opened, useHubsAndRecent, useWorkspace } from "./useWorkspace.ts";
 import { editorView, useDocument } from "./useDocument.ts";
-import type { How } from "./state/tabs.ts";
 import { OpenDialogs, TYPES } from "./OpenDialogs.tsx";
 import { files } from "./entries.ts";
 import { FILES_W, ROW_FIXED, SCRIPT_MIN, WORKSPACE_W, isHidden } from "./panelLayout.ts";
@@ -117,29 +116,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // knows it ($PAPERBOAT_EXAMPLE, paperboat#85), so a window opened without ?example= has the banner and Copy too.
   const readOnly = !!ws?.readOnly;
   const example = opened ?? (ws?.example ? { ...ws.example, to: undefined } : null);
-  // the hubs Malachite knows: read when the page opens, and again as anything that shows them opens.
-  // No Malachite, no hub: with none, nothing on the page mentions hubs.
-  const [hubs, setHubs] = useState<HubInfo[]>([]);
-  const readHubs = useCallback(
-    () =>
-      api.hubs().then(
-        (l) => {
-          setHubs(l);
-          return l;
-        },
-        () => [] as HubInfo[],
-      ),
-    [],
-  );
-  const [recent, setRecent] = useState<RecentEntry[]>([]);
-  const readRecent = useCallback(
-    () =>
-      api.recent().then(
-        (r) => setRecent(r.recent),
-        () => {},
-      ),
-    [],
-  );
+  const { hubs, readHubs, recent, setRecent, readRecent } = useHubsAndRecent();
   const [tree, setTree] = useState<{ files: Entry[] }>({ files: [] });
   const [examples, setExamples] = useState<Example[]>([]); // Open example: in Ctrl K, read once (paperboat#72)
   // the offer to install the package of an example you don't have (paperboat#296): which, and what the package adds
@@ -207,24 +184,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const notes = useToasts();
   const { toasts, show, dismiss, fail, copy } = notes;
   const starting = useRef<number | null>(null); // the "Starting Julia" toast, till the session is up or gave up
-  // a session that didn't start: why, and Retry (one try each time it is pressed, never on a loop)
-  const notStarted = useCallback(
-    (error: string, id: number | null) =>
-      show({
-        ...(id !== null ? { id } : {}),
-        ...toast("julix.msg.julia-not-started", { error }),
-        actions: [
-          {
-            label: "Retry",
-            primary: true,
-            run: () => {
-              api.startSession().catch(fail);
-            },
-          },
-        ],
-      }),
-    [show, fail],
-  );
+  const notStarted = useNotStarted(show, fail);
   const switching = useRef(false); // this page moves the server to another folder: it reloads itself
   const opener = useOpening(); // a folder or hub on its way: Start, the well and Connect to a hub say so
 
@@ -248,22 +208,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     remember: "julix.focus",
   });
 
-  // Settings › Editor › Preview tabs: off, every open is kept
-  const looks = useRef(true);
-  looks.current = editor.previewTabs;
-  const open = useCallback(
-    (p: string, how: How = "keep") => {
-      dispatch({ type: "tabs/open", path: p, keep: how !== "look" || !looks.current, side: how === "side" });
-    },
-    [dispatch],
-  );
-  /** The preview becomes a normal tab, where it is: an edit, a double click, Pin, a run, Keep open. */
-  const keep = useCallback(
-    (p: string | null) => {
-      if (p) dispatch({ type: "tabs/keep", path: p });
-    },
-    [dispatch],
-  );
+  const { open, keep } = useOpen(editor.previewTabs);
   // a script's line (the run notch's error): its file shown, the cursor on the line
   const showLine = useCallback(
     (p: string, line: number) => {
@@ -279,18 +224,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     },
     [open],
   );
-  // a debug run waits (or goes on): the Debug tab shows, and the file it waits in
-  const stopped = useCallback(
-    (p: Paused | null) => {
-      dispatch({ type: "paused", paused: p });
-      if (p) {
-        setWorkspaceTab("debug");
-        setHidden((h) => (h.r ? { ...h, r: false } : h));
-        if (p.source !== currentRef.current) open(p.source, "look");
-      }
-    },
-    [open],
-  );
+  const stopped = useStopped({ open, currentRef, setWorkspaceTab, setHidden });
   const reload = useCallback(() => api.tree().then(setTree, fail), [fail]);
   const reloadFigures = useCallback(
     () =>
