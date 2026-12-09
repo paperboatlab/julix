@@ -10,10 +10,12 @@ import { fileURLToPath } from "node:url";
 import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Examples, scratchFor } from "./examples.ts";
 import { Folder, FolderError, exampleLocked, hashOf, watchTree } from "./folder.ts";
-import { say, type MessageId } from "../shared/messages.ts";
+import { say } from "../shared/messages.ts";
 import { reveal, serverHello } from "@paperboatlab/ui/app-server";
 import type { Stamp } from "@paperboatlab/ui/trash-server";
 import {
+  cli,
+  cliFailed,
   copyExample,
   examples,
   holds,
@@ -29,6 +31,8 @@ import { PackageError } from "./packages.ts";
 import { Sessions } from "./session.ts";
 import type { Kind, ServerEvent, Workspace } from "../shared/types.ts";
 import { Share } from "./share.ts";
+import { file, json, refusal, send, TYPES } from "./responses.ts";
+import { absolute, documents, real, within } from "./paths.ts";
 import { LICENCE, NAME, installMade, make, makeDry, makeFiles } from "./make.ts";
 
 export const DEFAULT_PORT = 30473; // Julix's home port (paperboat/apps.toml); other folders get --port from the CLI (30500–30599)
@@ -50,50 +54,7 @@ export const DOCS_VERSION: string = (() => {
     return "next";
   }
 })();
-const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
-const TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".map": "application/json",
-  ".woff2": "font/woff2",
-  ".woff": "font/woff",
-  ".ttf": "font/ttf",
-  ".png": "image/png",
-  ".webp": "image/webp",
-  ".svg": "image/svg+xml",
-  ".json": "application/json",
-};
 const KINDS = new Set<Kind>(["file", "cell", "line", "console"]);
-
-const within = (root: string, p: string) => p === root || p.startsWith(root + path.sep);
-const real = (p: string) => {
-  try {
-    return fs.realpathSync(p);
-  } catch {
-    return path.resolve(p);
-  }
-};
-/** The CLI for Make a package (server/make.ts): its refusal in its own words, as a 502. */
-const cli = (timeout: number) => (args: string[]) =>
-  paperboat(args, timeout).catch((e) => {
-    throw cliFailed(e);
-  });
-/** A paperboat command's refusal, in its own words (hubs, examples, packages, settings, the Launcher), as a 502. */
-const cliFailed = (e: unknown) =>
-  new FolderError(say("julix.msg.paperboat-failed", { error: String((e as Error)?.message ?? e) }), 502);
-/** A refusal's body: the words and the catalogue's id, which the page's Learn more opens. */
-const refusal = (s: { id: MessageId; title: string }) => ({ error: s.title, id: s.id });
-/** The user's documents folder (XDG's, else ~/Documents): where an example's figure is saved by default. */
-export const documents = () => process.env.XDG_DOCUMENTS_DIR || path.join(os.homedir(), "Documents");
-
-/** A path the page typed or the shell gave: absolute, `~` the home folder. */
-function absolute(p: string): string {
-  if (typeof p !== "string" || !p.trim() || p.includes("\0")) throw new FolderError(say("julix.msg.bad-path"));
-  const t = p.trim().replace(/^~(?=$|[\\/])/, os.homedir());
-  if (!path.isAbsolute(t)) throw new FolderError(say("julix.msg.whole-path"));
-  return path.resolve(t);
-}
 
 /** `share`: the session's variables go live to every running Simplicial station (the julix command shares; a test
  *  doesn't, so it never reaches a station the machine is running). `eager`: the folder's Julia session starts, warmed
@@ -736,72 +697,6 @@ export function serve(
     for (const c of clients) c.end();
   });
   return { server, ready };
-}
-
-function send(res: http.ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
-  res.end(JSON.stringify(body));
-}
-
-function json(req: http.IncomingMessage): Promise<any> {
-  return new Promise((resolve, reject) => {
-    let s = "";
-    req.setEncoding("utf8");
-    req.on("data", (d) => {
-      s += d;
-      if (s.length > 32 << 20) {
-        reject(new FolderError(say("julix.msg.bad-request", { why: "too large" }), 413));
-        req.destroy();
-      }
-    });
-    req.on("end", () => {
-      try {
-        const v = s ? JSON.parse(s) : {};
-        resolve(v && typeof v === "object" ? v : {});
-      } catch {
-        reject(new FolderError(say("julix.msg.bad-request", { why: "bad JSON" })));
-      }
-    });
-    req.on("error", reject);
-  });
-}
-
-/** The page's files (dist/). The bundle's are named by their content's hash (scripts/build.ts): the browser keeps
- *  them; index.html and the mark's frames it asks again (an ETag answers 304 when they're the same). */
-function file(req: http.IncomingMessage, res: http.ServerResponse, p: string) {
-  const rel = p === "/" ? "index.html" : decodeURIComponent(p).replace(/^\/+/, "");
-  const abs = path.resolve(DIST, rel);
-  let st: fs.Stats | undefined;
-  try {
-    st = abs.startsWith(DIST + path.sep) ? fs.statSync(abs) : undefined;
-  } catch {
-    /* no such file */
-  }
-  if (!st?.isFile()) return send(res, 404, refusal(say("julix.msg.file-not-found", { path: rel })));
-  // the page's first frame in the user's theme (a picked light or dark; system: the browser's own), before its script
-  if (rel === "index.html") {
-    const t = settings().theme,
-      html = fs.readFileSync(abs, "utf8");
-    res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": "no-store" });
-    return res.end(t === "light" || t === "dark" ? html.replace(/<html\b/, `<html data-theme="${t}"`) : html);
-  }
-  const etag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`;
-  const hashed = /-[A-Z0-9]{8}\.\w+(\.map)?$/.test(rel);
-  const head = {
-    "content-type": TYPES[path.extname(abs)] ?? "application/octet-stream",
-    etag,
-    "cache-control": hashed
-      ? "public, max-age=31536000, immutable"
-      : rel === "index.html"
-        ? "no-cache"
-        : "max-age=3600",
-  };
-  if (req.headers["if-none-match"] === etag) {
-    res.writeHead(304, head);
-    return res.end();
-  }
-  res.writeHead(200, head);
-  fs.createReadStream(abs).pipe(res);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
