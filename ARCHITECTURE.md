@@ -49,8 +49,10 @@ flowchart LR
 
 | Module | Owns |
 | --- | --- |
-| `server/main.ts` | The HTTP server: every `/api/*` route (one `switch` on `"METHOD /path"`), the `/events` stream, the Host and Origin checks, and the workspace: `workIn` switches it at runtime (a new `Folder`, `Sessions` and file watcher). |
+| `server/main.ts` | The HTTP server: the Host and Origin checks, the `/events` stream, the route tables (and, for now, a `switch` on `"METHOD /path"` for the routes that need a folder open), and the workspace: `workIn` switches it at runtime (a new `Folder`, `Sessions` and file watcher). |
+| `server/routes/` | The API routes, one table of `"METHOD /path"` to a handler per file: `workspaceRoutes.ts` (the workspace, opening, Save as, recent, settings, the other apps), `hubRoutes.ts` (hubs, the Launcher), `exampleRoutes.ts`, `makeRoutes.ts`. `context.ts` says what a handler is given (`Ctx`) and may answer (`Reply`). |
 | `server/responses.ts` | Writing a response: JSON (`send`), a refusal's body, a request's JSON body, and the page's own files from `dist/`. |
+| `server/version.ts` | Julix's version and the docs version F1 opens, from `package.json`. |
 | `server/paths.ts` | Paths the server is given: a whole path the page typed (`absolute`, `~` the home folder), `real`, `within`, the documents folder. |
 | `server/folder.ts` | `Folder`: every path from the page goes through `resolve` (kept inside the workspace); the tree, read, atomic write, create, rename, duplicate, trash (`.julix/trash`). Errors are `FolderError`, with an HTTP status and a message id. |
 | `server/session.ts` | `Sessions`: the one Julia session lease of the workspace. Starts and warms it (`WARMUP`), queues runs (a file, a cell, a line or a console expression), streams output, turns images into figures in `.julix/figures/<run>/`, keeps JulixPlot figures for a later Save (`KEEP`), lists variables, interrupts, restarts, and steers a debug run. |
@@ -105,7 +107,8 @@ and events back when something changes.
 
 ## Where to change things
 
-- **Add a server call.** A `case "METHOD /api/…"` in `server/main.ts`, the work in the module that owns it, and one
+- **Add a server call.** A `"METHOD /api/…"` entry in the route table in `server/routes/` it belongs to, the work in
+  the module that owns it, and one
   line in `api` in `client/api.ts` with its response type (in `shared/types.ts` when the server builds it too).
 - **Add a command, menu item or shortcut.** `julixCommands` in `client/commands.ts`; `App.tsx` passes what it does.
   Then `npm run docs:export`: the docs' shortcut and command pages read `docs/export/`.
