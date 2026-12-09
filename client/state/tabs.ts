@@ -86,3 +86,7 @@ export function storedTabs(): TabsView {
     pinned: new Set(readStored("julix.pinned", isList) ?? []),
   };
 }
+
+/** How a file opens: a look (a click in Files, search, a run's error, a debug stop) in the preview tab, a kept tab,
+ *  or kept beside the shown one without showing it (Open to the side). */
+export type How = "look" | "keep" | "side";
