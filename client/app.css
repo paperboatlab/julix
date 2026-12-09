@@ -137,6 +137,10 @@ body {
   flex: 1;
   min-width: 0;
 }
+/* the kit's WebPageBar above an .html file's source, inside the panel's edge */
+.ed .body > .web-page-bar {
+  margin: var(--space-2) var(--space-2) 0;
+}
 .ed .cm-line.cell-head {
   color: var(--text-muted);
 }

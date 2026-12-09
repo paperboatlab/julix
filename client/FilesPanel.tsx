@@ -31,6 +31,7 @@ export function FilesPanel({
   onChosen,
   ws,
   home,
+  reveal,
   ...panel
 }: ReturnType<ReturnType<typeof usePanelFit>["panel"]> & {
   /** The server's tree. */
@@ -46,6 +47,8 @@ export function FilesPanel({
   onChosen: (paths: string[]) => void;
   ws: Workspace;
   home: string | undefined;
+  /** Reveal in Files (a tab's menu): the tree goes to it. */
+  reveal?: { path: string };
 }) {
   const { current } = usePage().state.tabs;
   return (
@@ -71,6 +74,7 @@ export function FilesPanel({
       <FileTree
         entries={rows(tree)}
         active={current ?? undefined}
+        reveal={reveal}
         actions={actions}
         menu={menu}
         ariaLabel="Files"

@@ -1,6 +1,6 @@
 // The script panel: the editor's tabs, the open script (Code) and its footer. The session's part of it (what runs,
 // its results, a debug run's stop) comes from the page's state; the steps on files and runs come from App.
-import { AppMark, Key, Menu, Spinner, type MenuEntry } from "@paperboatlab/ui";
+import { AppMark, isWebPage, Key, Menu, Spinner, type MenuEntry, WebPageBar } from "@paperboatlab/ui";
 import { EditorTabs, type DocStates, type EditorPos, type EditorSettings } from "@paperboatlab/ui/editor";
 import { mediaOf } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
@@ -144,27 +144,30 @@ export function ScriptPanel({
           (mediaOf(doc.path) === "image" ? (
             <p className="empty-state">An image: Julix edits scripts and text.</p>
           ) : (
-            <Code
-              key={doc.path}
-              states={docStates}
-              path={doc.path}
-              text={text}
-              onChange={onEdit}
-              onPos={(p: EditorPos) => cursor.set({ line: p.line, col: p.col })}
-              busy={busy?.path === doc.path ? busy : undefined}
-              settings={editor}
-              breakpoints={breakpoints[doc.path]}
-              onBreakpoint={(l) => onBreakpoint(doc.path, l)}
-              onBreakpointMenu={(line, x, y) => setBpAt({ path: doc.path, line, x, y })}
-              stopAt={paused?.source === doc.path ? paused.line : undefined}
-              results={results[doc.path]}
-              variables={variables}
-              onFigure={onFigure}
-              appTheme={appTheme}
-              session={state === "running" ? juliaSession : undefined}
-              readOnly={readOnly}
-              run={run}
-            />
+            <>
+              {isWebPage(doc.path) && <WebPageBar path={doc.path} />}
+              <Code
+                key={doc.path}
+                states={docStates}
+                path={doc.path}
+                text={text}
+                onChange={onEdit}
+                onPos={(p: EditorPos) => cursor.set({ line: p.line, col: p.col })}
+                busy={busy?.path === doc.path ? busy : undefined}
+                settings={editor}
+                breakpoints={breakpoints[doc.path]}
+                onBreakpoint={(l) => onBreakpoint(doc.path, l)}
+                onBreakpointMenu={(line, x, y) => setBpAt({ path: doc.path, line, x, y })}
+                stopAt={paused?.source === doc.path ? paused.line : undefined}
+                results={results[doc.path]}
+                variables={variables}
+                onFigure={onFigure}
+                appTheme={appTheme}
+                session={state === "running" ? juliaSession : undefined}
+                readOnly={readOnly}
+                run={run}
+              />
+            </>
           ))}
       </div>
       {doc && isJl && (

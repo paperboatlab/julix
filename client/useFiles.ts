@@ -1,6 +1,6 @@
 // Files' steps: new, rename, move, duplicate and the trash, each one the window's step to undo (julix#118,
 // paperboat-ui#205); the tree's actions and menus, a tab's menu, Make a package, and a file another app opens.
-import type { Ask, MenuEntry, useToasts } from "@paperboatlab/ui";
+import { type Ask, type MenuEntry, type useToasts, webPageItem } from "@paperboatlab/ui";
 import { type DocStates, orderTabs, tabMenu } from "@paperboatlab/ui/editor";
 import {
   editUndoLabels,
@@ -297,6 +297,7 @@ export function useFiles(o: FilesOf) {
     }).catch(fail);
   // the well's Files key (Show files): the panel shown, the tree focused; Switch app…: this workspace's running apps
   // and recent files (paperboat-ui#129)
+  const [revealed, setRevealed] = useState<{ path: string }>(); // Reveal in Files: a new request each time
   const showFiles = () => {
     toggle("l", false);
     focusFiles();
@@ -414,6 +415,7 @@ export function useFiles(o: FilesOf) {
       { id: "open", label: "Open", shortcut: "Enter", run: () => open(e.path, "look") },
       { id: "side", label: "Open to the side", run: () => open(e.path, "side") },
       ...(openIn ? [openIn] : []),
+      ...[webPageItem(e.path)].filter((i) => i !== null), // a web page: Julix shows its source, the browser the page
       ...(t === "jl"
         ? [
             "-" as const,
@@ -452,7 +454,7 @@ export function useFiles(o: FilesOf) {
   const tabItems = (p: string): MenuEntry[] => {
     const e: FileEntry = { path: p, name: baseName(p), kind: "file", depth: 0 };
     const file = menuFor(e).filter(
-      (m) => typeof m === "string" || !("id" in m) || !["open", "side", "in"].includes(m.id),
+      (m) => typeof m === "string" || !("id" in m) || !["open", "side", "in", "browser"].includes(m.id),
     );
     while (file[0] === "-") file.shift();
     return tabMenu(
@@ -463,6 +465,11 @@ export function useFiles(o: FilesOf) {
         file,
         keep,
         pin: (t, on) => dispatch({ type: "tabs/pin", path: t, on }),
+        // Files shown through the panel fit (a folded panel opens too), and the kit's tree goes to the file
+        reveal: (t) => {
+          toggle("l", false);
+          setRevealed({ path: t });
+        },
       },
     );
   };
@@ -474,6 +481,7 @@ export function useFiles(o: FilesOf) {
     setHidden((h) => ({ ...h, b: false }));
   };
   return {
+    revealed,
     appLabels,
     askFolder,
     chosenFiles,
