@@ -89,9 +89,10 @@ flowchart LR
 | `client/DocumentDialogs.tsx` | The open script's two questions: unsaved changes before it closes, and a change on disk while it has unsaved typing. |
 | `client/WindowDialogs.tsx` | The window's other dialogs: Switch app, Ctrl K's search, a question, the offer to install an example's package, Make a package, a typed folder, Settings, the trash, Help (with Julia's docs as its provider) and About. |
 | `client/OpenDialogs.tsx` | The dialogs that open and save: Connect to a hub, Open file…, a hub's own pickers, and a whole path typed. |
-| `client/useWorkspace.ts` | The one file workflow: switching the workspace (a folder, a hub, none) and reloading in it; Open folder…, Open file…, a whole path, the examples (open, offer, install, copy), the hubs and the recent list. |
+| `client/useWorkspace.ts` | The one file workflow: switching the workspace (a folder, a hub, none) and reloading in it; Open folder…, Open file…, a whole path, the examples (open, offer, install, copy), the hubs and the recent list (`useHubsAndRecent`). |
 | `client/useRuns.ts` | Runs and the debugger: a file, a cell or a line run (saved first), the console's line, breakpoints and their gutter menu (`useRuns`); the run and debug keys (`useRunKeys`). |
-| `client/useStartup.ts` | The page as it opens (`useFirstLoad`: the workspace, the session, the tabs kept, the tree, the runs so far) and a deep link that opens a file (`useDeepLink`). |
+| `client/useStartup.ts` | The page as it opens (`useFirstLoad`: the workspace, the session, the tabs kept, the tree, the runs so far), a deep link that opens a file (`useDeepLink`), and a session that didn't start (`useNotStarted`). |
+| `client/useOpen.ts` | Opening a file in the tab strip (a look, a kept tab, beside), keeping the preview, and a debug run's stop showing its file. |
 | `client/useFiles.ts` | Files' steps (new, rename, move, duplicate, the trash), each one to undo; the tree's actions and menus, a tab's menu, Make a package, Switch app, and a file another app opens. |
 | `client/entries.ts` | The server's records as the kit's pieces take them: the tree's rows and files, a hub, when a file changed. |
 | `client/panelLayout.ts` | The window's layout: the Panels key's sketch, the side cards' widths, the script's minimum, the panels' stored state. |

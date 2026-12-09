@@ -21,7 +21,7 @@ import {
   type shell,
   type useOpening,
 } from "@paperboatlab/ui/workspace";
-import { type Dispatch, type RefObject, type SetStateAction, useMemo, useRef } from "react";
+import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo, useRef, useState } from "react";
 import { api, type HubInfo, type Workspace } from "./api.ts";
 import { kitHub } from "./entries.ts";
 import { HELP, toast } from "./help.ts";
@@ -276,4 +276,32 @@ export function useWorkspace(o: WorkspaceOf) {
     hub,
     pickHub,
   };
+}
+
+/** The hubs Malachite knows and the recent list, each with its reader. */
+export function useHubsAndRecent() {
+  // the hubs Malachite knows: read when the page opens, and again as anything that shows them opens.
+  // No Malachite, no hub: with none, nothing on the page mentions hubs.
+  const [hubs, setHubs] = useState<HubInfo[]>([]);
+  const readHubs = useCallback(
+    () =>
+      api.hubs().then(
+        (l) => {
+          setHubs(l);
+          return l;
+        },
+        () => [] as HubInfo[],
+      ),
+    [],
+  );
+  const [recent, setRecent] = useState<RecentEntry[]>([]);
+  const readRecent = useCallback(
+    () =>
+      api.recent().then(
+        (r) => setRecent(r.recent),
+        () => {},
+      ),
+    [],
+  );
+  return { hubs, readHubs, recent, setRecent, readRecent };
 }
