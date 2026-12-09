@@ -56,6 +56,7 @@ flowchart LR
 | `server/paths.ts` | Paths the server is given: a whole path the page typed (`absolute`, `~` the home folder), `real`, `within`, the documents folder. |
 | `server/folder.ts` | `Folder`: every path from the page goes through `resolve` (kept inside the workspace); the tree, read, atomic write, create, rename, duplicate, trash (`.julix/trash`). Errors are `FolderError`, with an HTTP status and a message id. |
 | `server/session.ts` | `Sessions`: the one Julia session lease of the workspace. Starts and warms it (`WARMUP`), queues runs (a file, a cell, a line or a console expression), streams output, turns images into figures in `.julix/figures/<run>/`, keeps JulixPlot figures for a later Save (`KEEP`), lists variables, interrupts, restarts, and steers a debug run. |
+| `server/julia.ts`, `server/julia/*.jl` | The Julia code `Sessions` sends: the warm-up, the figure keeper, a variable's numbers, the shared variables, Help. Each `.jl` file's leading comments say what it does; `julia(name, values)` reads it and fills in its `{{KEY}}`s. |
 | `server/control.ts` | The `paperboat-control/0` client: one connection to `paperboatd` for the server's life; leases belong to it. |
 | `server/runtime.ts` | The `paperboat-runtime/0` client: length-prefixed JSON frames on the session's socket. |
 | `server/packages.ts` | A folder's packages before its first session: adds JulixPlot or instantiates the Manifest, in a short lease with the network. |
@@ -116,7 +117,7 @@ and events back when something changes.
   `say(id, values)`. Then `npm run docs:export`, and the message appears in the docs' Messages page.
 - **Add a panel or dialog.** Its help id in `INTERFACE` in `client/help.ts`, and a section with that id in the docs
   (see [docs/technical/index.rst](docs/technical/index.rst)); the docs build fails without it.
-- **Change how code runs** (queueing, output, figures, variables, debugging). `server/session.ts`.
+- **Change how code runs** (queueing, output, figures, variables, debugging). `server/session.ts`. The Julia it sends is in `server/julia/`.
 - **Change file actions or which paths are allowed.** `server/folder.ts`; read-only examples in `server/examples.ts`.
 - **Change how a figure is drawn or saved.** `client/figure/`; the saved file is written by `POST /api/figure/save`.
 - **Change something in the editor, file tree, plots, dialogs or settings window.** Usually the kit,

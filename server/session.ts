@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Control, type Lease } from "./control.ts";
 import { Folder, FolderError } from "./folder.ts";
+import { julia } from "./julia.ts";
 import { Runtime, RuntimeError } from "./runtime.ts";
 import {
   addJulixPlot,
@@ -85,75 +86,14 @@ export const KEPT_BYTES = 512 * 2 ** 20;
  *  same) and the figure's id, which its scene carries too: a copy is saved only when both match. The newest
  *  ${KEPT} are kept. In Main, so a `clear()` (a fresh namespace) keeps them. Installed after the warm-up, whose
  *  figures aren't counted. */
-export const KEEP = `isdefined(Main, :JulixKeep) || Core.eval(Main, :(module JulixKeep
-using Base64
-const FIGURE = MIME"application/vnd.paperboat.figure+json"()
-const LIMIT = ${KEPT}
-const BUDGET = ${KEPT_BYTES}   # bytes, all copies together: the session has a memory limit (4g)
-const KEPT = Tuple{Int, String, Any, Int}[]
-const SEQ = Ref(0)
-function plotlib(x)   # the JulixPlot module a figure's type is from (its own, or a module's inside it), else another
-    m = parentmodule(typeof(x))
-    while nameof(m) !== :JulixPlot && parentmodule(m) !== m
-        m = parentmodule(m)
-    end
-    m
-end
-isfig(x) = nameof(plotlib(x)) === :JulixPlot && showable(FIGURE, x)
-function keep(x)
-    isfig(x) || return 0
-    SEQ[] += 1
-    try
-        P = plotlib(x)
-        fig = x isa P.FigureAxisPlot ? x.figure : x
-        size = Base.summarysize(fig)
-        size > BUDGET && return SEQ[]   # too large to keep a copy of: it saves as PNG
-        push!(KEPT, (SEQ[], P.figure_id(fig), deepcopy(fig), size))
-        while length(KEPT) > LIMIT || sum(k -> k[4], KEPT) > BUDGET
-            popfirst!(KEPT)
-        end
-    catch
-    end
-    return SEQ[]
-end
-struct Keeper <: AbstractDisplay end
-function Base.display(::Keeper, x)
-    isfig(x) && keep(x)
-    throw(MethodError(display, (x,)))   # shown by the display below it: the runtime's
-end
-function render(seq::Integer, id::AbstractString, format::Symbol)
-    i = findfirst(k -> k[1] == seq && k[2] == id, KEPT)
-    i === nothing || print(base64encode(plotlib(KEPT[i][3]).render(KEPT[i][3]; format = format)))
-    nothing
-end
-end)); isdefined(Main.JulixKeep, :ON) || (Core.eval(Main.JulixKeep, :(const ON = true)); pushdisplay(Main.JulixKeep.Keeper())); nothing`;
+export const KEEP = julia("keep", { KEPT, KEPT_BYTES });
 
 /** What a new session runs before it says it is ready (#43), so the first run doesn't pay Julia's compile time:
  *  JulixPlot loaded (not bound: the script's own `using` stays the one that brings its names) and a figure drawn
  *  and shown as a run's would be (2D and 3D, the figure MIME the page draws), a few values shown as a run and
  *  the variables list show them, and the folder's `cd` every run starts with; then the variables are listed.
  *  Quiet: what it prints and shows goes nowhere. A folder without JulixPlot warms the rest. */
-export const WARMUP = `let id = Base.identify_package("JulixPlot")
-  if id !== nothing
-    P = Base.require(id)
-    Base.invokelatest() do
-      fig = P.Figure(; size = (400, 300))
-      ax = P.Axis(fig[1, 1]; title = "warm-up", xlabel = "x", ylabel = "y")
-      x = range(0, 1; length = 20)
-      P.lines!(ax, x, sin.(x); label = "a")
-      P.scatter!(ax, x, cos.(x); label = "b")
-      P.axislegend(ax)
-      ax3 = P.Axis3(fig[1, 2])
-      P.surface!(ax3, x[1:5], x[1:5], [sin(a) * cos(b) for a in x[1:5], b in x[1:5]])
-      display(fig)
-    end
-  end
-  display([1.0 2.0; 3.0 4.0])
-  for v in (1, 1.5, true, "text", :a, [1.0, 2.0], [1 2; 3 4], 1:3, range(0, 1; length = 3), (1, 2), nothing)
-    repr(v; context = :limit => true); string(typeof(v)); summary(v)
-  end
-end;
-cd(joinpath(ENV["PAPERBOAT_PROJECT"], "")); nothing`;
+export const WARMUP = julia("warmup");
 
 /** Code from line `line` (1-based) keeps its line numbers in tracebacks: the lines above become blank. */
 export const atLine = (code: string, line: number) => "\n".repeat(Math.max(0, line - 1)) + code;
@@ -579,19 +519,7 @@ export class Sessions {
    *  or matrix (up to 400 × 400); null for anything else. */
   async values(name: string): Promise<Values | null> {
     if (!this.known(name)) return null;
-    const text = await this.quiet(
-      `let v = ${this.ref(name)}
-  if v isa Real
-    print("s", Float64(v))
-  elseif v isa AbstractVector{<:Real} && length(v) <= 100_000
-    print("v", join(Float64.(v), ","))
-  elseif v isa AbstractMatrix{<:Real} && all(<=(400), size(v))
-    print("m", size(v, 2), ";", join(Float64.(vec(permutedims(v))), ","))
-  end
-end;`,
-      "workspace",
-      false,
-    ).catch(() => "");
+    const text = await this.quiet(julia("values", { VARIABLE: this.ref(name) }), "workspace", false).catch(() => "");
     const num = (x: string) => (x === "Inf" ? Infinity : x === "-Inf" ? -Infinity : Number(x)); // NaN reads as NaN
     if (text.startsWith("s")) return { kind: "scalar", value: num(text.slice(1)) };
     if (text.startsWith("v"))
@@ -614,27 +542,7 @@ end;`,
       .filter((n) => STATION_NAME.test(n) && !["t", "pi", "e"].includes(n));
     if (!names.length) return [];
     const text = await this.quiet(
-      `let out = IOBuffer()
-  for s in (${names.map((n) => `:${n}`).join(", ")},)
-    isdefined(@__MODULE__, s) || continue
-    v = getfield(@__MODULE__, s)
-    if v isa Bool
-      print(out, s, "\tb\t", v, "\n")
-    elseif v isa Real && isfinite(v)
-      print(out, s, "\tn\t", Float64(v), "\n")
-    elseif v isa AbstractString && length(v) <= 500 && !any(c -> c in "\t\n\r", v)
-      print(out, s, "\tt\t", v, "\n")
-    elseif v isa AbstractVecOrMat{<:Real} && !isempty(v)
-      if length(v) > ${LIVE_LIMIT}
-        print(out, s, "\tbig\t", join(size(v), "×"), "\t", length(v), "\n")
-      elseif all(isfinite, v)
-        m = v isa AbstractVector ? reshape(v, :, 1) : v
-        print(out, s, "\tm\t", join((join(Float64.(m[i, :]), " ") for i in axes(m, 1)), "; "), "\n")
-      end
-    end
-  end
-  print(String(take!(out)))
-end;`,
+      julia("shared", { NAMES: names.map((n) => `:${n}`).join(", "), LIVE_LIMIT }),
       "shared variables",
       false,
     ).catch(() => "");
@@ -663,23 +571,7 @@ end;`,
 
   /** Help (F1): names that match in the session and the modules it loaded, and a name's docstring as HTML. */
   async helpItems(query: string): Promise<{ id: string; title: string; kind: string; summary: string }[]> {
-    const text = await this.quiet(
-      `let q = lowercase(${jl(query)}), n = 0, mods = unique!([@__MODULE__, Base, Core, values(Base.loaded_modules)...])
-  hits = Tuple{Int, String, String, String}[]
-  for m in mods, s in names(m)
-    t = string(s)
-    (occursin(q, lowercase(t)) && isdefined(m, s) && !startswith(t, "#")) || continue
-    v = getfield(m, s)
-    kind = v isa Module ? "module" : v isa Function ? "function" : v isa Type ? "type" : "value"
-    push!(hits, (startswith(lowercase(t), q) ? (length(t) == length(q) ? 0 : 1) : 2, string(nameof(m)), t, kind))
-  end
-  for (_, m, t, kind) in first(sort!(unique!(hits)), 60)
-    println(m, "\\t", t, "\\t", kind)
-  end
-end;`,
-      "help",
-      true,
-    );
+    const text = await this.quiet(julia("help-items", { QUERY: jl(query) }), "help", true);
     return text
       .split("\n")
       .filter(Boolean)
@@ -693,13 +585,7 @@ end;`,
     const dot = id.lastIndexOf("."),
       mod = id.slice(0, dot),
       name = id.slice(dot + 1);
-    return this.quiet(
-      `let mods = unique!([@__MODULE__, Base, Core, values(Base.loaded_modules)...]), i = findfirst(m -> string(nameof(m)) == ${jl(mod)}, mods)
-  i === nothing || print(sprint(show, MIME"text/html"(), Base.Docs.doc(Base.Docs.Binding(mods[i], Symbol(${jl(name)})))))
-end;`,
-      "help",
-      true,
-    );
+    return this.quiet(julia("help-page", { MODULE: jl(mod), NAME: jl(name) }), "help", true);
   }
 
   /** Every figure kept, newest run first. */
