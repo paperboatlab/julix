@@ -11,7 +11,6 @@ const root = path.join(import.meta.dirname, "..");
 const entry = `
 import { KIT_MESSAGES } from "@paperboatlab/ui";
 import { docsExport } from "@paperboatlab/ui/export";
-import { screenshotCommands } from "@paperboatlab/ui/annotate";
 import { EDITOR_KEYS, GROUP_TITLES, MENUS, julixCommands } from "./client/commands.ts";
 import { APP, INTERFACE } from "./client/help.ts";
 import { MESSAGES } from "./shared/messages.ts";
@@ -24,7 +23,7 @@ const commands = julixCommands({
   undo: { files: false, undo: "Undo", redo: "Redo", canUndo: false, canRedo: false },
   editor: { keymap: "standard" }, setEditor: none, shown: () => true, focus: { on: false, onToggle: none }, theme: "system",
   running: false, debugging: false, chosen: 0, examples: [], on,
-}).concat(screenshotCommands({ onAnnotate: none, onCopy: none, onRetake: none })); // the kit's, as App.tsx adds them
+}); // docsExport adds the kit's own (Screenshot and annotate's), as App.tsx gets them
 const made = docsExport({ app: APP, version, commands: [...commands, ...EDITOR_KEYS], menus: MENUS, ids: [...INTERFACE],
   messages: [...MESSAGES], kitMessages: KIT_MESSAGES, pages: { julix: "Julix" } });
 // a command under a group's heading has the heading in its menu path, as the bar shows it (View › Theme › Light)

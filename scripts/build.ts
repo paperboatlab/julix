@@ -39,7 +39,7 @@ const options: esbuild.BuildOptions = {
   minify: !watch,
   metafile: true,
   entryNames: watch ? "[name]" : "[name]-[hash]",
-  chunkNames: "[name]-[hash]", // beside the entry: AppMark, in a chunk, finds marks/ beside itself (QA J1)
+  chunkNames: "[name]-[hash]", // beside the entry (AppMark finds marks/ beside the page, paperboat-ui#271)
   sourcemap: true,
   loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" },
   assetNames: "fonts/[name]-[hash]",
