@@ -51,6 +51,8 @@ const STATION_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 type Session = { lease: Lease; rt: Runtime; source?: string; cell?: string };
 /** A Julia string literal: JSON's escapes, and `$` taken literally. */
 const jl = (s: string) => JSON.stringify(s).replaceAll("$", "\\$");
+/** A variable of the session's namespace, by name. */
+const ref = (name: string) => `getfield(@__MODULE__, Symbol(${jl(name)}))`;
 
 const INTERRUPT_GRACE_MS = 3000;
 /** How often a run's new output goes to the page (heavy printing: a few events a second, not one per chunk). */
@@ -117,11 +119,68 @@ export function enter(source: string, scratch = false): string {
     : `${cd}; let p = joinpath(pwd(), ${jl(path.posix.basename(source))}); task_local_storage(:SOURCE_PATH, p); print(p); end`;
 }
 
+/** What an `eval` answers: its value's displays, and whether a debug run was stopped. */
+type EvalResult = { data: Record<string, string> | null; stopped?: boolean };
+
+/** What a run prints and shows, on its way to the page: `output` events with only what is new (stream text run
+ *  together), at most every OUTPUT_MS; the whole run goes with each change of its state (queued, running, done). */
+class RunOutput {
+  private run: Run;
+  private emit: (e: ServerEvent) => void;
+  private store: Figures;
+  private fresh: Output[] = [];
+  private later?: NodeJS.Timeout;
+  /** How many figures the run has shown. */
+  figures = 0;
+
+  constructor(run: Run, emit: (e: ServerEvent) => void, store: Figures) {
+    this.run = run;
+    this.emit = emit;
+    this.store = store;
+  }
+
+  put(o: Output) {
+    for (const list of [this.run.outputs, this.fresh]) {
+      const last = list.at(-1);
+      if (o.type === "stream" && last?.type === "stream" && last.name === o.name) last.text += o.text;
+      else list.push({ ...o });
+    }
+    this.later ??= setTimeout(() => this.flush(), OUTPUT_MS);
+  }
+
+  flush() {
+    clearTimeout(this.later);
+    this.later = undefined;
+    if (this.fresh.length) this.emit({ type: "output", run: this.run.id, outputs: this.fresh });
+    this.fresh = [];
+  }
+
+  /** The run as it is now (after what is new). */
+  send() {
+    this.flush();
+    this.emit({ type: "run", run: this.run });
+  }
+
+  /** An image or JulixPlot figure the run showed, as its next figure; false when `data` holds none. */
+  figure(data: Record<string, string>, seq?: number) {
+    const mime = this.store.save(this.run.id, this.figures + 1, data, seq);
+    if (!mime) return false;
+    this.put({ type: "figure", n: ++this.figures, mime });
+    return true;
+  }
+
+  /** `clc()`: the console starts empty from here. */
+  clc() {
+    this.run.outputs = [];
+    this.fresh = [];
+  }
+}
+
 let seq = 0;
 const runId = () =>
   `${new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-")}-${(++seq).toString().padStart(3, "0")}`;
 
-export class Sessions {
+export class JuliaSession {
   private session?: Promise<Session>;
   private queue: Promise<unknown> = Promise.resolve();
   running?: Run;
@@ -134,10 +193,6 @@ export class Sessions {
   state: SessionState = "stopped";
   /** Why the last session didn't start (the page offers Retry); cleared when one starts. */
   error?: string;
-  private set(state: Sessions["state"]) {
-    this.state = state;
-    this.emit({ type: "session", state, ...(this.error ? { error: this.error } : {}) });
-  }
 
   private folder: Folder;
   private control: Control;
@@ -177,6 +232,11 @@ export class Sessions {
         );
     };
     control.onClose = () => this.drop();
+  }
+
+  private set(state: JuliaSession["state"]) {
+    this.state = state;
+    this.emit({ type: "session", state, ...(this.error ? { error: this.error } : {}) });
   }
 
   private open(): Promise<Session> {
@@ -289,139 +349,126 @@ export class Sessions {
       ...(debug ? { debug: true } : {}),
     };
     this.runs = [...this.runs.slice(-299), run];
-    // what a run prints and shows goes to the page as it comes, as `output` events: only what is new (stream text
-    // run together), at most every OUTPUT_MS; the whole run goes with each change of its state (queued, running, done)
-    let fresh: Output[] = [],
-      later: NodeJS.Timeout | undefined;
-    const flush = () => {
-      clearTimeout(later);
-      later = undefined;
-      if (fresh.length) this.emit({ type: "output", run: run.id, outputs: fresh });
-      fresh = [];
-    };
-    const put = (o: Output) => {
-      for (const list of [run.outputs, fresh]) {
-        const last = list.at(-1);
-        if (o.type === "stream" && last?.type === "stream" && last.name === o.name) last.text += o.text;
-        else list.push({ ...o });
-      }
-      later ??= setTimeout(flush, OUTPUT_MS);
-    };
-    const send = () => {
-      flush();
-      this.emit({ type: "run", run });
-    };
-    send();
-    let figures = 0;
-    const figure = (data: Record<string, string>, seq?: number) => {
-      const mime = this.figures.save(run.id, figures + 1, data, seq);
-      if (!mime) return false;
-      put({ type: "figure", n: ++figures, mime });
-      return true;
-    };
-    this.queue = this.queue.then(async () => {
-      let state: "done" | "failed";
-      let t0 = Date.now();
-      try {
-        const s = await this.open(); // while Julia starts the run stays queued: the page says it waits for Julia
-        run.state = "running";
-        run.started = new Date().toISOString();
-        this.running = run;
-        send();
-        t0 = Date.now();
-        const enterFolder = async () => {
-          if (s.source === source) return;
-          let cell = "";
-          await s.rt.request(
-            "eval",
-            { code: enter(source, this.folder.readOnly), cell: "julix: the script's folder" },
-            (n) => {
-              if (n.type === "stream") cell += n.text;
-            },
-          );
-          s.source = source;
-          s.cell = cell || source;
-        };
-        await enterFolder();
-        run.runtime = {
-          name: s.rt.hello!.runtime.name,
-          version: s.rt.hello!.runtime.version,
-          backend: s.lease.backend,
-        };
-        const evalPart = (at: string) =>
-          s.rt.request<{ data: Record<string, string> | null; stopped?: boolean }>(
-            "eval",
-            { code: at, cell: s.cell!, ...(debug ? { debug: true, breakpoints: debug.breakpoints } : {}) },
-            (note) => {
-              if (note.type === "debug") {
-                this.paused =
-                  note.event === "stopped"
-                    ? {
-                        run: run.id,
-                        source,
-                        reason: String(note.reason),
-                        line: Number(note.line),
-                        frames: note.frames as Paused["frames"],
-                        locals: note.locals as Variable[],
-                      }
-                    : undefined;
-                this.emit({ type: "debug", paused: this.paused ?? null, run: run.id });
-                return;
-              }
-              if (note.type === "stream") put({ type: "stream", name: note.name, text: note.text });
-              else if (note.type === "display" && !figure(note.data)) put({ type: "result", data: note.data });
-            },
-          );
-        // a debug run goes as one; any other in parts, at its clear() and clc() (splitAt)
-        const parts = debug ? [{ code, line: 1 } as ReturnType<typeof splitAt>[number]] : splitAt(code);
-        let result: { data: Record<string, string> | null; stopped?: boolean } | undefined;
-        for (const part of parts) {
-          if (part.code.trim()) result = await evalPart(atLine(part.code, line + part.line - 1));
-          if (part.then) result = undefined; // its value is the last statement's: clear() and clc() have none
-          if (part.then === "clear") {
-            await s.rt.request("reset"); // a fresh namespace: no variables
-            s.source = undefined;
-            await enterFolder();
-            await this.refreshVariables();
-          } else if (part.then === "clc") {
-            run.outputs = [];
-            fresh = [];
-            this.runs = [run];
-            this.emit({ type: "clc", run: run.id });
-          }
-        }
-        if (result?.data?.[FIGURE]) {
-          // a run's last value: kept from `ans` (the keep prints its count, `ans` stays)
-          let seq = "";
-          await s.rt
-            .request("eval", { code: "print(Main.JulixKeep.keep(ans)); nothing", cell: "julix: figure kept" }, (n) => {
-              if (n.type === "stream") seq += n.text;
-            })
-            .catch(() => {});
-          if (Number(seq) > 0) this.figures.shown = Number(seq);
-          figure(result.data, Number(seq) > 0 ? Number(seq) : -1);
-        } else if (result?.data && !figure(result.data)) run.outputs.push({ type: "result", data: result.data });
-        if (result?.stopped) run.outputs.push({ type: "stream", name: "stdout", text: "debugging stopped\n" });
-        state = "done";
-      } catch (e) {
-        run.outputs.push({
-          type: "error",
-          error: e instanceof RuntimeError ? e.error : { type: "julix", message: String((e as Error).message ?? e) },
-        });
-        state = "failed";
-      }
-      run.ms = Date.now() - t0;
-      if (debug) {
-        this.paused = undefined;
-        this.emit({ type: "debug", paused: null, run: run.id, ended: true });
-      }
-      await this.refreshVariables(); // before "done", so a finished run never shows the variables before it
-      run.state = state;
-      if (figures) this.figures.record(run);
-      if (this.running === run) this.running = undefined;
-      send();
-    });
+    const out = new RunOutput(run, this.emit, this.figures);
+    out.send();
+    this.queue = this.queue.then(() => this.execute(run, out, debug));
     return run;
+  }
+
+  /** A run, its turn come: in the session (started first if need be), in its file's folder, its parts one after
+   *  another; then its variables, and the run as it ended. */
+  private async execute(run: Run, out: RunOutput, debug?: { breakpoints: Breakpoint[] }) {
+    let state: "done" | "failed";
+    let t0 = Date.now();
+    try {
+      const s = await this.open(); // while Julia starts the run stays queued: the page says it waits for Julia
+      run.state = "running";
+      run.started = new Date().toISOString();
+      this.running = run;
+      out.send();
+      t0 = Date.now();
+      await this.enterFolder(s, run.source);
+      run.runtime = {
+        name: s.rt.hello!.runtime.name,
+        version: s.rt.hello!.runtime.version,
+        backend: s.lease.backend,
+      };
+      const result = await this.evalParts(s, run, out, debug);
+      if (result?.data?.[FIGURE]) {
+        // a run's last value: kept from `ans` (the keep prints its count, `ans` stays)
+        let seq = "";
+        await s.rt
+          .request("eval", { code: "print(Main.JulixKeep.keep(ans)); nothing", cell: "julix: figure kept" }, (n) => {
+            if (n.type === "stream") seq += n.text;
+          })
+          .catch(() => {});
+        if (Number(seq) > 0) this.figures.shown = Number(seq);
+        out.figure(result.data, Number(seq) > 0 ? Number(seq) : -1);
+      } else if (result?.data && !out.figure(result.data)) run.outputs.push({ type: "result", data: result.data });
+      if (result?.stopped) run.outputs.push({ type: "stream", name: "stdout", text: "debugging stopped\n" });
+      state = "done";
+    } catch (e) {
+      run.outputs.push({
+        type: "error",
+        error: e instanceof RuntimeError ? e.error : { type: "julix", message: String((e as Error).message ?? e) },
+      });
+      state = "failed";
+    }
+    run.ms = Date.now() - t0;
+    if (debug) {
+      this.paused = undefined;
+      this.emit({ type: "debug", paused: null, run: run.id, ended: true });
+    }
+    await this.refreshVariables(); // before "done", so a finished run never shows the variables before it
+    run.state = state;
+    if (out.figures) this.figures.record(run);
+    if (this.running === run) this.running = undefined;
+    out.send();
+  }
+
+  /** The session in `source`'s folder (`enter`), unless it is there already; its cell is the file's path there. */
+  private async enterFolder(s: Session, source: string) {
+    if (s.source === source) return;
+    let cell = "";
+    await s.rt.request(
+      "eval",
+      { code: enter(source, this.folder.readOnly), cell: "julix: the script's folder" },
+      (n) => {
+        if (n.type === "stream") cell += n.text;
+      },
+    );
+    s.source = source;
+    s.cell = cell || source;
+  }
+
+  /** A run's code: a debug run as one, any other in parts at its clear() and clc() (splitAt), each at its own lines.
+   *  After `clear()` the session starts afresh; after `clc()` the console is cleared. The last part's value. */
+  private async evalParts(s: Session, run: Run, out: RunOutput, debug?: { breakpoints: Breakpoint[] }) {
+    const parts = debug ? [{ code: run.code, line: 1 } as ReturnType<typeof splitAt>[number]] : splitAt(run.code);
+    let result: EvalResult | undefined;
+    for (const part of parts) {
+      if (part.code.trim())
+        result = await this.evalPart(s, run, out, atLine(part.code, run.line + part.line - 1), debug);
+      if (part.then) result = undefined; // its value is the last statement's: clear() and clc() have none
+      if (part.then === "clear") {
+        await s.rt.request("reset"); // a fresh namespace: no variables
+        s.source = undefined;
+        await this.enterFolder(s, run.source);
+        await this.refreshVariables();
+      } else if (part.then === "clc") {
+        out.clc();
+        this.runs = [run];
+        this.emit({ type: "clc", run: run.id });
+      }
+    }
+    return result;
+  }
+
+  /** One part of a run: what it prints and shows goes to `out`; a debug run's stops go to the page as `debug`. */
+  private evalPart(s: Session, run: Run, out: RunOutput, code: string, debug?: { breakpoints: Breakpoint[] }) {
+    return s.rt.request<EvalResult>(
+      "eval",
+      { code, cell: s.cell!, ...(debug ? { debug: true, breakpoints: debug.breakpoints } : {}) },
+      (note) => {
+        if (note.type === "debug") {
+          this.paused =
+            note.event === "stopped"
+              ? {
+                  run: run.id,
+                  source: run.source,
+                  reason: String(note.reason),
+                  line: Number(note.line),
+                  frames: note.frames as Paused["frames"],
+                  locals: note.locals as Variable[],
+                }
+              : undefined;
+          this.emit({ type: "debug", paused: this.paused ?? null, run: run.id });
+          return;
+        }
+        if (note.type === "stream") out.put({ type: "stream", name: note.name, text: note.text });
+        else if (note.type === "display" && !out.figure(note.data)) out.put({ type: "result", data: note.data });
+      },
+    );
   }
 
   /** Steers the debug run at once (never queued behind it): continue, over, into, out, pause, stop,
@@ -475,13 +522,12 @@ export class Sessions {
   private known(name: string) {
     return this.variables.some((v) => v.name === name);
   } // only a name the session listed
-  private ref = (name: string) => `getfield(@__MODULE__, Symbol(${jl(name)}))`;
 
   /** A variable's numbers (the Workspace plot, the variable editor): a real scalar, vector (up to 100 000)
    *  or matrix (up to 400 × 400); null for anything else. */
   async values(name: string): Promise<Values | null> {
     if (!this.known(name)) return null;
-    const text = await this.quiet(julia("values", { VARIABLE: this.ref(name) }), "workspace", false).catch(() => "");
+    const text = await this.quiet(julia("values", { VARIABLE: ref(name) }), "workspace", false).catch(() => "");
     const num = (x: string) => (x === "Inf" ? Infinity : x === "-Inf" ? -Infinity : Number(x)); // NaN reads as NaN
     if (text.startsWith("s")) return { kind: "scalar", value: num(text.slice(1)) };
     if (text.startsWith("v"))

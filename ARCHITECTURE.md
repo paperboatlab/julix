@@ -50,15 +50,15 @@ flowchart LR
 
 | Module | Owns |
 | --- | --- |
-| `server/main.ts` | The HTTP server: the Host and Origin checks, the `/events` stream, the route tables (those that work with no folder open, then those that need one), and the workspace: `workIn` switches it at runtime (a new `Folder`, `Sessions` and file watcher). |
+| `server/main.ts` | The HTTP server: the Host and Origin checks, the `/events` stream, the route tables (those that work with no folder open, then those that need one), and the workspace: `workIn` switches it at runtime (a new `Folder`, `JuliaSession` and file watcher). |
 | `server/routes/` | The API routes, one table of `"METHOD /path"` to a handler per file: `workspaceRoutes.ts` (the workspace, opening, Save as, recent, settings, the other apps), `hubRoutes.ts` (hubs, the Launcher), `exampleRoutes.ts`, `makeRoutes.ts` (Make a package, Save as .pbpkg), and the open folder's: `fileRoutes.ts` (files, the trash, screenshots), `runRoutes.ts` (runs, debugging, variables, Help), `figureRoutes.ts`. `context.ts` says what a handler is given (`Ctx`, or `FolderCtx` with the folder open) and may answer (`Reply`). |
 | `server/responses.ts` | Writing a response: JSON (`send`), a refusal's body, a request's JSON body, and the page's own files from `dist/`. |
 | `server/version.ts` | Julix's version and the docs version F1 opens, from `package.json`. |
 | `server/paths.ts` | Paths the server is given: a whole path the page typed (`absolute`, `~` the home folder), `real`, `within`, the documents folder. |
 | `server/folder.ts` | `Folder`: every path from the page goes through `resolve` (kept inside the workspace); the tree, read, atomic write, create, rename, duplicate, trash (`.julix/trash`). Errors are `FolderError`, with an HTTP status and a message id. |
-| `server/session.ts` | `Sessions`: the one Julia session lease of the workspace. Starts and warms it (`WARMUP`), queues runs (a file, a cell, a line or a console expression), streams output (each image a figure, `Figures`), lists variables, interrupts, restarts, and steers a debug run. |
+| `server/session.ts` | `JuliaSession`: the one Julia session lease of the workspace. Starts and warms it (`WARMUP`), queues runs (a file, a cell, a line or a console expression; `run` queues one, `execute` runs it in parts at its `clear()` and `clc()`), streams output (`RunOutput`; each image a figure, `Figures`), lists variables, interrupts, restarts, and steers a debug run. |
 | `server/figures.ts` | `Figures`: a session's figures in `.julix/figures/<run>/`, one file each with the run's record beside it, the page's previews, and what each saves as. The session keeps the newest JulixPlot figures (`KEEP`) so JulixPlot can draw one as SVG or PNG for Save. |
-| `server/julia.ts`, `server/julia/*.jl` | The Julia code `Sessions` sends: the warm-up, the figure keeper, a variable's numbers, the shared variables, Help. Each `.jl` file's leading comments say what it does; `julia(name, values)` reads it and fills in its `{{KEY}}`s. |
+| `server/julia.ts`, `server/julia/*.jl` | The Julia code `JuliaSession` sends: the warm-up, the figure keeper, a variable's numbers, the shared variables, Help. Each `.jl` file's leading comments say what it does; `julia(name, values)` reads it and fills in its `{{KEY}}`s. |
 | `server/control.ts` | The `paperboat-control/0` client: one connection to `paperboatd` for the server's life; leases belong to it. |
 | `server/runtime.ts` | The `paperboat-runtime/0` client: length-prefixed JSON frames on the session's socket. |
 | `server/packages.ts` | A folder's packages before its first session: adds JulixPlot or instantiates the Manifest, in a short lease with the network. |
@@ -94,12 +94,12 @@ flowchart LR
 What happens when the user presses F5:
 
 1. `client/App.tsx` handles the key and calls `api.run("file", …)` in `client/api.ts`: `POST /api/run`.
-2. `POST /api/run` (`server/routes/runRoutes.ts`) resolves the path through the `Folder` and calls `Sessions.run` in `server/session.ts`, which
+2. `POST /api/run` (`server/routes/runRoutes.ts`) resolves the path through the `Folder` and calls `JuliaSession.run` in `server/session.ts`, which
    queues the run and answers at once with its id.
-3. `Sessions` sends the code to the Julia session through `server/runtime.ts`, with blank lines before it so the
+3. `JuliaSession` sends the code to the Julia session through `server/runtime.ts`, with blank lines before it so the
    line numbers match the editor (`atLine`). The session was leased from `paperboatd` through `server/control.ts`
    when the workspace opened.
-4. Output and displays arrive as runtime notifications. `Sessions` emits `output`, `run`, `debug` and `variables`
+4. Output and displays arrive as runtime notifications. `JuliaSession` emits `output`, `run`, `debug` and `variables`
    events, and `Figures` (`server/figures.ts`) writes each image or JulixPlot figure under `.julix/figures/<run>/`.
 5. `main.ts` sends the events on `/events`; the page's `listen` (in `api.ts`) hands them to `App`, which updates the
    Console, the inline results, the Workspace card and the Figure panel. Every event is one case of `ServerEvent` in

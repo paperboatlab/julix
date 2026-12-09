@@ -6,7 +6,7 @@ import type { HubInfo, ServerEvent, Workspace } from "../../shared/types.ts";
 import type { Control } from "../control.ts";
 import type { Examples } from "../examples.ts";
 import type { Folder } from "../folder.ts";
-import type { Sessions } from "../session.ts";
+import type { JuliaSession } from "../session.ts";
 
 /** A route's request, and the server's state it may read or change. */
 export type Ctx = {
@@ -32,7 +32,7 @@ export type Ctx = {
   /** What Julix works in now: null is the Start page. */
   workspace: () => Workspace | null;
   folder: () => Folder | null;
-  sessions: () => Sessions | null;
+  session: () => JuliaSession | null;
   /** Works in `root` (null: none, the Start page), a hub when `hub` is given; the old folder's session ends. */
   workIn: (root: string | null, hub?: { id: string; name: string }) => Workspace | null;
   /** A folder by its whole path: a hub when it is one's folder, else a plain folder. */
@@ -48,9 +48,9 @@ export type Ctx = {
 };
 
 /** A route that works in the open folder: the folder, its session and the workspace, there. */
-export type FolderCtx = Omit<Ctx, "folder" | "sessions" | "workspace"> & {
+export type FolderCtx = Omit<Ctx, "folder" | "session" | "workspace"> & {
   folder: Folder;
-  sessions: Sessions;
+  session: JuliaSession;
   ws: Workspace;
 };
 
