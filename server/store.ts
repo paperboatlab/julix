@@ -15,7 +15,7 @@ export function paperboatHome(env = process.env): string {
 export type RecentKind = "folder" | "hub" | "file";
 export type RecentEntry = { kind: RecentKind; path: string; hub?: string; app?: string; at: number };
 export const RECENT_MAX = 40;
-const KINDS = new Set(["folder", "hub", "file"]);
+const RECENT_KINDS = new Set(["folder", "hub", "file"]);
 
 function read(name: string): any {
   try {
@@ -36,7 +36,7 @@ function write(name: string, value: unknown) {
 export function recent(): RecentEntry[] {
   const list = read("recent.json")?.recent;
   return (Array.isArray(list) ? list : [])
-    .filter((e) => e && KINDS.has(e.kind) && typeof e.path === "string" && e.path && Number.isFinite(e.at))
+    .filter((e) => e && RECENT_KINDS.has(e.kind) && typeof e.path === "string" && e.path && Number.isFinite(e.at))
     .slice(0, RECENT_MAX);
 }
 

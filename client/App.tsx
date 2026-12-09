@@ -141,14 +141,14 @@ import {
   type Paused,
   type Run,
   type Variable,
-  type Workspace as Place,
+  type Workspace,
 } from "./api.ts";
 import { cellAt, cells, type Cell } from "./cells.ts";
 import { Code } from "./Code.tsx";
 import { Console } from "./Console.tsx";
-import { JuliaRuntimes, PACKAGES } from "./Keys.tsx";
+import { JuliaRuntimes, PACKAGES } from "./JuliaRuntimes.tsx";
 import { RunNotch } from "./RunNotch.tsx";
-import { Workspace, type FigureRef, type WorkspaceTab } from "./Workspace.tsx";
+import { WorkspacePanel, type FigureRef, type WorkspaceTab } from "./WorkspacePanel.tsx";
 import { Debug } from "./Debug.tsx";
 import { applyRun, type Result } from "./results.ts";
 import { FIGURE } from "../shared/types.ts";
@@ -314,7 +314,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     [editor, set],
   );
   // what Julix works in: a folder, a hub, or nothing (the Start page); undefined till the server says
-  const [info, setInfo] = useState<{ workspace: Place | null; home: string; documents?: string; version: string }>();
+  const [info, setInfo] = useState<{
+    workspace: Workspace | null;
+    home: string;
+    documents?: string;
+    version: string;
+  }>();
   const ws = info?.workspace ?? null;
   // an example opened in place is read-only (the server refuses every write in it too): it runs as it is, and
   // the banner's Copy makes one to change. The example: as its URL says (paperboat example open), else as the server
@@ -886,13 +891,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // `what`: the folder, file or hub on its way: Start, the well and Connect to a hub say so until the page reloads in it
   const switchTo = (
     what: Omit<Opening, "error" | "detail"> | null,
-    go: () => Promise<Place | null | { workspace: Place; path: string }>,
+    go: () => Promise<Workspace | null | { workspace: Workspace; path: string }>,
     ask = true,
   ) => {
     const work = async () => {
       switching.current = true;
       const r = await go();
-      const w = r && "path" in r ? r.workspace : (r as Place | null);
+      const w = r && "path" in r ? r.workspace : (r as Workspace | null);
       writeStored("julix.root", w?.root ?? null);
       writeStored("julix.tabs", r && "path" in r ? [r.path] : []);
       writeStored("julix.current", null);
@@ -2262,7 +2267,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               icon="a-variables"
               width={WORKSPACE_W}
             >
-              <Workspace
+              <WorkspacePanel
                 tab={wtab}
                 onTab={setWtab}
                 variables={variables}
@@ -2680,7 +2685,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
 /** Settings › Julix: the Julia it runs on and the project it uses. Julix has no Julia settings of its own yet: paperboatd
  *  picks the runtime, and the folder is the project. */
-function JuliaSettings({ ws, home, julia }: { ws: Place | null; home?: string; julia?: Run["runtime"] }) {
+function JuliaSettings({ ws, home, julia }: { ws: Workspace | null; home?: string; julia?: Run["runtime"] }) {
   const [peek, setPeek] = useState<{ version?: string; error?: string }>();
   useEffect(() => {
     api.runtimes().then(

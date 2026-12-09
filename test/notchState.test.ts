@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Paused, Run } from "../client/api.ts";
-import { errorLine, errorText, peekOf, seconds } from "../client/runNotch.ts";
+import { errorLine, errorText, peekOf, seconds } from "../client/notchState.ts";
 
 const run = (r: Partial<Run>): Run => ({
   id: "r1",
