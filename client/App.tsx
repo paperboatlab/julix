@@ -39,7 +39,6 @@ import {
   type Command,
   type Example,
   type HelpProvider,
-  type PaneRect,
   type SearchItem,
   type Theme,
 } from "@paperboatlab/ui";
@@ -94,7 +93,8 @@ import { inside, leaveExample, opened, useWorkspace } from "./useWorkspace.ts";
 import { editorView, useDocument } from "./useDocument.ts";
 import type { How } from "./state/tabs.ts";
 import { OpenDialogs, TYPES } from "./OpenDialogs.tsx";
-import { kitHub, rows } from "./entries.ts";
+import { files, kitHub, rows } from "./entries.ts";
+import { FILES_W, LAYOUT, ROW_FIXED, SCRIPT_MIN, WORKSPACE_W, isHidden } from "./layout.ts";
 import { FigurePanel } from "./FigurePanel.tsx";
 import { ScriptPanel } from "./ScriptPanel.tsx";
 import { store } from "./store.ts";
@@ -116,23 +116,6 @@ import { GROUP_TITLES, MENUS, PANELS, julixCommands, type PanelId } from "./comm
 import { HELP, docsAt, setDocsVersion, toast } from "./help.ts";
 import { say } from "../shared/messages.ts";
 
-/** The window as the Panels key sketches it, by panel id (commands.ts PanelId; `e` the editor). */
-const LAYOUT: Record<string, PaneRect> = {
-  l: [4, 4, 10, 36],
-  e: [16, 4, 16, 26],
-  f: [34, 4, 12, 26],
-  b: [16, 32, 30, 8],
-  r: [48, 4, 12, 36],
-};
-const isHidden = (v: unknown): v is Record<PanelId, boolean> =>
-  !!v && typeof v === "object" && PANELS.every((p) => typeof (v as any)[p.id] === "boolean");
-const files = (es: Entry[]): string[] => es.flatMap((e) => (e.kind === "dir" ? files(e.children ?? []) : [e.path]));
-const FILES_W = 250,
-  WORKSPACE_W = 300; // the side cards' widths (hidden, the kit's slim bar, SLIM_WIDTH)
-// The script's minimum width: in a narrower window the side panels fold to their slim bars (the kit's usePanelFit),
-// the Figure kept longest, then Files; what the row takes besides: the bay's edges and padding, the Split's gutter
-const SCRIPT_MIN = 320,
-  ROW_FIXED = 2 + 3 * 14;
 /** A folder's icon, in the file tree's folder colour. */
 function FolderGlyph() {
   const { icon, tone } = fileIconFor("", "folder");
