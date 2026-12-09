@@ -16,14 +16,16 @@ import { fileMenu, hubCommands, type Workspace } from "@paperboatlab/ui/workspac
 import type { MenuEntry } from "@paperboatlab/ui";
 import { MAKE_WHY } from "./makeWords.ts";
 
-export type Side = "l" | "f" | "b" | "r";
-export const PANELS: { side: Side; name: string; keys: string }[] = [
-  { side: "l", name: "Files", keys: "Ctrl B" },
-  { side: "f", name: "Figure", keys: "Ctrl Alt F" },
-  { side: "b", name: "Console", keys: "Ctrl J" },
-  { side: "r", name: "Workspace", keys: "Ctrl Alt B" },
+/** The panels that show and hide, by the ids the page stores them under (localStorage `julix.panels` and Focus
+ *  mode's `julix.focus`; `e` is the editor, in App.tsx's LAYOUT): `l` Files, `f` Figure, `b` Console, `r` Workspace. */
+export type PanelId = "l" | "f" | "b" | "r";
+export const PANELS: { id: PanelId; name: string; keys: string }[] = [
+  { id: "l", name: "Files", keys: "Ctrl B" },
+  { id: "f", name: "Figure", keys: "Ctrl Alt F" },
+  { id: "b", name: "Console", keys: "Ctrl J" },
+  { id: "r", name: "Workspace", keys: "Ctrl Alt B" },
 ];
-const CHORDS: Record<Side, Command["chord"]> = {
+const CHORDS: Record<PanelId, Command["chord"]> = {
   l: { key: "b", ctrl: true },
   f: { key: "f", ctrl: true, alt: true },
   b: { key: "j", ctrl: true },
@@ -60,7 +62,7 @@ export type CommandsOf = {
   undo: { files: boolean; undo: string; redo: string; canUndo: boolean; canRedo: boolean };
   editor: EditorSettings;
   setEditor: (e: EditorSettings) => void;
-  shown: (s: Side) => boolean;
+  shown: (s: PanelId) => boolean;
   focus: { on: boolean; onToggle: () => void };
   theme: Theme;
   running: boolean;
@@ -85,7 +87,7 @@ export type CommandsOf = {
     files: () => void;
     switchApp: () => void;
     search: () => void;
-    toggle: (s: Side) => void;
+    toggle: (s: PanelId) => void;
     setTheme: (t: Theme) => void;
     run: () => void;
     cell: () => void;
@@ -198,9 +200,9 @@ export function julixCommands(c: CommandsOf): Command[] {
         menu: "view",
         group: "panels",
         shortcut: p.keys,
-        chord: CHORDS[p.side],
-        checked: c.shown(p.side),
-        run: () => c.on.toggle(p.side),
+        chord: CHORDS[p.id],
+        checked: c.shown(p.id),
+        run: () => c.on.toggle(p.id),
       }),
     ),
     focusCommand(c.focus),

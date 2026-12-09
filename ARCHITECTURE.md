@@ -76,7 +76,7 @@ flowchart LR
 | `client/main.tsx` | The entry: the kit's styles, `app.css`, then `App`. |
 | `client/App.tsx` | The window and most of its state: the workspace, open tabs and the document being edited (load, save, autosave, the changed-on-disk conflict), runs and events, menus, dialogs, Settings, the Start page with no workspace. |
 | `client/api.ts` | Every server call, typed (`api`), the event stream (`listen`), and the session the editor lints and completes through. |
-| `client/commands.ts` | The command registry (`julixCommands`): the menu bar, Ctrl K, shortcuts and Settings › Shortcuts all read it. Pure, so the docs export can run it. |
+| `client/commands.ts` | The command registry (`julixCommands`): the menu bar, Ctrl K, shortcuts and Settings › Shortcuts all read it. Pure, so the docs export can run it. It also lists the panels that show and hide (`PANELS`, by `PanelId`: `l` Files, `f` Figure, `b` Console, `r` Workspace). |
 | `client/Code.tsx` | The script editor: the kit's `Editor` plus cells, run keys, inline results, breakpoints. |
 | `client/cells.ts`, `client/results.ts` | Pure helpers: where cells start and end; what each top-level line of a run made. |
 | `client/Console.tsx`, `client/complete.ts`, `client/traceback.ts` | The console: every run's output and a REPL line; Tab completion; tracebacks cut to the user's code. |

@@ -154,7 +154,7 @@ import { applyRun, type Result } from "./results.ts";
 import { FIGURE } from "../shared/types.ts";
 import { figureStem, saveFolder, saveTarget, stagePng } from "./figure/save.ts";
 import { MakePackage } from "./MakePackage.tsx";
-import { EDITOR_KEYS, GROUP_TITLES, MENUS, PANELS, julixCommands, type Side } from "./commands.ts";
+import { EDITOR_KEYS, GROUP_TITLES, MENUS, PANELS, julixCommands, type PanelId } from "./commands.ts";
 import { MAKE_WHY } from "./makeWords.ts";
 import { HELP, docsAt, docsUrl, f1, setDocsVersion, toast } from "./help.ts";
 import { say } from "../shared/messages.ts";
@@ -169,7 +169,7 @@ const WRITES = new Set(["new", "folder", "rename", "dup", "trash"]);
 const opened = exampleFromUrl(location.search);
 /** Before the page reloads in another workspace: it is no longer the example's window. */
 const leaveExample = () => history.replaceState(history.state, "", location.pathname); // history.state: the kit's Back
-/** The window as the Panels key sketches it: files, editor, figure, console, workspace. */
+/** The window as the Panels key sketches it, by panel id (commands.ts PanelId; `e` the editor). */
 const LAYOUT: Record<string, PaneRect> = {
   l: [4, 4, 10, 36],
   e: [16, 4, 16, 26],
@@ -183,8 +183,8 @@ const isPath = (v: unknown): v is string | null => v === null || typeof v === "s
 /** How a file opens: a look (a click in Files, search, a run's error, a debug stop) in the preview tab, a kept tab,
  *  or kept beside the shown one without showing it (Open to the side). */
 type How = "look" | "keep" | "side";
-const isHidden = (v: unknown): v is Record<Side, boolean> =>
-  !!v && typeof v === "object" && PANELS.every((p) => typeof (v as any)[p.side] === "boolean");
+const isHidden = (v: unknown): v is Record<PanelId, boolean> =>
+  !!v && typeof v === "object" && PANELS.every((p) => typeof (v as any)[p.id] === "boolean");
 const files = (es: Entry[]): string[] => es.flatMap((e) => (e.kind === "dir" ? files(e.children ?? []) : [e.path]));
 const FILES_W = 250,
   WORKSPACE_W = 300; // the side cards' widths (hidden, the kit's slim bar, SLIM_WIDTH)
@@ -428,7 +428,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   }, []);
   // the cursor, for the editor's footer only (its own store: a cursor move redraws the footer)
   const cursor = useMemo(() => store({ line: 1, col: 1 }), []);
-  const [hidden, setHidden] = useState<Record<Side, boolean>>(
+  const [hidden, setHidden] = useState<Record<PanelId, boolean>>(
     () => readStored("julix.panels", isHidden) ?? { l: false, f: false, b: false, r: false },
   );
   const [runs, setRuns] = useState<Run[]>([]);
@@ -459,12 +459,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // the panels as laid out: those the window has no room for folded, one opened again lying over the script
   const fit = usePanelFit({
     hidden,
-    onHidden: (h) => setHidden(h as Record<Side, boolean>),
+    onHidden: (h) => setHidden(h as Record<PanelId, boolean>),
     panels: { r: WORKSPACE_W, l: FILES_W, f: figW },
     main: SCRIPT_MIN,
     fixed: ROW_FIXED,
   });
-  const laid = fit.hidden as Record<Side, boolean>;
+  const laid = fit.hidden as Record<PanelId, boolean>;
   const [peekVersion, setPeekVersion] = useState(0);
   const [search, setSearch] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -521,7 +521,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // script stays; the same key opens them again as they were (their sizes are kept while collapsed)
   const focusMode = useFocusMode({
     hidden,
-    onHidden: (h) => setHidden(h as Record<Side, boolean>),
+    onHidden: (h) => setHidden(h as Record<PanelId, boolean>),
     remember: "julix.focus",
   });
 
@@ -1914,7 +1914,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             <JuliaRuntimes running={running} starting={session === "starting"} version={peekVersion} />
             <Notifications {...notes} />
             <PanelsKey
-              panels={PANELS.map((p) => ({ id: p.side, label: p.name, keys: p.keys, shown: fit.shown(p.side) }))}
+              panels={PANELS.map((p) => ({ id: p.id, label: p.name, keys: p.keys, shown: fit.shown(p.id) }))}
               layout={LAYOUT}
               onToggle={toggle}
             />
