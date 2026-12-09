@@ -74,7 +74,7 @@ flowchart LR
 | Module | Owns |
 | --- | --- |
 | `client/main.tsx` | The entry: the kit's styles, `app.css`, then `App` inside `PageProvider`. |
-| `client/App.tsx` | The window and most of its state: the workspace, open tabs and the document being edited (load, save, autosave, the changed-on-disk conflict), menus, dialogs, the Start page with no workspace. |
+| `client/App.tsx` | The window and most of its state: the workspace, the document being edited (load, save, autosave, the changed-on-disk conflict), menus, dialogs, the Start page with no workspace. |
 | `client/useServerEvents.ts` | The server's events to the page: the page's reducer takes runs, output, variables and the session; the hook reads the tree, the open file and the figures again, and shows the toasts. |
 | `client/useDraft.ts` | The open script's unsaved typing (`useDraft`) and a change on disk waiting for an answer (`useTheirs`), which save, autosave and reread in `App.tsx` use. |
 | `client/SettingsDialog.tsx`, `client/AboutJulix.tsx` | Settings (General, Julix, Editor, the hub's page, Shortcuts) and Help › About Julix. |
@@ -85,6 +85,7 @@ flowchart LR
 | `client/ScriptPanel.tsx` | The script panel: the editor's tabs, the open script (`Code`) and its footer (line, column, cell), the breakpoint gutter's menu. |
 | `client/DocumentDialogs.tsx` | The open script's two questions: unsaved changes before it closes, and a change on disk while it has unsaved typing. |
 | `client/OpenDialogs.tsx` | The dialogs that open and save: Connect to a hub, Open file…, a hub's own pickers, and a whole path typed. |
+| `client/useFiles.ts` | Files' steps (new, rename, move, duplicate, the trash), each one to undo; the tree's actions and menus, a tab's menu, Make a package, Switch app, and a file another app opens. |
 | `client/entries.ts` | The server's records as the kit's pieces take them: the tree's rows, a hub, when a file changed. |
 | `client/store.ts` | A small store outside React: the editor's cursor, which only its footer redraws for. |
 | `client/FigurePanel.tsx` | The Figure panel: the figure shown, Reset view and Save; the figure code loads with the first figure. |
