@@ -39,8 +39,8 @@ jobs:
   journeys:
     needs: tarball
     permissions: { contents: read }
-    uses: paperboatlab/paperboat-examples/.github/workflows/journeys.yml@73212585ae28ea72cfdcee0dbfe973d7057aac0c
-    with: { app: julix, artifacts: release, ref: 73212585ae28ea72cfdcee0dbfe973d7057aac0c } # the same pin: the specs that go with the workflow
+    uses: paperboatlab/paperboat-examples/.github/workflows/journeys.yml@48583589a3503d5cf3d8040eb9556586ea380bc1
+    with: { app: julix, artifacts: release, ref: 48583589a3503d5cf3d8040eb9556586ea380bc1 } # the same pin: the specs that go with the workflow
 
   publish:
     needs: journeys
