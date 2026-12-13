@@ -13,15 +13,15 @@ on:
   workflow_dispatch:
     inputs:
       force: { description: "Build even if main hasn't changed", type: boolean, default: false }
-  pull_request:  # a change to this file builds the nightly's tarball, never publishes it
+  pull_request: # a change to this file builds the nightly's tarball, never publishes it
     paths: [.github/workflows/nightly.yml]
 
-concurrency:  # one nightly at a time, never cancelled half published; a pull request's run is its own
+concurrency: # one nightly at a time, never cancelled half published; a pull request's run is its own
   group: nightly-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: false
 
 permissions:
-  contents: read  # publish alone writes (the release)
+  contents: read # publish alone writes (the release)
 
 jobs:
   version:
@@ -33,7 +33,7 @@ jobs:
       skip: ${{ steps.v.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }  # the tags: the newest release
+        with: { fetch-depth: 0 } # the tags: the newest release
       - id: v
         env:
           GH_TOKEN: ${{ github.token }}
