@@ -16,6 +16,9 @@ What changed in each release of Julix, newest first. Every release on
 - **The JulixPlot example plots** when you run it whole (F5), not only its figure cell (paperboat-examples#98).
 - **Examples open about 2 s faster** when Paperboat already holds their packages: nothing is installed again
   (julix#236). A package whose files are incomplete is still installed again before the session starts (julix#239).
+- **Files keeps deep folders readable** (julix#238): from the third level a band above the tree names where you are,
+  long names are cut in the middle, folders start closed apart from the open script's, and **Collapse all** closes
+  them. :kbd:`Left` and :kbd:`Backspace` go up, and only :kbd:`Del` deletes. See :doc:`guides/manage-files`.
 - **Notifications** queue past four and show failures first; one you hold the pointer over waits, then goes on where it
   left off, and none stays longer than 10 s (julix#228, julix#231, julix#233).
 
