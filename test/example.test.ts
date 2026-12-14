@@ -110,35 +110,60 @@ test("a folder whose Manifest doesn't parse still starts Julia: its include says
   skip: (!daemon && "no paperboatd") || (!cli && "no paperboat CLI"),
   timeout: 15 * 60_000,
 }, async () => {
-  // the example copied, a merge's conflict markers around JulixPlot's version: its packages are in the shared depot
-  // (the test above put them there), the Manifest no longer parses
   const ex = (await new Examples(examples).all()).find((e) => e.id === "julix/03-julixplot");
   assert.ok(ex);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "julix-conflict-"));
-  const copy = path.join(tmp, "03-julixplot");
-  fs.cpSync(fs.realpathSync(ex.path), copy, { recursive: true });
-  const file = path.join(copy, "Manifest.toml");
-  const m = fs.readFileSync(file, "utf8");
-  const at = m.indexOf("\n", m.indexOf("[[deps.JulixPlot]]"));
-  const v = m.indexOf("version = ", at);
-  const end = m.indexOf("\n", v);
-  fs.writeFileSync(
-    file,
-    `${m.slice(0, v)}<<<<<<< HEAD\n${m.slice(v, end)}\n=======\nversion = "0.2.0"\n>>>>>>> other${m.slice(end)}`,
-  );
-  const steps: string[] = [];
-  const s = new JuliaSession(new Folder(copy), new Control(), (e) => {
-    if (e.type === "session" && e.detail) steps.push(e.detail);
-  });
+  /** The example copied as `name`; a merge's conflict markers around JulixPlot's version once `broken`. */
+  const copy = (name: string) => {
+    const dir = path.join(tmp, name);
+    fs.cpSync(fs.realpathSync(ex.path), dir, { recursive: true });
+    return dir;
+  };
+  const conflict = (dir: string) => {
+    const file = path.join(dir, "Manifest.toml");
+    const m = fs.readFileSync(file, "utf8");
+    const v = m.indexOf("version = ", m.indexOf("[[deps.JulixPlot]]"));
+    const end = m.indexOf("\n", v);
+    fs.writeFileSync(
+      file,
+      `${m.slice(0, v)}<<<<<<< HEAD\n${m.slice(v, end)}\n=======\nversion = "0.2.0"\n>>>>>>> other${m.slice(end)}`,
+    );
+  };
+  /** A session on `dir`: Julia answers, and `include("main.jl")` fails with the TOML error; the steps it took. */
+  const opens = async (dir: string) => {
+    const steps: string[] = [];
+    const s = new JuliaSession(new Folder(dir), new Control(), (e) => {
+      if (e.type === "session" && e.detail) steps.push(e.detail);
+    });
+    try {
+      const one = await done(s.run("console", "console", "1 + 1"));
+      assert.equal(one.state, "done", `Julia started; ${JSON.stringify(one.outputs)} after ${steps.join(" / ")}`);
+      const inc = await done(s.run("console", "console", 'include("main.jl")'));
+      assert.equal(inc.state, "failed");
+      assert.match(JSON.stringify(inc.outputs), /TOML/);
+      return steps;
+    } finally {
+      s.close();
+    }
+  };
   try {
-    const one = await done(s.run("console", "console", "1 + 1"));
-    assert.equal(one.state, "done", `Julia started; ${JSON.stringify(one.outputs)} after ${steps.join(" / ")}`);
+    // a folder that ran (its packages installed), then a merge left markers in its Manifest: the warm-up's JulixPlot
+    // fails on the Manifest, which no reinstall can mend, so none is tried
+    const ran = copy("ran");
+    const own = new JuliaSession(new Folder(ran), new Control(), () => {});
+    try {
+      assert.equal((await done(own.run("console", "console", "using JulixPlot"))).state, "done");
+    } finally {
+      own.close();
+    }
+    conflict(ran);
+    const steps = await opens(ran);
     assert.ok(!steps.some((x) => /Reinstalling|Installing/.test(x)), steps.join(" / "));
-    const inc = await done(s.run("console", "console", 'include("main.jl")'));
-    assert.equal(inc.state, "failed");
-    assert.match(JSON.stringify(inc.outputs), /TOML/);
+    // the markers there before its first session: the install before it fails on the Manifest, and Julia starts anyway
+    const fresh = copy("fresh");
+    conflict(fresh);
+    await opens(fresh);
   } finally {
-    s.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
