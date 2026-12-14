@@ -48,6 +48,7 @@ import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, settingsIO, type Breakpoint, type Entry, type Workspace } from "./api.ts";
 import { cells } from "./cells.ts";
 import { DocumentDialogs } from "./DocumentDialogs.tsx";
@@ -65,6 +66,8 @@ import { OpenDialogs, TYPES } from "./OpenDialogs.tsx";
 import { files } from "./entries.ts";
 import { FILES_W, ROW_FIXED, SCRIPT_MIN, WORKSPACE_W, isHidden } from "./panelLayout.ts";
 import { FigurePanel } from "./FigurePanel.tsx";
+import { DeleteFigures } from "./figure/DeleteFigures.tsx";
+import { useFigureRemoval } from "./figure/useFigureRemoval.ts";
 import type { FigureRef } from "./state/figures.ts";
 import { HELP, docsAt, toast } from "./help.ts";
 import { saveFigure } from "./figure/saveFigure.ts";
@@ -393,34 +396,54 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       },
     [boardDrag, backTo],
   );
-  // the run dock (julix#273): in the bay's bottom edge, in the script's view and in the Board's, so a run is started,
-  // stopped and restarted from either. Both are drawn (the view not shown is inert, as its panels are); the one on
-  // show has the page's Run controls (Ctrl .).
-  const runDock = (on: boolean) => (
-    <RunNotch
-      session={session}
-      detail={detail}
-      runs={runs}
-      paused={paused}
-      debugging={debugging}
-      script={isJl ? current : null}
-      runtime={julia && `julia ${julia.version}`}
-      onRun={() => run("file")}
-      onCell={runCellAtCursor}
-      onInterrupt={() => {
-        api.interrupt().catch(fail);
-      }}
-      onRestart={() => {
-        api.restart().catch(fail);
-      }}
-      onRuntimes={() => {
-        api.manageRuntimes().catch(fail);
-      }}
-      onDebug={command}
-      onLine={showLine}
-      handle={on ? notch : undefined}
-    />
-  );
+  // the run dock (julix#273, julix#277): one dock, in the bottom edge of the bay of the view on show, so a run is started,
+  // stopped and restarted from either. Drawn once, into a host in each view's bay (a portal: a second dock per view
+  // each kept a state, a clock and a place of its own, and after a switch the one that showed was left where the
+  // cross-fade found its bay), so Ctrl . and the run's own opening reach the one that shows. Its open state is held
+  // here, for the view it was opened in: a switch shows it closed, and the key at rest says where the run is.
+  const [workHost, setWorkHost] = useState<HTMLElement | null>(null);
+  const [boardHost, setBoardHost] = useState<HTMLElement | null>(null);
+  const dockHost = onBoard ? boardHost : workHost;
+  const [dockOpened, setDockOpened] = useState<{ open: boolean; board: boolean }>({ open: false, board: false });
+  // the view's layer is laid out mid-cross-fade (scaled to 98.5%) when the dock lands in it: measured again at the end
+  useEffect(() => {
+    const layer = dockHost?.closest<HTMLElement>(".board-layer");
+    const bay = dockHost?.closest<HTMLElement>(".bay");
+    if (!layer || !bay) return;
+    const again = (e: Event) => e.target === layer && bay.dispatchEvent(new Event("pb:avoid"));
+    layer.addEventListener("transitionend", again);
+    return () => layer.removeEventListener("transitionend", again);
+  }, [dockHost]);
+  const runDock = () =>
+    dockHost &&
+    createPortal(
+      <RunNotch
+        session={session}
+        detail={detail}
+        runs={runs}
+        paused={paused}
+        debugging={debugging}
+        script={isJl ? current : null}
+        runtime={julia && `julia ${julia.version}`}
+        onRun={() => run("file")}
+        onCell={runCellAtCursor}
+        onInterrupt={() => {
+          api.interrupt().catch(fail);
+        }}
+        onRestart={() => {
+          api.restart().catch(fail);
+        }}
+        onRuntimes={() => {
+          api.manageRuntimes().catch(fail);
+        }}
+        onDebug={command}
+        onLine={showLine}
+        handle={notch}
+        open={dockOpened.open && dockOpened.board === onBoard}
+        onOpenChange={(open) => setDockOpened({ open, board: onBoard })}
+      />,
+      dockHost,
+    );
   // the focus moves to the Board, and back to where it was in the work (the script, a panel) when the work shows again
   const focusWas = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -501,6 +524,17 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       ),
     [dispatch],
   );
+  // figures deleted (a card's ×, Delete on it) and cleared (the Figure pane's key): client/figure/useFigureRemoval.ts
+  const removal = useFigureRemoval({
+    figures,
+    boards,
+    show,
+    fail,
+    reload: reloadFigures,
+    gone: (taken) => {
+      if (shown && taken.some((f) => f.run === shown.run && f.n === shown.n)) closeFigure();
+    },
+  });
   useFirstLoad({
     readHubs,
     readRecent,
@@ -747,6 +781,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       onToggle: focusMode.toggle,
     },
     board: { on: onBoard, onToggle: () => toBoard(!onBoard) },
+    figure: { shown: !!shownFigure && figureOpen, onClear: () => shownFigure && removal.clear(shownFigure) },
     theme,
     running,
     debugging,
@@ -966,7 +1001,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                         })
                       }
                     />
-                    {runDock(onBoard)}
+                    <span ref={setBoardHost} style={{ display: "contents" }} />
                   </div>
                   <Panel
                     name="Workspace"
@@ -1070,12 +1105,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                     onSave={(f) =>
                       saveFigure(f, { ws, documents: info?.documents, home, pickSave: pickSave.pick, show, fail })
                     }
+                    onClear={removal.clear}
                   />
                 </Split>
 
                 {/* the notch before the console in the tab order (its layer is fixed: where it sits is the bay's edge): the
               console's line keeps Tab for completion */}
-                {runDock(!onBoard)}
+                <span ref={setWorkHost} style={{ display: "contents" }} />
                 <Console
                   runs={runs}
                   running={running}
@@ -1110,6 +1146,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                     if (figureOpen && fit.shown("f") && shown?.run === f.run && shown.n === f.n) closeFigure();
                     else showFigure(f);
                   }}
+                  onRemove={removal.remove}
                   paused={!!paused}
                   debug={
                     <Debug
@@ -1129,6 +1166,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             </main>
           </BoardSwitch>
         )}
+        {runDock()}
+        {removal.asking && <DeleteFigures ask={removal.asking} onClose={removal.closeAsk} />}
 
         <WindowDialogs
           dialog={dialog}
