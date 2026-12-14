@@ -308,7 +308,8 @@ export class JuliaSession {
         rt.close();
         await this.control.call("release", { lease: lease.id }).catch(() => {});
         step("Reinstalling the Manifest's packages");
-        await instantiate(this.control, this.folder, step);
+        // a reinstall that fails starts Julia anyway, as one never tried would: the run then says what doesn't load
+        await instantiate(this.control, this.folder, step).catch(() => {});
         ({ lease, rt } = await start().catch(() => start()));
         rt.onClose = () => this.drop();
         step("Precompiling");

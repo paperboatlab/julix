@@ -105,3 +105,40 @@ test("the JulixPlot example plots: run whole (F5) and its figure cell, read-only
   }
   assert.deepEqual(snapshot(root), before, "the example is never written");
 });
+
+test("a folder whose Manifest doesn't parse still starts Julia: its include says where, nothing reinstalled (QA 0.4.2, F9)", {
+  skip: (!daemon && "no paperboatd") || (!cli && "no paperboat CLI"),
+  timeout: 15 * 60_000,
+}, async () => {
+  // the example copied, a merge's conflict markers around JulixPlot's version: its packages are in the shared depot
+  // (the test above put them there), the Manifest no longer parses
+  const ex = (await new Examples(examples).all()).find((e) => e.id === "julix/03-julixplot");
+  assert.ok(ex);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "julix-conflict-"));
+  const copy = path.join(tmp, "03-julixplot");
+  fs.cpSync(fs.realpathSync(ex.path), copy, { recursive: true });
+  const file = path.join(copy, "Manifest.toml");
+  const m = fs.readFileSync(file, "utf8");
+  const at = m.indexOf("\n", m.indexOf("[[deps.JulixPlot]]"));
+  const v = m.indexOf("version = ", at);
+  const end = m.indexOf("\n", v);
+  fs.writeFileSync(
+    file,
+    `${m.slice(0, v)}<<<<<<< HEAD\n${m.slice(v, end)}\n=======\nversion = "0.2.0"\n>>>>>>> other${m.slice(end)}`,
+  );
+  const steps: string[] = [];
+  const s = new JuliaSession(new Folder(copy), new Control(), (e) => {
+    if (e.type === "session" && e.detail) steps.push(e.detail);
+  });
+  try {
+    const one = await done(s.run("console", "console", "1 + 1"));
+    assert.equal(one.state, "done", `Julia started; ${JSON.stringify(one.outputs)} after ${steps.join(" / ")}`);
+    assert.ok(!steps.some((x) => /Reinstalling|Installing/.test(x)), steps.join(" / "));
+    const inc = await done(s.run("console", "console", 'include("main.jl")'));
+    assert.equal(inc.state, "failed");
+    assert.match(JSON.stringify(inc.outputs), /TOML/);
+  } finally {
+    s.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
