@@ -1,5 +1,6 @@
 // End to end in a browser: one run dock, whichever view shows (julix#277, after julix#273). The Board's key (Alt B) swaps
-// the script's view for the Board's, and each view drew a run dock of its own: after a switch the dock on show was a
+// the script's view for the Board's, and each view drew a run dock with a state of its own, the Board's measured while
+// its view was still scaled in the cross-fade and left off the bay's edge: after a switch the dock on show was a
 // finished run's notch (a check mark and "0.1 s") that would not open, with no Run, Interrupt or Restart. Switching
 // Board and editor several times, during a run and after one, leaves the full dock each time: it opens on hover, on
 // Ctrl . and on a click of its key, with the keys the state has (Interrupt while a run goes, Run when it is over), and the
@@ -27,45 +28,68 @@ const run = (state: string, ms?: number) => ({
   outputs: [],
 });
 
-/** The one dock, in the view on show, with its key at the bay's bottom edge (not left where the cross-fade found the bay). */
+/** The dock on show (the other, under the inert view, is not what a person can reach), with its key at the bay's bottom
+ *  edge: not left where the cross-fade found the bay. */
 async function theDock(page: Page): Promise<Locator> {
-  const docks = page.locator(".notch");
-  assert.equal(await docks.count(), 1, "one dock, not one in each view");
+  const docks = page.locator(".board-layer:not([inert]) .notch");
+  assert.equal(await docks.count(), 1, "one dock on show");
   const dock = docks.first();
   const where = await dock.evaluate((el) => {
     const bay = el.closest(".bay"),
       peek = el.querySelector(".notch-peek")!.getBoundingClientRect(),
       b = bay!.getBoundingClientRect();
-    return {
-      board: !!el.closest(".board-layer-board"),
-      inert: !!el.closest("[inert]"),
-      off: Math.abs(peek.bottom - b.bottom),
-    };
+    return { board: !!el.closest(".board-layer-board"), off: Math.abs(peek.bottom - b.bottom) };
   });
-  assert.equal(where.inert, false, "the dock is not under the view that is inert");
   assert.equal(where.board, await onBoard(page), "the dock is in the view on show");
   assert.ok(where.off <= 2, `the dock sits on its bay's edge (${where.off} px off)`);
   return dock;
 }
 
-/** The dock on show, opened as a person would (the pointer over its key), then left. Its keys' names. */
+/** Every dock drawn is one state: all open or all closed. */
+const agree = async (page: Page, why: string) => {
+  const open = await page.locator(".notch").evaluateAll((all) => all.map((n) => n.hasAttribute("data-open")));
+  assert.ok(
+    open.every((o) => o === open[0]),
+    `${why}: the docks agree on open (${JSON.stringify(open)})`,
+  );
+};
+
+/** The dock on show closed and left alone: the pointer off it, and the idle timer (and a run's opening) out. */
+async function closed(page: Page, dock: Locator) {
+  await page.mouse.move(5, 5);
+  for (let i = 0; i < 12; i++) {
+    await dock
+      .and(page.locator(":not([data-open])"))
+      .waitFor({ timeout: 6000 })
+      .catch(async (e) => {
+        const now = await page.evaluate(
+          () =>
+            `${[...document.querySelectorAll(".notch")].map((n) => `${n.closest("[inert]") ? "inert" : "shown"}:${n.hasAttribute("data-open") ? "open" : "closed"}`)} focus=${(document.activeElement as HTMLElement)?.className}`,
+        );
+        throw new Error(`${e.message} (${now})`);
+      });
+    await page.waitForTimeout(500);
+    if (await dock.evaluate((el) => !el.hasAttribute("data-open"))) return;
+  }
+  throw new Error("the dock never rested closed");
+}
+
+/** The dock on show, opened as a person would (the pointer over its key, a click on it, Ctrl .). Its keys' names. */
 async function keysOf(page: Page, how: "hover" | "key" | "ctrl"): Promise<string[]> {
   const dock = await theDock(page);
   const peek = dock.locator(".notch-peek");
-  // closed first: the pointer off it and the idle timer out
-  await page.mouse.move(5, 5);
-  await dock.and(page.locator(":not([data-open])")).waitFor({ timeout: 4000 });
+  await closed(page, dock);
   if (how === "hover") await peek.hover();
   else if (how === "key") await peek.click();
   else await page.keyboard.press("Control+.");
-  await dock.and(page.locator("[data-open]")).waitFor({ timeout: 2000 });
+  await dock.and(page.locator("[data-open]")).waitFor({ timeout: 3000 });
   await page.waitForTimeout(400); // the rise, then the widening
-  const names = await dock
+  await agree(page, how);
+  return dock
     .locator(".notch-content button:not(.notch-chip)")
     .evaluateAll((bs) =>
       bs.map((b) => (b.getAttribute("aria-label") ?? b.getAttribute("title") ?? b.textContent ?? "").trim()),
     );
-  return names;
 }
 
 const has = (names: string[], re: RegExp, why: string) =>
@@ -76,7 +100,7 @@ const has = (names: string[], re: RegExp, why: string) =>
 
 // with no Board kept (the Board's view is drawn only while it shows) and with one (both views stay drawn)
 for (const kept of [false, true])
-  test(`julix#277: one run dock, with its keys, however often the Board and the editor are switched (${kept ? "a Board kept" : "no Board kept"})`, {
+  test(`julix#277: the run dock has its keys and one state, however often the Board and the editor are switched (${kept ? "a Board kept" : "no Board kept"})`, {
     skip,
     timeout: 240_000,
   }, async () => {
@@ -121,6 +145,24 @@ for (const kept of [false, true])
         assert.match(await (await theDock(page)).locator(".notch-peek").innerText(), /0\.1/);
         await toBoard(i % 2 === 0);
       }
+
+      // opened in one view, a switch by the key: it is open in the other (one state), and Esc closes it for both
+      const here = await theDock(page);
+      await closed(page, here);
+      await page.keyboard.press("Control+.");
+      await here.and(page.locator("[data-open]")).waitFor({ timeout: 3000 });
+      await page.keyboard.press("Alt+KeyB");
+      await page.waitForTimeout(GLIDE);
+      assert.equal(await onBoard(page), true);
+      const there = await theDock(page);
+      await there.and(page.locator("[data-open]")).waitFor({ timeout: 3000 });
+      await agree(page, "after a switch");
+      await page.keyboard.press("Escape");
+      await there.and(page.locator(":not([data-open])")).waitFor({ timeout: 3000 });
+      await agree(page, "after Esc");
+      await page.keyboard.press("Alt+KeyB");
+      await page.waitForTimeout(GLIDE);
+      assert.equal(await onBoard(page), false);
 
       // a run that goes: the dock holds Interrupt in both views, and its clock goes on
       await serverSays(page, { type: "run", run: run("running", 2000) });

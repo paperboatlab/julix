@@ -48,7 +48,6 @@ import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { api, settingsIO, type Breakpoint, type Entry, type Workspace } from "./api.ts";
 import { cells } from "./cells.ts";
 import { DocumentDialogs } from "./DocumentDialogs.tsx";
@@ -396,60 +395,55 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       },
     [boardDrag, backTo],
   );
-  // the run dock (julix#273, julix#277): one dock, in the bottom edge of the bay of the view on show, so a run is started,
-  // stopped and restarted from either. Drawn once, into a host in each view's bay (a portal: a second dock per view
-  // each kept a state, a clock and a place of its own, and after a switch the one that showed was left where the
-  // cross-fade found its bay), so Ctrl . and the run's own opening reach the one that shows. Its open state is held
-  // here, for the view it was opened in: a switch shows it closed, and the key at rest says where the run is.
-  const [workHost, setWorkHost] = useState<HTMLElement | null>(null);
-  const [boardHost, setBoardHost] = useState<HTMLElement | null>(null);
-  const dockHost = onBoard ? boardHost : workHost;
-  const [dockOpened, setDockOpened] = useState<{ open: boolean; board: boolean }>({ open: false, board: false });
-  // the view's layer is laid out mid-cross-fade (scaled to 98.5%) when the dock lands in it: measured again at the end
+  // the run dock (julix#273, julix#277): in the bay's bottom edge, in the script's view and in the Board's, so a run is
+  // started, stopped and restarted from either. Both are drawn (the view not shown is inert, as its panels are) and
+  // they are one dock: its open state is held here, and only the one on show may change it (a dock under the inert
+  // view must not close what the other is being used in) and has the page's Run controls (Ctrl .). Their places are
+  // measured again when a view's cross-fade ends: a view lands scaled to 98.5%, so a dock measured then sat off its
+  // bay's edge for good.
+  const [dockOpen, setDockOpen] = useState(false);
   useEffect(() => {
-    const layer = dockHost?.closest<HTMLElement>(".board-layer");
-    const bay = dockHost?.closest<HTMLElement>(".bay");
-    if (!layer || !bay) return;
-    const again = (e: Event) => e.target === layer && bay.dispatchEvent(new Event("pb:avoid"));
-    layer.addEventListener("transitionend", again);
-    return () => layer.removeEventListener("transitionend", again);
-  }, [dockHost]);
-  const runDock = () =>
-    dockHost &&
-    createPortal(
-      <RunNotch
-        session={session}
-        detail={detail}
-        runs={runs}
-        paused={paused}
-        debugging={debugging}
-        script={isJl ? current : null}
-        runtime={julia && `julia ${julia.version}`}
-        onRun={() => run("file")}
-        onCell={runCellAtCursor}
-        onInterrupt={() => {
-          api.interrupt().catch(fail);
-        }}
-        onRestart={() => {
-          api.restart().catch(fail);
-        }}
-        onRuntimes={() => {
-          api.manageRuntimes().catch(fail);
-        }}
-        onDebug={command}
-        onLine={showLine}
-        handle={notch}
-        open={dockOpened.open && dockOpened.board === onBoard}
-        onOpenChange={(open) => setDockOpened({ open, board: onBoard })}
-      />,
-      dockHost,
-    );
+    const again = (e: Event) => {
+      const layer = e.target as HTMLElement;
+      if (layer.classList?.contains("board-layer")) layer.querySelector(".bay")?.dispatchEvent(new Event("pb:avoid"));
+    };
+    document.addEventListener("transitionend", again);
+    return () => document.removeEventListener("transitionend", again);
+  }, []);
+  const runDock = (on: boolean) => (
+    <RunNotch
+      session={session}
+      detail={detail}
+      runs={runs}
+      paused={paused}
+      debugging={debugging}
+      script={isJl ? current : null}
+      runtime={julia && `julia ${julia.version}`}
+      onRun={() => run("file")}
+      onCell={runCellAtCursor}
+      onInterrupt={() => {
+        api.interrupt().catch(fail);
+      }}
+      onRestart={() => {
+        api.restart().catch(fail);
+      }}
+      onRuntimes={() => {
+        api.manageRuntimes().catch(fail);
+      }}
+      onDebug={command}
+      onLine={showLine}
+      handle={on ? notch : undefined}
+      open={dockOpen}
+      onOpenChange={on ? setDockOpen : undefined}
+    />
+  );
   // the focus moves to the Board, and back to where it was in the work (the script, a panel) when the work shows again
   const focusWas = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const seen = (e: FocusEvent) => {
       const t = e.target as HTMLElement | null;
-      if (t?.closest?.(".board-layer-work")) focusWas.current = t;
+      // not the run dock's keys: it is in both views, and focus put back in it would hold it open
+      if (t?.closest?.(".board-layer-work") && !t.closest(".notch")) focusWas.current = t;
     };
     document.addEventListener("focusin", seen);
     return () => document.removeEventListener("focusin", seen);
@@ -1001,7 +995,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                         })
                       }
                     />
-                    <span ref={setBoardHost} style={{ display: "contents" }} />
+                    {runDock(onBoard)}
                   </div>
                   <Panel
                     name="Workspace"
@@ -1111,7 +1105,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
                 {/* the notch before the console in the tab order (its layer is fixed: where it sits is the bay's edge): the
               console's line keeps Tab for completion */}
-                <span ref={setWorkHost} style={{ display: "contents" }} />
+                {runDock(!onBoard)}
                 <Console
                   runs={runs}
                   running={running}
@@ -1166,7 +1160,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             </main>
           </BoardSwitch>
         )}
-        {runDock()}
         {removal.asking && <DeleteFigures ask={removal.asking} onClose={removal.closeAsk} />}
 
         <WindowDialogs
