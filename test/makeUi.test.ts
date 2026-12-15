@@ -109,7 +109,9 @@ else console.log("[]");
 
     await page.getByText("mytools 0.2.0 made").first().waitFor({ timeout: 10_000 }); // the version make's answer says
     await page
-      .getByText("in Pump study/packages/mytools · installed, but no app package went in · paperboat package status mytools")
+      .getByText(
+        "in Pump study/packages/mytools · installed, but no app package went in · paperboat package status mytools",
+      )
       .waitFor({ timeout: 10_000 });
     await page.getByRole("button", { name: "Show in Packages" }).first().waitFor();
     const lines = fs.readFileSync(said, "utf8");

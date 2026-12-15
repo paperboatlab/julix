@@ -52,7 +52,11 @@ test("Files: Space chooses the focused row, Enter opens it; Space in the editor 
     await field.waitFor({ timeout: 5000 });
     await page.keyboard.type("pl ot");
     assert.equal(await field.inputValue(), "pl ot");
-    assert.equal(await selected("beta.jl"), "true", "the open file's row is the active one, and nothing else was chosen");
+    assert.equal(
+      await selected("beta.jl"),
+      "true",
+      "the open file's row is the active one, and nothing else was chosen",
+    );
     assert.equal(await selected("alpha.jl"), "false");
   } finally {
     await a.close();
