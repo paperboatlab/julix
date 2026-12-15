@@ -80,7 +80,8 @@ async function keysOf(page: Page, how: "hover" | "key" | "ctrl"): Promise<string
   const peek = dock.locator(".notch-peek");
   await closed(page, dock);
   if (how === "hover") await peek.hover();
-  else if (how === "key") await peek.click();
+  // its key clicked without the pointer: a click moves it over the key, which opens it under the click on a slow machine
+  else if (how === "key") await peek.dispatchEvent("click");
   else await page.keyboard.press("Control+.");
   await dock.and(page.locator("[data-open]")).waitFor({ timeout: 3000 });
   await page.waitForTimeout(400); // the rise, then the widening
