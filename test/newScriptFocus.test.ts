@@ -28,6 +28,7 @@ test("New script › Create: the new script shows with the focus in its editor, 
     await page.waitForFunction(() => document.activeElement?.closest(".ed .cm-editor"), null, { timeout: 5000 });
     await page.keyboard.type("typed_here = 1");
     await page.locator(".ed .cm-content", { hasText: "typed_here = 1" }).waitFor({ timeout: 5000 });
+    assert.ok(fs.existsSync(path.join(ws, "fresh.jl")), "the script is made in the folder");
   } finally {
     await a.close();
   }
