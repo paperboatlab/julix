@@ -54,7 +54,7 @@ export const MESSAGES = msg([
     detail: "{error}",
     params: { error: "why, as paperboatd or Julia said it" },
     meaning: "The folder's Julia session couldn't start. Julix doesn't try again on its own.",
-    fix: "Read the reason: paperboatd not running or not installed, no Julia runtime, or the folder's packages failing to install. Fix it, then press Retry.",
+    fix: "Read the reason: paperboatd not running or not installed, no Julia runtime, on a Mac Podman's virtual machine that didn't start or isn't made yet (Julix says so as it starts), or the folder's packages failing to install. Fix it, then press Retry.",
   },
   {
     id: "julix.msg.no-julia-runtime",
@@ -63,6 +63,16 @@ export const MESSAGES = msg([
     title: "paperboatd has no Julia runtime with a session mode.",
     meaning: "Paperboat is running, but it has no Julia runtime Julix can start a session on.",
     fix: "Install the Julia runtime in Paperboat Launcher › Runtimes, then restart the session.",
+  },
+  {
+    id: "julix.msg.julia-cant-run",
+    level: "warning",
+    from: "page",
+    title: "Julia can't run now: {why}",
+    params: { why: "why no container engine or Julia is up, in paperboatd's words" },
+    meaning:
+      "Paperboat has a Julia runtime, but nothing that runs it is up: on a Mac, Podman's virtual machine isn't started or isn't made yet, or Docker Desktop isn't open; elsewhere, a container engine that isn't running. The reason is paperboatd's own.",
+    fix: "On a Mac, choose Make the machine on the toast Julix shows when you run something (a 936 MB download, once), or start Podman's machine; then run again.",
   },
   {
     id: "julix.msg.julia-stopped-starting",
