@@ -173,6 +173,7 @@ test("subscribed before any paperboat command that can start the machine; a late
     assert.ok(ours.length >= 4, ours.join());
     for (const call of ours) assert.match(call, /^subscribed /, call);
     assert.deepEqual(await late(app.url), ["Installing JulixPlot"]);
+    assert.equal((await app.call("GET", "/api/workspace")).json.once, true);
     assert.equal((await app.call("GET", "/api/workspace")).json.detail, "Installing JulixPlot");
     cli.install();
     await until("Precompiling", () => there.heard.includes("Precompiling"));
@@ -193,13 +194,12 @@ test("Adding JulixPlot, and Pkg's lines, are told to a page that connects then",
   const app = await startServer(ws, options);
   try {
     await until("Adding JulixPlot", async () => (await late(app.url))[0] === "Adding JulixPlot");
-    assert.equal((await app.call("GET", "/api/workspace")).json.once, true);
+    assert.equal((await app.call("GET", "/api/workspace")).json.once, undefined, "a folder's own: not once");
     d.prints("Installed Cairo ─ v1.1.1");
     await until("Pkg's line", async () => (await late(app.url))[0] === "Installed Cairo ─ v1.1.1");
-    assert.equal((await app.call("GET", "/api/workspace")).json.once, true, "Pkg's lines are the install still");
+    assert.equal((await app.call("GET", "/api/workspace")).json.once, undefined, "Pkg's lines neither");
     d.added();
     await until("Precompiling", async () => (await late(app.url))[0] === "Precompiling");
-    assert.equal((await app.call("GET", "/api/workspace")).json.once, undefined, "Precompiling isn't");
     d.warmed();
     await until("over", async () => (await late(app.url)).length === 0);
   } finally {

@@ -36,8 +36,9 @@ export const MESSAGES = msg([
     from: "page",
     title: "Starting Julia",
     detail: "{step}\nOnce on this computer. It can take a couple of minutes.",
-    params: { step: "what the install is doing now, often Julia's package manager's latest line" },
-    meaning: "JulixPlot, which draws Julix's figures, is being installed before Julia starts: the first start only.",
+    params: { step: "the step: Installing JulixPlot" },
+    meaning:
+      "JulixPlot, which draws Julix's figures, is being installed for you, for every folder, before Julia starts: once on this computer.",
     fix: "Nothing to do. The next start doesn't install it again.",
   },
   {

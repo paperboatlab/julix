@@ -342,8 +342,8 @@ export class JuliaSession {
       // JulixPlot doesn't load then instantiates and starts again, once
       let trusted = false;
       if (needs && !packaged) {
-        step("Adding JulixPlot", true);
-        await addJulixPlot(this.control, this.folder, (line) => step(line, true));
+        step("Adding JulixPlot");
+        await addJulixPlot(this.control, this.folder, step);
       } else {
         const { own, shared } = await depsVolumes(this.control, root);
         const lacking = missing(root, own, shared);
