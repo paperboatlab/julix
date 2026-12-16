@@ -107,26 +107,23 @@ export class Examples {
   at(p: string): ExampleInfo | undefined {
     const r = real(p);
     const listed = (id: string) => this.list.find((e) => e.id === id);
-    const cache = (dir: string) => within(this.cache, dir);
     if (this.opened && within(this.opened.folder, r)) {
       const { id, folder } = this.opened;
-      return { id, name: listed(id)?.name ?? tomlName(folder) ?? id, cache: cache(folder) };
+      return { id, name: listed(id)?.name ?? tomlName(folder) ?? id };
     }
     // a listed example in a root (an entry elsewhere, one an older CLI didn't place under a root, names nothing)
     const e = this.list.find((x) => {
       const d = path.isAbsolute(x.path) && real(x.path);
       return !!d && within(d, r) && this.roots.some((root) => within(root, d));
     });
-    if (e) return { id: e.id, name: e.name, cache: cache(real(e.path)) };
+    if (e) return { id: e.id, name: e.name };
     // another app's example (a Malachite hub), which `example list --app julix` leaves out: by its example.toml
     const root = this.roots.find((x) => within(x, r));
     if (!root) return undefined;
     const id = path.relative(root, r).split(path.sep).slice(0, 2);
     if (id.length < 2 || !id[1]) return undefined;
     const name = tomlName(path.join(root, ...id));
-    return name === undefined
-      ? undefined
-      : { id: id.join("/"), name: name || id.join("/"), cache: root === this.cache };
+    return name === undefined ? undefined : { id: id.join("/"), name: name || id.join("/") };
   }
 }
 
