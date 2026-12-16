@@ -71,8 +71,8 @@ export const MESSAGES = msg([
     title: "Julia can't run now: {why}",
     params: { why: "why no container engine or Julia is up, in paperboatd's words" },
     meaning:
-      "Paperboat has a Julia runtime, but nothing that runs it is up: on a Mac, Podman's virtual machine isn't started or isn't made yet, or Docker Desktop isn't open; elsewhere, a container engine that isn't running. The reason is paperboatd's own.",
-    fix: "On a Mac, choose Make the machine on the toast Julix shows when you run something (a 936 MB download, once), or start Podman's machine; then run again.",
+      "Paperboat has a Julia runtime, but no engine that could run it is usable: on a Mac, Podman's virtual machine isn't made yet or didn't start, or Docker Desktop isn't open; elsewhere, a container engine that isn't running. A machine that is only stopped is no reason: Paperboat starts it itself when you run something. The reason is paperboatd's own.",
+    fix: "On a Mac with no machine, choose Make the machine on the toast Julix shows when you run something (a 936 MB download, once); if the machine didn't start, start it as the reason says (podman machine start); then run again.",
   },
   {
     id: "julix.msg.julia-stopped-starting",
