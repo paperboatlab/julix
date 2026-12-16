@@ -193,10 +193,13 @@ test("Adding JulixPlot, and Pkg's lines, are told to a page that connects then",
   const app = await startServer(ws, options);
   try {
     await until("Adding JulixPlot", async () => (await late(app.url))[0] === "Adding JulixPlot");
+    assert.equal((await app.call("GET", "/api/workspace")).json.once, true);
     d.prints("Installed Cairo ─ v1.1.1");
     await until("Pkg's line", async () => (await late(app.url))[0] === "Installed Cairo ─ v1.1.1");
+    assert.equal((await app.call("GET", "/api/workspace")).json.once, true, "Pkg's lines are the install still");
     d.added();
     await until("Precompiling", async () => (await late(app.url))[0] === "Precompiling");
+    assert.equal((await app.call("GET", "/api/workspace")).json.once, undefined, "Precompiling isn't");
     d.warmed();
     await until("over", async () => (await late(app.url)).length === 0);
   } finally {
@@ -235,6 +238,11 @@ test("a page that opens in the middle of the first start says the step it is on"
     const page = await app.page({ viewport: { width: 1400, height: 860 } });
     const toast = (text: string) => page.locator(".toast", { hasText: text });
     await toast("Installing JulixPlot").waitFor();
+    const once = "Once on this computer. It can take a couple of minutes.";
+    await toast(once).waitFor();
+    // its own line, under the step, inside the toast
+    const lines = await toast(once).locator("small").innerText();
+    assert.equal(lines, `Installing JulixPlot\n${once}`);
     // the pictures (PB_SHOTS=<folder>), each step in both themes, the toasts and the theme done moving
     const shot = async (name: string) => {
       if (!process.env.PB_SHOTS) return;
@@ -251,6 +259,7 @@ test("a page that opens in the middle of the first start says the step it is on"
     await shot("start-2-installing");
     cli.install();
     await toast("Precompiling").waitFor();
+    assert.equal(await toast(once).count(), 0, "only while JulixPlot is installed");
     await shot("start-3-precompiling");
     d.warmed();
     await toast("Julia is ready").waitFor();
