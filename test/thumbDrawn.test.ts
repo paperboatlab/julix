@@ -22,7 +22,10 @@ test("whenDrawn: waits for the first frame, and gives up after its tries", async
   let taken = 0;
   assert.equal(
     await whenDrawn(
-      () => (taken++, "x"),
+      () => {
+        taken++;
+        return "x";
+      },
       { tries: 5, every: 1, wait },
       () => false,
     ),
