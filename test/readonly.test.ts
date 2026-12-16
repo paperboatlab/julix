@@ -1,5 +1,5 @@
 // An example opened in place is read-only (paperboat#75, #85): the server knows it from $PAPERBOAT_EXAMPLE and the
-// examples' roots (`root` in the CLI's list; an older CLI's guessed from $PAPERBOAT_EXAMPLES_DIR and the cache), refuses every write in it, keeps it out of recent.json and the hub
+// examples' roots (`root` in the CLI's list; with no CLI, $PAPERBOAT_EXAMPLES_DIR and the cache), refuses every write in it, keeps it out of recent.json and the hub
 // list, and its banner's Copy makes a normal folder. Its checkout stays as git has it.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -91,7 +91,7 @@ test("the session's lease: the opened folder read-write, an example read-only (t
   });
 });
 
-test("where the examples are: the CLI's `root`; an older CLI's guessed from the list, $PAPERBOAT_EXAMPLES_DIR, the cache", async () => {
+test("where the examples are: the CLI's `root`; with no CLI, $PAPERBOAT_EXAMPLES_DIR and the cache", async () => {
   const tmp = tempDir("julix-ro-");
   const restore = setEnv({ PAPERBOAT_HOME: path.join(tmp, "home"), PAPERBOAT_EXAMPLES_DIR: undefined });
   try {
@@ -124,17 +124,6 @@ test("where the examples are: the CLI's `root`; an older CLI's guessed from the 
     assert.deepEqual(said.at(path.join(ex, "sub")), { id: "julix/01-numerics", name: "01 Numerics" });
     assert.deepEqual(said.at(hub), { id: "hubs/lab", name: "Lab" }); // not listed for Julix (a hub): its example.toml
 
-    // an older CLI (no `root`): the root each listed <root>/<group>/<example> sits in, and always the cache
-    const listed = new Examples(async () => [
-      entry,
-      { id: "h1", app: "malachite", kind: "hub", name: "not an example's shape", description: "", path: tmp },
-    ]);
-    await listed.ready;
-    assert.equal(listed.locked(ex), true);
-    assert.equal(listed.locked(root), true);
-    assert.equal(listed.locked(tmp), false); // only a <root>/<group>/<example> entry names a root
-    assert.deepEqual(listed.at(path.join(ex, "sub")), { id: "julix/01-numerics", name: "01 Numerics" });
-    assert.deepEqual(listed.at(cached), { id: "julix/02-notebook", name: "02 Notebook" });
     // no CLI: $PAPERBOAT_EXAMPLES_DIR, and a folder there with an example.toml is one
     process.env.PAPERBOAT_EXAMPLES_DIR = root;
     const bare = new Examples(async () => {
@@ -142,6 +131,7 @@ test("where the examples are: the CLI's `root`; an older CLI's guessed from the 
     });
     await bare.ready;
     assert.equal(bare.locked(ex), true);
+    assert.equal(bare.locked(cached), true);
     assert.deepEqual(bare.at(ex), { id: "julix/01-numerics", name: "01 Numerics" });
     assert.equal(bare.locked(path.join(tmp, "elsewhere")), false);
     delete process.env.PAPERBOAT_EXAMPLES_DIR;
@@ -195,6 +185,7 @@ test("the server: an example opened in place takes no write, stays out of recent
     name: "01 Numerics",
     description: "",
     path: ex,
+    root,
   };
   fs.writeFileSync(
     cli,
