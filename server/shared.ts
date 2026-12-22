@@ -144,6 +144,7 @@ export function serveShared(
   folder: Folder,
   authorize: (req: http.IncomingMessage) => Access | undefined,
   control?: Control,
+  home?: string,
 ) {
   if (folder.readOnly) throw new Error("Read-only workspace");
   const clients = new Map<string, Client>();
@@ -152,9 +153,14 @@ export function serveShared(
     c.stream.write(`data: ${JSON.stringify({ type: "runtime", ...(runs && user?.execute && runs.list(user)) })}\n\n`);
   }
   const runs = control
-    ? sharedRuns(folder, control, () => {
-        for (const c of clients.values()) report(c);
-      })
+    ? sharedRuns(
+        folder,
+        control,
+        () => {
+          for (const c of clients.values()) report(c);
+        },
+        home,
+      )
     : undefined;
   const documents = new Map<string, ReturnType<typeof liveDocument>>();
   const hub = lister(folder);
