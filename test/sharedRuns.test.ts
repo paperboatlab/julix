@@ -305,6 +305,44 @@ test("all active tickets remain reachable beyond twenty, with a separate history
   assert.equal(list().length, 20);
 });
 
+test("what a guest's run leaves is kept in the share's folder, not among the hub's own", async (t) => {
+  const folder = fixture(t),
+    cache = fs.mkdtempSync(path.join(os.tmpdir(), "share-")),
+    home = path.join(cache, "by-a-link");
+  t.after(() => fs.rmSync(cache, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(cache, "share"));
+  // as on a computer whose cache folder is behind a link
+  fs.symlinkSync(path.join(cache, "share"), home, "junction");
+  t.mock.method(
+    JuliaSession.prototype as unknown as { open: () => unknown },
+    "open",
+    async function (this: JuliaSession) {
+      this.state = "running";
+      const request = async () => ({ data: { "image/svg+xml": "<svg/>" } });
+      return { source: "a.jl", lease: { id: "test-lease" }, rt: { request } };
+    },
+  );
+  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1 };
+  const doc = liveDocument(
+    folder,
+    "a.jl",
+    () => true,
+    () => {},
+  );
+  const q = sharedRuns(folder, new Control(), () => {}, home);
+  assert.equal(
+    q.submit(() => user, doc, { ...doc.head(), request: crypto.randomUUID() }),
+    200,
+  );
+  await until(() => q.list(user).runs[0]?.state === "done");
+  const run = q.list(user).runs[0].id;
+  const kept = path.join(fs.realpathSync(home), "julix", "figures", run);
+  assert.equal(q.figure(user, run, 1), path.join(kept, "1.svg"));
+  assert.ok(fs.existsSync(path.join(kept, "run.json")));
+  assert.ok(!fs.existsSync(path.join(folder.data, "figures")), "nothing of it among the hub's own");
+  q.close();
+});
+
 test("same-second desktop and shared figures and records survive reopening", async (t) => {
   const folder = fixture(t);
   const child = `

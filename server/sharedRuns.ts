@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isNum, type Num } from "../shared/numbers.ts";
 import { isSeriesEdit } from "../shared/series.ts";
 import fs from "node:fs";
+import path from "node:path";
 import type { Control } from "./control.ts";
 import type { Folder } from "./folder.ts";
 import { JuliaSession } from "./session.ts";
@@ -62,7 +63,7 @@ export function sharedOutputs(outputs: Output[]): Output[] {
 
 // The host explicitly grants access to the whole Julia workspace separately from editing.
 // One runtime and replay ledger per mounted folder. Never evict a nonce and then run it again.
-export function sharedRuns(folder: Folder, control: Control, notify: () => void) {
+export function sharedRuns(folder: Folder, control: Control, notify: () => void, home?: string) {
   let generation = crypto.randomUUID();
   const runtime = new JuliaSession(
     folder,
@@ -74,7 +75,8 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
       if (event.type === "run" && event.run.state === "queued") setImmediate(notify);
       else if (event.type === "run" || event.type === "variables" || event.type === "session") queueMicrotask(notify);
     },
-    { installedOnly: true },
+    // figures and run records go to the share's own folder; its real path, as a figure is served only by that
+    { installedOnly: true, kept: home && path.join(fs.realpathSync(home), "julix") },
   );
   const orders = new Map<string, Ticket>();
   const receipts = new Map<string, string>();
