@@ -172,6 +172,9 @@ for (const [how, beta] of [
         await open(app, B); // before the pause an autosave waits for
         await waiting(typing).waitFor();
         assert.equal(await kept(typing), "x = 1\n# mine");
+        // the keys of someone still typing lose nothing
+        await typing.keyboard.press("Enter");
+        await typing.keyboard.press("Space");
         // the window with everything saved is loaded again for the open hub
         await loadedFor(clean, "beta");
         assert.equal(await stayed(clean), false);

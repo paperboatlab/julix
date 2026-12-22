@@ -36,6 +36,8 @@ export function OtherPlace({
       className="disconnected"
       title={open ? `Another ${kind} is open` : `The ${kind} is closed`}
       wait
+      // not on Reload: it opens as someone types, and Enter or Space must lose nothing
+      focus={texts.length ? "textarea" : "p"}
       onClose={() => {}}
       actions={
         <>
@@ -46,7 +48,7 @@ export function OtherPlace({
         </>
       }
     >
-      <p>
+      <p tabIndex={-1}>
         What isn't saved here is for this window's {kind}, and goes into no other. The window goes on by itself once its
         own {kind} is open again; or copy what you need, then reload.
       </p>

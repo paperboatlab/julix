@@ -706,7 +706,8 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     notStarted,
     cleared,
     moved: () => {
-      if (unsavedTexts().length || boards.unsent()) return; // below
+      // another folder or hub, or something not saved: below, so the page is never told to load twice
+      if (isAway() || unsavedTexts().length || boards.unsent()) return;
       leaveExample();
       location.reload();
     },
