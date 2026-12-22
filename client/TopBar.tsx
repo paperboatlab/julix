@@ -36,7 +36,6 @@ export function TopBar({
   onSwitchHub,
   onNewHub,
   onFiles,
-  onOpenInMalachite,
   notes,
   shown,
   onToggle,
@@ -59,7 +58,6 @@ export function TopBar({
   onSwitchHub: (id: string) => void;
   onNewHub: () => void;
   onFiles: () => void;
-  onOpenInMalachite: (() => void) | undefined;
   notes: ReturnType<typeof useToasts>;
   /** Whether a panel shows, and show or hide one. */
   shown: (id: string) => boolean;
@@ -83,14 +81,13 @@ export function TopBar({
           hubs={hubs.map(kitHub)}
           opening={opening}
           onOpenFolder={onOpenFolder}
-          onConnect={onConnect}
-          onClose={onCloseWorkspace}
-          onSwitchHub={onSwitchHub}
-          onNewHub={onNewHub}
-          onUseFolder={onOpenFolder}
-          onHubFiles={guest ? onFiles : undefined}
+          onConnect={guest ? undefined : onConnect}
+          onClose={guest ? undefined : onCloseWorkspace}
+          onSwitchHub={guest ? undefined : onSwitchHub}
+          onNewHub={guest ? undefined : onNewHub}
+          onUseFolder={guest ? undefined : onOpenFolder}
           onFiles={onFiles}
-          onOpenInMalachite={onOpenInMalachite}
+          onSignOut={guest?.signOut}
         />
       )}
       {guest?.tools}

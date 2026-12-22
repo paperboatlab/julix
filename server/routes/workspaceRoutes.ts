@@ -15,10 +15,11 @@ import { DOCS_VERSION, VERSION } from "../version.ts";
 import type { Ctx, Routes } from "./context.ts";
 
 export const workspaceRoutes: Routes<Ctx> = {
-  "GET /api/workspace": async ({ ready, workspace, session, takeNotice }) => {
+  "GET /api/workspace": async ({ ready, workspace, session, takeNotice, elsewhere }) => {
     await ready;
     const s = session();
-    const refused = takeNotice();
+    // said once: kept for a page that shows what is open, not one still on another
+    const refused = elsewhere ? null : takeNotice();
     return {
       workspace: workspace(),
       ...(refused ? { refused } : {}),
