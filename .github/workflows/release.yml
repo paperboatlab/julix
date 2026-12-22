@@ -72,7 +72,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { repository: paperboatlab/paperboat, ref: 6c9bad52c0cc560ec21f986190fe027b49caaf55, path: .paperboat, persist-credentials: false }
+        with:
+          repository: paperboatlab/paperboat
+          ref: 6c9bad52c0cc560ec21f986190fe027b49caaf55
+          path: .paperboat
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with: { pattern: "release*", merge-multiple: true, path: archives }
       - run: scripts/fetch-handoff.sh "$RUNNER_TEMP/deps"
