@@ -216,6 +216,11 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const [closing, setClosing] = useState<Closing | null>(null);
   const notes = useToasts();
   const { toasts, show, dismiss, fail, copy } = notes;
+  // somebody renamed the file open here: said once
+  const renamed = guest?.renamed;
+  useEffect(() => {
+    if (renamed) show(toast("julix.msg.file-renamed", renamed));
+  }, [renamed, show]);
   // Podman starting, failing or lacking its machine, a lease that runs natively on a Mac, a failed download: the kit says them
   const engine = useEngineNotices(listenEngine, {
     show,

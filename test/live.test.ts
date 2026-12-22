@@ -937,3 +937,38 @@ test("Files, tabs and Board keys open the hub's files, never a hidden one, with 
   await a.locator(".cm-line").filter({ hasText: "#x = 1" }).waitFor();
   assert.equal(await a.evaluate(() => localStorage.getItem("julix.tabs")), JSON.stringify([".hidden/secret.jl"]));
 });
+
+test("a tab follows its file's new name, with the caret and what was typed", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const a = await w.open("Rae", 1),
+    b = await w.open("Sam", 2);
+  const saved = async (p: typeof a) => p.getByText("saved", { exact: true }).waitFor();
+  await b.locator(".cm-content").waitFor();
+  await a.locator(".cm-content").focus();
+  await a.keyboard.press("ControlOrMeta+End");
+  await a.keyboard.insertText(" # one");
+  await saved(a);
+  fs.renameSync(w.folder.resolve(file), w.folder.resolve("model.jl"));
+  for (const page of [a, b]) {
+    await page.getByText(`${file} is now model.jl`).waitFor();
+    await page.waitForURL(/\?open=model\.jl$/);
+    await page.getByRole("tab", { selected: true }).getByText("model.jl", { exact: true }).waitFor();
+  }
+  // the editor still has the keys, at the same place
+  assert.ok(await a.evaluate(() => document.activeElement?.classList.contains("cm-content")));
+  await a.keyboard.insertText(" two");
+  await b.locator(".cm-line").filter({ hasText: "# one two" }).waitFor();
+  await saved(a);
+  assert.equal(w.folder.read("model.jl"), `${start} # one two`);
+  // a tab behind the one shown, chosen after its file got another name again
+  await chooseFile(b, "other.jl");
+  await b.locator(".cm-line").filter({ hasText: "a = 3" }).waitFor();
+  await saved(b);
+  fs.renameSync(w.folder.resolve("model.jl"), w.folder.resolve("swing.jl"));
+  await a.getByText("model.jl is now swing.jl").waitFor();
+  await b.getByRole("tab").filter({ hasText: "model.jl" }).click();
+  await b.getByRole("tab", { selected: true }).getByText("swing.jl", { exact: true }).waitFor();
+  await b.locator(".cm-line").filter({ hasText: "# one two" }).waitFor();
+  await saved(b);
+});

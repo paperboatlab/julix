@@ -93,7 +93,7 @@ function walk(root: string, dir: string): Entry[] {
 /** `walk` in turns with whatever else the thread serves, for a share: its hub may hold thousands of files, on a drive
  *  where each look is slow. What goes or can't be read meanwhile is left out. A few looks at a time, one folder after
  *  another: thousands asked for at once are answered at once too, and nothing else is served while they come in. */
-async function walkInTurns(root: string, dir: string): Promise<Entry[]> {
+async function walkInTurns(root: string, dir: string, seen?: (rel: string, stat: fs.Stats) => void): Promise<Entry[]> {
   const found = (await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => [])).filter((d) => shown(d.name));
   const out: Entry[] = [];
   for (let i = 0; i < found.length; i += 32) {
@@ -103,12 +103,23 @@ async function walkInTurns(root: string, dir: string): Promise<Entry[]> {
       if (d.isDirectory()) return { path: rel, name: d.name, kind: "dir" };
       if (!d.isFile()) return;
       const st = await fs.promises.stat(abs).catch(() => undefined);
+      if (st) seen?.(rel, st);
       return st && { path: rel, name: d.name, kind: "file", size: st.size, mtime: st.mtimeMs };
     });
     out.push(...(await Promise.all(some)).filter((e) => e !== undefined));
   }
-  for (const e of out) if (e.kind === "dir") e.children = await walkInTurns(root, path.join(root, e.path));
+  for (const e of out) if (e.kind === "dir") e.children = await walkInTurns(root, path.join(root, e.path), seen);
   return sorted(out);
+}
+
+/** Which file is at `abs`: the same after a rename, a move or a trip to the trash; "" when there is none. */
+export function nodeOf(abs: string) {
+  try {
+    const stat = fs.statSync(abs);
+    return `${stat.dev}:${stat.ino}`;
+  } catch {
+    return "";
+  }
 }
 
 /** What a save names as the file it changes (GET /api/file gives it, PUT /api/file checks it). */
@@ -188,8 +199,22 @@ export class Folder {
   }
 
   /** `tree()` without holding up the thread. */
-  treeInTurns(): Promise<Entry[]> {
-    return walkInTurns(this.root, this.root);
+  treeInTurns(seen?: (rel: string, stat: fs.Stats) => void): Promise<Entry[]> {
+    return walkInTurns(this.root, this.root, seen);
+  }
+
+  /** Where the file `node` names (`nodeOf`) is now, in the folder's tree. */
+  async find(node: string): Promise<string | undefined> {
+    let found: string | undefined;
+    await walkInTurns(this.root, this.root, (rel, stat) => {
+      if (`${stat.dev}:${stat.ino}` === node) found ??= rel;
+    });
+    return found;
+  }
+
+  /** Where the trash entry `id` keeps what was at `rel`. */
+  inTrash(id: string, rel: string) {
+    return path.join(this.bin.dir, id, rel);
   }
 
   /** Whether `rel` is read-only as an example's. */

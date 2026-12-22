@@ -115,7 +115,9 @@ async function fixture(t: TestContext, execute: boolean) {
       const path = new URL(r.url()).pathname;
       if (!page.url().startsWith(url) && !r.url().startsWith(url)) return;
       if (path.includes("/api/") || path === "/events") {
-        if (path !== new URL(well).pathname || r.method() !== "GET") desktop.push(path);
+        // (Malachite does a shared hub's file work: its trash and its upload)
+        const files = /\/malachite\/api\/(trash(\/restore)?|upload)$/.test(path);
+        if (!files && (path !== new URL(well).pathname || r.method() !== "GET")) desktop.push(path);
       }
       if (r.method() === "POST") requests.push(path);
     });
@@ -1386,3 +1388,33 @@ for (const { kind, text, eol } of replacements)
     assert.equal(fs.readFileSync(w.here(script), "utf8"), savedBytes(text, eol));
     assert.equal(fs.readFileSync(w.here(".hidden/secret.jl"), "utf8"), "hidden = 1");
   });
+
+test("the tab follows a renamed file, and a trashed one offers Restore and Save as", options, async (t) => {
+  const w = await fixture(t, false);
+  const { page: a } = await w.signIn("Rae");
+  await saved(a);
+  fs.renameSync(w.here(script), w.here("model.jl"));
+  await a.getByText(`${script} is now model.jl`).waitFor();
+  await a.waitForURL(`${w.url}?open=model.jl`);
+  // trashed in Malachite, by somebody signed in
+  const trash = () =>
+    a.evaluate(async () => {
+      const body = JSON.stringify({ path: "model.jl" });
+      const headers = { "content-type": "application/json" };
+      return (await fetch("../malachite/api/trash", { method: "POST", headers, body })).status;
+    });
+  assert.equal(await trash(), 200);
+  await a.getByText("Moved to the trash", { exact: true }).waitFor();
+  await a.getByRole("button", { name: "Restore", exact: true }).click();
+  await saved(a);
+  assert.equal(fs.readFileSync(w.here("model.jl"), "utf8"), start);
+  assert.equal(await trash(), 200);
+  await a.getByRole("button", { name: "Save as…" }).click();
+  const box = a.getByRole("dialog");
+  await box.getByRole("textbox").fill("kept.jl");
+  await box.getByRole("button", { name: "Save", exact: true }).click();
+  await a.waitForURL(`${w.url}?open=kept.jl`);
+  await saved(a);
+  assert.equal(fs.readFileSync(w.here("kept.jl"), "utf8"), start);
+  assert.ok(!fs.existsSync(w.here("model.jl")));
+});

@@ -571,6 +571,18 @@
       "fix": "Run a script that plots; its figure appears next to the script."
     },
     {
+      "id": "julix.msg.file-renamed",
+      "level": "done",
+      "from": "page",
+      "title": "{from} is now {to}",
+      "params": {
+        "from": "the file's path before",
+        "to": "its path now"
+      },
+      "meaning": "A file open in a shared hub was renamed or moved, by somebody else or by another app. The tab followed it, with what you typed.",
+      "fix": "Nothing to do."
+    },
+    {
       "id": "julix.msg.hub-unknown",
       "level": "error",
       "from": "server",

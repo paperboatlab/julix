@@ -11,9 +11,10 @@ import { BOARDS, isBoard } from "../shared/live.ts";
 import type { Scope } from "@paperboatlab/collab/core";
 import { file, json, send, TYPES } from "./responses.ts";
 import { destination, inPackages, LIMIT, liveDocument, OTHERS, packageDirs } from "./liveDocument.ts";
+import { type Live, openFiles } from "./openFiles.ts";
 import { sharedRuns } from "./sharedRuns.ts";
 import type { Control } from "./control.ts";
-import type { Folder } from "./folder.ts";
+import { type Folder, nodeOf } from "./folder.ts";
 import type { Entry } from "../shared/types.ts";
 
 export type Access = {
@@ -27,7 +28,9 @@ type Client = {
   id: string;
   who: () => Access | undefined;
   stream: http.ServerResponse;
+  /** The document this window is on: what the window calls it, and the live document, whose file may have moved. */
   path?: string;
+  doc?: Live;
   socket?: WebSocket;
   endpoint?: WebSocketEndpoint;
 };
@@ -43,6 +46,11 @@ export function lister(folder: Folder) {
   let walking: Promise<Listing> | undefined,
     last: Listing = { tree: [], live: [], boards: [] },
     at = 0;
+  // What a rename left behind is found by the renames of open files, else by which file each name has had and the name
+  // each file has now (a save gives a file another identity: an open file tells its own as it is let go).
+  const had = new Map<string, string>(),
+    renames = new Map<string, string>();
+  let names = new Map<string, string>();
   /** Whether a file begins like a text: no NUL in its first bytes. */
   async function isText({ path: rel, size, mtime }: Entry) {
     const known = texts.get(rel);
@@ -80,7 +88,13 @@ export function lister(folder: Folder) {
     return (await Promise.all(found)).flat();
   }
   async function walk(): Promise<Listing> {
-    const all = await folder.treeInTurns();
+    const now = new Map<string, string>();
+    const all = await folder.treeInTurns((rel, stat) => {
+      const node = `${stat.dev}:${stat.ino}`;
+      had.set(rel, node);
+      now.set(node, rel);
+    });
+    names = now;
     let packages: string[] | undefined;
     try {
       packages = packageDirs(folder.root);
@@ -132,6 +146,31 @@ export function lister(folder: Folder) {
   }
   return {
     list,
+    /** A file somebody has open went from `from` to `to`. */
+    renamed(from: string, to: string) {
+      for (const [was, now] of renames) if (now === from) renames.set(was, to);
+      renames.set(from, to);
+      renames.delete(to);
+    },
+    /** The file at `path` is `node`, as of now. */
+    saw(path: string, node: string) {
+      had.set(path, node);
+    },
+    /** Which file was last at `path`, to find it once nothing is there. */
+    nodeAt(path: string) {
+      const to = renames.get(path);
+      return (to && nodeOf(folder.resolve(to))) || had.get(path);
+    },
+    /** Of `paths`, those that are gone while their files are listed under another name: from where to where. */
+    moved(paths: string[]) {
+      const here = new Set(names.values());
+      return Object.fromEntries(
+        paths.flatMap((from) => {
+          const to = here.has(from) ? undefined : (renames.get(from) ?? names.get(had.get(from) ?? ""));
+          return to ? [[from, to]] : [];
+        }),
+      );
+    },
     /** The hub's scripts as last listed, listed again behind the answer when that was a while ago. */
     scripts() {
       if (Date.now() - at > 3000) void list().catch(() => {});
@@ -156,23 +195,49 @@ export function serveShared(
         for (const c of clients.values()) report(c);
       })
     : undefined;
-  const documents = new Map<string, ReturnType<typeof liveDocument>>();
   const hub = lister(folder);
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1 << 20 });
   const allowed = (scope: Scope) => {
     const c = clients.get(scope.window);
-    return c?.path === scope.document && c.who()?.session === scope.actor;
+    return c?.doc?.id === scope.document && c.who()?.session === scope.actor;
   };
-  function broadcast(event: Fields, except?: string) {
+  function broadcast(doc: Live, event: Fields, except?: string) {
     for (const c of clients.values()) {
-      if (c.id === except || c.path !== event.path || !c.path || !c.who()) continue;
-      if (!c.endpoint?.event(event)) c.stream.write(`data: ${JSON.stringify(event)}\n\n`);
+      if (c.id === except || c.doc !== doc || !c.who()) continue;
+      const mine = { ...event, path: c.path };
+      if (!c.endpoint?.event(mine)) c.stream.write(`data: ${JSON.stringify(mine)}\n\n`);
     }
   }
+  const files = openFiles(
+    folder,
+    (at) => {
+      const doc: Live = liveDocument(
+        folder,
+        at,
+        allowed,
+        (event, except) => broadcast(doc, event, except),
+        crypto.randomUUID(),
+      );
+      return doc;
+    },
+    // where its file is now: a window shows the new name, or that it is in the trash
+    (doc, from) => {
+      if (from !== doc.at()) hub.renamed(from, doc.at());
+      for (const c of clients.values()) {
+        if (c.doc !== doc || !c.who()) continue;
+        c.stream.write(
+          `data: ${JSON.stringify({ type: "file", path: c.path, at: doc.at(), trash: doc.trashed() })}\n\n`,
+        );
+      }
+    },
+    (doc) => broadcast(doc, { type: "live-held", why: "File unavailable. Download your draft." }),
+    hub,
+  );
   // Lossy socket frames never enter the reliable edit stream.
   const relay = new TextPresenceRelay((scope, event) => {
     for (const c of clients.values()) {
-      if (c.id !== scope.window && c.path === scope.document && c.who()) c.endpoint?.event(event);
+      if (c.id !== scope.window && c.doc?.id === scope.document && c.who())
+        c.endpoint?.event({ ...event, path: c.path as string });
     }
   });
   function close(c: Client) {
@@ -186,25 +251,26 @@ export function serveShared(
     const user = c.who(),
       path = b.path;
     if (!user || typeof path !== "string" || b.window !== c.id) return { status: 403, body: null };
-    let doc = documents.get(path);
+    // nothing of a trashed file is read or written until it is back
+    const gone = (trash: string) => ({ status: 409, body: { busy: true, trash } });
     if (route === "join") {
-      if (!doc) {
-        try {
-          doc = liveDocument(folder, path, allowed, broadcast);
-        } catch {
-          return { status: 404, body: null };
-        }
-        documents.set(path, doc);
-      }
-      if (c.path !== path) relay.clear(c.id);
+      const found = files.join(c.id, user.session, path, c.path === path ? c.doc : undefined);
+      if (!found) return { status: 404, body: null };
+      if ("trash" in found) return gone(found.trash);
+      if (c.doc !== found.doc) relay.clear(c.id);
       c.path = path;
+      c.doc = found.doc;
+      const trash = found.doc.trashed();
+      if (trash) return gone(trash);
     }
+    const doc = c.doc;
     if (!doc || c.path !== path) return { status: 409, body: null };
-    const scope = { workspace: folder.root, window: c.id, actor: user.session, document: path };
+    const scope = { workspace: folder.root, window: c.id, actor: user.session, document: doc.id };
     const answer = doc.handle(scope, route, b);
+    if (route === "join" && answer.body && doc.at() !== path) answer.body.at = doc.at();
     if (route === "leave" && answer.status === 200 && answer.body?.saved !== false) {
       relay.clear(c.id);
-      c.path = undefined;
+      c.path = c.doc = undefined;
     }
     return answer;
   }
@@ -221,7 +287,11 @@ export function serveShared(
       if (!access) return send(res, 401, {});
       if (req.method === "GET" && url.pathname === "/access")
         return send(res, 200, { name: access.name, actor: access.actor, ...(await hub.list()) });
-      if (req.method === "GET" && url.pathname === "/tree") return send(res, 200, await hub.list());
+      if (req.method === "GET" && url.pathname === "/tree") {
+        // `tab`: the files a page has open behind the one it shows, to follow them too
+        const found = await hub.list();
+        return send(res, 200, { ...found, moved: hub.moved(url.searchParams.getAll("tab")) });
+      }
       if (req.method === "GET" && url.pathname === "/events") {
         if (access.actor && url.searchParams.get("actor") !== access.actor) return send(res, 403, {});
         const id = url.searchParams.get("window") ?? "";
@@ -281,8 +351,8 @@ export function serveShared(
       if (!c || c.who()?.session !== access.session || authorize(req)?.session !== access.session)
         return send(res, 403, {});
       if (url.pathname === "/values" || url.pathname === "/edit") {
-        if (!runs || !c.path || !access.execute) return send(res, 403, {});
-        const path = c.path;
+        if (!runs || !c.doc || !access.execute) return send(res, 403, {});
+        const path = c.doc.at();
         const who = () => (authorize(req)?.session === access.session ? c.who() : undefined);
         const result = await runs.values(who, path, b, url.pathname === "/edit");
         if (!who()?.execute) return send(res, 403, {});
@@ -297,7 +367,7 @@ export function serveShared(
         const user = c.who();
         if (!runs || !user?.execute || !c.path) return send(res, 403, {});
         if (url.pathname === "/cancel") return send(res, runs.cancel(user, b.id), {});
-        const doc = documents.get(c.path);
+        const doc = c.doc;
         if (!doc || b.path !== c.path) return send(res, 409, {});
         return send(res, runs.submit(c.who, doc, b, url.pathname === "/variable", url.pathname === "/segment"), {});
       }
@@ -306,6 +376,10 @@ export function serveShared(
         if (!runs || !user?.execute || !c.path) return send(res, 403, {});
         runs.start(true);
         return send(res, 202, {});
+      }
+      if (url.pathname === "/join") {
+        await files.locate(c.id, access.session, b.path);
+        if (clients.get(c.id) !== c) return send(res, 409, { missingWindow: true });
       }
       const result = handle(c, url.pathname.slice(1) as LiveRoute, b);
       return send(res, result.status, result.body);
@@ -329,17 +403,15 @@ export function serveShared(
       c.endpoint = endpoint;
       endpoint.onPresence((body) => {
         const who = c.who(),
-          path = c.path;
-        if (c.socket !== ws || !path || isBoard(path) || !who) return;
-        const doc = documents.get(path);
-        if (doc)
-          relay.receive(
-            doc.order,
-            { actor: who.session, document: path, window: c.id, workspace: folder.root },
-            who,
-            doc.size(),
-            body,
-          );
+          { doc, path } = c;
+        if (c.socket !== ws || !doc || !path || isBoard(path) || !who || body.path !== path) return;
+        relay.receive(
+          doc.order,
+          { actor: who.session, document: doc.id, window: c.id, workspace: folder.root },
+          who,
+          doc.size(),
+          { ...body, path: doc.id },
+        );
       });
       ws.on("error", () => ws.terminate());
       ws.on("close", () => {
@@ -353,24 +425,14 @@ export function serveShared(
     });
   });
   const timer = setInterval(() => {
-    const active = new Set<string>();
+    const active = new Set<Live>();
     for (const c of clients.values()) {
       if (!c.who()) {
         c.stream.write('data: {"type":"revoked"}\n\n');
         close(c);
-      } else if (c.path) active.add(c.path);
+      } else if (c.doc) active.add(c.doc);
     }
-    for (const [path, doc] of documents) {
-      if (!active.has(path)) {
-        if (doc.head().saved) documents.delete(path);
-        continue;
-      }
-      try {
-        doc.refresh();
-      } catch {
-        broadcast({ type: "live-held", path, why: "File unavailable. Download your draft." });
-      }
-    }
+    files.sweep(active);
   }, 1000);
   server.on("close", () => {
     clearInterval(timer);

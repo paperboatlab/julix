@@ -1,7 +1,7 @@
 import { editorText } from "./scriptText.ts";
 import { useSharedHub } from "@paperboatlab/ui/workspace";
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
-import { Key, type Command } from "@paperboatlab/ui";
+import { AskDialog, Key, type Ask, type Command } from "@paperboatlab/ui";
 import { guestBoard } from "./board/guestBoard.tsx";
 import { isBoard } from "../shared/live.ts";
 import type { Doc } from "./useDraft.ts";
@@ -29,27 +29,57 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   const [listing, setListing] = useState<Listing | undefined>(access);
   const files = useMemo(() => openable(listing), [listing]);
   const [target, select] = useState(() => initialGuestPath(files, new URLSearchParams(location.search).get("open")));
-  const { path, unavailable } = target;
+  const { unavailable } = target;
   const [revoked, stop] = useState(false);
+  const [connection, set] = useState<Connection>();
+  // The document keeps the name it was joined by; its file may have another now (renamed or moved by anybody). The
+  // page takes the new name together with its tabs, so that the editor stays the one it is.
+  const mine = connection && connection.session.path === target.path ? connection : undefined;
+  const [named, setNamed] = useState<{ connection: Connection; path: string }>();
+  const path = mine && named?.connection === mine ? named.path : target.path;
+  const at = mine?.at,
+    trashed = mine?.trashed;
   const hub = useSharedHub(access ? "julix" : undefined, path);
+  // The files again, and the tabs behind the shown one follow theirs: the shown one is told as it happens.
+  async function relist() {
+    try {
+      const query = new URLSearchParams(tabs.tabs.filter((tab) => tab !== path).map((tab) => ["tab", tab]));
+      const r = await fetch(`tree?${query}`);
+      if (!r.ok) return;
+      const { moved = {}, ...found }: Listing & { moved?: Record<string, string> } = await r.json();
+      setListing(found);
+      for (const [from, to] of Object.entries(moved)) dispatch({ type: "tabs/moved", from, to });
+    } catch {
+      /* as it was */
+    }
+  }
   // others make and remove files too: listed again as the window comes back
+  const listAgain = useEffectEvent(relist);
   useEffect(() => {
     if (!access || revoked) return;
-    const controller = new AbortController();
-    async function read() {
-      try {
-        const r = await fetch("tree", { signal: controller.signal });
-        if (r.ok) setListing(await r.json());
-      } catch {
-        /* as it was */
-      }
-    }
+    const read = () => void listAgain();
     window.addEventListener("focus", read);
-    return () => {
-      controller.abort();
-      window.removeEventListener("focus", read);
-    };
+    return () => window.removeEventListener("focus", read);
   }, [access, revoked]);
+  // the tab, the address and the list follow the file
+  const [renamed, setRenamed] = useState<{ from: string; to: string }>();
+  useEffect(() => {
+    if (!mine || !at || !path || at === path) return;
+    dispatch({ type: "tabs/moved", from: path, to: at });
+    setNamed({ connection: mine, path: at });
+    const url = new URL(location.href);
+    url.searchParams.set("open", at);
+    history.replaceState(history.state, "", url);
+    setRenamed({ from: path, to: at });
+  }, [mine, at, path, dispatch]);
+  // and the list is read again when the file has moved, or gone to the trash and come back
+  const listedFor = useRef<{ mine?: Connection; now?: string }>({});
+  useEffect(() => {
+    const now = `${path ?? ""}\0${trashed ?? ""}`,
+      was = listedFor.current;
+    listedFor.current = { mine, now };
+    if (mine && was.mine === mine && was.now !== now) void listAgain();
+  }, [mine, path, trashed]);
   const tree = useMemo(() => ({ files: listing?.tree ?? [] }), [listing]);
   const hubId = hub?.id;
   const workspace: Workspace = useMemo(
@@ -57,7 +87,6 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     [hubId, hub?.name],
   );
   const [runtime, showRuntime] = useState<RuntimeView>({});
-  const [connection, set] = useState<Connection>();
   const [, update] = useState(0);
   const leaving = useRef(false);
   useEffect(() => {
@@ -141,10 +170,13 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
       previousPlot.current = latest?.run ?? null;
     }
   }, [access, runtime, dispatch]);
-  const queue = useQueue(connection, runtime, path);
+  // runs name the document as the server knows it
+  const queue = useQueue(connection, runtime, target.path);
+  const [asking, setAsking] = useState<Ask | null>(null);
+  const [failed, setFailed] = useState("");
   if (!access) return;
   const { actor } = access;
-  const active = path && connection?.session.path === path ? connection : undefined;
+  const active = target.path && connection?.session.path === target.path ? connection : undefined;
   const session = active?.session;
   const s = session?.status();
   const board = files.find(isBoard);
@@ -154,13 +186,16 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   const refused = onBoard && s?.off && !s.joined;
   const visible = s?.joined && !s.off;
   const doc: Doc | null =
-    visible && session && !onBoard ? { path: session.path, hash: "", text: editorText(session.text) } : null;
+    visible && session && !onBoard && path ? { path, hash: "", text: editorText(session.text) } : null;
   async function change(next: string | null, close?: string) {
     if (leaving.current || revoked || (next && !files.includes(next))) return;
     if (path !== next) {
+      // a trashed file with nothing unsent can be left as it is: the trash has all of it
+      const dropped = !!active?.trashed && !active.session.pending && !active.recovery.size;
       if (
         path &&
         !refused &&
+        !dropped &&
         (!active ||
           !s?.joined ||
           s.off ||
@@ -175,14 +210,8 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
       const root = document.getElementById("root");
       if (root) root.inert = true;
       try {
-        if (active && !refused && !(await active.depart())) return;
-        set(undefined);
-        if (!next) showRuntime({});
-        const url = new URL(location.href);
-        if (next) url.searchParams.set("open", next);
-        else url.searchParams.delete("open");
-        history.replaceState(history.state, "", url);
-        select({ path: next, unavailable: false });
+        if (active && !refused && !dropped && !(await active.depart())) return;
+        show(next);
       } finally {
         if (root) root.inert = false;
         leaving.current = false;
@@ -190,6 +219,45 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     }
     if (close) dispatch({ type: "tabs/close", paths: [close] });
     return true;
+  }
+  /** Shows `next` with no more questions: what was open has been left or is in a file. */
+  function show(next: string | null) {
+    set(undefined);
+    if (!next) showRuntime({});
+    const url = new URL(location.href);
+    if (next) url.searchParams.set("open", next);
+    else url.searchParams.delete("open");
+    history.replaceState(history.state, "", url);
+    select({ path: next, unavailable: false });
+  }
+  // Malachite does the file work of a shared hub, by its own rules for what a guest may change.
+  async function restore(entry: string) {
+    const reply = await fetch("../malachite/api/trash/restore", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: entry }),
+    }).catch(() => undefined);
+    setFailed(reply?.ok ? "" : "Could not restore it. Use Save as.");
+  }
+  function saveAs(from: string, text: () => string) {
+    setAsking({
+      title: "Save as",
+      label: "File",
+      value: from,
+      ok: "Save",
+      run: async (to) => {
+        const reply = await fetch(`../malachite/api/upload?path=${encodeURIComponent(to)}`, {
+          method: "POST",
+          body: text(),
+        }).catch(() => undefined);
+        const saved: unknown = reply?.ok ? (await reply.json()).path : undefined;
+        if (typeof saved !== "string") return setFailed("Could not save it there. Try another name.");
+        setFailed("");
+        await relist();
+        dispatch({ type: "tabs/close", paths: [from] });
+        show(saved);
+      },
+    });
   }
   async function navigate(url: string) {
     if (await change(null)) location.assign(url);
@@ -236,18 +304,34 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
       {active && s && !refused && (
         <>
           <span role="status">
-            {s.off
-              ? "Download a copy and refresh Julix to resume editing."
-              : s.away
-                ? "Disconnected"
-                : (s.why ?? s.head)}
+            {failed ||
+              (trashed
+                ? "Moved to the trash"
+                : s.off
+                  ? "Download a copy and refresh Julix to resume editing."
+                  : s.away
+                    ? "Disconnected"
+                    : (s.why ?? s.head))}
           </span>
-          {s.joined && !s.off && s.head === "not saved" && (
+          {trashed && (
+            <>
+              <Key size="sm" onClick={() => void restore(trashed)}>
+                Restore
+              </Key>
+              {s.joined && (
+                <Key size="sm" onClick={() => saveAs(path ?? "", () => active.session.text)}>
+                  Save as…
+                </Key>
+              )}
+            </>
+          )}
+          {!trashed && s.joined && !s.off && s.head === "not saved" && (
             <Key size="sm" onClick={save} disabled={s.away}>
               Retry save
             </Key>
           )}
           <Drafts connection={active} />
+          {asking && <AskDialog ask={asking} onClose={() => setAsking(null)} />}
         </>
       )}
     </div>
@@ -270,6 +354,7 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     tools,
     ended,
     doc,
+    renamed,
     open,
     close,
     save,
@@ -487,7 +572,7 @@ function Drafts({ connection }: { connection: Connection }) {
   function download(text: string) {
     const url = URL.createObjectURL(new Blob([text]));
     const link = document.createElement("a");
-    link.download = isBoard(session.path) ? "board.json" : (session.path.split("/").pop() ?? "draft.jl");
+    link.download = isBoard(session.path) ? "board.json" : (connection.at.split("/").pop() ?? "draft.jl");
     link.href = url;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);

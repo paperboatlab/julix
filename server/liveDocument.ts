@@ -4,7 +4,7 @@ import { ChangeSet } from "@codemirror/state";
 import { diff, matchesPosition, OrderedSession, type Scope, type Batch } from "@paperboatlab/collab/core";
 import { type LiveRoute, type Answer, type Adapter, STEPS } from "@paperboatlab/collab/session";
 import { writeNew, writeWhole } from "@paperboatlab/ui/write-server";
-import { type Folder, hashOf } from "./folder.ts";
+import { type Folder, hashOf, nodeOf } from "./folder.ts";
 import { readBoard, isBoardFile } from "../shared/boards.ts";
 import { BOARDS, boardAdapter, boardText, isBoard, script, type Script, toBoard } from "../shared/live.ts";
 import { parseToml, writeBoard } from "./boardToml.ts";
@@ -128,12 +128,23 @@ function between(from: Script, to: Script) {
   return script.decode({ delta: ChangeSet.of(changes, old.length).toJSON(), breaks });
 }
 
-export function liveDocument(folder: Folder, file: string, allowed: (s: Scope) => boolean, emit: Broadcast) {
+export function liveDocument(
+  folder: Folder,
+  file: string,
+  allowed: (s: Scope) => boolean,
+  emit: Broadcast,
+  /** What scopes name the document by: it stays when the file's name doesn't. */
+  id = file,
+) {
+  // where the file is now, which file it is, and the trash entry that has it
+  let at = file,
+    node = "",
+    trashed: string | undefined;
   // the window a change from outside comes by; a page's window is a UUID
-  const DISK: Scope = { workspace: folder.root, document: file, window: "disk", actor: "disk" };
+  const DISK: Scope = { workspace: folder.root, document: id, window: "disk", actor: "disk" };
   const order = new OrderedSession<unknown>({
     workspace: folder.root,
-    document: file,
+    document: id,
     session: crypto.randomUUID(),
     allowed: (s) => s === DISK || allowed(s),
   });
@@ -146,15 +157,19 @@ export function liveDocument(folder: Folder, file: string, allowed: (s: Scope) =
     change?: (from: S, to: S) => O | undefined,
   ) {
     const disk = () => {
-      destination(folder, file);
-      return folder.read(file);
+      const now = nodeOf(destination(folder, at));
+      // a new file at a trashed one's place is another document
+      if (trashed && now !== node) throw new Error("Trashed");
+      const text = folder.read(at);
+      node = now;
+      return text;
     };
     let raw = disk(),
       state = read(raw),
       written = 0,
       sequence = 0;
     const head = () => ({
-      path: file,
+      path: at,
       session: order.id,
       epoch: order.epoch,
       version: order.version,
@@ -165,7 +180,7 @@ export function liveDocument(folder: Folder, file: string, allowed: (s: Scope) =
     const snapshot = () => ({ ...head(), text: adapter.write(state) });
     // A recovery is a separate, content-addressed copy, never a successful save.
     function keep(text: string) {
-      const copy = path.join(folder.data, "recovery", hashOf(file), hashOf(text) + (path.extname(file) || ".txt"));
+      const copy = path.join(folder.data, "recovery", hashOf(at), hashOf(text) + (path.extname(at) || ".txt"));
       const content = serialize(adapter.read(text));
       try {
         writeNew(copy, content, { within: folder.root });
@@ -208,7 +223,7 @@ export function liveDocument(folder: Folder, file: string, allowed: (s: Scope) =
       if (written === order.version) return;
       try {
         const text = serialize(state),
-          abs = destination(folder, file);
+          abs = destination(folder, at);
         writeWhole(abs, text, {
           within: folder.root,
           check: () => {
@@ -278,7 +293,36 @@ export function liveDocument(folder: Folder, file: string, allowed: (s: Scope) =
           return reply(409);
       }
     }
-    return { order, handle, refresh, head, size: () => size(state), content: () => serialize(state) };
+    /** The file is at `to` now: renamed, moved, or back from the trash. What waited to be written is written. */
+    function moved(to: string) {
+      at = to;
+      trashed = undefined;
+      node = nodeOf(folder.resolve(to));
+      refresh();
+      if (written !== order.version) return persist();
+      sequence++;
+      emit({ type: "live-saved", ...head() });
+    }
+    /** The file went to the trash, as `entry`: nothing is written until it is back. */
+    function trash(entry: string) {
+      trashed = entry;
+      sequence++;
+      emit({ type: "live-held", ...head(), why: "Moved to the trash" });
+    }
+    return {
+      id,
+      order,
+      handle,
+      refresh,
+      head,
+      moved,
+      trash,
+      at: () => at,
+      node: () => node,
+      trashed: () => trashed,
+      size: () => size(state),
+      content: () => serialize(state),
+    };
   }
   return isBoard(file)
     ? open(

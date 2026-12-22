@@ -419,6 +419,11 @@
       "title": "No figure yet"
     },
     {
+      "id": "julix.msg.file-renamed",
+      "kind": "message",
+      "title": "{from} is now {to}"
+    },
+    {
       "id": "julix.msg.hub-unknown",
       "kind": "message",
       "title": "no such hub"
