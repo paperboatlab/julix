@@ -1470,7 +1470,7 @@ test(
     await answer(a, "runs/step.jl", "Rename");
     await there("runs/step.jl");
     await there("runs/sweep.jl", false);
-    await b.getByText("sweep.jl is now step.jl").waitFor();
+    await b.getByText("runs/sweep.jl is now runs/step.jl").waitFor();
     // what was opened in this hub is in File › Open recent, by the name it has now
     await a.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
     await a.getByRole("menuitem", { name: /^Open recent/ }).click();
@@ -1534,7 +1534,8 @@ test(
     }
     for (const p of [".paperboat/x.jl", "../x.jl", "out/x.jl"])
       assert.ok((await post(a, `../malachite/api/upload?path=${encodeURIComponent(p)}`, {})) >= 400, p);
-    for (const p of [".paperboat/hub.toml", "out/private.jl", "../x"])
+    // (.paperboat/hub.toml itself is read by design: the pages read the hub's settings)
+    for (const p of [".paperboat/x.jl", "out/private.jl", "../x"])
       assert.ok((await a.request.get(`${w.base}/malachite/api/raw?path=${encodeURIComponent(p)}`)).status() >= 400, p);
     assert.equal(fs.readFileSync(w.here(".paperboat/hub.toml"), "utf8"), toml);
     assert.deepEqual(fs.readdirSync(outside), ["private.jl"]);
