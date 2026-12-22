@@ -63,6 +63,31 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: release-darwin-arm64, path: "${{ env.TARBALL }}", if-no-files-found: error }
 
+  # the release's entry for the package index (paperboat's scripts/index_entry.py), from the two archives: attached to
+  # the release, and the index's pull request is its files. A prerelease has none: the index lists releases
+  index-entry:
+    needs: [tarball, macos-arm]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: paperboatlab/paperboat, ref: 6c9bad52c0cc560ec21f986190fe027b49caaf55, path: .paperboat, persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "release*", merge-multiple: true, path: archives }
+      - run: scripts/fetch-handoff.sh "$RUNNER_TEMP/deps"
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: |
+          case $GITHUB_REF_TYPE/$GITHUB_REF_NAME in tag/*-*) exit 0 ;; esac
+          v=$(node -p 'require("./package.json").version')
+          scripts/sandbox.sh -- python3 .paperboat/scripts/index_entry.py "$PWD/index-entry" \
+            "linux-x86_64=$PWD/archives/julix-$v.tar.gz" "darwin-arm64=$PWD/archives/julix-$v-darwin-arm64.tar.gz" \
+            --repo "https://github.com/$GITHUB_REPOSITORY" --license GPL-3.0-only --requires ">=0.9.0" \
+            --paperboat "$RUNNER_TEMP/deps/pb/usr/bin/paperboat"
+          tar -czf "index-entry-julix-$v.tar.gz" -C index-entry packages
+      - uses: actions/upload-artifact@v4
+        with: { name: release-index-entry, path: "index-entry-julix-*.tar.gz", if-no-files-found: ignore }
+
   # the release as a user installs it, with the newest paperboat and apps: nothing is published until its journeys
   # pass (paperboat journeys/), so a failure stops the release here. Linux's archive only: they run on Linux
   journeys:
@@ -73,7 +98,7 @@ jobs:
     with: { app: julix, artifacts: release, ref: 80238c08215077ed8147eb8302fce65b45c8a417 } # the same pin: the specs that go with the workflow
 
   publish:
-    needs: [journeys, macos-arm]
+    needs: [journeys, macos-arm, index-entry]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -81,6 +106,6 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { pattern: "release*", merge-multiple: true }
-      - run: gh release create "$GITHUB_REF_NAME" julix-*.tar.gz --repo "$GITHUB_REPOSITORY" --generate-notes $(case $GITHUB_REF_NAME in *-*) echo --prerelease ;; esac)
+      - run: gh release create "$GITHUB_REF_NAME" *.tar.gz --repo "$GITHUB_REPOSITORY" --generate-notes $(case $GITHUB_REF_NAME in *-*) echo --prerelease ;; esac)
         env:
           GH_TOKEN: ${{ github.token }}

@@ -76,6 +76,8 @@ jobs:
       - run: npm ci && npm run build
       - run: scripts/fetch-handoff.sh "$RUNNER_TEMP/deps"
         env: { GH_TOKEN: "${{ github.token }}" }
+      # what Paperboat knows of Julix: every problem app.toml has, said by the pinned release
+      - run: scripts/sandbox.sh -- "$RUNNER_TEMP/deps/pb/usr/bin/paperboat" app check .
       - run: |
           set -o pipefail  # bash -e alone would pass a failing test through tee
           scripts/sandbox.sh -- node --test test/handoff.test.ts | tee "$RUNNER_TEMP/handoff.log"
