@@ -1624,7 +1624,7 @@ test(
     // a run that waits doesn't start once its person has signed out
     await run(b, "sleep(3)");
     const waiting = await run(a, 'write("after.txt", "1")');
-    await a.getByText("Sign out", { exact: true }).click();
+    await signOut(a);
     await a.locator("input[name=name]").waitFor();
     assert.equal((await ended(b, waiting)).state, "failed");
     assert.ok(!fs.existsSync(w.here("after.txt")));
