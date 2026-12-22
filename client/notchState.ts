@@ -1,7 +1,9 @@
 // The run notch's words and its key visual (RunNotch.tsx, on the kit's Notch and NotchKey, #95), from the session and
-// its runs: no React and no kit at run time, so tested on its own. A Julia run has no known end: no ring that fills, no grabber.
+// its runs, the kernel's word and tooltip and why Run is off among them: no React and no kit at run time, so tested on
+// its own. A Julia run has no known end: no ring that fills, no grabber.
 import type { NotchPeek } from "@paperboatlab/ui";
-import type { Paused, Run, SessionState } from "../shared/types.ts";
+import type { Paused, Run, SessionState, Waits } from "../shared/types.ts";
+import { waitsShort } from "./waits.ts";
 
 /** Whether Julia is up. */
 export type Session = SessionState;
@@ -33,6 +35,74 @@ export function errorText(r: Run) {
   const e = errorOf(r);
   if (!e) return "failed";
   return (e.type && !e.message.startsWith(e.type) ? `${e.type}: ${e.message}` : e.message).split("\n")[0];
+}
+
+const base = (p: string) => p.split("/").pop() ?? p;
+
+/** Why the Run keys are off (not for a guest, who has reasons of their own): nothing in front, or a file that is no
+ *  script, or one Julia can't read. `script`: the file in front ends in .jl. */
+export function noRun(front: string | null, script: boolean, notText: boolean): string {
+  if (!front) return "Open a .jl script to run it";
+  if (script && notText) return `${base(front)} isn't UTF-8 text: it can't run`;
+  return `${base(front)} isn't a Julia script: open a .jl script to run it`;
+}
+
+export type KernelWord = "Idle" | "Running" | "Starting" | "Stopped" | "Edit only";
+
+/**
+ * The kernel as the dock says it: one word, and its tooltip's lines, everything else there is to say (the version, what
+ * it does or why it didn't start, the last run). `guest`: in a shared hub, whether this person may run Julia.
+ */
+export function kernelOf({
+  session,
+  detail,
+  error,
+  waits,
+  runs,
+  runtime,
+  guest,
+}: {
+  session: Session;
+  detail?: string;
+  error?: string;
+  /** Julia waits for a first run here (the package files that changed since the last one). */
+  waits?: Waits;
+  runs: Run[];
+  /** "julia 1.11.9", once a run has said it. */
+  runtime?: string;
+  guest?: { runs: boolean };
+}): { word: KernelWord; lines: string[] } {
+  if (guest && !guest.runs) return { word: "Edit only", lines: ["Running Julia needs host permission."] };
+  const going = runs.find((r) => r.state === "running"),
+    word = session === "starting" ? "Starting" : session === "stopped" ? "Stopped" : going ? "Running" : "Idle",
+    last = going ? undefined : lastRun(runs);
+  const state =
+    session === "starting"
+      ? (detail ?? "starting")
+      : going
+        ? going.kind === "console"
+          ? "Running a console line"
+          : `Running ${base(going.source)}`
+        : error
+          ? `Julia didn't start: ${error.split("\n")[0]}`
+          : session === "stopped" && waits
+            ? waits.changed.length
+              ? waitsShort(waits)
+              : `Julia ${waitsShort(waits)}`
+            : session === "stopped" && !runs.length
+              ? "Julia starts with the first run"
+              : undefined;
+  const [t, u] = seconds(last?.ms ?? 0);
+  return {
+    word,
+    lines: [
+      runtime ?? "Julia",
+      ...(guest ? ["Shared Julia session"] : []),
+      ...(state ? [state] : []),
+      ...(last ? [`${stopped(last) ? "Stopped at" : "Last run"} ${t} ${u}`] : []),
+      ...(guest ? [] : ["Manage runtimes…"]),
+    ],
+  };
 }
 
 /**

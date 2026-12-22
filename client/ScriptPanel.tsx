@@ -49,7 +49,6 @@ export function ScriptPanel({
   onKeep,
   unsavedAt,
   isJl,
-  onRunCell,
   bpItems,
   readOnly,
   onNewScript,
@@ -80,7 +79,6 @@ export function ScriptPanel({
   unsavedAt: (p: string) => boolean;
   /** The shown file is a Julia script. */
   isJl: boolean;
-  onRunCell: () => void;
   /** The breakpoint gutter's right-click menu. */
   bpItems: (at: { path: string; line: number }) => MenuEntry[];
   readOnly: boolean;
@@ -134,18 +132,6 @@ export function ScriptPanel({
           ) : (
             other.words
           ))}
-        {isJl && (
-          <Key
-            size="sm"
-            kind="quiet"
-            icon="play"
-            disabled={guest && !guest.ready}
-            onClick={onRunCell}
-            title={guest && !guest.ready ? guest.reason : `Run the cell at the cursor (${describe("Ctrl Enter")})`}
-          >
-            Run cell
-          </Key>
-        )}
       </EditorTabs>
       {bpAt && (
         <div
