@@ -32,7 +32,7 @@ export function useServerEvents(on: {
   notStarted: (error: string, id: number | null) => void;
   /** A start began, or one succeeded: the last one's failure toast goes. */
   cleared: () => void;
-  /** Another page moved the server to another workspace. */
+  /** Another page opened another workspace, or this one again. */
   moved: () => void;
   show: Toasts["show"];
   fail: Toasts["fail"];
@@ -76,7 +76,7 @@ export function useServerEvents(on: {
               : undefined,
           });
         else if (e.type === "debug") on.stopped(e.paused);
-        else if (e.type === "folder" && !on.switching.current) on.moved();
+        else if (e.type === "folder" && !e.now && !on.switching.current) on.moved();
         else if (e.type === "session") {
           dispatch(e);
           if (e.state !== "stopped") cleared();

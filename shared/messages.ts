@@ -498,6 +498,15 @@ export const MESSAGES = msg([
     meaning: "This needs a folder or hub, and Julix is on its Start page.",
     fix: "Open a folder (Ctrl Shift O) or a hub.",
   },
+  {
+    id: "julix.msg.other-hub",
+    level: "error",
+    from: "server",
+    title: "another window opened another hub: nothing was read or written",
+    meaning:
+      "All Julix windows share one folder or hub. Another window opened another one since, or closed it, so what this window asked for its own was refused.",
+    fix: "A window with everything saved shows the open one by itself. One with changes not saved asks: go back to its own folder or hub, where they are saved, or discard them.",
+  },
 
   // ── figures ──
   {
@@ -557,15 +566,6 @@ export const MESSAGES = msg([
     title: "a hub's name has no / \\ or quotes",
     meaning: "A new hub's name can't hold / \\ or quotes.",
     fix: "Choose another name.",
-  },
-  {
-    id: "julix.msg.hub-opens-in-malachite",
-    level: "done",
-    from: "page",
-    title: "{hub} opens in Malachite",
-    params: { hub: "the hub" },
-    meaning: "Malachite is opening the hub in its own window.",
-    fix: "Nothing to do.",
   },
   {
     id: "julix.msg.app-not-installed",

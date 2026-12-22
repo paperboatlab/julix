@@ -14,6 +14,22 @@ type Toasts = ReturnType<typeof useToasts>;
 /** What the server says as the page opens (GET /api/workspace). */
 type Opened = Awaited<ReturnType<typeof api.workspace>>;
 
+/** What the server has of the session's work: the variables, the runs so far, and a debug run that waits. */
+export function readRun(dispatch: ReturnType<typeof usePage>["dispatch"], stopped: (p: Paused | null) => void) {
+  api.variables().then(
+    (variables) => dispatch({ type: "variables", variables }),
+    () => {},
+  );
+  api.runs().then(
+    (runs) => dispatch({ type: "runs", runs }),
+    () => {},
+  );
+  api.paused().then(
+    (r) => stopped(r.paused),
+    () => {},
+  );
+}
+
 export function useFirstLoad(o: {
   readHubs: () => unknown;
   readRecent: () => unknown;
@@ -84,18 +100,7 @@ export function useFirstLoad(o: {
       writeStored("julix.root", v.workspace.root);
       reload();
       reloadFigures();
-      api.variables().then(
-        (variables) => dispatch({ type: "variables", variables }),
-        () => {},
-      );
-      api.runs().then(
-        (runs) => dispatch({ type: "runs", runs }),
-        () => {},
-      );
-      api.paused().then(
-        (r) => stopped(r.paused),
-        () => {},
-      );
+      readRun(dispatch, stopped);
     }, fail);
   }, [reload, reloadFigures, readHubs, readRecent, fail, stopped, notStarted, show, open]);
 }
@@ -108,20 +113,17 @@ export function useSharedSession(o: {
   actor?: string;
   reloadFigures: () => unknown;
   stopped: (p: Paused | null) => void;
-  fail: Toasts["fail"];
 }) {
-  const { may, actor, reloadFigures, stopped, fail } = o;
+  const { may, actor, reloadFigures, stopped } = o;
   const { dispatch } = usePage();
   // biome-ignore lint/correctness/useExhaustiveDependencies: `dispatch` is stable
   useEffect(() => {
     if (!may) return;
     const stop = hearSession(actor);
     reloadFigures();
-    api.variables().then((variables) => dispatch({ type: "variables", variables }), fail);
-    api.runs().then((runs) => dispatch({ type: "runs", runs }), fail);
-    api.paused().then((r) => stopped(r.paused), fail);
+    readRun(dispatch, stopped);
     return stop;
-  }, [may, actor, reloadFigures, stopped, fail]);
+  }, [may, actor, reloadFigures, stopped]);
 }
 
 /** A deep link opens a file (the Launcher and other apps use it). */

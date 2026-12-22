@@ -26,6 +26,8 @@ export type Ctx = {
   res: http.ServerResponse;
   /** `"METHOD /path"`. */
   route: string;
+  /** The request is from a page on another folder or hub than the open one (main.ts). */
+  elsewhere: boolean;
   /** What the `:name`s of the route's path matched, decoded (none for a route with no `:name`). */
   params: Record<string, string>;
   /** Sends an event to every page on `/events`. */

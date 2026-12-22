@@ -28,7 +28,8 @@ function readRecent() {
   }
 }
 const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
-const fallback: Workspace = { kind: "folder", root: "Shared files", name: "Shared files" };
+// A shared page is always in a hub, also before the gateway has named it: the well's menu has Sign out from the start.
+const fallback: Workspace = { kind: "hub", root: "Shared files", name: "Shared files" };
 
 // One live document owns the visible editor. A tab or Board switch first
 // waits for the host to confirm leave, with local downloads still available.
@@ -54,6 +55,7 @@ export function useGuest(access: Access | undefined) {
   const at = mine?.at,
     trashed = mine?.trashed,
     lost = mine?.lost;
+  const [signOutError, setSignOutError] = useState(false);
   const hub = useSharedHub(access ? "julix" : undefined, path);
   useEffect(() => {
     if (!access || !path) return;
@@ -344,9 +346,28 @@ export function useGuest(access: Access | undefined) {
       {failed || (trashed ? "Moved to the trash" : "This file is no longer there")}
     </FileStrip>
   );
+  // Signing out leaves the page; with unsent work it stays instead, so a local download is still there.
+  const signOut = async () => {
+    const action = "../auth/sign-out";
+    if (!active || (active.session.status().head === "saved" && !active.recovery.size)) {
+      const form = document.createElement("form");
+      form.method = "post";
+      form.action = action;
+      document.body.append(form);
+      form.submit();
+      return;
+    }
+    try {
+      const reply = await fetch(action, { method: "POST", redirect: "manual" });
+      if (reply.type === "opaqueredirect" || reply.status === 401) stop(true);
+      else setSignOutError(true);
+    } catch {
+      setSignOutError(true);
+    }
+  };
   const tools = (
     <div className="live-tools">
-      {actor && <SignOut connection={active} stop={() => stop(true)} />}
+      {signOutError && <span role="alert">Could not confirm sign-out. Check the connection and try again.</span>}
       {active && s && !refused && (
         <>
           {!held && (
@@ -394,6 +415,7 @@ export function useGuest(access: Access | undefined) {
     open,
     close,
     save,
+    signOut: actor ? signOut : undefined,
     toggle,
     board,
     onBoard,
@@ -409,6 +431,12 @@ export function useGuest(access: Access | undefined) {
 }
 export type Guest = NonNullable<ReturnType<typeof useGuest>>;
 
+/** File › Sign out of shared hub, the hub menu's sign-out, once the gateway has said who this is. */
+export function signOutCommands({ signOut }: Guest): Command[] {
+  if (!signOut) return [];
+  const run = () => void signOut();
+  return [{ id: "file.signOut", label: "Sign out of shared hub", menu: "file", group: "session", run }];
+}
 /** The commands of the Julia session, as on the desktop for who may run code. */
 const SESSION = ["kernel.run", "kernel.cell", "kernel.debug", "kernel.controls", "kernel.interrupt", "kernel.restart"];
 /** What is the computer's: only the person who shares the hub. */
@@ -462,31 +490,6 @@ export function guestCommand(c: Command, guest: Guest): Command {
     return c;
   return { ...c, enabled: false, why: "Available in desktop Julix.", run: () => {} };
 }
-function SignOut({ connection, stop }: { connection?: Connection; stop: () => void }) {
-  const [signOutError, setSignOutError] = useState(false);
-  return (
-    <form
-      method="post"
-      action="../auth/sign-out"
-      onSubmit={async (e) => {
-        // Leave a local download available after signing out with unsent work.
-        if (!connection || (connection.session.status().head === "saved" && !connection.recovery.size)) return;
-        e.preventDefault();
-        try {
-          const reply = await fetch(e.currentTarget.action, { method: "POST", redirect: "manual" });
-          if (reply.type === "opaqueredirect" || reply.status === 401) stop();
-          else setSignOutError(true);
-        } catch {
-          setSignOutError(true);
-        }
-      }}
-    >
-      {signOutError && <span role="alert">Could not confirm sign-out. Check the connection and try again.</span>}
-      <Key type="submit">Sign out</Key>
-    </form>
-  );
-}
-
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text]));
   const link = document.createElement("a");
