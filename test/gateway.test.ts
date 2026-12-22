@@ -30,6 +30,8 @@ test("the private mount checks file boundaries and never exposes a desktop route
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "private-")));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, script), start);
+  fs.mkdirSync(path.join(root, ".paperboat"));
+  fs.writeFileSync(path.join(root, ".paperboat", "hub.toml"), "schema = 3");
   fs.mkdirSync(path.join(root, "nested", ".paperboat"), { recursive: true });
   fs.writeFileSync(path.join(root, "nested", ".paperboat", "hub.toml"), "schema = 3");
   fs.writeFileSync(path.join(root, "nested", script), start);
@@ -84,8 +86,8 @@ async function fixture(t: TestContext, execute: boolean) {
   const base = `${origin}/h/${hub}`;
   const url = `${base}/julix/`;
   const browser = await launch();
-  // what `paperboat share <hub folder> [--julia]` starts
-  const child = spawn(process.execPath, [gateway!, root, ...(execute ? ["--julia"] : [])], {
+  // what `paperboat share <hub folder> [--run-code]` starts
+  const child = spawn(process.execPath, [gateway!, root, ...(execute ? ["--run-code"] : [])], {
     stdio: ["ignore", "ignore", "inherit"],
     env: { ...process.env, PAPERBOAT_SHARE_PORT: String(port) },
   });
