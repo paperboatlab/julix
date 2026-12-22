@@ -292,6 +292,9 @@ export function serveShared(
         const found = await hub.list();
         return send(res, 200, { ...found, moved: hub.moved(url.searchParams.getAll("tab")) });
       }
+      // the trash as Julix lists it; what is done with what is in it goes through Malachite
+      if (req.method === "GET" && url.pathname === "/trash")
+        return send(res, 200, { list: folder.trashed(), keep: folder.keep() });
       if (req.method === "GET" && url.pathname === "/events") {
         if (access.actor && url.searchParams.get("actor") !== access.actor) return send(res, 403, {});
         const id = url.searchParams.get("window") ?? "";
