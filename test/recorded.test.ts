@@ -48,7 +48,7 @@ test("a run's recorded series are listed under it and open read only", { skip, t
     await variablesSay(page, [
       {
         name: "out",
-        type: "FlowRun",
+        type: "JulixBase.FlowRun",
         summary: "FlowRun(flows/step.psf: 202 samples in 2 series)",
         recorded: [
           { name: "u_cmd", size: [101], unit: "V", span: "0.0–5.0 s" },
@@ -57,7 +57,7 @@ test("a run's recorded series are listed under it and open read only", { skip, t
       } as Variable,
     ]);
     const panel = workspace(page);
-    assert.match(await row(page, "out").innerText(), /FlowRun · 2 series/);
+    assert.match(await row(page, "out").innerText(), /(^|\n)FlowRun · 2 series/);
     assert.match(await row(page, "u_cmd").innerText(), /Series · 101 · V\s+0\.0–5\.0 s/);
     await row(page, "w_meas").click();
     await panel.locator(".series-graph canvas").first().waitFor();

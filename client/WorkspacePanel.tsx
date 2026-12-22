@@ -168,7 +168,8 @@ export function WorkspacePanel({
                       v.series
                         ? seriesType(v.series)
                         : v.recorded
-                          ? `${short(v.type)} · ${v.recorded.length} series`
+                          ? // without its module's name, so the count fits the row
+                            `${short(v.type.replace(/^JulixBase\./, ""))} · ${v.recorded.length} series`
                           : `${short(v.type)}${v.size !== undefined && !/^\d/.test(v.summary) ? ` · ${v.size}` : ""}`
                     }
                     value={v.series?.span ?? v.summary}
