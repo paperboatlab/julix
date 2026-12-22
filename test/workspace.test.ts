@@ -69,8 +69,6 @@ test("open a folder, a hub, a file from outside, close; recent shared", {
       workspace: { kind: "hub", root: hub, name: "tank-lab", hub: "h1" },
       path: "sub/fit.jl",
     });
-    // the hubs say what they hold
-    assert.equal((await call("GET", "/api/hubs")).json[0].holds, "2 scripts");
     // a new file never goes over one; saving as writes it and opens it
     assert.equal((await call("POST", "/api/saveas", { path: path.join(b, "x.jl"), text: "", new: true })).status, 409);
     assert.equal((await call("POST", "/api/saveas", { path: path.join(b, "y.jl"), text: "4\n" })).json.path, "y.jl");

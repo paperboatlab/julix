@@ -206,7 +206,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const [search, setSearch] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [dialog, setDialog] = useState<
-    "settings" | "about" | "help" | "hub" | "ask" | "open" | "save" | "folder" | "file" | "copy" | "trash" | null
+    "settings" | "about" | "help" | "ask" | "open" | "save" | "folder" | "file" | "copy" | "trash" | null
   >(null);
   const [settingsPage, setSettingsPage] = useState<string>(); // the page Settings opens on (Help › Keyboard shortcuts: "shortcuts")
   const settings = (page?: string) => {
@@ -771,9 +771,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     copyTo,
     copyExample,
     connect,
-    toHub,
     closeWorkspace,
-    newHub,
     openRecent,
     recentItems,
     hub,
@@ -790,7 +788,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     setRecent,
     offer,
     setOffer,
-    setAsk,
     setDialog,
     show,
     fail,
@@ -1093,10 +1090,9 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           hubs={hubs}
           opening={opener.opening}
           onOpenFolder={openFolder}
-          onConnect={connect}
           onCloseWorkspace={closeWorkspace}
-          onSwitchHub={toHub}
-          onNewHub={newHub}
+          // before the Launcher takes the window to another hub: what is typed is asked about first
+          onLeave={guest ? guest.leave : (go) => guard(ws?.kind === "hub" ? "the hub" : "the folder", go)}
           onFiles={showFiles}
           notes={notes}
           shown={panelShown}
@@ -1420,10 +1416,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
               dialog={dialog}
               onClose={() => setDialog(null)}
               hubs={hubs}
-              opening={opener.opening}
-              wsHub={ws?.hub}
-              onHub={toHub}
-              onNewHub={newHub}
               onLocal={pickLocal}
               onConnect={connect}
               pickHub={pickHub}
