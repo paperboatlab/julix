@@ -56,7 +56,7 @@ test("the private mount checks file boundaries and never exposes a desktop route
   assert.deepEqual(mount.scripts(), [script]);
   const access = await (await fetch(`${base}/access`, { headers })).json();
   assert.deepEqual([access.name, access.actor, access.live, access.boards], [person.name, person.actor, [script], []]);
-  assert.equal((await fetch(`${base}/api/file`, { headers })).status, 404);
+  assert.equal((await fetch(`${base}/api/file`, { headers })).status, 403);
   assert.equal((await fetch(`${base}/index.html`, { headers })).status, 404);
   assert.equal((await fetch(`${base}/events?window=${crypto.randomUUID()}&actor=old`, { headers })).status, 403);
   assert.equal((await fetch(`${base}/run`, { method: "POST", headers })).status, 403);
@@ -120,8 +120,10 @@ async function fixture(t: TestContext, execute: boolean) {
       const path = new URL(r.url()).pathname;
       if (!page.url().startsWith(url) && !r.url().startsWith(url)) return;
       if (path.includes("/api/") || path === "/events") {
-        // (Malachite does a shared hub's file work)
-        const files = /\/malachite\/api\/(trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path);
+        // (Malachite does a shared hub's file work; who may run code asks Julix's run routes)
+        const files =
+          (execute && path.includes("/julix/api/")) ||
+          /\/malachite\/api\/(trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path);
         if (!files && (path !== new URL(well).pathname || r.method() !== "GET")) desktop.push(path);
       }
       if (r.method() === "POST") requests.push(path);
@@ -227,7 +229,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   await page.keyboard.press("Escape");
   for (const mount of ["malachite", "simplicial"])
     assert.equal((await page.request.get(`${w.base}/${mount}/`)).status(), 200);
-  assert.equal((await page.request.get(`${w.url}api/file?path=${script}`)).status(), 404);
+  assert.equal((await page.request.get(`${w.url}api/file?path=${script}`)).status(), 403);
   assert.equal((await page.request.get(`${w.url}index.html`)).status(), 404);
   assert.equal(
     (await page.request.post(`${w.url}run`, { headers: { origin: "https://other.invalid" } })).status(),
@@ -1568,5 +1570,63 @@ test(
     assert.equal(fs.readFileSync(w.here(".paperboat/hub.toml"), "utf8"), toml);
     assert.deepEqual(fs.readdirSync(outside), ["private.jl"]);
     assert.ok(fs.existsSync(w.here("second.jl")));
+  },
+);
+
+test(
+  "with the permission the desktop's run routes answer a guest, and everybody sees each run and who started it",
+  options,
+  async (t) => {
+    const w = await fixture(t, true);
+    const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae"), w.signIn("Sam")]);
+    type Ran = { id: string; state: string; by?: string };
+    const ask = (p: Page, route: string, body?: object) =>
+      p.evaluate(
+        async ({ route, body }) => {
+          const headers = { "content-type": "application/json" };
+          const r = await fetch(route, body ? { method: "POST", headers, body } : {});
+          return { status: r.status, body: await r.json() };
+        },
+        { route, body: body && JSON.stringify(body) },
+      );
+    const run = async (p: Page, code: string) => {
+      const sent = await ask(p, "api/run", { kind: "console", path: "console", code });
+      assert.equal(sent.status, 200);
+      return (sent.body as Ran).id;
+    };
+    const ended = async (p: Page, id: string) => {
+      for (let i = 0; ; i++) {
+        const found = ((await ask(p, "api/runs")).body as Ran[]).find((r) => r.id === id);
+        if (found && (found.state === "done" || found.state === "failed")) return found;
+        assert.ok(i < 1200, `${id} did not end`);
+        await delay(100);
+      }
+    };
+    // Sam's page hears the session as a desktop window does
+    await b.evaluate(async () => {
+      const { actor } = await (await fetch("access")).json();
+      const heard: string[] = [];
+      Object.assign(window, { heard });
+      new EventSource(`api/events?actor=${actor}`).onmessage = (e) => heard.push(e.data);
+    });
+    const first = await run(a, "shared = 6 * 7");
+    assert.deepEqual([(await ended(b, first)).state, (await ended(b, first)).by], ["done", "Rae"]);
+    await b.waitForFunction(() =>
+      (window as unknown as { heard: string[] }).heard.some(
+        (d) => JSON.parse(d).type === "variables" && d.includes("shared"),
+      ),
+    );
+    const value = await ask(b, "api/values?name=shared");
+    assert.equal(value.status, 200);
+    assert.match(JSON.stringify(value.body), /42/);
+    for (const route of ["api/file?path=first.jl", "api/settings", "api/runtimes", "api/hubs", "api/workspace"])
+      assert.equal((await ask(a, route)).status, 403, route);
+    // a run that waits doesn't start once its person has signed out
+    await run(b, "sleep(3)");
+    const waiting = await run(a, 'write("after.txt", "1")');
+    await signOut(a);
+    await a.locator("input[name=name]").waitFor();
+    assert.equal((await ended(b, waiting)).state, "failed");
+    assert.ok(!fs.existsSync(w.here("after.txt")));
   },
 );
