@@ -429,7 +429,7 @@ test("two gateway profiles edit, run once, cancel and lose access on sign-out an
   await b.keyboard.press("F5");
   await b.getByText(/Reply unavailable/).waitFor();
   await choose(b, "second.jl");
-  await b.locator(".cm-line").filter({ hasText: "second granted script" }).waitFor();
+  await b.locator(".cm-line").filter({ hasText: "second script" }).waitFor();
   assert.equal(await b.getByText("Retry request", { exact: true }).count(), 0);
   assert.equal(aborted, 1);
   assert.equal(bRequests.filter((r) => /\/run$/.test(r)).length, 1);
