@@ -357,7 +357,6 @@ async function windows(real = false) {
       color,
       execute: real,
       session: crypto.randomUUID(),
-      files: [file, "other.jl", "src/third.jl", board],
     });
     const ctx = await browser.newContext({ viewport: { width: color === 1 ? 950 : 1250, height: 540 } });
     await ctx.addCookies([{ name: "session", value, url, httpOnly: true }]);
@@ -365,7 +364,7 @@ async function windows(real = false) {
     page.setDefaultTimeout(7500);
     page.on("pageerror", (e) => console.error(e.message));
     await before?.(page);
-    await page.goto(url);
+    await page.goto(`${url}?open=${file}`);
     return page;
   }
   return {
@@ -907,14 +906,14 @@ test("shared Edit keys stay local and use the same editor and save command", { s
   assert.equal(w.folder.read(file).length, start.length + "vimhelixi".length);
 });
 
-test("Files, tabs and Board keys use only granted paths and checked saves", { skip }, async (t) => {
+test("Files, tabs and Board keys open the hub's files, never a hidden one, with checked saves", { skip }, async (t) => {
   const w = await windows();
   t.after(() => w.close());
-  w.folder.create("src/hidden.jl", "secret");
+  w.folder.create(".hidden/secret.jl", "secret");
   const a = await w.open("Rae", 1, async (page) => {
     await page.addInitScript(() => {
-      localStorage.setItem("julix.tabs", JSON.stringify(["src/hidden.jl"]));
-      localStorage.setItem("julix.current", JSON.stringify("src/hidden.jl"));
+      localStorage.setItem("julix.tabs", JSON.stringify([".hidden/secret.jl"]));
+      localStorage.setItem("julix.current", JSON.stringify(".hidden/secret.jl"));
     });
   });
   const tree = a.locator(".filesp");
@@ -922,7 +921,7 @@ test("Files, tabs and Board keys use only granted paths and checked saves", { sk
   await tree.getByRole("treeitem", { name: /src/ }).first().click();
   await tree.getByText("third.jl", { exact: true }).click();
   await a.locator(".cm-line").filter({ hasText: "z = 4" }).waitFor();
-  assert.equal(await a.getByText(/hidden.jl|toml/).count(), 0);
+  assert.equal(await a.getByText(/secret|toml/).count(), 0);
   const tabs = a.getByRole("tablist", { name: "Open scripts" });
   await tabs.getByText(file, { exact: true }).click();
   await a.locator(".cm-line").filter({ hasText: "x = 1" }).waitFor();
@@ -935,5 +934,5 @@ test("Files, tabs and Board keys use only granted paths and checked saves", { sk
   await a.getByLabel("Variable name").waitFor();
   await a.keyboard.press("Alt+b");
   await a.locator(".cm-line").filter({ hasText: "#x = 1" }).waitFor();
-  assert.equal(await a.evaluate(() => localStorage.getItem("julix.tabs")), JSON.stringify(["src/hidden.jl"]));
+  assert.equal(await a.evaluate(() => localStorage.getItem("julix.tabs")), JSON.stringify([".hidden/secret.jl"]));
 });

@@ -6,8 +6,7 @@ import type { Control } from "./control.ts";
 import type { Folder } from "./folder.ts";
 import { JuliaSession } from "./session.ts";
 import { cellAt } from "../shared/cells.ts";
-import { isBoard } from "../shared/live.ts";
-import type { liveDocument } from "./liveDocument.ts";
+import { destination, type liveDocument } from "./liveDocument.ts";
 import type { Access } from "./shared.ts";
 import type { Run, Values, Output } from "../shared/types.ts";
 
@@ -94,11 +93,20 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
     return run.state;
   }
   let stopped = false;
+  /** Whether `path` is a script of the hub that may run: any that may be edited. */
+  const script = (path: string) => {
+    if (!path.endsWith(".jl")) return false;
+    try {
+      destination(folder, path);
+      return true;
+    } catch {
+      return false;
+    }
+  };
   function list(user: Access) {
     let completed = 0;
     const runs = [...orders.values()]
       .reverse()
-      .filter((t) => user.files.includes(t.run.source))
       .filter((t) => t.run.state === "queued" || t.run.state === "running" || ++completed <= 20)
       .reverse()
       .map((t) => ({
@@ -134,7 +142,7 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
     const user = who(),
       path = doc.head().path,
       request = b.request;
-    if (!user?.execute || !user.files.includes(path) || isBoard(path)) return 403;
+    if (!user?.execute || !script(path)) return 403;
     if (typeof request !== "string" || !/^[a-f0-9-]{36}$/.test(request)) return 400;
     const actor = user.session,
       key = JSON.stringify([actor, request]),
@@ -183,13 +191,7 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
     }
     const permit = () => {
       const current = who();
-      return (
-        !stopped &&
-        !orders.get(key)?.cancelled &&
-        current?.session === actor &&
-        !!current.execute &&
-        current.files.includes(path)
-      );
+      return !stopped && !orders.get(key)?.cancelled && current?.session === actor && !!current.execute;
     };
     const run = runtime.run(
       segment ? (kind === "cell" ? "cell" : "line") : add ? "console" : "file",
@@ -214,7 +216,7 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
     const actor = who()?.session;
     const permit = () => {
       const u = who();
-      return !stopped && !!u?.execute && u.session === actor && u.files.includes(path);
+      return !stopped && !!u?.execute && u.session === actor && script(path);
     };
     if (!permit()) return { status: 403 };
     const { name, request, stamp, patch, value } = b;
@@ -264,7 +266,7 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
   }
   function cancel(user: Access, id: unknown) {
     const ticket = [...orders.values()].find((t) => t.run.id === id && t.actor === user.session);
-    if (!user.execute || !ticket || !user.files.includes(ticket.run.source)) return 403;
+    if (!user.execute || !ticket) return 403;
     if (ticket.run.state === "done" || ticket.run.state === "failed") return 409;
     if (ticket.cancelled || requested.has(ticket.run)) return 200;
     if (ticket.run.state === "queued") ticket.cancelled = true;
@@ -275,7 +277,7 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
   }
   function figure(user: Access, run: string, n: number) {
     const t = [...orders.values()].find((t) => t.run.id === run);
-    if (!user.execute || !t || !user.files.includes(t.run.source)) return;
+    if (!user.execute || !t) return;
     if (!t.run.outputs.some((o) => o.type === "figure" && o.n === n)) return;
     const file = runtime.figures.file(run, n);
     if (fs.realpathSync(file) !== file) return;

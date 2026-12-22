@@ -12,34 +12,12 @@ import { usePage } from "./state/page.tsx";
 import { lastFigure } from "./state/figures.ts";
 import type { Run } from "../shared/types.ts";
 import { tabsReducer } from "./state/tabs.ts";
-import { initialGuestPath, parseScalarInput } from "./guestInput.ts";
+import { initialGuestPath, openable, parseScalarInput } from "./guestInput.ts";
 
-type HubEntry = Omit<Entry, "children"> & { minor?: boolean; children?: HubEntry[] };
-export type Access = { files: string[]; actor?: string; name: string };
+/** The shared hub as the server lists it: its tree, the files of it Julix edits live, and its Boards. */
+export type Listing = { tree: Entry[]; live: string[]; boards: string[] };
+export type Access = Listing & { actor?: string; name: string };
 const fallback: Workspace = { kind: "folder", root: "Shared files", name: "Shared files" };
-
-// Build only the ancestors of granted scripts. Board files are reached through Board.
-function sharedFiles(files: string[]): Entry[] {
-  const roots: Entry[] = [];
-  for (const path of files) {
-    if (isBoard(path)) continue;
-    const parts = path.split("/");
-    let children = roots;
-    for (const [i, name] of parts.entries()) {
-      if (i === parts.length - 1) {
-        children.push({ path, name, kind: "file" });
-        break;
-      }
-      let entry = children.find((e) => e.name === name);
-      if (!entry) {
-        entry = { path: parts.slice(0, i + 1).join("/"), name, kind: "dir", children: [] };
-        children.push(entry);
-      }
-      children = entry.children ??= [];
-    }
-  }
-  return roots;
-}
 
 // One live document owns the visible editor. A tab or Board switch first
 // waits for the host to confirm leave, with local downloads still available.
@@ -48,52 +26,32 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     state: { tabs },
     dispatch,
   } = usePage();
-  const [target, select] = useState(() =>
-    initialGuestPath(access?.files ?? [], new URLSearchParams(location.search).get("open")),
-  );
-  const { path } = target;
-  const unavailable = target.unavailable || (!!path && !access?.files.includes(path));
+  const [listing, setListing] = useState<Listing | undefined>(access);
+  const files = useMemo(() => openable(listing), [listing]);
+  const [target, select] = useState(() => initialGuestPath(files, new URLSearchParams(location.search).get("open")));
+  const { path, unavailable } = target;
   const [revoked, stop] = useState(false);
   const hub = useSharedHub(access ? "julix" : undefined, path);
-  const [listed, setListed] = useState<HubEntry[]>([]);
-  // Reuse the authenticated hub tree. The Julia grant remains the sole
-  // source of scripts and Boards that can enter the editing connection.
-  const hubId = hub?.id;
+  // others make and remove files too: listed again as the window comes back
   useEffect(() => {
-    if (!hubId || revoked) return;
+    if (!access || revoked) return;
     const controller = new AbortController();
     async function read() {
       try {
-        const r = await fetch("../malachite/api/tree", { signal: controller.signal });
-        if (r.ok) setListed(await r.json());
-        else setListed([]);
+        const r = await fetch("tree", { signal: controller.signal });
+        if (r.ok) setListing(await r.json());
       } catch {
-        if (!controller.signal.aborted) setListed([]);
+        /* as it was */
       }
     }
-    void read();
     window.addEventListener("focus", read);
     return () => {
       controller.abort();
       window.removeEventListener("focus", read);
     };
-  }, [hubId, revoked]);
-  const tree = useMemo(() => {
-    const paths = new Set(access?.files ?? []);
-    function add(entries: HubEntry[]) {
-      for (const entry of entries) {
-        if (entry.kind === "dir") add(entry.children ?? []);
-        else if (
-          !entry.minor &&
-          !/\.jl$/i.test(entry.path) &&
-          !entry.path.split("/").some((part) => part.startsWith("."))
-        )
-          paths.add(entry.path);
-      }
-    }
-    add(listed);
-    return { files: sharedFiles([...paths]) };
-  }, [access, listed]);
+  }, [access, revoked]);
+  const tree = useMemo(() => ({ files: listing?.tree ?? [] }), [listing]);
+  const hubId = hub?.id;
   const workspace: Workspace = useMemo(
     () => (hubId && hub?.name ? { kind: "hub", root: hub.name, name: hub.name, hub: hubId } : fallback),
     [hubId, hub?.name],
@@ -104,7 +62,7 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   const leaving = useRef(false);
   useEffect(() => {
     const { path } = target;
-    if (!access || !path || !access.files.includes(path) || revoked) return;
+    if (!access || !path || revoked) return;
     if (!isBoard(path)) dispatch({ type: "tabs/open", path, keep: true });
     const c = connect<RuntimeView>(path, () => stop(true), showRuntime, access.actor);
     set(c);
@@ -183,10 +141,10 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
       previousPlot.current = latest?.run ?? null;
     }
   }, [access, runtime, dispatch]);
-  const queue = useQueue(connection, runtime, path, access?.files ?? []);
+  const queue = useQueue(connection, runtime, path);
   if (!access) return;
-  const { files, actor } = access;
-  const active = access?.files.includes(path ?? "") && connection?.session.path === path ? connection : undefined;
+  const { actor } = access;
+  const active = path && connection?.session.path === path ? connection : undefined;
   const session = active?.session;
   const s = session?.status();
   const board = files.find(isBoard);
@@ -236,10 +194,11 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   async function navigate(url: string) {
     if (await change(null)) location.assign(url);
   }
-  function open(p: string) {
+  async function open(p: string) {
+    if (files.includes(p)) return change(p);
+    // a note, a flowsheet, a picture: its app shows it
     const target = hub?.destination(p);
     if (target) return navigate(target);
-    return change(p);
   }
   function close(p: string) {
     const next = tabsReducer(tabs, { type: "tabs/close", paths: [p] }).current;
@@ -318,7 +277,7 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     board,
     onBoard,
     missingBoard,
-    drag: !!runtime.runs && !!board && files.some((f) => !isBoard(f)),
+    drag: !!runtime.runs && !!board && files.some((f) => f.endsWith(".jl")),
     runtime,
     ...queue,
   };
@@ -401,7 +360,7 @@ function SignOut({ connection, stop }: { connection?: Connection; stop: () => vo
   );
 }
 
-function useQueue(connection: Connection | undefined, runtime: RuntimeView, path: string | null, files: string[]) {
+function useQueue(connection: Connection | undefined, runtime: RuntimeView, path: string | null) {
   const [message, setMessage] = useState("");
   const [retry, setRetry] = useState<{
     route: string;
@@ -412,17 +371,16 @@ function useQueue(connection: Connection | undefined, runtime: RuntimeView, path
   }>();
 
   const session = connection?.session;
-  const allowed = !!connection && !!path && files.includes(path) && session?.path === path;
-  const reason =
-    !path || !files.includes(path)
-      ? "Choose an available shared script before running Julia."
-      : !runtime.runs
-        ? "Edit only. Running Julia needs host permission."
-        : !session || isBoard(session.path)
-          ? "Open a shared script to run or create a scalar."
-          : !session.presenceBase || session.status().head !== "saved" || session.status().away
-            ? "Save and reconnect to run."
-            : "Shared Console creates numeric scalars only. Run executes the saved script.";
+  const allowed = !!connection && !!path?.endsWith(".jl") && session?.path === path;
+  const reason = !path?.endsWith(".jl")
+    ? "Choose a script before running Julia."
+    : !runtime.runs
+      ? "Edit only. Running Julia needs host permission."
+      : !session || isBoard(session.path)
+        ? "Open a shared script to run or create a scalar."
+        : !session.presenceBase || session.status().head !== "saved" || session.status().away
+          ? "Save and reconnect to run."
+          : "Shared Console creates numeric scalars only. Run executes the saved script.";
   const ready =
     allowed &&
     !!runtime.runs &&

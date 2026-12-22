@@ -33,27 +33,22 @@ test("the private mount checks file boundaries and never exposes a desktop route
   fs.mkdirSync(path.join(root, "nested", ".paperboat"), { recursive: true });
   fs.writeFileSync(path.join(root, "nested", ".paperboat", "hub.toml"), "schema = 3");
   fs.writeFileSync(path.join(root, "nested", script), start);
-  const grant = { files: [script], execute: false };
+  const grant = { execute: false };
   const person = { actor: "current", name: "Rae", color: 1, session: crypto.randomUUID() };
+  // a Paperboat that still grants a list of scripts would give the whole hub unawares: nothing starts
   await assert.rejects(
-    mountShared(root, { ...grant, files: [`nested/${script}`] }, () => person),
-    /Nested hub/,
-  );
-  // a Board granted by its old place: the share names it and where a Board is granted now, and does not start
-  await assert.rejects(
-    mountShared(root, { ...grant, files: [script, ".julix/boards/plots.toml"] }, () => person),
-    /\.julix\/boards\/plots\.toml .*\.paperboat\/julix\/boards\/<name>\.toml/,
+    mountShared(root, { ...grant, files: [script] } as { execute: boolean }, () => person),
+    /^Error: Update Paperboat to share Julix\.$/,
   );
   const mount = await mountShared(root, grant, (req) => (req.headers["x-test"] === "ok" ? person : undefined));
   t.after(() => mount.close());
   const base = `http://127.0.0.1:${mount.port}`;
   const headers = { "x-test": "ok" };
   assert.equal((await fetch(`${base}/access`)).status, 401);
-  assert.deepEqual(await (await fetch(`${base}/access`, { headers })).json(), {
-    files: grant.files,
-    name: person.name,
-    actor: person.actor,
-  });
+  // what the other apps' pages open in Julix: a script made now too
+  assert.deepEqual(mount.scripts(), [script]);
+  const access = await (await fetch(`${base}/access`, { headers })).json();
+  assert.deepEqual([access.name, access.actor, access.live, access.boards], [person.name, person.actor, [script], []]);
   assert.equal((await fetch(`${base}/api/file`, { headers })).status, 404);
   assert.equal((await fetch(`${base}/index.html`, { headers })).status, 404);
   assert.equal((await fetch(`${base}/events?window=${crypto.randomUUID()}&actor=old`, { headers })).status, 403);
@@ -76,8 +71,9 @@ async function fixture(t: TestContext, execute: boolean) {
   );
   fs.mkdirSync(path.dirname(here(board)), { recursive: true });
   fs.writeFileSync(here(script), start);
-  fs.writeFileSync(here("second.jl"), "# second granted script");
-  fs.writeFileSync(here("other.jl"), "hidden = 1");
+  fs.writeFileSync(here("second.jl"), "# second script");
+  fs.mkdirSync(here(".hidden"));
+  fs.writeFileSync(here(".hidden/secret.jl"), "hidden = 1");
   fs.writeFileSync(here(board), writeBoard({ name: "Plots", columns: 6, cards: [] }));
   const probe = net.createServer().listen(0, "127.0.0.1");
   await once(probe, "listening");
@@ -87,11 +83,11 @@ async function fixture(t: TestContext, execute: boolean) {
   const origin = `http://127.0.0.1:${port}`;
   const base = `${origin}/h/${hub}`;
   const url = `${base}/julix/`;
-  const grant = { root, hub, files: [script, "second.jl", board], execute: execute ? "full-workspace" : undefined };
   const browser = await launch();
   const child = spawn(process.execPath, [gateway!, root], {
     stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, PAPERBOAT_SHARE_PORT: String(port), PAPERBOAT_SHARE_JULIX: JSON.stringify(grant) },
+    // what `paperboat share` hands on: the port, and whether its --julia was given
+    env: { ...process.env, PAPERBOAT_SHARE_PORT: String(port), PAPERBOAT_SHARE_JULIA: execute ? "1" : "0" },
   });
   const exited = once(child, "exit");
   t.after(async () => {
@@ -165,9 +161,9 @@ const post = (page: Page, route: string, body: object) =>
     { route, body },
   );
 const windowOf = (sockets: WebSocket[]) => new URL(sockets.at(-1)!.url()).searchParams.get("window");
-test("an unavailable explicit open stays empty until a granted file is deliberately selected", options, async (t) => {
+test("an unavailable explicit open stays empty until a file is deliberately selected", options, async (t) => {
   const w = await fixture(t, false);
-  const { page, requests } = await w.signIn("Rae", "other.jl");
+  const { page, requests } = await w.signIn("Rae", ".hidden/secret.jl");
   const unavailable = "The requested file is unavailable or not shared. Choose an available file from Files.";
   await page.getByText(unavailable).waitFor();
   assert.equal(await page.locator(".cm-content").count(), 0);
@@ -215,7 +211,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   await page.keyboard.press("Escape");
   for (const mount of ["malachite", "simplicial"])
     assert.equal((await page.request.get(`${w.base}/${mount}/`)).status(), 200);
-  assert.equal((await page.request.get(`${w.url}api/file?path=other.jl`)).status(), 404);
+  assert.equal((await page.request.get(`${w.url}api/file?path=${script}`)).status(), 404);
   assert.equal((await page.request.get(`${w.url}index.html`)).status(), 404);
   assert.equal(
     (await page.request.post(`${w.url}run`, { headers: { origin: "https://other.invalid" } })).status(),
@@ -230,7 +226,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   assert.equal(
     await page
       .locator(".filesp")
-      .getByText(/toml|other.jl/)
+      .getByText(/toml|secret.jl/)
       .count(),
     0,
   );
@@ -255,7 +251,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   const window = windowOf(sockets);
   assert.ok(!requests.some((r) => /\/(run|segment|variable|cancel|start)$/.test(r)));
   assert.equal(await post(page, "start", { window }), 403);
-  assert.equal(await post(page, "join", { window, path: "other.jl" }), 403);
+  assert.equal(await post(page, "join", { window, path: ".hidden/secret.jl" }), 404);
   assert.equal(await post(page, "run", { window, path: script, execute: true }), 403);
   assert.equal(await post(page, "segment", { window, path: script, kind: "cell", line: 1 }), 403);
   assert.equal(await post(page, "variable", { window, path: script, name: "x", value: 7 }), 403);
@@ -1194,8 +1190,8 @@ test("hub command search, people and file locations follow one sign-in", options
     await p.locator(".search-box").getByText("Simplicial", { exact: true }).waitFor();
     await p.keyboard.press("Escape");
     await p.keyboard.press("ControlOrMeta+k");
-    await box.fill("other.jl");
-    assert.equal(await p.locator(".search-box").getByText("other.jl", { exact: true }).count(), 0);
+    await box.fill("secret.jl");
+    assert.equal(await p.locator(".search-box").getByText("secret.jl", { exact: true }).count(), 0);
     await box.fill("Guide.md");
     await p.locator(".search-box").getByText("Guide.md", { exact: true }).waitFor();
     await p.keyboard.press("Escape");
@@ -1386,5 +1382,5 @@ for (const { kind, text, eol } of replacements)
     await shows(reopened, text);
     await saved(reopened);
     assert.equal(fs.readFileSync(w.here(script), "utf8"), savedBytes(text, eol));
-    assert.equal(fs.readFileSync(w.here("other.jl"), "utf8"), "hidden = 1");
+    assert.equal(fs.readFileSync(w.here(".hidden/secret.jl"), "utf8"), "hidden = 1");
   });

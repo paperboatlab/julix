@@ -7,20 +7,20 @@ import type { AddressInfo } from "node:net";
 import { WebSocketServer, type WebSocket } from "ws";
 import { socketChannel, WebSocketEndpoint, type LiveRoute } from "@paperboatlab/collab/session";
 import { TextPresenceRelay } from "@paperboatlab/collab/presence";
-import { isBoard } from "../shared/live.ts";
+import { BOARDS, isBoard } from "../shared/live.ts";
 import type { Scope } from "@paperboatlab/collab/core";
 import { file, json, send, TYPES } from "./responses.ts";
-import { liveDocument } from "./liveDocument.ts";
+import { destination, liveDocument, packageDirs } from "./liveDocument.ts";
 import { sharedRuns } from "./sharedRuns.ts";
 import type { Control } from "./control.ts";
 import type { Folder } from "./folder.ts";
+import type { Entry } from "../shared/types.ts";
 
 export type Access = {
   actor?: string;
   session: string;
   name: string;
   color: number;
-  files: readonly string[];
   execute?: boolean;
 };
 type Client = {
@@ -32,6 +32,67 @@ type Client = {
   endpoint?: WebSocketEndpoint;
 };
 type Fields = Record<string, unknown>;
+
+/** Whether `file` begins like a text: no NUL in its first bytes. */
+function looksText(file: string) {
+  const head = Buffer.alloc(8192);
+  const open = fs.openSync(file, "r");
+  try {
+    return !head.subarray(0, fs.readSync(open, head)).includes(0);
+  } finally {
+    fs.closeSync(open);
+  }
+}
+
+/** The hub's scripts that may be edited, so may run: what other apps open in Julix. */
+export function scripts(folder: Folder) {
+  const packages = packageDirs(folder.root);
+  return files(folder.tree()).filter((file) => {
+    if (!file.endsWith(".jl")) return false;
+    try {
+      destination(folder, file, packages);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+const files = (entries: Entry[]): string[] =>
+  entries.flatMap((e) => (e.kind === "dir" ? files(e.children ?? []) : [e.path]));
+
+/** The hub as a page lists it: its tree, the files of it Julix edits live, and its Boards. */
+function listing(folder: Folder) {
+  const packages = packageDirs(folder.root);
+  const open = (file: string) => {
+    try {
+      return looksText(destination(folder, file, packages));
+    } catch {
+      return false;
+    }
+  };
+  const all = folder.tree(),
+    live = files(all).filter(open),
+    opens = new Set(live);
+  // a script nobody here can open (a package's, one of a hub of its own) is not listed: no app would show it
+  const listed = (entries: Entry[]): Entry[] =>
+    entries.flatMap((e) => {
+      if (e.kind === "dir") return [{ ...e, children: listed(e.children ?? []) }];
+      return e.path.endsWith(".jl") && !opens.has(e.path) ? [] : [e];
+    });
+  const tree = listed(all);
+  let boards: string[] = [];
+  try {
+    boards = fs
+      .readdirSync(path.join(folder.root, BOARDS))
+      .map((name) => BOARDS + name)
+      .filter(open)
+      .sort();
+  } catch {
+    /* no Board yet */
+  }
+  return { tree, live, boards };
+}
 
 export function serveShared(
   folder: Folder,
@@ -52,20 +113,19 @@ export function serveShared(
   const documents = new Map<string, ReturnType<typeof liveDocument>>();
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1 << 20 });
   const allowed = (scope: Scope) => {
-    const user = clients.get(scope.window)?.who();
-    return user?.session === scope.actor && user.files.includes(scope.document);
+    const c = clients.get(scope.window);
+    return c?.path === scope.document && c.who()?.session === scope.actor;
   };
   function broadcast(event: Fields, except?: string) {
     for (const c of clients.values()) {
-      if (c.id === except || c.path !== event.path || !c.path || !c.who()?.files.includes(c.path)) continue;
+      if (c.id === except || c.path !== event.path || !c.path || !c.who()) continue;
       if (!c.endpoint?.event(event)) c.stream.write(`data: ${JSON.stringify(event)}\n\n`);
     }
   }
   // Lossy socket frames never enter the reliable edit stream.
   const relay = new TextPresenceRelay((scope, event) => {
     for (const c of clients.values()) {
-      if (c.id !== scope.window && c.path === scope.document && c.who()?.files.includes(c.path))
-        c.endpoint?.event(event);
+      if (c.id !== scope.window && c.path === scope.document && c.who()) c.endpoint?.event(event);
     }
   });
   function close(c: Client) {
@@ -78,8 +138,7 @@ export function serveShared(
   function handle(c: Client, route: LiveRoute, b: Fields) {
     const user = c.who(),
       path = b.path;
-    if (!user || typeof path !== "string" || !user.files.includes(path) || b.window !== c.id)
-      return { status: 403, body: null };
+    if (!user || typeof path !== "string" || b.window !== c.id) return { status: 403, body: null };
     let doc = documents.get(path);
     if (route === "join") {
       if (!doc) {
@@ -114,7 +173,8 @@ export function serveShared(
       const access = authorize(req);
       if (!access) return send(res, 401, {});
       if (req.method === "GET" && url.pathname === "/access")
-        return send(res, 200, { files: access.files, name: access.name, actor: access.actor });
+        return send(res, 200, { name: access.name, actor: access.actor, ...listing(folder) });
+      if (req.method === "GET" && url.pathname === "/tree") return send(res, 200, listing(folder));
       if (req.method === "GET" && url.pathname === "/events") {
         if (access.actor && url.searchParams.get("actor") !== access.actor) return send(res, 403, {});
         const id = url.searchParams.get("window") ?? "";
@@ -178,7 +238,7 @@ export function serveShared(
         const path = c.path;
         const who = () => (authorize(req)?.session === access.session ? c.who() : undefined);
         const result = await runs.values(who, path, b, url.pathname === "/edit");
-        if (!who()?.execute || !who()?.files.includes(path)) return send(res, 403, {});
+        if (!who()?.execute) return send(res, 403, {});
         return send(res, result.status, result);
       }
       if (
@@ -196,7 +256,7 @@ export function serveShared(
       }
       if (url.pathname === "/start") {
         const user = c.who();
-        if (!runs || !user?.execute || !c.path || !user.files.includes(c.path)) return send(res, 403, {});
+        if (!runs || !user?.execute || !c.path) return send(res, 403, {});
         runs.start(true);
         return send(res, 202, {});
       }
@@ -211,14 +271,7 @@ export function serveShared(
     const url = new URL(req.url, "http://localhost");
     const c = clients.get(url.searchParams.get("window") ?? "");
     const user = authorize(req);
-    if (
-      !local(req) ||
-      url.pathname !== "/socket" ||
-      !user ||
-      !c?.path ||
-      !user.files.includes(c.path) ||
-      user.session !== c.who()?.session
-    )
+    if (!local(req) || url.pathname !== "/socket" || !user || !c?.path || user.session !== c.who()?.session)
       return socket.destroy();
     sockets.handleUpgrade(req, socket, head, (ws) => {
       c.socket?.terminate();
@@ -230,7 +283,7 @@ export function serveShared(
       endpoint.onPresence((body) => {
         const who = c.who(),
           path = c.path;
-        if (c.socket !== ws || !path || isBoard(path) || !who || !who.files.includes(path)) return;
+        if (c.socket !== ws || !path || isBoard(path) || !who) return;
         const doc = documents.get(path);
         if (doc)
           relay.receive(
@@ -255,8 +308,7 @@ export function serveShared(
   const timer = setInterval(() => {
     const active = new Set<string>();
     for (const c of clients.values()) {
-      const user = c.who();
-      if (!user || (c.path && !user.files.includes(c.path))) {
+      if (!c.who()) {
         c.stream.write('data: {"type":"revoked"}\n\n');
         close(c);
       } else if (c.path) active.add(c.path);
