@@ -144,6 +144,7 @@ test("a variable's change that waits is not made once its person may not run cod
   const sent: string[] = [];
   let release!: () => void;
   const held = new Promise<void>((done) => (release = done));
+  t.mock.method(Control.prototype, "call", async () => ({})); // the session below is nobody's: no paperboatd
   t.mock.method(
     JuliaSession.prototype as unknown as { open: () => unknown },
     "open",
