@@ -319,9 +319,9 @@ export class JuliaSession {
   /** Whether the session starts as soon as the workspace opens, and again after Restart (#43): the julix command's;
    *  a test's starts with its first run. */
   private eager: boolean;
-  /** A shared hub's session, for guests with the host's permission to run code: it installs nothing on the computer
-   *  (no package of its own), decides nothing for the host (its starts are not remembered), and in a container can't
-   *  write the hub's own folder. */
+  /** A shared hub's session, for guests with the host's permission to run code: it adds no package of its own, to the
+   *  computer or to the hub's project (it installs what the hub's Manifest records), decides nothing for the host (its
+   *  starts are not remembered), and in a container can't write the hub's own folder. */
   private readonly guest: boolean;
 
   constructor(
@@ -419,9 +419,9 @@ export class JuliaSession {
           }
           this.emit({ type: "session", state: "starting", detail, ...(once ? { once } : {}) });
         };
-      const needs = !this.folder.readOnly && !hasJulixPlot(root);
+      const needs = !this.guest && !this.folder.readOnly && !hasJulixPlot(root);
       let packaged = needs && !process.env.JULIXPLOT && (await userHasJulixPlot());
-      if (needs && !process.env.JULIXPLOT && !packaged && !this.guest) {
+      if (needs && !process.env.JULIXPLOT && !packaged) {
         step("Installing JulixPlot", true);
         packaged = await installJulixPlotPackage();
       }
