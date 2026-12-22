@@ -12,6 +12,7 @@ import { JuliaSession } from "../server/session.ts";
 import { RuntimeError } from "../server/runtime.ts";
 import { sharedOutputs, sharedRuns } from "../server/sharedRuns.ts";
 import { liveDocument } from "../server/liveDocument.ts";
+import { BOARDS } from "../shared/live.ts";
 
 test("shared Console preserves long text, plot order and errors without host details", () => {
   const text = "a".repeat(3000);
@@ -62,7 +63,7 @@ function queue(t: TestContext) {
       200,
     );
   const list = () => q.list(user).runs;
-  return { submit, list, user, q, cancel: (id: string) => q.cancel(user, id), interrupts };
+  return { folder, submit, list, user, q, cancel: (id: string) => q.cancel(user, id), interrupts };
 }
 function latch() {
   let release!: () => void;
@@ -388,7 +389,7 @@ test("same-second desktop and shared figures and records survive reopening", asy
 });
 
 test("variable writes recheck the grant and snapshot inside the run queue, including concurrent retries", async (t) => {
-  const { user, q, submit, list } = queue(t);
+  const { folder, user, q, submit, list } = queue(t);
   const gate = latch(),
     started = latch();
   let hold = false,
@@ -444,4 +445,9 @@ test("variable writes recheck the grant and snapshot inside the run queue, inclu
   assert.equal(writes, 1);
   user.execute = true;
   assert.equal((await read()).status, 200);
+  // what a window has open need not be a script: a Board or a data file reads them too, a hidden file doesn't
+  fs.mkdirSync(path.join(folder.root, BOARDS), { recursive: true });
+  for (const file of [`${BOARDS}plots.toml`, "data.csv", ".env"]) fs.writeFileSync(path.join(folder.root, file), "");
+  const from = async (open: string) => (await q.values(() => user, open, { name: "a" }, false)).status;
+  assert.deepEqual(await Promise.all([from(`${BOARDS}plots.toml`), from("data.csv"), from(".env")]), [200, 200, 403]);
 });
