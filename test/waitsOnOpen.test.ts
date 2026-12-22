@@ -21,13 +21,17 @@ const until = async (what: string, ok: () => unknown, ms = 10_000) => {
     assert.ok(Date.now() < end, `waited for ${what}`);
 };
 
-/** A paperboatd whose Julia answers everything at once; `leases` are the modes of the leases asked for. */
+/** A paperboatd whose Julia answers everything at once; `leases` are the modes of the leases asked for, `warmups` how
+ *  often Julia was told to load the folder's packages. `on` is what a test does as one of these happens; a warm-up it
+ *  answers with `false` says JulixPlot didn't load. */
 async function daemon(dir: string) {
   const sock = path.join(dir, "d.sock"),
     ipc = path.join(dir, "ipc");
   fs.mkdirSync(ipc);
   const leases: string[] = [],
+    warmups: true[] = [],
     open = new Set<net.Socket>();
+  const on: { control?: (op: string, mode?: string) => void; warmup?: () => boolean } = {};
   const frame = (c: net.Socket, m: object) => {
     const body = Buffer.from(JSON.stringify(m));
     const head = Buffer.alloc(4);
@@ -44,7 +48,17 @@ async function daemon(dir: string) {
       while (buf.length >= 4 && buf.length >= 4 + buf.readUInt32LE(0)) {
         const m = JSON.parse(buf.subarray(4, 4 + buf.readUInt32LE(0)).toString());
         buf = buf.subarray(4 + buf.readUInt32LE(0));
-        frame(c, { id: m.id, ok: true, result: m.op === "variables" ? [] : {} });
+        let loads = true;
+        if (m.args?.cell === "julix: warm-up") {
+          warmups.push(true);
+          loads = on.warmup?.() ?? true;
+        }
+        frame(
+          c,
+          loads
+            ? { id: m.id, ok: true, result: m.op === "variables" ? [] : {} }
+            : { id: m.id, ok: false, error: { type: "LoadError", message: "JULIX-LOAD-FAILED" } },
+        );
       }
     });
   });
@@ -56,6 +70,7 @@ async function daemon(dir: string) {
       for (const line of d.split("\n").filter(Boolean)) {
         const m = JSON.parse(line);
         if (m.op === "acquire") leases.push(m.args.mode);
+        on.control?.(m.op, m.args?.mode);
         const result =
           {
             acquire: { id: m.args?.mode, state: "running", ipc },
@@ -73,6 +88,8 @@ async function daemon(dir: string) {
   return {
     sock,
     leases,
+    warmups,
+    on,
     close: () => {
       for (const c of open) c.destroy();
       control.close();
@@ -103,10 +120,13 @@ async function computer(files: Record<string, string>) {
   return {
     write,
     leases: d.leases,
-    async open() {
+    warmups: d.warmups,
+    on: d.on,
+    async open(inside = "") {
       await close();
       d.leases.length = 0;
-      app = await startServer(root, {
+      d.warmups.length = 0;
+      app = await startServer(path.join(root, inside), {
         tmp: path.join(base, `run${++runs}`),
         home: path.join(base, "home"), // the computer's: it outlives the server
         bin: cli,
@@ -127,8 +147,8 @@ type Computer = Awaited<ReturnType<typeof computer>>;
 const state = async (app: Started) => (await app.call("GET", "/api/workspace")).json;
 
 /** Opened: no lease is asked for, and the page hears that Julia waits, and what changed. */
-async function waits(c: Computer, changed: string[] = []) {
-  const app = await c.open();
+async function waits(c: Computer, changed: string[] = [], inside = "") {
+  const app = await c.open(inside);
   await new Promise((r) => setTimeout(r, 300));
   assert.deepEqual(c.leases, [], "nothing runs as the folder opens");
   const v = await state(app);
@@ -180,6 +200,20 @@ test("a package with a build step, from a folder in the hub, never starts Julia 
   }
 });
 
+test("a folder opened inside a hub: a package from elsewhere in the hub is the hub's code", async () => {
+  const c = await computer({
+    "sim/Project.toml": PROJECT,
+    "sim/Manifest.toml": manifest(from("Gains", GAINS, "../tools/Gains")),
+    "tools/Gains/src/Gains.jl": "module Gains\nend\n",
+  });
+  try {
+    await start(await c.open("sim"));
+    await waits(c, [], "sim"); // though a person started it, with the same files
+  } finally {
+    await c.end();
+  }
+});
+
 test("LocalPreferences.toml added since the last start a person asked for: Julia waits, and says which file", async () => {
   const c = await computer({ "Project.toml": PROJECT });
   try {
@@ -208,5 +242,73 @@ test("an unknown hub waits; the first run starts Julia; unchanged, it then start
     await waits(c, ["Manifest.toml"]);
   } finally {
     await c.end();
+  }
+});
+
+/** Julia was starting by itself and the Manifest changed under it: it ends, and waits as for any changed folder. */
+async function overtaken(app: Started) {
+  await until("waiting", async () => (await state(app)).session === "stopped");
+  const v = await state(app);
+  assert.deepEqual(v.waits, { changed: ["Manifest.toml"] });
+  assert.equal(v.error, undefined, "not a failed start");
+}
+
+/** A registry package the Manifest records and no depot holds: a start instantiates it. */
+const LACKING = `\n[[deps.Example]]\ngit-tree-sha1 = "46e44e869b4d90b96bd8ed1fdcf32244fddfb6cc"\nuuid = "7876af07-990d-54b4-ab0e-23690620f79a"\nversion = "0.5.5"\n`;
+
+test("a Manifest that changes while Julia starts by itself is not loaded", async () => {
+  const c = await computer({ "Project.toml": PROJECT, "Manifest.toml": manifest() });
+  try {
+    await start(await c.open());
+    c.on.control = (op, mode) => {
+      if (op === "acquire" && mode === "session") c.write("Manifest.toml", manifest("\n"));
+    };
+    const app = await c.open();
+    await overtaken(app);
+    assert.deepEqual(c.warmups, [], "nothing of the folder was loaded");
+    c.on.control = undefined;
+    await start(app); // a person's start takes it as it is now
+    await startsByItself(c);
+  } finally {
+    await c.end();
+  }
+});
+
+test("a Manifest that changes before an unasked install installs nothing", async () => {
+  const c = await computer({ "Project.toml": PROJECT, "Manifest.toml": manifest(LACKING) });
+  try {
+    await start(await c.open());
+    c.on.control = (op) => {
+      if (op === "volumes") c.write("Manifest.toml", manifest(`${LACKING}\n`));
+    };
+    const app = await c.open();
+    await overtaken(app);
+    assert.deepEqual(c.leases, [], "no install and no Julia");
+  } finally {
+    await c.end();
+  }
+});
+
+test("a Manifest that changes before an unasked reinstall, or its second start, is not loaded", async () => {
+  for (const when of ["the reinstall", "the second start"]) {
+    const c = await computer({ "Project.toml": PROJECT, "Manifest.toml": manifest() });
+    try {
+      await start(await c.open());
+      const change = () => c.write("Manifest.toml", manifest("\n"));
+      let sessions = 0;
+      c.on.warmup = () => {
+        if (when === "the reinstall") change();
+        return false;
+      };
+      c.on.control = (op, mode) => {
+        if (when === "the second start" && op === "acquire" && mode === "session" && ++sessions === 2) change();
+      };
+      const app = await c.open();
+      await overtaken(app);
+      assert.equal(c.warmups.length, 1, `${when}: no second warm-up`);
+      assert.deepEqual(c.leases, when === "the reinstall" ? ["session"] : ["session", "exec", "session"], when);
+    } finally {
+      await c.end();
+    }
   }
 });

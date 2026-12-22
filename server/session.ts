@@ -134,6 +134,13 @@ export type SharedVariable = {
 export const LIVE_LIMIT = 4096;
 /** A name a station variable can have (Simplicial's `valid_variable_name`; the engine checks the rest). */
 const STATION_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/** A start nobody asked for whose folder changed while it was on its way: it ends, and Julia waits (autostart.ts). */
+class Overtaken extends Error {
+  constructor() {
+    super("Julia didn't start: the packages changed");
+  }
+}
+
 /** `source`: the file the session last entered (enter), `cell` its absolute path there. */
 type Session = { lease: Lease; rt: Runtime; source?: string; cell?: string };
 /** A Julia string literal: JSON's escapes, and `$` taken literally. */
@@ -402,17 +409,37 @@ export class JuliaSession {
         step("Installing JulixPlot", true);
         packaged = await installJulixPlotPackage();
       }
+      // nobody asked for this start, or it is no longer the folder's: right before anything of the folder loads (an
+      // install, a warm-up) it is looked at once more, and if it may no longer start by itself nothing of it loads
+      const still = async (up?: { lease: Lease; rt: Runtime }) => {
+        if (this.asked && mine === this.starts) return;
+        const may = startsByItself(root);
+        if (may.ok) return;
+        if (mine === this.starts) {
+          this.session = undefined; // a run from here on starts afresh, as a person's
+          this.waits = { changed: may.changed };
+          this.set("stopped");
+        }
+        if (up) {
+          up.rt.onClose = () => {};
+          up.rt.close();
+          await this.control.call("release", { lease: up.lease.id }).catch(() => {});
+        }
+        throw new Overtaken();
+      };
       // whether the depots were taken as holding the Manifest's packages (nothing installed): a warm-up whose
       // JulixPlot doesn't load then instantiates and starts again, once
       let trusted = false;
       if (needs && !packaged) {
         step("Adding JulixPlot");
+        await still();
         await addJulixPlot(this.control, this.folder, step);
       } else if (!this.installedOnly) {
         const { own, shared } = await depsVolumes(this.control, root);
         const lacking = missing(root, own, shared);
         if (lacking.length) {
           step(`Installing ${lacking.length === 1 ? lacking[0] : `${lacking.length} packages`} from the Manifest`);
+          await still();
           // a Manifest that doesn't parse (a merge's conflict markers) can't be installed from: Julia starts anyway, and
           // the run's `include` says where the file is wrong, in one line, as before 0.4.2 (QA 0.4.2, F9)
           await instantiate(this.control, this.folder, step).catch((e) => {
@@ -454,16 +481,19 @@ export class JuliaSession {
           () => true,
           (e) => !String((e as Error)?.message).includes("JULIX-LOAD-FAILED"), // only a load that failed counts
         );
+      await still({ lease, rt });
       if (!(await warm()) && trusted) {
         rt.onClose = () => {};
         rt.close();
         await this.control.call("release", { lease: lease.id }).catch(() => {});
         step("Reinstalling the Manifest's packages");
+        await still();
         // a reinstall that fails starts Julia anyway, as one never tried would: the run then says what doesn't load
         await instantiate(this.control, this.folder, step).catch(() => {});
         ({ lease, rt } = await start().catch(() => start()));
         rt.onClose = () => this.drop();
         step("Precompiling");
+        await still({ lease, rt });
         await warm();
       }
       this.figures.forget();
@@ -476,6 +506,7 @@ export class JuliaSession {
     })();
     // a session that didn't start says why, once: Retry (POST /api/session/start) or the next run tries again
     this.session.catch((e) => {
+      if (e instanceof Overtaken) return; // it said so itself
       this.session = undefined;
       this.error = String((e as Error)?.message ?? e);
       this.log = e instanceof PackageError ? e.log : undefined;

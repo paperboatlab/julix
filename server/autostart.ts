@@ -1,7 +1,7 @@
 // Opening a folder never runs code that comes from it; a person's own first run does. Julia starts by itself only when
 // everything that decides what it loads is as it was at the last start a person asked for on this computer, and no
-// package comes from a folder inside it (that code changes without the Manifest saying so). What was asked for is kept
-// in $PAPERBOAT_HOME/julix-started.json, on the computer and outside every folder.
+// package comes from a folder inside it, or inside the hub it is in (that code changes without the Manifest saying so).
+// What was asked for is kept in $PAPERBOAT_HOME/julix-started.json, on the computer and outside every folder.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -54,7 +54,16 @@ function localRepo(url: string): string | null {
   return /^([a-z][\w+.-]*:\/\/|[\w.-]+@[\w.-]+:)/i.test(url) ? null : url;
 }
 
-/** Whether the file `name`, holding `text`, makes Julia load code from a folder inside `root`. */
+/** Where "inside" ends for `root`: the hub it is in (the nearest folder of it or above with a hub's own file), else
+ *  itself. */
+function hubAround(root: string): string {
+  for (let dir = root; ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, ".paperboat", "hub.toml"))) return dir;
+    if (dir === path.dirname(dir)) return root;
+  }
+}
+
+/** Whether the file `name`, holding `text`, makes Julia load code from the folder `root` or its hub. */
 function loadsOwnCode(root: string, name: string, text: string): boolean {
   let toml: Record<string, unknown>;
   try {
@@ -62,7 +71,8 @@ function loadsOwnCode(root: string, name: string, text: string): boolean {
   } catch {
     return true; // what it names can't be told
   }
-  const folder = (value: string) => inside(root, path.resolve(root, value));
+  const hub = hubAround(root);
+  const folder = (value: string) => inside(hub, path.resolve(root, value));
   const repo = (value: string) => {
     const at = localRepo(value);
     return at !== null && folder(at);
@@ -71,7 +81,7 @@ function loadsOwnCode(root: string, name: string, text: string): boolean {
   const names = (value: string) => {
     const at = path.resolve(root, value);
     const found = fs.statSync(at, { throwIfNoEntry: false });
-    return !!found && (/[/\\]/.test(value) || found.isFile()) && inside(root, at);
+    return !!found && (/[/\\]/.test(value) || found.isFile()) && inside(hub, at);
   };
   const kind = name.toLowerCase().replace(/^julia(?=project|manifest|localpreferences|artifacts)/, "");
   if (kind.startsWith("project")) {
