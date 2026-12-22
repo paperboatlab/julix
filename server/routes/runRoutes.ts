@@ -5,7 +5,7 @@ import { isNum, type Num } from "../../shared/numbers.ts";
 import { isSeriesEdit } from "../../shared/series.ts";
 import type { Kind } from "../../shared/types.ts";
 import { FolderError } from "../folder.ts";
-import type { FolderCtx, Routes } from "./context.ts";
+import type { Routes, SessionCtx } from "./context.ts";
 
 const RUN_KINDS = new Set<Kind>(["file", "cell", "line", "console"]);
 const DEBUG = new Set(["continue", "over", "into", "out", "pause", "stop", "breakpoints", "locals", "eval"]);
@@ -20,8 +20,8 @@ const breakpoints = (v: unknown) =>
       condition: typeof b.condition === "string" ? b.condition : "",
     }));
 
-export const runRoutes: Routes<FolderCtx> = {
-  "POST /api/run": async ({ body, str, folder, session }) => {
+export const runRoutes: Routes<SessionCtx> = {
+  "POST /api/run": async ({ body, str, folder, session, permit, by }) => {
     const kind = str("kind") as Kind;
     if (!RUN_KINDS.has(kind))
       throw new FolderError(say("julix.msg.bad-request", { why: "kind is file, cell, line or console" }));
@@ -31,7 +31,7 @@ export const runRoutes: Routes<FolderCtx> = {
     // a debug run: the file's breakpoints go with it (lines, and conditions: Julia code read where it stops)
     const debug =
       body.debug === true && kind !== "console" ? { breakpoints: breakpoints(body.breakpoints) } : undefined;
-    return session.run(kind, source, code, Number(body.line ?? 1) || 1, debug);
+    return session.run(kind, source, code, Number(body.line ?? 1) || 1, debug, permit, by);
   },
   "GET /api/debug": async ({ session }) => ({ paused: session.paused ?? null }),
   "POST /api/debug": async ({ body, str, session }) => {

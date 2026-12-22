@@ -116,7 +116,8 @@ async function fixture(t: TestContext, execute: boolean) {
       if (!page.url().startsWith(url) && !r.url().startsWith(url)) return;
       if (path.includes("/api/") || path === "/events") {
         // (Malachite does a shared hub's file work: its trash and its upload)
-        const files = /\/malachite\/api\/(trash(\/restore)?|upload)$/.test(path);
+        const files =
+          (execute && path.includes("/julix/api/")) || /\/malachite\/api\/(trash(\/restore)?|upload)$/.test(path);
         if (!files && (path !== new URL(well).pathname || r.method() !== "GET")) desktop.push(path);
       }
       if (r.method() === "POST") requests.push(path);
@@ -1418,3 +1419,61 @@ test("the tab follows a renamed file, and a trashed one offers Restore and Save 
   assert.equal(fs.readFileSync(w.here("kept.jl"), "utf8"), start);
   assert.ok(!fs.existsSync(w.here("model.jl")));
 });
+
+test(
+  "with the permission the desktop's run routes answer a guest, and everybody sees each run and who started it",
+  options,
+  async (t) => {
+    const w = await fixture(t, true);
+    const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae"), w.signIn("Sam")]);
+    type Ran = { id: string; state: string; by?: string };
+    const ask = (p: Page, route: string, body?: object) =>
+      p.evaluate(
+        async ({ route, body }) => {
+          const headers = { "content-type": "application/json" };
+          const r = await fetch(route, body ? { method: "POST", headers, body } : {});
+          return { status: r.status, body: await r.json() };
+        },
+        { route, body: body && JSON.stringify(body) },
+      );
+    const run = async (p: Page, code: string) => {
+      const sent = await ask(p, "api/run", { kind: "console", path: "console", code });
+      assert.equal(sent.status, 200);
+      return (sent.body as Ran).id;
+    };
+    const ended = async (p: Page, id: string) => {
+      for (let i = 0; ; i++) {
+        const found = ((await ask(p, "api/runs")).body as Ran[]).find((r) => r.id === id);
+        if (found && (found.state === "done" || found.state === "failed")) return found;
+        assert.ok(i < 1200, `${id} did not end`);
+        await delay(100);
+      }
+    };
+    // Sam's page hears the session as a desktop window does
+    await b.evaluate(async () => {
+      const { actor } = await (await fetch("access")).json();
+      const heard: string[] = [];
+      Object.assign(window, { heard });
+      new EventSource(`api/events?actor=${actor}`).onmessage = (e) => heard.push(e.data);
+    });
+    const first = await run(a, "shared = 6 * 7");
+    assert.deepEqual([(await ended(b, first)).state, (await ended(b, first)).by], ["done", "Rae"]);
+    await b.waitForFunction(() =>
+      (window as unknown as { heard: string[] }).heard.some(
+        (d) => JSON.parse(d).type === "variables" && d.includes("shared"),
+      ),
+    );
+    const value = await ask(b, "api/values?name=shared");
+    assert.equal(value.status, 200);
+    assert.match(JSON.stringify(value.body), /42/);
+    for (const route of ["api/file?path=first.jl", "api/settings", "api/runtimes", "api/hubs", "api/workspace"])
+      assert.equal((await ask(a, route)).status, 403, route);
+    // a run that waits doesn't start once its person has signed out
+    await run(b, "sleep(3)");
+    const waiting = await run(a, 'write("after.txt", "1")');
+    await a.getByText("Sign out", { exact: true }).click();
+    await a.locator("input[name=name]").waitFor();
+    assert.equal((await ended(b, waiting)).state, "failed");
+    assert.ok(!fs.existsSync(w.here("after.txt")));
+  },
+);

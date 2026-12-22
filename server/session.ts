@@ -319,16 +319,19 @@ export class JuliaSession {
   /** Whether the session starts as soon as the workspace opens, and again after Restart (#43): the julix command's;
    *  a test's starts with its first run. */
   private eager: boolean;
-  private readonly installedOnly: boolean;
+  /** A shared hub's session, for guests with the host's permission to run code: it installs nothing on the computer
+   *  (no package of its own), decides nothing for the host (its starts are not remembered), and in a container can't
+   *  write the hub's own folder. */
+  private readonly guest: boolean;
 
   constructor(
     folder: Folder,
     control: Control,
     emit: (e: ServerEvent) => void,
-    opts: { eager?: boolean; installedOnly?: boolean } = {},
+    opts: { eager?: boolean; guest?: boolean } = {},
   ) {
     this.eager = opts.eager ?? false;
-    this.installedOnly = opts.installedOnly ?? false;
+    this.guest = opts.guest ?? false;
     this.folder = folder;
     this.control = control;
     this.emit = emit;
@@ -380,6 +383,18 @@ export class JuliaSession {
     });
   }
 
+  /** The session's lease. A guest's can't write the hub's own folder: `.paperboat` read-only where a container can
+   *  keep it so, as for Malachite's cells, and the whole hub read-only where it can't. */
+  private async acquire() {
+    const asked = sessionLease(this.folder);
+    if (!this.guest) return this.control.call<Lease>("acquire", asked);
+    const lease = await this.control.call<Lease>("acquire", { ...asked, readonly_paths: [".paperboat"] });
+    if (lease.backend === "native" || lease.state === "failed" || lease.readonly_paths?.includes(".paperboat"))
+      return lease;
+    await this.control.call("release", { lease: lease.id, stop: true }).catch(() => {});
+    return this.control.call<Lease>("acquire", sessionLease({ root: this.folder.root, readOnly: true }));
+  }
+
   private open(): Promise<Session> {
     this.session ??= (async () => {
       this.error = this.log = this.waits = undefined;
@@ -403,9 +418,9 @@ export class JuliaSession {
           }
           this.emit({ type: "session", state: "starting", detail, ...(once ? { once } : {}) });
         };
-      const needs = !this.installedOnly && !this.folder.readOnly && !hasJulixPlot(root);
+      const needs = !this.folder.readOnly && !hasJulixPlot(root);
       let packaged = needs && !process.env.JULIXPLOT && (await userHasJulixPlot());
-      if (needs && !process.env.JULIXPLOT && !packaged) {
+      if (needs && !process.env.JULIXPLOT && !packaged && !this.guest) {
         step("Installing JulixPlot", true);
         packaged = await installJulixPlotPackage();
       }
@@ -434,7 +449,7 @@ export class JuliaSession {
         step("Adding JulixPlot");
         await still();
         await addJulixPlot(this.control, this.folder, step);
-      } else if (!this.installedOnly) {
+      } else {
         const { own, shared } = await depsVolumes(this.control, root);
         const lacking = missing(root, own, shared);
         if (lacking.length) {
@@ -447,15 +462,15 @@ export class JuliaSession {
           });
         } else trusted = fs.existsSync(path.join(root, "Manifest.toml"));
       }
-      // what a person asked Julia to load, its packages now in place, before any of it loads. A share's session
-      // (`installedOnly`) decides nothing for the host: its guests' starts are not remembered
-      if (this.asked && !this.installedOnly) rememberStart(root);
+      // what a person asked Julia to load, its packages now in place, before any of it loads. A guest's start is not
+      // the host's to remember
+      if (this.asked && !this.guest) rememberStart(root);
       // ponytail: one retry; a Julia that ends while starting (seen once, exit 0, no output) usually starts the second time
       const start = async (): Promise<{ lease: Lease; rt: Runtime }> => {
         // an example's project is read-only (paperboat#85): paperboatd keeps the runtime from writing into it on every
         // backend (:ro in a container, Landlock natively), so a write by absolute path fails too; an older paperboatd
         // ignores it, and the scratch copy (enter) still keeps relative writes out of the example
-        const lease = await this.control.call<Lease>("acquire", sessionLease(this.folder));
+        const lease = await this.acquire();
         if (lease.state === "failed")
           throw new Error(say("julix.msg.julia-failed", { error: lease.error ?? "Julia failed to start" }).title);
         const ended = new Promise<never>((_, reject) => this.starting.set(lease.id, reject));
@@ -563,6 +578,7 @@ export class JuliaSession {
     line = 1,
     debug?: { breakpoints: Breakpoint[] },
     permit?: () => boolean,
+    by?: string,
   ): Run {
     const run: Run = {
       // Shared mounts and the desktop can plot in the same folder and second.
@@ -574,6 +590,7 @@ export class JuliaSession {
       state: "queued",
       outputs: [],
       ...(debug ? { debug: true } : {}),
+      ...(by ? { by } : {}),
     };
     if (permit) this.sharedRuns.add(run);
     this.runs = [...this.runs.slice(-299), run];

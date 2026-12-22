@@ -9,13 +9,16 @@ import { socketChannel, WebSocketEndpoint, type LiveRoute } from "@paperboatlab/
 import { TextPresenceRelay } from "@paperboatlab/collab/presence";
 import { BOARDS, isBoard } from "../shared/live.ts";
 import type { Scope } from "@paperboatlab/collab/core";
-import { file, json, send, TYPES } from "./responses.ts";
+import { failed, file, json, send, TYPES } from "./responses.ts";
 import { destination, inPackages, LIMIT, liveDocument, OTHERS, packageDirs } from "./liveDocument.ts";
 import { type Live, openFiles } from "./openFiles.ts";
 import { sharedRuns } from "./sharedRuns.ts";
+import { guestRoute } from "./sharedRoutes.ts";
+import { ANSWERED } from "./routes/context.ts";
+import { say } from "../shared/messages.ts";
 import type { Control } from "./control.ts";
-import { type Folder, identity, nodeOf } from "./folder.ts";
-import type { Entry } from "../shared/types.ts";
+import { type Folder, FolderError, identity, nodeOf } from "./folder.ts";
+import type { Entry, ServerEvent } from "../shared/types.ts";
 
 export type Access = {
   actor?: string;
@@ -186,14 +189,25 @@ export function serveShared(
 ) {
   if (folder.readOnly) throw new Error("Read-only workspace");
   const clients = new Map<string, Client>();
+  // the pages that hear the session, as a desktop window does: those of people who may run code
+  const consoles = new Map<http.ServerResponse, () => Access | undefined>();
+  const tell = (e: ServerEvent) => {
+    const data = `data: ${JSON.stringify(e)}\n\n`;
+    for (const [res, who] of consoles) if (who()) res.write(data);
+  };
   function report(c: Client) {
     const user = c.who();
     c.stream.write(`data: ${JSON.stringify({ type: "runtime", ...(runs && user?.execute && runs.list(user)) })}\n\n`);
   }
   const runs = control
-    ? sharedRuns(folder, control, () => {
-        for (const c of clients.values()) report(c);
-      })
+    ? sharedRuns(
+        folder,
+        control,
+        () => {
+          for (const c of clients.values()) report(c);
+        },
+        tell,
+      )
     : undefined;
   const hub = lister(folder);
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1 << 20 });
@@ -278,6 +292,52 @@ export function serveShared(
     const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
     return req.headers.host === host && req.headers.origin === `http://${host}`;
   };
+  /** A request of the hub's Julia session, as the desktop's page makes them: only with the host's permission to run
+   *  code, asked again once the body is in and as a run's turn comes. */
+  async function julia(req: http.IncomingMessage, res: http.ServerResponse, url: URL, access: Access) {
+    const who = () => {
+      const user = authorize(req);
+      return user?.session === access.session && user.execute ? user : undefined;
+    };
+    if (!runs || !who()) return send(res, 403, {});
+    if (req.method === "GET" && url.pathname === "/api/events") {
+      if (access.actor && url.searchParams.get("actor") !== access.actor) return send(res, 403, {});
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
+      res.write(": connected\n\n");
+      consoles.set(res, who);
+      res.on("close", () => consoles.delete(res));
+      runs.start();
+      const { state, error, waits } = runs.session;
+      res.write(`data: ${JSON.stringify({ type: "session", state, error, waits })}\n\n`);
+      return;
+    }
+    const route = guestRoute(`${req.method} ${url.pathname}`);
+    if (!route) return send(res, 403, {});
+    try {
+      const body = req.method === "GET" ? {} : await json(req);
+      const user = who();
+      if (!user) return send(res, 403, {});
+      const need = (value: unknown, key: string) => {
+        if (typeof value === "string") return value;
+        throw new FolderError(say("julix.msg.bad-request", { why: `missing ${key}` }));
+      };
+      const out = await route({
+        body,
+        url,
+        res,
+        folder,
+        session: runs.session,
+        emit: tell,
+        q: (key) => need(url.searchParams.get(key), key),
+        str: (key) => need(body[key], key),
+        permit: () => !!who(),
+        by: user.name,
+      });
+      if (out !== ANSWERED) send(res, 200, out);
+    } catch (e) {
+      failed(res, e);
+    }
+  }
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
@@ -285,6 +345,7 @@ export function serveShared(
       if (req.headers.host !== host || (req.method !== "GET" && !local(req))) return send(res, 403, {});
       const access = authorize(req);
       if (!access) return send(res, 401, {});
+      if (url.pathname.startsWith("/api/")) return await julia(req, res, url, access);
       if (req.method === "GET" && url.pathname === "/access")
         return send(res, 200, { name: access.name, actor: access.actor, ...(await hub.list()) });
       if (req.method === "GET" && url.pathname === "/tree") {
@@ -432,6 +493,7 @@ export function serveShared(
         close(c);
       } else if (c.doc) active.add(c.doc);
     }
+    for (const [res, who] of consoles) if (!who()) res.end();
     files.sweep(active);
   }, 1000);
   server.on("close", () => {
@@ -444,6 +506,7 @@ export function serveShared(
     server,
     close: () => {
       for (const c of clients.values()) close(c);
+      for (const res of consoles.keys()) res.end();
       runs?.close();
       server.close();
     },

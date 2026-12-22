@@ -8,7 +8,10 @@ import { JuliaSession } from "./session.ts";
 import { cellAt } from "../shared/cells.ts";
 import { destination, type liveDocument } from "./liveDocument.ts";
 import type { Access } from "./shared.ts";
-import type { Run, Values, Output } from "../shared/types.ts";
+import type { Run, ServerEvent, Values, Output } from "../shared/types.ts";
+
+/** The session's events a guest's page is told: not paperboatd's own, nor what the computer's packages do. */
+const TOLD = new Set<ServerEvent["type"]>(["run", "output", "clc", "variables", "debug", "session", "figures"]);
 
 type Ticket = { variable?: string; actor: string; request: string; version: number; run: Run; cancelled: boolean };
 
@@ -62,19 +65,20 @@ export function sharedOutputs(outputs: Output[]): Output[] {
 
 // The host explicitly grants access to the whole Julia workspace separately from editing.
 // One runtime and replay ledger per mounted folder. Never evict a nonce and then run it again.
-export function sharedRuns(folder: Folder, control: Control, notify: () => void) {
+export function sharedRuns(folder: Folder, control: Control, notify: () => void, tell?: (e: ServerEvent) => void) {
   let generation = crypto.randomUUID();
   const runtime = new JuliaSession(
     folder,
     control,
     (event) => {
+      if (TOLD.has(event.type)) tell?.(event);
       if (event.type === "variables") generation = crypto.randomUUID();
       // An idle run enters execute on the next microtask. Publish its actual
       // state at the end of the turn so it never flashes a false queue entry.
       if (event.type === "run" && event.run.state === "queued") setImmediate(notify);
       else if (event.type === "run" || event.type === "variables" || event.type === "session") queueMicrotask(notify);
     },
-    { installedOnly: true },
+    { guest: true, eager: true },
   );
   const orders = new Map<string, Ticket>();
   const receipts = new Map<string, string>();
@@ -284,6 +288,8 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
     return file;
   }
   return {
+    /** The hub's one session, for the desktop's routes (server/sharedRoutes.ts). */
+    session: runtime,
     start: (asked = false) => runtime.start(asked),
     figure,
     values,
