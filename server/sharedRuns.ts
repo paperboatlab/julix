@@ -105,9 +105,8 @@ export function sharedRuns(
     return run.state;
   }
   let stopped = false;
-  /** Whether `path` is a script of the hub that may run: any that may be edited. */
-  const script = (path: string) => {
-    if (!path.endsWith(".jl")) return false;
+  /** Whether `path` is a file of the hub that may be edited: a script, any other text, or a Board. */
+  const editable = (path: string) => {
     try {
       destination(folder, path);
       return true;
@@ -115,6 +114,8 @@ export function sharedRuns(
       return false;
     }
   };
+  /** Whether `path` is a script of the hub that may run: any that may be edited. */
+  const script = (path: string) => path.endsWith(".jl") && editable(path);
   function list(user: Access) {
     let completed = 0;
     const runs = [...orders.values()]
@@ -228,7 +229,8 @@ export function sharedRuns(
     const actor = who()?.session;
     const permit = () => {
       const u = who();
-      return !stopped && !!u?.execute && u.session === actor && script(path);
+      // (the variables are the session's: a window reads and changes them with a Board or any file open)
+      return !stopped && !!u?.execute && u.session === actor && editable(path);
     };
     if (!permit()) return { status: 403 };
     const { name, request, stamp, patch, value } = b;
