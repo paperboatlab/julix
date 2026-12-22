@@ -9,7 +9,7 @@ import path from "node:path";
 import { rememberStart, startsByItself } from "./autostart.ts";
 import type { Control, Lease } from "./control.ts";
 import { Figures, KEEP } from "./figures.ts";
-import type { Folder } from "./folder.ts";
+import { type Folder, FolderError } from "./folder.ts";
 import { SERIES_CHANNELS, channelLabel, validMeta, seriesWidth } from "../shared/series.ts";
 import { julia } from "./julia.ts";
 import { juliaState } from "./peek.ts";
@@ -823,6 +823,16 @@ export class JuliaSession {
     const out = this.queue.then(job);
     this.queue = out.catch(() => {});
     return out;
+  }
+
+  /** How a page's change to a variable runs: in its turn of the queue. `permit`: a shared hub's, asked again
+   *  then, as for a run. */
+  writes(permit?: () => boolean) {
+    const guard = () => {
+      if (permit && !permit())
+        throw new FolderError(say("julix.msg.bad-request", { why: "the permission to run code was withdrawn" }), 403);
+    };
+    return (code: string, label: string) => this.queued(() => this.quietNow(code, label, false, guard));
   }
 
   private async quietNow(code: string, label: string, start = false, guard?: () => void) {
