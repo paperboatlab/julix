@@ -205,30 +205,6 @@ export async function copyExample(id: string, to: string): Promise<unknown> {
   return paperboat(["example", "copy", exampleId(id), "--to", to, "--open"], 60_000);
 }
 
-/** What Julix opens (the pickers' types). */
-export const TYPES = ["jl", "mx"];
-
-/** How many scripts a hub holds, in words ("4 scripts"), for Connect to a hub. Dot folders are skipped. */
-export function holds(root: string): string {
-  let n = 0,
-    seen = 0;
-  const walk = (dir: string) => {
-    let list: fs.Dirent[] = [];
-    try {
-      list = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const d of list) {
-      if (d.name.startsWith(".") || d.name === "node_modules" || ++seen > 20_000) continue; // ponytail: a 20 000 entry cap, not a background count
-      if (d.isDirectory()) walk(path.join(dir, d.name));
-      else if (TYPES.includes(path.extname(d.name).slice(1).toLowerCase())) n++;
-    }
-  };
-  walk(root);
-  return n === 1 ? "1 script" : `${n} scripts`;
-}
-
 /** The apps and their installation status beside Julix (paperboat app list) with the file types each opens, asked at most every 10 s. */
 let appsSeen: { at: number; list: { name: string; label: string; opens: string[]; installed: boolean }[] } | undefined;
 export async function workspaceApps() {

@@ -1,13 +1,13 @@
 // The one file workflow: the server switches the workspace (a folder, a hub, none) and the page reloads in it.
 // Open folder…, Open file…, a whole path, the examples (open, offer, install, copy), the hubs, the recent list.
 import {
-  type Ask,
   type Example,
   type ExampleOfferAdapter,
   installOffer,
   offeredAddons,
   type OfferedAddon,
   exampleFromUrl,
+  hubsWindow,
   type useToasts,
   writeStored,
 } from "@paperboatlab/ui";
@@ -25,7 +25,7 @@ import {
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo, useRef, useState } from "react";
 import { api, type HubInfo, type Workspace } from "./api.ts";
 import { kitHub } from "./entries.ts";
-import { HELP, toast } from "./help.ts";
+import { toast } from "./help.ts";
 import { TYPES } from "./OpenDialogs.tsx";
 import type { How } from "./state/tabs.ts";
 
@@ -62,7 +62,6 @@ export type WorkspaceOf = {
   setRecent: (r: RecentEntry[]) => void;
   offer: OfferState | null;
   setOffer: Dispatch<SetStateAction<OfferState | null>>;
-  setAsk: (a: Ask | null) => void;
   setDialog: (d: "open" | "save" | "ask" | "hub" | "folder" | "file" | "copy" | null) => void;
   show: Toasts["show"];
   fail: Toasts["fail"];
@@ -89,7 +88,6 @@ export function useWorkspace(o: WorkspaceOf) {
     setRecent,
     offer,
     setOffer,
-    setAsk,
     setDialog,
     show,
     fail,
@@ -143,10 +141,13 @@ export function useWorkspace(o: WorkspaceOf) {
     if (systemDialogs) systemDialogs.pickFile(TYPES, "Open a script").then((p) => p && openAbs(p), fail);
     else setDialog("file");
   };
-  // Open file…: in a hub, our picker over it; outside, with Malachite, ask (a local file, or a hub); else the local file
+  // the Launcher's Hubs window (another hub, a new one), where one can draw it: a Paperboat window's
+  const connect = hubsWindow(ws?.root);
+  // Open file…: in a hub, our picker over it; outside, with Malachite and a Hubs window, ask (a local file, or a hub);
+  // else the local file
   const openFile = () => {
     if (ws?.kind === "hub") setDialog("open");
-    else if (hubs.length) {
+    else if (hubs.length && connect) {
       readHubs();
       setDialog("ask");
     } else pickLocal();
@@ -239,23 +240,11 @@ export function useWorkspace(o: WorkspaceOf) {
       }, fail);
     else setDialog("copy");
   };
-  const connect = () => {
-    readHubs();
-    setDialog("hub");
-  };
   const toHub = (id: string) =>
     switchTo({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, () =>
       api.workIn({ kind: "hub", id }),
     );
   const closeWorkspace = () => switchTo(null, () => api.workIn({ kind: null }));
-  const newHub = () =>
-    setAsk({
-      help: HELP["new-hub"],
-      title: "New hub",
-      label: "Name",
-      ok: "Create",
-      run: (n) => switchTo({ name: n }, () => api.hubNew(n)),
-    });
   const openRecent = (e: RecentEntry) => {
     if (e.kind === "file") openAbs(e.path);
     else if (e.kind === "hub" && e.hub && hubs.some((h) => h.id === e.hub))
@@ -293,9 +282,7 @@ export function useWorkspace(o: WorkspaceOf) {
     copyTo,
     copyExample,
     connect,
-    toHub,
     closeWorkspace,
-    newHub,
     openRecent,
     recentItems,
     hub,

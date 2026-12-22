@@ -120,8 +120,10 @@ async function fixture(t: TestContext, execute: boolean) {
       const path = new URL(r.url()).pathname;
       if (!page.url().startsWith(url) && !r.url().startsWith(url)) return;
       if (path.includes("/api/") || path === "/events") {
-        // (Malachite does a shared hub's file work)
-        const files = /\/malachite\/api\/(trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path);
+        // (Malachite does a shared hub's file work, and the gateway says what the hub holds)
+        const files =
+          /\/malachite\/api\/(trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path) ||
+          path === `${new URL(base).pathname}/api/launcher/overview`;
         if (!files && (path !== new URL(well).pathname || r.method() !== "GET")) desktop.push(path);
       }
       if (r.method() === "POST") requests.push(path);
@@ -172,10 +174,10 @@ const post = (page: Page, route: string, body: object) =>
     { route, body },
   );
 const windowOf = (sockets: WebSocket[]) => new URL(sockets.at(-1)!.url()).searchParams.get("window");
-// Sign out is in the hub's menu, which the icon in the bar opens
+// Sign out is in the hub's window, which the icon in the bar opens
 const signOut = async (p: Page) => {
   await p.locator(".ws-menu-key").click();
-  await p.getByRole("menuitem", { name: "Sign out of shared hub" }).click();
+  await p.getByRole("dialog", { name: "Hub" }).getByRole("button", { name: "Sign out", exact: true }).click();
 };
 test("an unavailable explicit open stays empty until a file is deliberately selected", options, async (t) => {
   const w = await fixture(t, false);
@@ -712,28 +714,34 @@ for (const held of [false, true])
     },
   );
 
-test("a shared hub's icon opens the menu with its name and Sign out; the name shows the files", options, async (t) => {
-  const w = await fixture(t, false);
-  const { page } = await w.signIn("Rae");
-  const tree = page.getByRole("tree", { name: "Files" });
-  await page.keyboard.press("ControlOrMeta+b");
-  await tree.waitFor({ state: "hidden" });
-  await page.getByRole("button", { name: "Files", exact: true }).click();
-  await tree.waitFor();
-  await page.getByRole("button", { name: "Hub: Test · sign out", exact: true }).click();
-  const menu = page.getByRole("menu", { name: "Hub" });
-  assert.equal(await menu.locator(".menu-head").textContent(), "Test");
-  // no other hub, no local folder, no Close hub: a page in a browser can do none of them
-  assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["Sign out of shared hub"]);
-  await page.keyboard.press("Escape");
-  await page.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
-  await page.getByRole("menu").getByRole("menuitem", { name: "Sign out of shared hub" }).waitFor();
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Hub: Test · sign out", exact: true }).click();
-  await menu.getByRole("menuitem").click();
-  await page.locator("input[name=name]").waitFor();
-  assert.equal((await page.request.get(`${w.url}access`)).status(), 401);
-});
+test(
+  "a shared hub's icon opens its window with what it holds and Sign out; the name shows the files",
+  options,
+  async (t) => {
+    const w = await fixture(t, false);
+    const { page } = await w.signIn("Rae");
+    const tree = page.getByRole("tree", { name: "Files" });
+    await page.keyboard.press("ControlOrMeta+b");
+    await tree.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "Files", exact: true }).click();
+    await tree.waitFor();
+    await page.getByRole("button", { name: "Hub: Test · sign out", exact: true }).click();
+    const hubWindow = page.getByRole("dialog", { name: "Hub" });
+    assert.equal(await hubWindow.locator(".detail-name").textContent(), "Test");
+    // what the hub holds, from the gateway; no other hub, no Close hub: a browser's page can do neither
+    await hubWindow.locator(".hub-stats").getByText("files").waitFor();
+    assert.deepEqual(await hubWindow.locator(".detail-end button").allInnerTexts(), ["Sign out"]);
+    assert.equal(await hubWindow.getByRole("button", { name: /Close hub|Reveal|file explorer/ }).count(), 0);
+    await page.keyboard.press("Escape");
+    await page.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
+    await page.getByRole("menu").getByRole("menuitem", { name: "Sign out of shared hub" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Hub: Test · sign out", exact: true }).click();
+    await hubWindow.getByRole("button", { name: "Sign out", exact: true }).click();
+    await page.locator("input[name=name]").waitFor();
+    assert.equal((await page.request.get(`${w.url}access`)).status(), 401);
+  },
+);
 
 test("signing out with an unwritten revision keeps a local download", options, async (t) => {
   const w = await fixture(t, false);
