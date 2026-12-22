@@ -16,7 +16,7 @@ test("F5 after a start that failed leaves one 'Julia didn't start' toast", { ski
   fs.writeFileSync(path.join(ws, "a.jl"), "x = 1\n");
   quietCli(cli);
   // eager, and no paperboatd answers at the test's control socket: every start fails
-  const a = await startApp(ws, { tmp, bin: cli, eager: true });
+  const a = await startApp(ws, { tmp, bin: cli, eager: true, startedBefore: true });
   try {
     const page = await a.page({ viewport: { width: 1400, height: 860 } });
     const toasts = page.getByText("Julia didn't start", { exact: true });

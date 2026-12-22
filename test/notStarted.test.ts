@@ -20,7 +20,7 @@ test("a session that didn't start as the folder opened: the console and About sa
   fs.writeFileSync(path.join(ws, "a.jl"), "x = 1\n");
   quietCli(cli);
   // eager, and no paperboatd answers at the test's control socket: the start fails
-  const a = await startApp(ws, { tmp, bin: cli, eager: true });
+  const a = await startApp(ws, { tmp, bin: cli, eager: true, startedBefore: true });
   try {
     const page = await a.page({ viewport: { width: 1400, height: 860 } });
     const line = page.locator(".cons .clines .d");

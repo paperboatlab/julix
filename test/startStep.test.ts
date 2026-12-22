@@ -163,7 +163,7 @@ function setup(o: { indexed?: boolean } = {}) {
   return async (more: Partial<ServerOptions> = {}) => {
     const d = await daemon(tmp);
     const cli = paperboat(tmp, d.subscribed, o.indexed);
-    const options: ServerOptions = { tmp, bin: cli.bin, daemon: d.sock, eager: true, ...more };
+    const options: ServerOptions = { tmp, bin: cli.bin, daemon: d.sock, eager: true, startedBefore: true, ...more };
     return { d, cli, ws, options };
   };
 }

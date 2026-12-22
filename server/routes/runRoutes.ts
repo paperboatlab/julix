@@ -48,9 +48,9 @@ export const runRoutes: Routes<FolderCtx> = {
     return await session.debug(command, args);
   },
   "POST /api/interrupt": async ({ session }) => await session.interrupt(),
-  "POST /api/restart": async ({ session }) => session.restart(),
+  "POST /api/restart": async ({ session }) => session.restart(true, true),
   // Retry, after a session that didn't start
-  "POST /api/session/start": async ({ session }) => session.start(),
+  "POST /api/session/start": async ({ session }) => session.start(true),
   "GET /api/variables": async ({ session }) => session.variables,
   "GET /api/runs": async ({ session }) => session.runs,
   // the editor's and console's lint and completion; nothing else reaches the session this way

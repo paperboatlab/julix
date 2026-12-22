@@ -153,6 +153,10 @@ export type Made = {
 /** Whether the workspace's Julia session is up. */
 export type SessionState = "stopped" | "starting" | "running";
 
+/** Julia waits for a person's first run before it starts in this folder (server/autostart.ts). `changed`: the package
+ *  files that differ from the last start a person asked for. */
+export type Waits = { changed: string[] };
+
 /** Julia packages that came or went, of the kinds Julix uses (server/changes.ts, from paperboat's `packages.changed`). */
 export type PackageNews = {
   type: "packages";
@@ -195,7 +199,7 @@ export type ServerEvent =
   | { type: "debug"; run: string; paused: Paused | null; ended?: true }
   /** The session's state; `detail`: the step it is on while starting (`once`: the step is JulixPlot's install, done
    *  once); `error`: why it didn't start. */
-  | { type: "session"; state: SessionState; detail?: string; once?: true; error?: string; log?: string }
+  | { type: "session"; state: SessionState; detail?: string; once?: true; error?: string; log?: string; waits?: Waits }
   /** paperboatd's own event, as it came (the page doesn't use it). */
   | { type: "runtime"; event: Record<string, unknown> }
   /** Packages came or went: the toast that says so, and whether a restart is needed to use them. */

@@ -6,6 +6,7 @@
 // beside itself (`out/`) works and never lands in it; its figures go to scratch too.
 import fs from "node:fs";
 import path from "node:path";
+import { rememberStart, startsByItself } from "./autostart.ts";
 import type { Control, Lease } from "./control.ts";
 import { Figures, KEEP } from "./figures.ts";
 import type { Folder } from "./folder.ts";
@@ -40,6 +41,7 @@ import {
   type SessionState,
   type Values,
   type Variable,
+  type Waits,
 } from "../shared/types.ts";
 
 const PACKAGE_KINDS = usedKinds();
@@ -347,6 +349,10 @@ export class JuliaSession {
     control.onClose = () => this.drop();
   }
 
+  /** A person asked for the start that runs or is about to: what it loads may load by itself next time (autostart.ts). */
+  private asked = false;
+  /** Julia waits for a person's first run; `changed`: the package files that differ from the last start one asked for. */
+  waits?: Waits;
   /** The step the start is on, while it is starting: a page that connects now is told it. */
   step?: string;
   /** Whether that step is JulixPlot's install, done once: the toast says so. */
@@ -363,12 +369,13 @@ export class JuliaSession {
       state,
       ...(this.error ? { error: this.error } : {}),
       ...(this.log ? { log: this.log } : {}),
+      ...(this.waits ? { waits: this.waits } : {}),
     });
   }
 
   private open(): Promise<Session> {
     this.session ??= (async () => {
-      this.error = this.log = undefined;
+      this.error = this.log = this.waits = undefined;
       const mine = ++this.starts;
       this.set("starting");
       // subscribed before anything that can start a Mac's Podman machine (`paperboat package install`): paperboatd says
@@ -413,6 +420,9 @@ export class JuliaSession {
           });
         } else trusted = fs.existsSync(path.join(root, "Manifest.toml"));
       }
+      // what a person asked Julia to load, its packages now in place, before any of it loads. A share's session
+      // (`installedOnly`) decides nothing for the host: its guests' starts are not remembered
+      if (this.asked && !this.installedOnly) rememberStart(root);
       // ponytail: one retry; a Julia that ends while starting (seen once, exit 0, no output) usually starts the second time
       const start = async (): Promise<{ lease: Lease; rt: Runtime }> => {
         // an example's project is read-only (paperboat#85): paperboatd keeps the runtime from writing into it on every
@@ -475,8 +485,18 @@ export class JuliaSession {
   }
 
   /** Starts the session in the background, warmed up, so it is ready by the time the user runs something
-   *  (#43): when the workspace opens, on Retry, and after Restart. Nothing when one runs or is starting. */
-  start() {
+   *  (#43): when the workspace opens, on Retry, and after Restart. Nothing when one runs or is starting. `asked`: a
+   *  person asked for this start; without it Julia starts only when the folder may by itself, else it waits. */
+  start(asked = false) {
+    if (asked) this.asked = true;
+    else if (!this.session) {
+      const may = startsByItself(this.folder.root);
+      if (!may.ok) {
+        this.waits = { changed: may.changed };
+        this.set("stopped");
+        return {};
+      }
+    }
     this.open().catch(() => {});
     return {};
   }
@@ -491,7 +511,8 @@ export class JuliaSession {
     this.variables = [];
     this.runs = [];
     this.paused = undefined;
-    this.error = this.log = undefined;
+    this.error = this.log = this.waits = undefined;
+    this.asked = false;
     p?.then(
       (s) => {
         s.rt.close();
@@ -543,6 +564,7 @@ export class JuliaSession {
     let t0 = Date.now();
     try {
       guard();
+      this.asked = true; // a run is a person's: it starts Julia whatever the folder holds
       const s = await this.open(); // while Julia starts the run stays queued: the page says it waits for Julia
       guard();
       run.state = "running";
@@ -755,7 +777,9 @@ export class JuliaSession {
   }
 
   private async quietNow(code: string, label: string, start = false, guard?: () => void) {
-    const s = start ? await this.open() : await this.session?.catch(() => undefined);
+    // Help starts Julia where it may by itself; elsewhere it waits for a run, as opening does
+    const may = start && (this.session || startsByItself(this.folder.root).ok);
+    const s = may ? await this.open() : await this.session?.catch(() => undefined);
     if (!s) return "";
     guard?.();
     let text = "";
@@ -891,10 +915,10 @@ export class JuliaSession {
   }
 
   /** A fresh session: the variables are lost; an eager one starts again at once, else the next run starts it.
-   *  `again: false` only ends this one (the workspace moved on). */
-  restart(again = true) {
+   *  `again: false` only ends this one (the workspace moved on). `asked`: a person pressed Restart. */
+  restart(again = true, asked = false) {
     this.drop();
-    if (again && this.eager) this.start();
+    if (again && this.eager) this.start(asked);
     return {};
   }
 

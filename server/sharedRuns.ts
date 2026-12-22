@@ -282,7 +282,7 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
     return file;
   }
   return {
-    start: () => runtime.start(),
+    start: (asked = false) => runtime.start(asked),
     figure,
     values,
     list,

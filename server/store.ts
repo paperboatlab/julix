@@ -17,15 +17,16 @@ export type RecentEntry = { kind: RecentKind; path: string; hub?: string; app?: 
 export const RECENT_MAX = 40;
 const RECENT_KINDS = new Set(["folder", "hub", "file"]);
 
+/** A JSON file of $PAPERBOAT_HOME (a missing or broken one is null). */
 // biome-ignore lint/suspicious/noExplicitAny: a file of paperboat's own JSON, whose callers check its shape
-function read(name: string): any {
+export function readStore(name: string): any {
   try {
     return JSON.parse(fs.readFileSync(path.join(paperboatHome(), name), "utf8"));
   } catch {
     return null;
   }
 }
-function write(name: string, value: unknown) {
+export function writeStore(name: string, value: unknown) {
   const f = path.join(paperboatHome(), name),
     tmp = `${f}.${process.pid}.tmp`;
   fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -35,7 +36,7 @@ function write(name: string, value: unknown) {
 
 /** `recent.json`'s entries (a missing or broken file is none), as every app wrote them. */
 export function recent(): RecentEntry[] {
-  const list = read("recent.json")?.recent;
+  const list = readStore("recent.json")?.recent;
   return (Array.isArray(list) ? list : [])
     .filter((e) => e && RECENT_KINDS.has(e.kind) && typeof e.path === "string" && e.path && Number.isFinite(e.at))
     .slice(0, RECENT_MAX);
@@ -51,16 +52,16 @@ export function remember(e: { kind: RecentKind; path: string; hub?: string }) {
     app: "julix",
     at: Math.floor(Date.now() / 1000),
   };
-  write("recent.json", { version: 1, recent: [entry, ...rest].slice(0, RECENT_MAX) });
+  writeStore("recent.json", { version: 1, recent: [entry, ...rest].slice(0, RECENT_MAX) });
 }
 
 /** Clear recent: the list is shared, so it is cleared for every app. */
-export const forget = () => write("recent.json", { version: 1, recent: [] });
+export const forget = () => writeStore("recent.json", { version: 1, recent: [] });
 
 /** `settings.json` as it is (`{}` when missing or broken): every setting of every app and the Launcher, which the page
  *  reads through the kit's schema (paperboat-ui#124). */
 export function settings(): Record<string, unknown> {
-  const s = read("settings.json");
+  const s = readStore("settings.json");
   return s && typeof s === "object" && !Array.isArray(s) ? s : {};
 }
 /** Calls `on` after settings.json changes (any app, the Launcher, a hand edit), once its writes settle. */

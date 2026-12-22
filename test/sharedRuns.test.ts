@@ -110,12 +110,12 @@ test("shared startup exposes safe progress and can retry after a failed start", 
   );
   q = sharedRuns(folder, control, () => {});
 
-  q.start();
+  q.start(true);
   await until(() => q.list(user).session.failed);
   assert.deepEqual(q.list(user).session, { state: "stopped", failed: true });
   assert.deepEqual(notices[0].session, { state: "starting", failed: false, detail: "Precompiling" });
 
-  q.start();
+  q.start(true);
   await until(() => q.list(user).session.state === "running");
   assert.equal(attempts, 2);
   assert.deepEqual(q.list(user).session, {
