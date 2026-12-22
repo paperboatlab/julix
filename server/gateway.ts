@@ -6,7 +6,8 @@ import { Control } from "./control.ts";
 import { Examples } from "./examples.ts";
 import { Folder } from "./folder.ts";
 import { hubAt } from "./hubs.ts";
-import { type Access, scripts, serveShared } from "./shared.ts";
+import { packageDirs } from "./liveDocument.ts";
+import { type Access, serveShared } from "./shared.ts";
 
 /** Says to `paperboat share` that this Julix takes no list of scripts: it shares the hub. */
 export const sharesTheHub = true;
@@ -24,6 +25,7 @@ export async function mountShared(
   await examples.ready;
   const folder = new Folder(root, { hub: true, locked: (p) => examples.locked(p) });
   if (folder.root !== root) throw new Error("Invalid Julix workspace");
+  packageDirs(root); // read once while the hub is known to be whole: the list to keep if it can't be read later
   const control = grant.execute === true ? new Control() : undefined;
   const backend = serveShared(
     folder,
@@ -34,15 +36,11 @@ export async function mountShared(
     control,
   );
   await once(backend.server, "listening");
-  let listed: { at: number; scripts: string[] } | undefined;
+  await backend.hub.list(); // so the other apps' pages know the hub's scripts from the first
   return {
     port: (backend.server.address() as AddressInfo).port,
-    /** The hub's scripts, for the other apps' pages: they open these in Julix. Read again after a few seconds, as
-     *  people make and remove them. */
-    scripts() {
-      if (!listed || Date.now() - listed.at > 3000) listed = { at: Date.now(), scripts: scripts(folder) };
-      return listed.scripts;
-    },
+    /** The hub's scripts, for the other apps' pages: they open these in Julix. */
+    scripts: backend.hub.scripts,
     close() {
       backend.close();
       control?.close();

@@ -84,10 +84,10 @@ async function fixture(t: TestContext, execute: boolean) {
   const base = `${origin}/h/${hub}`;
   const url = `${base}/julix/`;
   const browser = await launch();
-  const child = spawn(process.execPath, [gateway!, root], {
+  // what `paperboat share <hub folder> [--julia]` starts
+  const child = spawn(process.execPath, [gateway!, root, ...(execute ? ["--julia"] : [])], {
     stdio: ["ignore", "ignore", "inherit"],
-    // what `paperboat share` hands on: the port, and whether its --julia was given
-    env: { ...process.env, PAPERBOAT_SHARE_PORT: String(port), PAPERBOAT_SHARE_JULIA: execute ? "1" : "0" },
+    env: { ...process.env, PAPERBOAT_SHARE_PORT: String(port) },
   });
   const exited = once(child, "exit");
   t.after(async () => {

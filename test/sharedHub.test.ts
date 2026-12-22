@@ -7,7 +7,7 @@ import { test, type TestContext } from "node:test";
 import { ChangeSet } from "@codemirror/state";
 import { Folder } from "../server/folder.ts";
 import { destination, liveDocument } from "../server/liveDocument.ts";
-import { serveShared } from "../server/shared.ts";
+import { lister, serveShared } from "../server/shared.ts";
 import { script } from "../shared/live.ts";
 import { tempDir } from "./helpers.ts";
 import { caller, listening, portOf } from "./server.ts";
@@ -16,7 +16,8 @@ import { caller, listening, portOf } from "./server.ts";
 function hub(t: TestContext, files: Record<string, string>) {
   const folder = new Folder(tempDir("julix-hub-"), { hub: true });
   t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
-  for (const [name, text] of Object.entries(files)) folder.create(name, text);
+  for (const [name, text] of Object.entries({ ".paperboat/hub.toml": 'id = "h_furuta"\n', ...files }))
+    folder.create(name, text);
   return folder;
 }
 
@@ -143,4 +144,29 @@ test("a text that keeps no line of the file is another one: the pages start agai
     );
     assert.equal(doc.head().epoch, epoch + 1);
   }
+});
+
+test("while the hub's own file can't be read, its packages stay closed: by the last list read, else all of it", async (t) => {
+  const own = ".paperboat/hub.toml";
+  const toml = 'id = "h_furuta"\n\n[packages]\ngains = { path = "lib/gains" }\nplant = { path = "linked" }\n';
+  const files = { "main.jl": "k = 1\n", "lib/gains/gains.jl": "g = 1\n", "code/plant/plant.jl": "p = 1\n" };
+  const folder = hub(t, { [own]: toml, ...files });
+  fs.symlinkSync(path.join(folder.root, "code/plant"), path.join(folder.root, "linked"));
+  const closed = ["lib/gains/gains.jl", "code/plant/plant.jl"]; // the second as where the named link leads
+  const rules = () => {
+    assert.ok(destination(folder, "main.jl"));
+    for (const file of closed) assert.throws(() => destination(folder, file), /packages/, file);
+  };
+  rules();
+  const at = path.join(folder.root, own);
+  for (const lose of [() => fs.writeFileSync(at, ""), () => fs.rmSync(at), () => fs.mkdirSync(at)]) {
+    lose();
+    rules();
+  }
+  assert.deepEqual((await lister(folder).list()).live, ["main.jl"]);
+  // a hub whose file was never read: nothing is edited, so nothing is offered
+  const unread = hub(t, { ...files });
+  fs.writeFileSync(path.join(unread.root, own), "");
+  for (const file of ["main.jl", ...closed]) assert.throws(() => destination(unread, file), /can't be read/, file);
+  assert.deepEqual((await lister(unread).list()).live, []);
 });

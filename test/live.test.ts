@@ -21,6 +21,7 @@ const file = "script.jl",
 const start = "\ufeffx = 1\r\ny = 2\nz = 3";
 function fixture() {
   const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "live-")), { hub: true });
+  folder.create(".paperboat/hub.toml", 'id = "h_live"\n');
   folder.create(file, start);
   folder.create("other.jl", "a = 3\n");
   folder.create("src/third.jl", "z = 4\n");

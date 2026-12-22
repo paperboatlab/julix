@@ -39,6 +39,7 @@ test("shared Console preserves long text, plot order and errors without host det
 function fixture(t: TestContext) {
   const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "tickets-")), { hub: true });
   t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
+  folder.create(".paperboat/hub.toml", 'id = "h_tickets"\n');
   folder.create("a.jl", "a = 1");
   return folder;
 }
@@ -47,7 +48,7 @@ function queue(t: TestContext) {
   const folder = fixture(t);
   const control = new Control();
   const interrupts = t.mock.method(control, "call", async () => ({}));
-  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1, files: ["a.jl"] };
+  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1 };
   const doc = liveDocument(
     folder,
     "a.jl",
@@ -80,7 +81,7 @@ async function until(done: () => boolean) {
 test("shared startup exposes safe progress and can retry after a failed start", async (t) => {
   const folder = fixture(t);
   const control = new Control();
-  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1, files: ["a.jl"] };
+  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1 };
   let q!: ReturnType<typeof sharedRuns>;
   let attempts = 0;
   const notices: Array<ReturnType<ReturnType<typeof sharedRuns>["list"]>> = [];
@@ -130,7 +131,7 @@ test("shared startup exposes safe progress and can retry after a failed start", 
 test("an idle shared run skips a false queue notification", async (t) => {
   const folder = fixture(t);
   const control = new Control();
-  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1, files: ["a.jl"] };
+  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1 };
   const doc = liveDocument(
     folder,
     "a.jl",
@@ -161,8 +162,8 @@ test("an idle shared run skips a false queue notification", async (t) => {
 test("shared runs keep FIFO order and only their owner can cancel queued work", async (t) => {
   const folder = fixture(t);
   const control = new Control();
-  const firstUser = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1, files: ["a.jl"] };
-  const secondUser = { session: crypto.randomUUID(), execute: true, name: "Rae", color: 2, files: ["a.jl"] };
+  const firstUser = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1 };
+  const secondUser = { session: crypto.randomUUID(), execute: true, name: "Rae", color: 2 };
   const doc = liveDocument(
     folder,
     "a.jl",

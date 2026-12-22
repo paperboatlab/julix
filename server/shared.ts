@@ -10,7 +10,7 @@ import { TextPresenceRelay } from "@paperboatlab/collab/presence";
 import { BOARDS, isBoard } from "../shared/live.ts";
 import type { Scope } from "@paperboatlab/collab/core";
 import { file, json, send, TYPES } from "./responses.ts";
-import { destination, liveDocument, packageDirs } from "./liveDocument.ts";
+import { destination, inPackages, LIMIT, liveDocument, OTHERS, packageDirs } from "./liveDocument.ts";
 import { sharedRuns } from "./sharedRuns.ts";
 import type { Control } from "./control.ts";
 import type { Folder } from "./folder.ts";
@@ -33,65 +33,111 @@ type Client = {
 };
 type Fields = Record<string, unknown>;
 
-/** Whether `file` begins like a text: no NUL in its first bytes. */
-function looksText(file: string) {
-  const head = Buffer.alloc(8192);
-  const open = fs.openSync(file, "r");
-  try {
-    return !head.subarray(0, fs.readSync(open, head)).includes(0);
-  } finally {
-    fs.closeSync(open);
+/** A hub as its pages list it: its tree, the files of it Julix edits live, and its Boards. */
+export type Listing = { tree: Entry[]; live: string[]; boards: string[] };
+
+/** What a shared hub holds, for its pages and the other apps'. Read in turns with the typing, one walk at a time
+ *  however many ask, and whether a file is text is remembered for as long as its size and time of change stand. */
+export function lister(folder: Folder) {
+  const texts = new Map<string, { size?: number; mtime?: number; text: boolean }>();
+  let walking: Promise<Listing> | undefined,
+    last: Listing = { tree: [], live: [], boards: [] },
+    at = 0;
+  /** Whether a file begins like a text: no NUL in its first bytes. */
+  async function isText({ path: rel, size, mtime }: Entry) {
+    const known = texts.get(rel);
+    if (known && known.size === size && known.mtime === mtime) return known.text;
+    try {
+      const open = await fs.promises.open(path.join(folder.root, rel), "r");
+      try {
+        const head = Buffer.alloc(8192);
+        const { bytesRead } = await open.read(head, 0, head.length, 0);
+        const text = !head.subarray(0, bytesRead).includes(0);
+        texts.set(rel, { size, mtime, text });
+        return text;
+      } finally {
+        await open.close();
+      }
+    } catch {
+      return false;
+    }
   }
-}
-
-/** The hub's scripts that may be edited, so may run: what other apps open in Julix. */
-export function scripts(folder: Folder) {
-  const packages = packageDirs(folder.root);
-  return files(folder.tree()).filter((file) => {
-    if (!file.endsWith(".jl")) return false;
-    try {
-      destination(folder, file, packages);
-      return true;
-    } catch {
-      return false;
-    }
-  });
-}
-
-const files = (entries: Entry[]): string[] =>
-  entries.flatMap((e) => (e.kind === "dir" ? files(e.children ?? []) : [e.path]));
-
-/** The hub as a page lists it: its tree, the files of it Julix edits live, and its Boards. */
-function listing(folder: Folder) {
-  const packages = packageDirs(folder.root);
-  const open = (file: string) => {
-    try {
-      return looksText(destination(folder, file, packages));
-    } catch {
-      return false;
-    }
-  };
-  const all = folder.tree(),
-    live = files(all).filter(open),
-    opens = new Set(live);
-  // a script nobody here can open (a package's, one of a hub of its own) is not listed: no app would show it
-  const listed = (entries: Entry[]): Entry[] =>
-    entries.flatMap((e) => {
-      if (e.kind === "dir") return [{ ...e, children: listed(e.children ?? []) }];
-      return e.path.endsWith(".jl") && !opens.has(e.path) ? [] : [e];
+  const nestedHub = (dir: string) =>
+    fs.promises.access(path.join(folder.root, dir, ".paperboat", "hub.toml")).then(
+      () => true,
+      () => false,
+    );
+  /** The files that may be edited by their names and places (`destination`'s rules; a walk follows no link). */
+  async function named(entries: Entry[], packages: string[]): Promise<Entry[]> {
+    const found = entries.map(async (e) => {
+      // an example's folder is read-only whole: asked once for it, not for each of its files
+      if (e.kind === "dir")
+        return folder.isLocked(e.path) || (await nestedHub(e.path)) ? [] : named(e.children ?? [], packages);
+      const may =
+        !OTHERS.test(e.path) && !e.path.includes("\\") && (e.size ?? 0) <= LIMIT && !inPackages(e.path, packages);
+      return may ? [e] : [];
     });
-  const tree = listed(all);
-  let boards: string[] = [];
-  try {
-    boards = fs
-      .readdirSync(path.join(folder.root, BOARDS))
-      .map((name) => BOARDS + name)
-      .filter(open)
-      .sort();
-  } catch {
-    /* no Board yet */
+    return (await Promise.all(found)).flat();
   }
-  return { tree, live, boards };
+  async function walk(): Promise<Listing> {
+    const all = await folder.treeInTurns();
+    let packages: string[] | undefined;
+    try {
+      packages = packageDirs(folder.root);
+    } catch {
+      /* nothing of the hub is edited until its own file can be read */
+    }
+    const may = packages ? await named(all, packages) : [];
+    const opens = new Set<string>();
+    for (let i = 0; i < may.length; i += 32) {
+      const some = may.slice(i, i + 32);
+      const text = await Promise.all(some.map(isText));
+      for (const [k, e] of some.entries()) if (text[k]) opens.add(e.path);
+    }
+    // a script nobody here can open (a package's, one of a hub of its own) is not listed: no app would show it
+    const listed = (entries: Entry[]): Entry[] =>
+      entries.flatMap((e) => {
+        if (e.kind === "dir") return [{ ...e, children: listed(e.children ?? []) }];
+        return e.path.endsWith(".jl") && !opens.has(e.path) ? [] : [e];
+      });
+    let boards: string[] = [];
+    try {
+      boards = fs
+        .readdirSync(path.join(folder.root, BOARDS))
+        .map((name) => BOARDS + name)
+        .filter((board) => {
+          try {
+            return !!destination(folder, board);
+          } catch {
+            return false;
+          }
+        })
+        .sort();
+    } catch {
+      /* no Board yet */
+    }
+    return { tree: listed(all), live: may.map((e) => e.path).filter((p) => opens.has(p)), boards };
+  }
+  function list() {
+    walking ??= walk()
+      .then((found) => {
+        at = Date.now();
+        last = found;
+        return found;
+      })
+      .finally(() => {
+        walking = undefined;
+      });
+    return walking;
+  }
+  return {
+    list,
+    /** The hub's scripts as last listed, listed again behind the answer when that was a while ago. */
+    scripts() {
+      if (Date.now() - at > 3000) void list().catch(() => {});
+      return last.live.filter((p) => p.endsWith(".jl"));
+    },
+  };
 }
 
 export function serveShared(
@@ -111,6 +157,7 @@ export function serveShared(
       })
     : undefined;
   const documents = new Map<string, ReturnType<typeof liveDocument>>();
+  const hub = lister(folder);
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1 << 20 });
   const allowed = (scope: Scope) => {
     const c = clients.get(scope.window);
@@ -173,8 +220,8 @@ export function serveShared(
       const access = authorize(req);
       if (!access) return send(res, 401, {});
       if (req.method === "GET" && url.pathname === "/access")
-        return send(res, 200, { name: access.name, actor: access.actor, ...listing(folder) });
-      if (req.method === "GET" && url.pathname === "/tree") return send(res, 200, listing(folder));
+        return send(res, 200, { name: access.name, actor: access.actor, ...(await hub.list()) });
+      if (req.method === "GET" && url.pathname === "/tree") return send(res, 200, await hub.list());
       if (req.method === "GET" && url.pathname === "/events") {
         if (access.actor && url.searchParams.get("actor") !== access.actor) return send(res, 403, {});
         const id = url.searchParams.get("window") ?? "";
@@ -331,6 +378,7 @@ export function serveShared(
   });
   server.listen(0, "127.0.0.1");
   return {
+    hub,
     server,
     close: () => {
       for (const c of clients.values()) close(c);
