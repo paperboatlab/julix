@@ -165,6 +165,11 @@ const post = (page: Page, route: string, body: object) =>
     { route, body },
   );
 const windowOf = (sockets: WebSocket[]) => new URL(sockets.at(-1)!.url()).searchParams.get("window");
+// Sign out is in the hub's menu, which the icon in the bar opens
+const signOut = async (p: Page) => {
+  await p.locator(".ws-menu-key").click();
+  await p.getByRole("menuitem", { name: "Sign out of shared hub" }).click();
+};
 test("an unavailable explicit open stays empty until a granted file is deliberately selected", options, async (t) => {
   const w = await fixture(t, false);
   const { page, requests } = await w.signIn("Rae", "other.jl");
@@ -623,7 +628,7 @@ write("unexpected.txt","ran")`,
   const otherTab = await b.context().newPage();
   await otherTab.goto(w.url);
   const closed = sb.at(-1)!.waitForEvent("close", { timeout: 12000 });
-  await otherTab.getByText("Sign out", { exact: true }).click();
+  await signOut(otherTab);
   await otherTab.locator("input[name=name]").waitFor();
   await closed;
   await b.getByText(/Access ended/).waitFor();
@@ -700,6 +705,29 @@ for (const held of [false, true])
     },
   );
 
+test("a shared hub's icon opens the menu with its name and Sign out; the name shows the files", options, async (t) => {
+  const w = await fixture(t, false);
+  const { page } = await w.signIn("Rae");
+  const tree = page.getByRole("tree", { name: "Files" });
+  await page.keyboard.press("ControlOrMeta+b");
+  await tree.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  await tree.waitFor();
+  await page.getByRole("button", { name: "Hub: Test · sign out", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Hub" });
+  assert.equal(await menu.locator(".menu-head").textContent(), "Test");
+  // no other hub, no local folder, no Close hub: a page in a browser can do none of them
+  assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["Sign out of shared hub"]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "Sign out of shared hub" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Hub: Test · sign out", exact: true }).click();
+  await menu.getByRole("menuitem").click();
+  await page.locator("input[name=name]").waitFor();
+  assert.equal((await page.request.get(`${w.url}access`)).status(), 401);
+});
+
 test("signing out with an unwritten revision keeps a local download", options, async (t) => {
   const w = await fixture(t, false);
   const { page } = await w.signIn("Rae");
@@ -707,7 +735,7 @@ test("signing out with an unwritten revision keeps a local download", options, a
   await page.locator(".cm-content").focus();
   await page.keyboard.insertText("unwritten");
   await page.getByText(/Write failed/).waitFor();
-  await page.getByText("Sign out", { exact: true }).click();
+  await signOut(page);
   await page.getByText(/Access ended/).waitFor();
   assert.equal((await page.request.get(`${w.url}access`)).status(), 401);
   const getting = page.waitForEvent("download");
@@ -819,7 +847,7 @@ test("installed text pointers follow the local line and keep their names in both
   await b.context().setOffline(false);
   await saved(b);
   await point(b, a, "Sam", 25);
-  await b.getByText("Sign out", { exact: true }).click();
+  await signOut(b);
   await a.locator(".pb-pointer-name,.pb-text-pointer,.peer-caret").first().waitFor({ state: "detached" });
 });
 

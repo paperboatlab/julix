@@ -547,15 +547,6 @@ export const MESSAGES = msg([
     fix: "Choose another name.",
   },
   {
-    id: "julix.msg.hub-opens-in-malachite",
-    level: "done",
-    from: "page",
-    title: "{hub} opens in Malachite",
-    params: { hub: "the hub" },
-    meaning: "Malachite is opening the hub in its own window.",
-    fix: "Nothing to do.",
-  },
-  {
     id: "julix.msg.app-not-installed",
     level: "error",
     from: "server",

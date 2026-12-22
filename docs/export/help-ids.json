@@ -439,11 +439,6 @@
       "title": "a hub's name has no / \\ or quotes"
     },
     {
-      "id": "julix.msg.hub-opens-in-malachite",
-      "kind": "message",
-      "title": "{hub} opens in Malachite"
-    },
-    {
       "id": "julix.msg.app-not-installed",
       "kind": "message",
       "title": "{app} is not installed · paperboat app install {app}"

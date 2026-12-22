@@ -38,7 +38,6 @@ import {
   useSettings,
   Start,
   baseName,
-  openInApp,
   shell,
   tilde,
   useOpening,
@@ -51,7 +50,7 @@ import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type Access, guestCommand, useGuest } from "./guest.tsx";
+import { type Access, guestCommand, signOutCommands, useGuest } from "./guest.tsx";
 import { api, guestMode, listenEngine, settingsIO, type Breakpoint, type Entry, type Workspace } from "./api.ts";
 import { cells } from "../shared/cells.ts";
 import { DocumentDialogs } from "./DocumentDialogs.tsx";
@@ -990,7 +989,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     },
   });
   const commands = guest
-    ? registry.map((c) => guestCommand(c, guest))
+    ? [...registry.map((c) => guestCommand(c, guest)), ...signOutCommands(guest)]
     : registry
         .map((c) => {
           if (!onBoard || c.id !== "edit.undo") return c;
@@ -1027,19 +1026,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const isJl = !!current && extOf(current) === "jl" && !notText;
   const scriptCells = useMemo(() => (isJl ? cells(text) : []), [isJl, text]);
   const julia = runs.findLast((r) => r.runtime)?.runtime;
-  // the well's Open in Malachite: the hub this window works in, in Malachite (a morph of this window, or a new one)
-  const openInMalachite =
-    hub && !hub.missing
-      ? () => {
-          void openInApp(
-            { app: "malachite", label: appLabels.malachite ?? "Malachite" },
-            () => api.hubInMalachite(hub.id),
-            { mode: shared.open, before: settle, path: "" },
-          ).then(() => {
-            if (shared.open === "window") show(toast("julix.msg.hub-opens-in-malachite", { hub: hub.name }));
-          }, fail);
-        }
-      : undefined;
   // in a window too narrow for the bar's keys: icons only (the kit's useBarFit; the menus one Menu key)
   const bar = useBarFit();
 
@@ -1065,7 +1051,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           onSwitchHub={toHub}
           onNewHub={newHub}
           onFiles={showFiles}
-          onOpenInMalachite={openInMalachite}
           notes={notes}
           shown={panelShown}
           onToggle={panelToggle}

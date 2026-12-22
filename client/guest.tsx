@@ -16,7 +16,8 @@ import { initialGuestPath, parseScalarInput } from "./guestInput.ts";
 
 type HubEntry = Omit<Entry, "children"> & { minor?: boolean; children?: HubEntry[] };
 export type Access = { files: string[]; actor?: string; name: string };
-const fallback: Workspace = { kind: "folder", root: "Shared files", name: "Shared files" };
+// A shared page is always in a hub, also before the gateway has named it: the well's menu has Sign out from the start.
+const fallback: Workspace = { kind: "hub", root: "Shared files", name: "Shared files" };
 
 // Build only the ancestors of granted scripts. Board files are reached through Board.
 function sharedFiles(files: string[]): Entry[] {
@@ -54,6 +55,7 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   const { path } = target;
   const unavailable = target.unavailable || (!!path && !access?.files.includes(path));
   const [revoked, stop] = useState(false);
+  const [signOutError, setSignOutError] = useState(false);
   const hub = useSharedHub(access ? "julix" : undefined, path);
   const [listed, setListed] = useState<HubEntry[]>([]);
   // Reuse the authenticated hub tree. The Julia grant remains the sole
@@ -271,9 +273,28 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   const save = () => {
     if (s?.joined && !s.away && !s.off) void session?.save();
   };
+  // Signing out leaves the page; with unsent work it stays instead, so a local download is still there.
+  const signOut = async () => {
+    const action = "../auth/sign-out";
+    if (!active || (active.session.status().head === "saved" && !active.recovery.size)) {
+      const form = document.createElement("form");
+      form.method = "post";
+      form.action = action;
+      document.body.append(form);
+      form.submit();
+      return;
+    }
+    try {
+      const reply = await fetch(action, { method: "POST", redirect: "manual" });
+      if (reply.type === "opaqueredirect" || reply.status === 401) stop(true);
+      else setSignOutError(true);
+    } catch {
+      setSignOutError(true);
+    }
+  };
   const tools = (
     <div className="live-tools">
-      {actor && <SignOut connection={active} stop={() => stop(true)} />}
+      {signOutError && <span role="alert">Could not confirm sign-out. Check the connection and try again.</span>}
       {active && s && !refused && (
         <>
           <span role="status">
@@ -314,6 +335,7 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     open,
     close,
     save,
+    signOut: actor ? signOut : undefined,
     toggle,
     board,
     onBoard,
@@ -325,6 +347,13 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   return { ...guest, canvas: guestBoard(guest, () => update((n) => n + 1)) };
 }
 export type Guest = NonNullable<ReturnType<typeof useGuest>>;
+
+/** File › Sign out of shared hub, the hub menu's sign-out, once the gateway has said who this is. */
+export function signOutCommands({ signOut }: Guest): Command[] {
+  if (!signOut) return [];
+  const run = () => void signOut();
+  return [{ id: "file.signOut", label: "Sign out of shared hub", menu: "file", group: "session", run }];
+}
 
 export function guestCommand(c: Command, guest: Guest): Command {
   if (c.id === "file.save") {
@@ -376,31 +405,6 @@ export function guestCommand(c: Command, guest: Guest): Command {
     return c;
   return { ...c, enabled: false, why: "Available in desktop Julix.", run: () => {} };
 }
-function SignOut({ connection, stop }: { connection?: Connection; stop: () => void }) {
-  const [signOutError, setSignOutError] = useState(false);
-  return (
-    <form
-      method="post"
-      action="../auth/sign-out"
-      onSubmit={async (e) => {
-        // Leave a local download available after signing out with unsent work.
-        if (!connection || (connection.session.status().head === "saved" && !connection.recovery.size)) return;
-        e.preventDefault();
-        try {
-          const reply = await fetch(e.currentTarget.action, { method: "POST", redirect: "manual" });
-          if (reply.type === "opaqueredirect" || reply.status === 401) stop();
-          else setSignOutError(true);
-        } catch {
-          setSignOutError(true);
-        }
-      }}
-    >
-      {signOutError && <span role="alert">Could not confirm sign-out. Check the connection and try again.</span>}
-      <Key type="submit">Sign out</Key>
-    </form>
-  );
-}
-
 function useQueue(connection: Connection | undefined, runtime: RuntimeView, path: string | null, files: string[]) {
   const [message, setMessage] = useState("");
   const [retry, setRetry] = useState<{
