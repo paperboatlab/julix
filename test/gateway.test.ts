@@ -42,6 +42,11 @@ test("the private mount checks file boundaries and never exposes a desktop route
     mountShared(root, { ...grant, files: [script] } as { execute: boolean }, () => person),
     /^Error: Update Paperboat to share Julix\.$/,
   );
+  // nor would one with no folder for what the guests' runs leave
+  await assert.rejects(
+    mountShared(root, { execute: true }, () => person),
+    /^Error: Update Paperboat to share Julix\.$/,
+  );
   const mount = await mountShared(root, grant, (req) => (req.headers["x-test"] === "ok" ? person : undefined));
   t.after(() => mount.close());
   const base = `http://127.0.0.1:${mount.port}`;
