@@ -81,7 +81,7 @@ export function kernelOf({
       ? (detail ?? "starting")
       : going
         ? going.kind === "console"
-          ? "Running a console line"
+          ? "Running a REPL line"
           : `Running ${base(going.source)}`
         : error
           ? `Julia didn't start: ${error.split("\n")[0]}`

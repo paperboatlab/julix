@@ -422,7 +422,7 @@ function useQueue(connection: Connection | undefined, runtime: RuntimeView, path
           ? "Open a shared script to run or create a scalar."
           : !session.presenceBase || session.status().head !== "saved" || session.status().away
             ? "Save and reconnect to run."
-            : "Shared Console creates numeric scalars only. Run executes the saved script.";
+            : "Shared REPL creates numeric scalars only. Run executes the saved script.";
   const ready =
     allowed &&
     !!runtime.runs &&

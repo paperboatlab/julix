@@ -174,7 +174,7 @@ export function RunNotch(p: RunNotchProps) {
   } else if (going && !p.guest) {
     keys = (
       <>
-        <Key kind="primary" icon="debug-stop" title="Interrupt (Ctrl C in the console)" onClick={p.onInterrupt}>
+        <Key kind="primary" icon="debug-stop" title="Interrupt (Ctrl C in the REPL)" onClick={p.onInterrupt}>
           <span className="rn-word">Interrupt</span>
         </Key>
         <NotchTime className="rn-time">

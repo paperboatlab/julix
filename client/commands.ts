@@ -18,13 +18,14 @@ import type { MenuEntry } from "@paperboatlab/ui";
 import { MAKE_WHY } from "./makeWords.ts";
 
 /** The panels that show and hide, by the ids the page stores them under (localStorage `julix.panels` and Focus
- *  mode's `julix.focus`; `e` is the editor, in App.tsx's LAYOUT): `l` Files, `f` Figure, `b` Console, `r` Workspace. */
+ *  mode's `julix.focus`; `e` is the editor, in App.tsx's LAYOUT): `l` Files, `f` Figure, `b` REPL, `r` Workspace.
+ *  `command`: its View command's id, which stays whatever the panel is called (a user's shortcuts name it). */
 export type PanelId = "l" | "f" | "b" | "r";
-export const PANELS: { id: PanelId; name: string; keys: string }[] = [
-  { id: "l", name: "Files", keys: "Ctrl B" },
-  { id: "f", name: "Figure", keys: "Ctrl Alt F" },
-  { id: "b", name: "Console", keys: "Ctrl J" },
-  { id: "r", name: "Workspace", keys: "Ctrl Alt B" },
+export const PANELS: { id: PanelId; command: string; name: string; keys: string }[] = [
+  { id: "l", command: "view.files", name: "Files", keys: "Ctrl B" },
+  { id: "f", command: "view.figure", name: "Figure", keys: "Ctrl Alt F" },
+  { id: "b", command: "view.console", name: "REPL", keys: "Ctrl J" },
+  { id: "r", command: "view.workspace", name: "Workspace", keys: "Ctrl Alt B" },
 ];
 const CHORDS: Record<PanelId, Command["chord"]> = {
   l: { key: "b", ctrl: true },
@@ -71,7 +72,7 @@ export type CommandsOf = {
   setEditor: (e: EditorSettings) => void;
   shown: (s: PanelId) => boolean;
   focus: { on: boolean; onToggle: () => void };
-  /** The Board shows in place of the script, the Figure pane and the Console (the Board key, Alt B). */
+  /** The Board shows in place of the script, the Figure pane and the REPL (the Board key, Alt B). */
   board: { on: boolean; onToggle: () => void };
   /** Clear figure: on while the Figure pane shows a figure. */
   figure: { shown: boolean; onClear: () => void };
@@ -216,7 +217,7 @@ export function julixCommands(c: CommandsOf): Command[] {
     searchCommand(c.on.search),
     ...PANELS.map(
       (p): Command => ({
-        id: `view.${p.name.toLowerCase()}`,
+        id: p.command,
         label: p.name,
         menu: "view",
         group: "panels",
@@ -367,7 +368,7 @@ export function julixCommands(c: CommandsOf): Command[] {
       icon: "question",
       run: c.on.help,
       keyDoes:
-        "In the script or the console line: Julia's docs. On a panel or dialog: its page in the Interface reference. With nothing focused: Julia's docs",
+        "In the script or the REPL line: Julia's docs. On a panel or dialog: its page in the Interface reference. With nothing focused: Julia's docs",
     },
     // Ctrl / in the script is the editor's (comment the lines); everywhere else it opens Settings › Shortcuts
     {

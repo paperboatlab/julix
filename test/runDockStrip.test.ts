@@ -218,7 +218,7 @@ test("Tab goes REPL, the dock, the expand key; their tooltips open from the keyb
     await page.waitForTimeout(200);
     const seen: string[] = [await focused(page)];
     let kernelTip: string | null = null;
-    for (let i = 0; i < 12 && seen.at(-1) !== "Hide Console"; i++) {
+    for (let i = 0; i < 12 && seen.at(-1) !== "Hide REPL"; i++) {
       await page.keyboard.press("Tab");
       await page.waitForTimeout(200);
       const now = await focused(page);
@@ -226,7 +226,7 @@ test("Tab goes REPL, the dock, the expand key; their tooltips open from the keyb
       if (seen.at(-1) !== now) seen.push(now);
     }
     assert.equal(seen[0], "REPL", JSON.stringify(seen));
-    assert.equal(seen.at(-1), "Hide Console", JSON.stringify(seen));
+    assert.equal(seen.at(-1), "Hide REPL", JSON.stringify(seen));
     assert.ok(
       seen.slice(1, -1).every((s) => s === "dock" || s === "kernel"),
       JSON.stringify(seen),
@@ -293,7 +293,7 @@ test("the screen starts at the top of the panel; collapsed (Ctrl J), the strip a
     same(shut.name, open.name, "REPL");
     same(shut.key, open.key, "the expand key");
     same(shut.peek, open.peek, "the dock");
-    assert.equal(await page.locator(".cons .hide-key").getAttribute("aria-label"), "Show Console");
+    assert.equal(await page.locator(".cons .hide-key").getAttribute("aria-label"), "Show REPL");
 
     await page.keyboard.press("Control+j");
     // the panel grows back over a few frames

@@ -139,7 +139,7 @@ test("the kernel in the dock: one word, and everything else in its tooltip's lin
     word: "Running",
     lines: [julia, "Running fit.jl", "Manage runtimes…"],
   });
-  assert.equal(of({ runs: [run({ state: "running", kind: "console" })] }).lines[1], "Running a console line");
+  assert.equal(of({ runs: [run({ state: "running", kind: "console" })] }).lines[1], "Running a REPL line");
   assert.deepEqual(of({ runtime: julia, runs: [run({ ms: 3800 })] }).lines, [
     julia,
     "Last run 3.8 s",

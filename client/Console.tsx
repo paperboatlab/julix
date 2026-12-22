@@ -175,7 +175,7 @@ export function Console({
   };
   const complete = async () => {
     if (guest) {
-      setHint("Shared Console creates numeric scalars only.");
+      setHint("Shared REPL creates numeric scalars only.");
       return;
     }
     const pos = field.current?.selectionStart ?? input.length;
@@ -211,7 +211,7 @@ export function Console({
   return (
     <Panel
       help={HELP.console}
-      name="Console"
+      name="REPL"
       showName={false}
       side="bottom"
       hidden={hidden}
@@ -309,7 +309,7 @@ export function Console({
           {guest
             ? guest.runtime.runs && (
                 <span className="ac">
-                  Shared Console creates numeric scalars only; Julia code runs from saved scripts.
+                  Shared REPL creates numeric scalars only; Julia code runs from saved scripts.
                 </span>
               )
             : running && (
