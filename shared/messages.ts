@@ -519,6 +519,18 @@ export const MESSAGES = msg([
     fix: "Run a script that plots; its figure appears next to the script.",
   },
 
+  // ── shared hubs ──
+  {
+    id: "julix.msg.file-renamed",
+    level: "done",
+    from: "page",
+    title: "{from} is now {to}",
+    params: { from: "the file's path before", to: "its path now" },
+    meaning:
+      "A file open in a shared hub was renamed or moved, by somebody else or by another app. The tab followed it, with what you typed.",
+    fix: "Nothing to do.",
+  },
+
   // ── hubs, apps ──
   {
     id: "julix.msg.hub-unknown",
@@ -546,23 +558,6 @@ export const MESSAGES = msg([
     meaning:
       "The hub's own file, .paperboat/hub.toml, can't be read just now: a folder on a cloud or network drive can be busy or still loading, and the file is then unreadable or empty. A hub is known by that file, so Julix does not open the folder as a plain folder: its Boards and trash would go to .julix/, where the hub does not show them. Nothing is opened or written.",
     fix: "Try again in a moment. If it stays, check that the drive has finished loading the folder and that the file is there and readable, or open the hub in Malachite.",
-  },
-  {
-    id: "julix.msg.hub-name",
-    level: "error",
-    from: "server",
-    title: "a hub's name has no / \\ or quotes",
-    meaning: "A new hub's name can't hold / \\ or quotes.",
-    fix: "Choose another name.",
-  },
-  {
-    id: "julix.msg.hub-opens-in-malachite",
-    level: "done",
-    from: "page",
-    title: "{hub} opens in Malachite",
-    params: { hub: "the hub" },
-    meaning: "Malachite is opening the hub in its own window.",
-    fix: "Nothing to do.",
   },
   {
     id: "julix.msg.app-not-installed",

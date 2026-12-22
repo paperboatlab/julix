@@ -36,8 +36,6 @@ export const INTERFACE = [
   { id: "julix.dialog.open-from-hub", kind: "dialog", title: "Open from the hub" },
   { id: "julix.dialog.save-to-hub", kind: "dialog", title: "Save as, in the hub" },
   { id: "julix.dialog.typed-path", kind: "dialog", title: "Type a path" },
-  { id: "julix.dialog.connect-hub", kind: "dialog", title: "Connect to a hub" },
-  { id: "julix.dialog.new-hub", kind: "dialog", title: "New hub" },
   { id: "julix.dialog.app-switcher", kind: "dialog", title: "Switch app" },
   { id: "julix.dialog.example-offer", kind: "dialog", title: "Open an example of a package you don't have" },
   { id: "julix.dialog.make-package", kind: "dialog", title: "Make a package from these" },

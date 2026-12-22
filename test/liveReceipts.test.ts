@@ -17,13 +17,12 @@ for (const success of [false, true])
   test(`a rejoin supersedes a delayed Save ${success ? "success" : "failure"} with missed notices`, async (t) => {
     const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "reply-")), { hub: true });
     const file = "example.jl";
+    folder.create(".paperboat/hub.toml", 'id = "h_reply"\n');
     folder.create(file, "\ufeffa = 1\r\nb = 2");
     const cookies: string[] = [crypto.randomUUID(), crypto.randomUUID()];
     const shared = serveShared(folder, (req) => {
       const cookie = req.headers.cookie;
-      return cookie && cookies.includes(cookie)
-        ? { session: cookie, name: "Test", color: 1, files: [file] }
-        : undefined;
+      return cookie && cookies.includes(cookie) ? { session: cookie, name: "Test", color: 1 } : undefined;
     });
     t.after(() => {
       shared.close();
@@ -87,7 +86,7 @@ test("hub board destinations require .paperboat/julix/boards/ with no .julix/boa
   assert.equal(isBoard(".malachite/julix/boards/plots.toml"), false);
 });
 
-test("a grant never reaches the hub's own files: only a script and a Board of Julix's folder can be shared", (t) => {
+test("a share never reaches the hub's own files: of Julix's folder only a Board is edited", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "hub-own-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const hub = new Folder(root, { hub: true });

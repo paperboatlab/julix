@@ -31,12 +31,9 @@ export function TopBar({
   hubs,
   opening,
   onOpenFolder,
-  onConnect,
   onCloseWorkspace,
-  onSwitchHub,
-  onNewHub,
+  onLeave,
   onFiles,
-  onOpenInMalachite,
   notes,
   shown,
   onToggle,
@@ -54,12 +51,10 @@ export function TopBar({
   hubs: HubInfo[];
   opening: Opening | null;
   onOpenFolder: () => void;
-  onConnect: () => void;
   onCloseWorkspace: () => void;
-  onSwitchHub: (id: string) => void;
-  onNewHub: () => void;
+  /** The unsaved-work question, then `go`: the Launcher asks it before it takes the window to another hub. */
+  onLeave: (go: () => void) => void;
   onFiles: () => void;
-  onOpenInMalachite: (() => void) | undefined;
   notes: ReturnType<typeof useToasts>;
   /** Whether a panel shows, and show or hide one. */
   shown: (id: string) => boolean;
@@ -83,14 +78,11 @@ export function TopBar({
           hubs={hubs.map(kitHub)}
           opening={opening}
           onOpenFolder={onOpenFolder}
-          onConnect={onConnect}
-          onClose={onCloseWorkspace}
-          onSwitchHub={onSwitchHub}
-          onNewHub={onNewHub}
-          onUseFolder={onOpenFolder}
-          onHubFiles={guest ? onFiles : undefined}
+          onClose={guest ? undefined : onCloseWorkspace}
           onFiles={onFiles}
-          onOpenInMalachite={onOpenInMalachite}
+          onLeave={onLeave}
+          onSignOut={guest?.signOut}
+          hubData={guest?.hubData}
         />
       )}
       {guest?.tools}

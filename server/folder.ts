@@ -68,21 +68,64 @@ export function inside(root: string, rel: string): string {
   return abs;
 }
 
+// one collator for every comparison: localeCompare with options makes one each time, far too slow for thousands
+const names = new Intl.Collator(undefined, { numeric: true });
+const sorted = (entries: Entry[]) =>
+  entries.sort((a, b) => (a.kind === b.kind ? names.compare(a.name, b.name) : a.kind === "dir" ? -1 : 1));
+const shown = (name: string) => !HIDDEN.has(name) && !name.startsWith(".");
+const relative = (root: string, abs: string) => path.relative(root, abs).split(path.sep).join("/");
+
 function walk(root: string, dir: string): Entry[] {
   const out: Entry[] = [];
   for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (HIDDEN.has(d.name) || d.name.startsWith(".")) continue;
+    if (!shown(d.name)) continue;
     const abs = path.join(dir, d.name),
-      rel = path.relative(root, abs).split(path.sep).join("/");
+      rel = relative(root, abs);
     if (d.isDirectory()) out.push({ path: rel, name: d.name, kind: "dir", children: walk(root, abs) });
     else if (d.isFile()) {
       const st = fs.statSync(abs);
       out.push({ path: rel, name: d.name, kind: "file", size: st.size, mtime: st.mtimeMs });
     }
   }
-  return out.sort((a, b) =>
-    a.kind === b.kind ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.kind === "dir" ? -1 : 1,
-  );
+  return sorted(out);
+}
+
+/** `walk` in turns with whatever else the thread serves, for a share: its hub may hold thousands of files, on a drive
+ *  where each look is slow. What goes or can't be read meanwhile is left out. A few looks at a time, one folder after
+ *  another: thousands asked for at once are answered at once too, and nothing else is served while they come in. */
+async function walkInTurns(root: string, dir: string, seen?: (rel: string, stat: fs.Stats) => void): Promise<Entry[]> {
+  const found = (await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => [])).filter((d) => shown(d.name));
+  const out: Entry[] = [];
+  for (let i = 0; i < found.length; i += 32) {
+    const some = found.slice(i, i + 32).map(async (d): Promise<Entry | undefined> => {
+      const abs = path.join(dir, d.name),
+        rel = relative(root, abs);
+      if (d.isDirectory()) return { path: rel, name: d.name, kind: "dir" };
+      if (!d.isFile()) return;
+      const st = await fs.promises.stat(abs).catch(() => undefined);
+      if (st) seen?.(rel, st);
+      return st && { path: rel, name: d.name, kind: "file", size: st.size, mtime: st.mtimeMs };
+    });
+    out.push(...(await Promise.all(some)).filter((e) => e !== undefined));
+  }
+  for (const e of out) if (e.kind === "dir") e.children = await walkInTurns(root, path.join(root, e.path), seen);
+  return sorted(out);
+}
+
+/** Which file `stat` is of: the same after a rename, a move or a trip to the trash. A drive may give a deleted file's
+ *  inode to the next file made, so when the file was made counts too. Where the drive keeps no birth time, when it was
+ *  last written and its size stand for it: a rename leaves both. */
+export function identity(stat: Pick<fs.Stats, "dev" | "ino" | "birthtimeMs" | "mtimeMs" | "size">) {
+  return `${stat.dev}:${stat.ino}:${stat.birthtimeMs || `${stat.mtimeMs}:${stat.size}`}`;
+}
+
+/** `identity` of the file at `abs`; "" when there is none. */
+export function nodeOf(abs: string) {
+  try {
+    return identity(fs.statSync(abs));
+  } catch {
+    return "";
+  }
 }
 
 /** What a save names as the file it changes (GET /api/file gives it, PUT /api/file checks it). */
@@ -159,6 +202,30 @@ export class Folder {
 
   tree(): Entry[] {
     return walk(this.root, this.root);
+  }
+
+  /** `tree()` without holding up the thread. */
+  treeInTurns(seen?: (rel: string, stat: fs.Stats) => void): Promise<Entry[]> {
+    return walkInTurns(this.root, this.root, seen);
+  }
+
+  /** Where the file `node` names (`nodeOf`) is now, in the folder's tree. */
+  async find(node: string): Promise<string | undefined> {
+    let found: string | undefined;
+    await walkInTurns(this.root, this.root, (rel, stat) => {
+      if (identity(stat) === node) found ??= rel;
+    });
+    return found;
+  }
+
+  /** Where the trash entry `id` keeps what was at `rel`. */
+  inTrash(id: string, rel: string) {
+    return path.join(this.bin.dir, id, rel);
+  }
+
+  /** Whether `rel` is read-only as an example's. */
+  isLocked(rel: string) {
+    return this.readOnly || this.locked(path.join(this.root, rel));
   }
 
   /** A file's text; refused when it isn't UTF-8 text. */

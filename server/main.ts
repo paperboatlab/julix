@@ -8,25 +8,23 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Boards, boardsOf } from "./boards.ts";
-import { Control, ControlError } from "./control.ts";
+import { Control } from "./control.ts";
 import { EngineState } from "./engineState.ts";
 import { Examples, scratchFor } from "./examples.ts";
 import { Folder, FolderError, watchTree } from "./folder.ts";
 import { say } from "../shared/messages.ts";
 import { PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
-import { WriteError } from "@paperboatlab/ui/write-server";
 import { examples, hubAbove, hubAt, HubUnreadable, hubs } from "./hubs.ts";
 import { remember, settings, watchSettings } from "./store.ts";
-import { PackageError } from "./packages.ts";
 import { JuliaSession } from "./session.ts";
 import type { ServerEvent, Workspace } from "../shared/types.ts";
 import { WORKSPACE_HEADER, workspaceTag } from "../shared/workspaceTag.ts";
 import { Share } from "./share.ts";
-import { file, json, refusal, send } from "./responses.ts";
+import { failed, file, json, refusal, send } from "./responses.ts";
 import { absolute, real, within } from "./paths.ts";
-import { ANSWERED, type Ctx, type FolderCtx, type Handler, Reply, Router } from "./routes/context.ts";
+import { ANSWERED, type Ctx, type FolderCtx, type Handler, Reply, Router, type Routes } from "./routes/context.ts";
 import { boardRoutes } from "./routes/boardRoutes.ts";
-import { figureRoutes } from "./routes/figureRoutes.ts";
+import { figureRoutes, figureSaveRoutes } from "./routes/figureRoutes.ts";
 import { fileRoutes } from "./routes/fileRoutes.ts";
 import { exampleRoutes } from "./routes/exampleRoutes.ts";
 import { hubRoutes } from "./routes/hubRoutes.ts";
@@ -39,13 +37,17 @@ export { DOCS_VERSION, VERSION } from "./version.ts";
 const WITHOUT_FOLDER = new Map(
   Object.entries<Handler<Ctx>>({ ...workspaceRoutes, ...hubRoutes, ...exampleRoutes, ...packRoutes }),
 );
-const IN_FOLDER = new Router<FolderCtx>({
+const inFolder: Routes<FolderCtx> = {
   ...fileRoutes,
   ...runRoutes,
   ...figureRoutes,
+  ...figureSaveRoutes,
   ...boardRoutes,
   ...makeRoutes,
-});
+};
+const IN_FOLDER = new Router(inFolder);
+/** Every route of the API, `"METHOD /path"`: a shared hub's table lists each (server/sharedRoutes.ts). */
+export const ROUTES = [...WITHOUT_FOLDER.keys(), ...Object.keys(inFolder)];
 /** What any page may ask, whatever folder or hub it is on: nothing here reads or writes the open one. Every other
  *  request that names one (its page's, x-julix-workspace) is refused while another is open. */
 const ANY_WORKSPACE = new Set([
@@ -53,7 +55,6 @@ const ANY_WORKSPACE = new Set([
   "GET /api/workspace",
   "POST /api/workspace",
   "POST /api/open",
-  "POST /api/hubs/new",
   // the user's own, the same whatever is open
   "GET /api/recent",
   "POST /api/recent/clear",
@@ -70,7 +71,6 @@ const ANY_WORKSPACE = new Set([
   "GET /api/runtimes",
   "GET /api/paperboat",
   "POST /api/machine",
-  "POST /api/hubs/malachite",
   "POST /api/launcher",
 ]);
 
@@ -295,7 +295,9 @@ export function serve(
   };
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url ?? "/", "http://x");
+    // `//` and the like are no address: unanswered, its error would end the server
+    const url = URL.parse(req.url ?? "/", "http://x");
+    if (!url) return send(res, 400, refusal(say("julix.msg.bad-request", { why: "not an address" })));
     try {
       if (!hosts().includes(req.headers.host ?? ""))
         return send(res, 421, refusal(say("julix.msg.bad-request", { why: "wrong host" })));
@@ -385,17 +387,7 @@ export function serve(
         return respond(res, await inFolder.handler({ ...c, params: inFolder.params, folder, session, boards, ws }));
       return send(res, 404, refusal(say("julix.msg.bad-request", { why: `no ${route}` })));
     } catch (e) {
-      if (e instanceof FolderError) return send(res, e.status, { error: e.message, id: e.id });
-      // a save the kit refused or the disk didn't take, in the kit's words: a read-only file, a full disk
-      if (e instanceof WriteError)
-        return send(res, e.status, {
-          error: e.message,
-          id: say("julix.msg.file-not-written", { error: e.message }).id,
-        });
-      if (e instanceof ControlError) return send(res, 503, { error: e.message, id: e.id });
-      if (e instanceof PackageError) return send(res, 422, { error: e.message, id: e.id });
-      console.error(e);
-      return send(res, 500, { error: String((e as Error).message ?? e) });
+      return failed(res, e);
     }
   });
 

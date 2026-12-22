@@ -205,7 +205,7 @@ for (const how of NOW)
     const tmp = tempDir("julix-shared-");
     const lab = path.join(tmp, "lab");
     makeHub(lab);
-    const grant = { files: ["pendulum.jl"], execute: false };
+    const grant = { execute: false };
     const person = { actor: "current", name: "Rae", color: 1, session: crypto.randomUUID() };
     try {
       spoil(lab, how);

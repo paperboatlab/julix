@@ -26,6 +26,8 @@ export type Lease = {
   project?: string;
   /** The project can be read but not written (paperboat#85, v0.2.0-beta.9): asked for an example's. */
   readonly?: boolean;
+  /** Folders of the project that stay read-only in a writable one, where a container keeps them so. */
+  readonly_paths?: string[];
   work?: string;
 };
 /** paperboatd's absence or failure, as a catalogue message (shared/messages.ts). */
