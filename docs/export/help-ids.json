@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-help-ids/1",
   "app": "julix",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "ids": [
     {
       "id": "julix.page.start",
@@ -414,6 +414,11 @@
       "title": "no folder open: open one first"
     },
     {
+      "id": "julix.msg.other-hub",
+      "kind": "message",
+      "title": "another window opened another hub: nothing was read or written"
+    },
+    {
       "id": "julix.msg.no-figure-yet",
       "kind": "message",
       "title": "No figure yet"
@@ -442,11 +447,6 @@
       "id": "julix.msg.hub-name",
       "kind": "message",
       "title": "a hub's name has no / \\ or quotes"
-    },
-    {
-      "id": "julix.msg.hub-opens-in-malachite",
-      "kind": "message",
-      "title": "{hub} opens in Malachite"
     },
     {
       "id": "julix.msg.app-not-installed",

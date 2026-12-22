@@ -79,7 +79,7 @@ test("narrow windows: the bar's keys show their icons only and every one is in t
       assert.equal(m.over, 0, `at ${width} the bar takes the page no wider than the window`);
     }
 
-    // the tooltips: the Panels key's name in the kit's tooltip, no native title; the well names its folder
+    // the tooltips: the Panels key's name in the kit's tooltip, no native title; the well's icon names its folder
     await page.setViewportSize({ width: 720, height: 640 });
     await page.waitForTimeout(600);
     const panels = page.getByRole("button", { name: "Panels: show or hide" });
@@ -90,7 +90,7 @@ test("narrow windows: the bar's keys show their icons only and every one is in t
     });
     await page.waitForTimeout(400); // its fade in
     await shot("720-tip", 110);
-    await page.locator(".win > .bar .ws-well").hover();
+    await page.locator(".win > .bar .ws-menu-key").hover();
     await page.waitForFunction(
       () => document.querySelector(".bar-tip")?.textContent?.startsWith("Folder: pendulum"),
       null,

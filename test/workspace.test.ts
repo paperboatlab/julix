@@ -2,10 +2,32 @@
 // folder or hub, and the shared recent.json under $PAPERBOAT_HOME (settings.json: settings.test.ts).
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import { test } from "node:test";
-import { tempDir } from "./helpers.ts";
+import { quietCli, tempDir } from "./helpers.ts";
 import { startServer } from "./server.ts";
+
+test("a request whose address cannot be read is refused, and the server goes on", async () => {
+  const tmp = tempDir("julix-ws-"),
+    cli = path.join(tmp, "paperboat");
+  quietCli(cli);
+  const { url, call, close } = await startServer(null, { tmp, bin: cli });
+  try {
+    const status = await new Promise((answer, failed) =>
+      http
+        .get({ host: "127.0.0.1", port: new URL(url).port, path: "//" }, (r) => {
+          r.resume();
+          answer(r.statusCode);
+        })
+        .on("error", failed),
+    );
+    assert.equal(status, 400);
+    assert.equal((await call("GET", "/api/workspace")).status, 200);
+  } finally {
+    await close();
+  }
+});
 
 test("open a folder, a hub, a file from outside, close; recent shared", {
   skip: process.platform === "win32",

@@ -14,6 +14,7 @@ import { readStored, writeStored } from "@paperboatlab/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, listen } from "../api.ts";
 import { toast } from "../help.ts";
+import { isAway, isOtherPlace } from "../place.ts";
 import type { ToastNews } from "@paperboatlab/ui";
 import { type Board, type BoardFile, type BoardProblem, DEFAULT_COLUMNS } from "../../shared/boards.ts";
 import { freshFile, freshName, lastKey, lastUsed } from "./model.ts";
@@ -96,6 +97,8 @@ export function useBoards(
   }, []);
   // requests on their way: the list read meanwhile may be older than what shows, so it waits for them
   const sending = useRef(0);
+  // a change sent or taken: what waits to be kept is looked at again (`unsent`)
+  const [, settled] = useState(0);
   const stale = useRef(false);
   const failing = useRef(new Set<string>());
   // the Boards the server can't write now, and why: shown on the Board until it is written
@@ -243,7 +246,8 @@ export function useBoards(
   const pump = useCallback(
     (file: string) => {
       const e = entries.current.get(file);
-      if (!e || e.gone || e.flying || !e.dirty || e.wait) return;
+      // on another folder or hub than the page's, the changes wait for its own (`resume`)
+      if (!e || e.gone || e.flying || !e.dirty || e.wait || isAway()) return;
       const n = e.queue.length;
       const board = shownOf(e);
       e.flying = true;
@@ -260,7 +264,9 @@ export function useBoards(
             e.tries = 0;
           },
           (err: Error & { status?: number; conflict?: { board: Board | null; rev: string | null } }) => {
-            if (err.conflict && !err.conflict.board) {
+            if (isOtherPlace(err)) {
+              e.dirty = true; // kept, and sent when the page's folder or hub is open again
+            } else if (err.conflict && !err.conflict.board) {
               // the Board is gone (another page removed it): taken off here too, said, and nothing written
               e.gone = true;
               clearTimeout(e.wait);
@@ -302,11 +308,20 @@ export function useBoards(
             return;
           }
           display(file, shownOf(e));
+          settled((n) => n + 1);
           pump(file);
         });
     },
     [chain, display, sent],
   );
+
+  /** Whether a change isn't kept yet. */
+  const unsent = useCallback(() => [...entries.current.values()].some((e) => !e.gone && (e.dirty || e.flying)), []);
+  /** The page's folder or hub is open again: the list read, and what waited is sent. */
+  const resume = useCallback(() => {
+    reload();
+    for (const file of entries.current.keys()) pump(file);
+  }, [reload, pump]);
 
   /** A Board changed: shown at once, kept in its file. */
   const change = useCallback(
@@ -511,6 +526,8 @@ export function useBoards(
       open,
       makeSpare,
       dropSpare,
+      unsent,
+      resume,
     }),
     [
       list,
@@ -532,6 +549,8 @@ export function useBoards(
       open,
       makeSpare,
       dropSpare,
+      unsent,
+      resume,
     ],
   );
 }
