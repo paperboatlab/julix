@@ -161,7 +161,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const [hidden, setHidden] = useState<Record<PanelId, boolean>>(
     () => readStored("julix.panels", isHidden) ?? { l: false, f: false, b: false, r: false },
   );
-  const { runs, state: session, detail, error: notStartedWhy, log: startLog, variables, paused } = page.session;
+  const { runs, state: session, detail, error: notStartedWhy, log: startLog, waits, variables, paused } = page.session;
   const { list: figures, shown } = page.figures;
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("vars");
   // the debugger: breakpoints per file (kept in the browser), and where a debug run waits
@@ -501,6 +501,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       guest={guest}
       session={session}
       detail={detail}
+      waits={waits}
       runs={runs}
       paused={paused}
       debugging={debugging}
@@ -1263,6 +1264,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                   running={running}
                   state={session}
                   failed={!!notStartedWhy}
+                  waits={waits}
                   log={startLog}
                   hidden={hidden.b}
                   onHidden={(h) => toggle("b", h)}

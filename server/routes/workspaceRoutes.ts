@@ -30,6 +30,7 @@ export const workspaceRoutes: Routes<Ctx> = {
       ...(s?.step ? { detail: s.step, once: s.once } : {}),
       ...(s?.error ? { error: s.error } : {}),
       ...(s?.log ? { log: s.log } : {}),
+      ...(s?.waits ? { waits: s.waits } : {}),
     };
   },
   // { kind: "folder", path } | { kind: "hub", id } | { kind: null }: Close

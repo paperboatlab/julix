@@ -18,6 +18,8 @@ import {
 import { baseName } from "@paperboatlab/ui/workspace";
 import type { ReactNode, Ref } from "react";
 import type { DebugCommand, Paused, Run } from "./api.ts";
+import type { Waits } from "../shared/types.ts";
+import { waitsShort } from "./waits.ts";
 import { HELP } from "./help.ts";
 import { errorLine, errorText, lastRun, peekOf, seconds, stopped, type Session } from "./notchState.ts";
 
@@ -26,6 +28,8 @@ export type RunNotchProps = {
   session: Session;
   /** What a starting session is doing ("Precompiling JulixPlot", Pkg's latest line). */
   detail?: string;
+  /** Julia waits for a first run here: said where "starting" stands. */
+  waits?: Waits;
   runs: Run[];
   paused: Paused | null;
   debugging: boolean;
@@ -80,6 +84,7 @@ export function RunNotch(p: RunNotchProps) {
       <span className={`rn-dot${p.session === "starting" ? " busy" : p.session === "stopped" ? " off" : ""}`} />
       {p.runtime ?? "julia"}
       {p.session === "starting" && <i> · {p.detail ?? "starting"}</i>}
+      {p.session === "stopped" && p.waits && <i> · {waitsShort(p.waits)}</i>}
     </NotchChip>
   );
   let keys: ReactNode;

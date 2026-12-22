@@ -62,7 +62,8 @@ export function useFirstLoad(o: {
       setInfo(v);
       // the folder Julix was started on could not be opened (a hub whose settings can't be read now): the Start page says why
       if (v.refused) fail(Object.assign(new Error(v.refused.error), { id: v.refused.id, help: docsUrl(v.refused.id) }));
-      if (!heard) dispatch({ type: "opened", state: v.session, detail: v.detail, error: v.error, log: v.log });
+      if (!heard)
+        dispatch({ type: "opened", state: v.session, detail: v.detail, error: v.error, log: v.log, waits: v.waits });
       // the server starts the folder's session as it opens (#43): this page may come while it starts, or after it failed
       // (a page that comes in the middle says the step it is on)
       if (!heard && v.session === "starting") {
