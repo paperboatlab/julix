@@ -10,6 +10,7 @@ import { EditorView } from "@codemirror/view";
 import { type RefObject, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { api, type Workspace } from "./api.ts";
 import { toast } from "./help.ts";
+import { isAway, isOtherPlace } from "./place.ts";
 import { reloadScript } from "./scriptText.ts";
 import { usePage } from "./state/page.tsx";
 import { moveIn } from "./state/tabs.ts";
@@ -197,6 +198,7 @@ export function useDocument(o: DocumentOf) {
         return false;
       }
       if (p === currentRef.current && asking()) return false; // the page asks which stays first
+      if (isAway()) return false; // kept here till this window's folder or hub is open again
       const id = unsaved.current.get(p);
       // asked since this save was made: the same text on disk is not asked about again, whatever the answer was
       const ask = (d: Doc) => {
@@ -211,7 +213,7 @@ export function useDocument(o: DocumentOf) {
         const { hash } =
           (await put(d0?.path === p ? d0.hash : left.current.get(p)?.base.hash)
             .catch(async (e) => {
-              if ((e as { status?: number }).status !== 409) throw e;
+              if ((e as { status?: number }).status !== 409 || isOtherPlace(e)) throw e;
               // the file holds something else than it was read with: one of our own saves got there first, or a change from elsewhere
               const d = await api.file(p);
               if (!ours(p, d.text)) {
@@ -239,6 +241,7 @@ export function useDocument(o: DocumentOf) {
         }
         return true;
       } catch (e) {
+        if (isOtherPlace(e)) return false; // as above: the window says so, and saves once its own is open
         // changed again, from elsewhere, while it retried: ask which stays
         if ((e as { status?: number }).status === 409) {
           api.file(p).then(ask, () => {});
@@ -352,6 +355,12 @@ export function useDocument(o: DocumentOf) {
     for (const x of unsavedPaths()) if (!p || under(x, p)) all = (await saveOf(x)) && all;
     return all;
   };
+  /** This window's folder or hub is open again: the script shown read again, and what wasn't saved is. */
+  const resume = () => {
+    const c = currentRef.current;
+    if (c && draftRef.current === null) reread(c);
+    for (const p of unsavedPaths()) void save(p, textOf(p));
+  };
   /** A file or folder moved: unsaved typing goes with it. */
   const moved = (from: string, to: string) => {
     const at = (p: string) => moveIn(p, from, to);
@@ -414,6 +423,8 @@ export function useDocument(o: DocumentOf) {
     settle,
     moved,
     unsavedAt,
+    unsavedTexts: () => unsavedPaths().map((path) => ({ path, text: textOf(path) })),
+    resume,
     textNow,
     text,
     focusWhenShown,

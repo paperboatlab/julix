@@ -50,7 +50,7 @@ import { BoardSwitch } from "@paperboatlab/ui/board";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { type Access, guestCommand, useGuest } from "./guest.tsx";
 import { api, guestMode, listenEngine, settingsIO, type Breakpoint, type Entry, type Workspace } from "./api.ts";
 import { cells } from "../shared/cells.ts";
@@ -61,7 +61,7 @@ import { TopBar } from "./TopBar.tsx";
 import { useFiles } from "./useFiles.ts";
 import { useOpen, useStopped } from "./useOpen.ts";
 import { searchItems as searchItemsOf } from "./state/search.ts";
-import { useDeepLink, useFirstLoad, useNotStarted } from "./useStartup.ts";
+import { readRun, useDeepLink, useFirstLoad, useNotStarted } from "./useStartup.ts";
 import { useRunKeys, useRuns } from "./useRuns.ts";
 import { inside, leaveExample, opened, useHubsAndRecent, useWorkspace } from "./useWorkspace.ts";
 import { type Closing, editorView, useDocument } from "./useDocument.ts";
@@ -79,6 +79,8 @@ import { Console } from "./Console.tsx";
 import { RunNotch } from "./RunNotch.tsx";
 import { WorkspacePanel, type WorkspaceTab } from "./WorkspacePanel.tsx";
 import { useServerEvents } from "./useServerEvents.ts";
+import { OtherPlace } from "./OtherPlace.tsx";
+import { isAway, isOtherPlace, onPlace } from "./place.ts";
 import { Debug } from "./Debug.tsx";
 import { useDraft, useTheirs } from "./useDraft.ts";
 import { usePage } from "./state/page.tsx";
@@ -215,7 +217,9 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   // unsaved changes before a file (or the folder or hub holding it) closes: what closes, and what then
   const [closing, setClosing] = useState<Closing | null>(null);
   const notes = useToasts();
-  const { toasts, show, dismiss, fail, copy } = notes;
+  const { toasts, show, dismiss, fail: failed, copy } = notes;
+  // a request refused because another folder or hub is open is said by the window as a whole (below), not as a failure
+  const fail = useCallback<typeof failed>((e, title) => (isOtherPlace(e) ? -1 : failed(e, title)), [failed]);
   // Podman starting, failing or lacking its machine, a lease that runs natively on a Mac, a failed download: the kit says them
   const engine = useEngineNotices(listenEngine, {
     show,
@@ -656,6 +660,8 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     settle,
     moved,
     unsavedAt: localUnsaved,
+    unsavedTexts,
+    resume: resumeDocument,
     textNow: localTextNow,
     text: localText,
     focusWhenShown,
@@ -700,6 +706,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     notStarted,
     cleared,
     moved: () => {
+      if (unsavedTexts().length || boards.unsent()) return; // below
       leaveExample();
       location.reload();
     },
@@ -710,6 +717,36 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const running = isRunning(page.session);
 
   useDeepLink({ open, switching, fail });
+
+  // ── another folder or hub is open ── another window opened it. A window with everything saved is loaded again for
+  // it; one with something not saved keeps that and waits for its own (OtherPlace.tsx), and goes on once it is back
+  const away = useSyncExternalStore(onPlace, isAway);
+  const unsaved = unsavedTexts().length > 0 || boards.unsent();
+  const waited = useRef(false);
+  const goOn = useRef(() => {});
+  goOn.current = () => {
+    reload();
+    reloadFigures();
+    boards.resume();
+    resumeDocument();
+    api.workspace().then((v) => {
+      setInfo(v);
+      dispatch({ type: "opened", state: v.session, detail: v.detail, error: v.error, log: v.log, waits: v.waits });
+      readRun(dispatch, stopped);
+    }, fail);
+  };
+  useEffect(() => {
+    if (!away) {
+      if (waited.current) goOn.current();
+      waited.current = false;
+    } else if (switching.current)
+      return; // this window's own switch: it loads itself again
+    else if (unsaved) waited.current = true;
+    else {
+      leaveExample();
+      location.reload();
+    }
+  }, [away, unsaved]);
 
   // the one file workflow: the server switches the workspace (a folder, a hub, none), the page reloads on it
   const home = info?.home;
@@ -1422,6 +1459,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
             {shot.element}
           </>
         )}
+        {away && unsaved && !switching.current && <OtherPlace kind={ws?.kind ?? "folder"} unsaved={unsavedTexts} />}
         <Toasts toasts={toasts} onDismiss={dismiss} />
         {!guest && (
           <HelpScope id={HELP["server-gone"]}>

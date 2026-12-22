@@ -414,6 +414,11 @@
       "title": "no folder open: open one first"
     },
     {
+      "id": "julix.msg.other-hub",
+      "kind": "message",
+      "title": "another folder or hub is open now, and nothing is written in it"
+    },
+    {
       "id": "julix.msg.no-figure-yet",
       "kind": "message",
       "title": "No figure yet"
