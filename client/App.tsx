@@ -662,6 +662,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     unsavedAt: localUnsaved,
     unsavedTexts,
     resume: resumeDocument,
+    letGo,
     textNow: localTextNow,
     text: localText,
     focusWhenShown,
@@ -1460,7 +1461,18 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
             {shot.element}
           </>
         )}
-        {away && unsaved && !switching.current && <OtherPlace kind={ws?.kind ?? "folder"} unsaved={unsavedTexts} />}
+        {away && unsaved && !switching.current && ws && (
+          <OtherPlace
+            own={ws}
+            unsaved={unsavedTexts}
+            board={boards.unsent()}
+            discard={() => {
+              letGo();
+              leaveExample();
+              location.reload();
+            }}
+          />
+        )}
         <Toasts toasts={toasts} onDismiss={dismiss} />
         {!guest && (
           <HelpScope id={HELP["server-gone"]}>

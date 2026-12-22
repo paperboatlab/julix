@@ -566,9 +566,9 @@
       "id": "julix.msg.other-hub",
       "level": "error",
       "from": "server",
-      "title": "another folder or hub is open now, and nothing is written in it",
-      "meaning": "A Julix window is on one folder or hub, and another was opened since, from another window. What the window asks is for its own only.",
-      "fix": "A window with everything saved shows the open one by itself. One with something not saved goes on once its own is open again; or copy it, then reload."
+      "title": "another window opened another hub: nothing was read or written",
+      "meaning": "All Julix windows share one folder or hub. Another window opened another one since, or closed it, so what this window asked for its own was refused.",
+      "fix": "A window with everything saved shows the open one by itself. One with changes not saved asks: go back to its own folder or hub, where they are saved, or discard them."
     },
     {
       "id": "julix.msg.no-figure-yet",

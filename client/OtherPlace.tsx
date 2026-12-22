@@ -1,70 +1,99 @@
 // The window while another folder or hub than its own is open and something here isn't saved (place.ts, App.tsx): it
-// keeps that, sends it nowhere, and goes on by itself once its own is open again. So there is nothing to choose: the
-// dialog says what it waits for, and gives what isn't saved to read and to copy.
-import { Dialog, Key, windowControls } from "@paperboatlab/ui";
+// keeps that and sends it nowhere. Its own opened again, from here or from any window, and it goes on and saves
+// (App.tsx); or the changes are let go and it loads for what is open.
+import { Dialog, Key } from "@paperboatlab/ui";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { api } from "./api.ts";
+import { api, type Workspace } from "./api.ts";
 import { HELP } from "./help.ts";
 import { onPlace, openNow } from "./place.ts";
 
+const listed = new Intl.ListFormat("en-GB");
+
 export function OtherPlace({
-  kind,
+  own,
   unsaved,
+  board,
+  discard,
 }: {
-  /** What the window is on. */
-  kind: "folder" | "hub";
+  /** The folder or hub the window is on. */
+  own: Workspace;
   /** The scripts with typing not yet in their files, the shown one's first. */
   unsaved: () => { path: string; text: string }[];
+  /** A Board has a change not yet in its file. */
+  board: boolean;
+  /** The changes let go, and the window loaded for what is open. */
+  discard: () => void;
 }) {
-  const open = useSyncExternalStore(onPlace, openNow);
-  const [copied, setCopied] = useState("");
-  // asked as well as heard: an event can be missed
+  const root = useSyncExternalStore(onPlace, openNow) ?? "";
+  // what is open, by its name: asked, and asked again as well as heard, since an event can be missed
+  const [there, setThere] = useState<Workspace | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked at once again as another is opened
   useEffect(() => {
-    const t = setInterval(() => void api.workspace().catch(() => {}), 2000);
+    const ask = () =>
+      void api.workspace().then(
+        (v) => setThere(v.workspace),
+        () => {},
+      );
+    ask();
+    const t = setInterval(ask, 2000);
     return () => clearInterval(t);
-  }, []);
-  const texts = unsaved(),
-    win = windowControls();
-  const copy = (path: string, text: string) =>
-    navigator.clipboard.writeText(text).then(
-      () => setCopied(path),
-      () => setCopied(""),
-    );
+  }, [root]);
+  // why its own could not be opened again
+  const [why, setWhy] = useState<string | null>(null);
+  const [going, setGoing] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const goBack = async () => {
+    setGoing(true);
+    setWhy(null);
+    try {
+      await api.workIn({ kind: "folder", path: own.root });
+      await api.workspace(); // heard from the answer too, whatever the events do
+    } catch (e) {
+      setWhy(String((e as Error).message ?? e));
+    }
+    setGoing(false);
+  };
+
+  const texts = unsaved();
+  const names = [...texts.map((t) => t.path), ...(board ? ["a Board"] : [])];
+  const several = names.length > 1;
+  const one = texts.length ? baseName(texts[0].path) : "a Board";
+  const what = several ? ` to ${listed.format(names)}` : "";
+  // till the answer names it, by its folder's name
+  const other = there?.root === root ? there : root ? { kind: own.kind, name: baseName(root) } : null;
+  const copy = () =>
+    navigator.clipboard
+      .writeText(several ? texts.map((t) => `${t.path}\n${t.text}`).join("\n\n") : (texts[0]?.text ?? ""))
+      .then(
+        () => setCopied(true),
+        () => setCopied(false),
+      );
   return (
     <Dialog
       help={HELP["server-gone"]}
-      className="disconnected"
-      title={open ? `Another ${kind} is open` : `The ${kind} is closed`}
+      className="other-place"
+      title={`Your changes to ${several ? `${names.length} files` : one} aren't saved`}
       wait
-      // not on Reload: it opens as someone types, and Enter or Space must lose nothing
-      focus={texts.length ? "textarea" : "p"}
+      // on the words, not on a key: it opens as someone types, and Enter or Space must do nothing
+      focus="p"
       onClose={() => {}}
       actions={
         <>
-          {win && <Key onClick={() => win.close()}>Close window</Key>}
-          <Key kind="primary" onClick={() => location.reload()}>
-            Reload
+          {why !== null && texts.length > 0 && <Key onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</Key>}
+          <Key onClick={discard}>Discard changes</Key>
+          <Key kind="primary" disabled={going} onClick={() => void goBack()}>
+            {other ? `Go back to ${own.name}` : `Open ${own.name}`}
           </Key>
         </>
       }
     >
       <p tabIndex={-1}>
-        What isn't saved here is for this window's {kind}, and goes into no other. The window goes on by itself once its
-        own {kind} is open again; or copy what you need, then reload.
+        {other
+          ? `Another Julix window opened the ${other.kind} ${other.name}, and all Julix windows share one ${other.kind}. To save your changes${what}, go back to ${own.name}.`
+          : `Another Julix window closed the ${own.kind} ${own.name}. To save your changes${what}, open it again.`}
       </p>
-      {texts.length ? (
-        texts.map(({ path, text }) => (
-          <div key={path} className="unsaved-text">
-            <div>
-              <span>{path}</span>
-              <Key onClick={() => void copy(path, text)}>{copied === path ? "Copied" : "Copy"}</Key>
-            </div>
-            <textarea readOnly aria-label={`What you typed in ${path}`} value={text} />
-          </div>
-        ))
-      ) : (
-        <p>A Board has changes that aren't saved yet.</p>
-      )}
+      {why !== null && <p role="alert">{why}</p>}
     </Dialog>
   );
 }

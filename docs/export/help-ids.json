@@ -416,7 +416,7 @@
     {
       "id": "julix.msg.other-hub",
       "kind": "message",
-      "title": "another folder or hub is open now, and nothing is written in it"
+      "title": "another window opened another hub: nothing was read or written"
     },
     {
       "id": "julix.msg.no-figure-yet",
