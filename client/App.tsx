@@ -207,7 +207,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const [search, setSearch] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [dialog, setDialog] = useState<
-    "settings" | "about" | "help" | "hub" | "ask" | "open" | "save" | "folder" | "file" | "copy" | "trash" | null
+    "settings" | "about" | "help" | "ask" | "open" | "save" | "folder" | "file" | "copy" | "trash" | null
   >(null);
   const [settingsPage, setSettingsPage] = useState<string>(); // the page Settings opens on (Help › Keyboard shortcuts: "shortcuts")
   const settings = (page?: string) => {

@@ -62,7 +62,7 @@ export type WorkspaceOf = {
   setRecent: (r: RecentEntry[]) => void;
   offer: OfferState | null;
   setOffer: Dispatch<SetStateAction<OfferState | null>>;
-  setDialog: (d: "open" | "save" | "ask" | "hub" | "folder" | "file" | "copy" | null) => void;
+  setDialog: (d: "open" | "save" | "ask" | "folder" | "file" | "copy" | null) => void;
   show: Toasts["show"];
   fail: Toasts["fail"];
   /** Unsaved asks first, when the script shown has typing not saved yet. */
