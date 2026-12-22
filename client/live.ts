@@ -144,6 +144,8 @@ export function connect<T>(path: string, revoked: () => void, runtime?: (event: 
     get at() {
       return at;
     },
+    /** This page moved it: it needn't wait to be told. */
+    follow: (to: string) => file(to),
     /** The trash entry that has the file, while it is in the trash. */
     get trashed() {
       return trash;

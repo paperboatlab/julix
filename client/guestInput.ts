@@ -7,8 +7,9 @@ export function openable(listing?: { live: string[]; boards: string[] }) {
   return [...live, ...(listing?.boards ?? [])];
 }
 
-export function initialGuestPath(files: string[], requested: string | null) {
-  if (requested === null) return { path: files[0] ?? null, unavailable: false };
+/** The file a shared page opens: the address's, else, as on the desktop, what was open last in this hub, or nothing. */
+export function initialGuestPath(files: string[], requested: string | null, last: string | null = null) {
+  if (requested === null) return { path: last !== null && files.includes(last) ? last : null, unavailable: false };
   return files.includes(requested) ? { path: requested, unavailable: false } : { path: null, unavailable: true };
 }
 

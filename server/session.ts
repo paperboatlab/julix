@@ -328,7 +328,8 @@ export class JuliaSession {
     folder: Folder,
     control: Control,
     emit: (e: ServerEvent) => void,
-    opts: { eager?: boolean; guest?: boolean } = {},
+    /** `guest`: a share's session. `kept`: where its figures and run records go, instead of the folder's own data. */
+    opts: { eager?: boolean; guest?: boolean; kept?: string } = {},
   ) {
     this.eager = opts.eager ?? false;
     this.guest = opts.guest ?? false;
@@ -339,7 +340,7 @@ export class JuliaSession {
       up: () => !!this.session,
       draw: (seq: number, id: string, format: "svg" | "png") => this.drawKept(seq, id, format),
     };
-    this.figures = new Figures(path.join(folder.data, "figures"), drawer, folder.dataRoot);
+    this.figures = new Figures(path.join(opts.kept ?? folder.data, "figures"), drawer, opts.kept ?? folder.dataRoot);
     control.onEvent = (e) => {
       this.emit({ type: "runtime", event: e });
       const news = packageNews(e, PACKAGE_KINDS); // a package of a kind Julix uses, installed or removed anywhere

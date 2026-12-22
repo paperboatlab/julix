@@ -42,6 +42,11 @@ test("the private mount checks file boundaries and never exposes a desktop route
     mountShared(root, { ...grant, files: [script] } as { execute: boolean }, () => person),
     /^Error: Update Paperboat to share Julix\.$/,
   );
+  // nor would one with no folder for what the guests' runs leave
+  await assert.rejects(
+    mountShared(root, { execute: true }, () => person),
+    /^Error: Update Paperboat to share Julix\.$/,
+  );
   const mount = await mountShared(root, grant, (req) => (req.headers["x-test"] === "ok" ? person : undefined));
   t.after(() => mount.close());
   const base = `http://127.0.0.1:${mount.port}`;
@@ -115,9 +120,10 @@ async function fixture(t: TestContext, execute: boolean) {
       const path = new URL(r.url()).pathname;
       if (!page.url().startsWith(url) && !r.url().startsWith(url)) return;
       if (path.includes("/api/") || path === "/events") {
-        // (Malachite does a shared hub's file work: its trash and its upload)
+        // (Malachite does a shared hub's file work; who may run code asks Julix's run routes)
         const files =
-          (execute && path.includes("/julix/api/")) || /\/malachite\/api\/(trash(\/restore)?|upload)$/.test(path);
+          (execute && path.includes("/julix/api/")) ||
+          /\/malachite\/api\/(trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path);
         if (!files && (path !== new URL(well).pathname || r.method() !== "GET")) desktop.push(path);
       }
       if (r.method() === "POST") requests.push(path);
@@ -129,7 +135,9 @@ async function fixture(t: TestContext, execute: boolean) {
     await page.locator("input[name=name]").fill(name);
     await page.locator("input[name=code]").fill(codes.readCode(root));
     await page.locator("input[name=code]").press("Enter");
-    if (open !== null && open !== script)
+    // no name in the address and nothing opened here before: nothing is open
+    if (open === null) await page.locator(".filesp").getByText(script, { exact: true }).waitFor();
+    else if (open !== script)
       await page
         .getByText("The requested file is unavailable or not shared. Choose an available file from Files.")
         .waitFor();
@@ -1419,6 +1427,122 @@ test("the tab follows a renamed file, and a trashed one offers Restore and Save 
   assert.equal(fs.readFileSync(w.here("kept.jl"), "utf8"), start);
   assert.ok(!fs.existsSync(w.here("model.jl")));
 });
+
+test(
+  "anybody who may edit makes, renames, drops, downloads, trashes and brings back the hub's files",
+  options,
+  async (t) => {
+    const w = await fixture(t, false);
+    const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae", null), w.signIn("Sam")]);
+    assert.equal(await a.locator(".cm-content").count(), 0);
+    const file = (p: Page, name: string) => p.locator(".filesp").getByText(name, { exact: true }).first();
+    const choose = async (p: Page, name: string, entry: RegExp) => {
+      await file(p, name).click({ button: "right" });
+      await p.getByRole("menuitem", { name: entry }).click();
+    };
+    const answer = async (p: Page, text: string, ok: string) => {
+      const box = p.getByRole("dialog");
+      await box.getByRole("textbox").fill(text);
+      await box.getByRole("button", { name: ok, exact: true }).click();
+    };
+    const there = async (name: string, present = true) => {
+      for (let i = 0; fs.existsSync(w.here(name)) !== present; i++) {
+        assert.ok(i < 100, `${name} ${present ? "was not made" : "is still there"}`);
+        await delay(100);
+      }
+    };
+    const again = (p: Page) => p.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+    // a folder, and a script in it, which opens
+    await a.getByRole("button", { name: "New folder", exact: true }).click();
+    await answer(a, "runs", "Create");
+    await there("runs");
+    await choose(a, "runs", /^New script here/);
+    await answer(a, "sweep", "Create");
+    await there("runs/sweep.jl");
+    await a.waitForURL(`${w.url}?open=runs%2Fsweep.jl`);
+    await a.locator(".cm-content").waitFor();
+    // the other person sees it, and it opens for both
+    await again(b);
+    await file(b, "runs").click();
+    await file(b, "sweep.jl").click();
+    await b.locator(".cm-content").waitFor();
+
+    await choose(a, "sweep.jl", /^Rename/);
+    await answer(a, "runs/step.jl", "Rename");
+    await there("runs/step.jl");
+    await there("runs/sweep.jl", false);
+    await b.getByText("sweep.jl is now step.jl").waitFor();
+    // what was opened in this hub is in File › Open recent, by the name it has now
+    await a.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
+    await a.getByRole("menuitem", { name: /^Open recent/ }).click();
+    await a.getByRole("menuitem", { name: "step.jl" }).waitFor();
+    await a.keyboard.press("Escape");
+    await a.keyboard.press("Escape");
+    await choose(a, "step.jl", /^Duplicate/);
+    await there("runs/step-2.jl");
+
+    // a file from the computer, dropped on a folder
+    const dropped = await a.evaluateHandle(() => {
+      const data = new DataTransfer();
+      data.items.add(new File(["t,x\n0,1\n"], "data.csv"));
+      return data;
+    });
+    await file(a, "runs").dispatchEvent("dragover", { dataTransfer: dropped });
+    await file(a, "runs").dispatchEvent("drop", { dataTransfer: dropped });
+    await there("runs/data.csv");
+
+    const [got] = await Promise.all([a.waitForEvent("download"), choose(a, "data.csv", /^Download/)]);
+    assert.equal(got.suggestedFilename(), "data.csv");
+    assert.equal(fs.readFileSync(await got.path(), "utf8"), "t,x\n0,1\n");
+
+    await choose(a, "data.csv", /^Move to trash/);
+    await there("runs/data.csv", false);
+    await a.getByRole("button", { name: "More", exact: false }).first().click();
+    await a.getByRole("menuitem", { name: /^Trash \(/ }).click();
+    await a.getByRole("dialog").getByRole("button", { name: "Restore" }).first().click();
+    await there("runs/data.csv");
+
+    // what nobody gets out with: a path outside the hub, what is under .paperboat, a link that leaves
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "outside-"));
+    t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+    fs.writeFileSync(path.join(outside, "private.jl"), "private = 1");
+    fs.symlinkSync(outside, w.here("out"), "junction");
+    const toml = fs.readFileSync(w.here(".paperboat/hub.toml"), "utf8");
+    for (const [route, body] of [
+      ["move", { from: "second.jl", to: "../second.jl" }],
+      ["move", { from: "second.jl", to: ".paperboat/second.jl" }],
+      ["move", { from: "second.jl", to: "out/second.jl" }],
+      ["move", { from: ".paperboat/hub.toml", to: "hub.toml" }],
+      ["move", { from: "out/private.jl", to: "private.jl" }],
+      ["trash", { path: ".paperboat/hub.toml" }],
+      ["trash", { path: "out/private.jl" }],
+      ["folder", { path: ".paperboat/made" }],
+      ["folder", { path: "../made" }],
+      ["folder", { path: "out/made" }],
+    ] as [string, object][]) {
+      const status = await a.evaluate(
+        async ({ route, body }) =>
+          (
+            await fetch(`../malachite/api/${route}`, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body,
+            })
+          ).status,
+        { route, body: JSON.stringify(body) },
+      );
+      assert.ok(status >= 400, `${route} ${JSON.stringify(body)} answered ${status}`);
+    }
+    for (const p of [".paperboat/x.jl", "../x.jl", "out/x.jl"])
+      assert.ok((await post(a, `../malachite/api/upload?path=${encodeURIComponent(p)}`, {})) >= 400, p);
+    for (const p of [".paperboat/hub.toml", "out/private.jl", "../x"])
+      assert.ok((await a.request.get(`${w.base}/malachite/api/raw?path=${encodeURIComponent(p)}`)).status() >= 400, p);
+    assert.equal(fs.readFileSync(w.here(".paperboat/hub.toml"), "utf8"), toml);
+    assert.deepEqual(fs.readdirSync(outside), ["private.jl"]);
+    assert.ok(fs.existsSync(w.here("second.jl")));
+  },
+);
 
 test(
   "with the permission the desktop's run routes answer a guest, and everybody sees each run and who started it",

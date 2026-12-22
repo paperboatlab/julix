@@ -788,6 +788,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   };
   // Save as…: in a hub, our picker over it; in a Paperboat window, the system's dialog; in a browser, a download
   const saveAs = () => {
+    if (guest) return guest.work.saveAs();
     if (!current) return;
     const body = draftRef.current ?? doc?.text ?? "";
     if (ws?.kind === "hub") return setDialog("save");
@@ -854,22 +855,23 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     treeView,
     undoWords,
   } = useFiles({
-    ws: guest ? null : ws,
-    readOnly: !!guest || readOnly,
+    ws,
+    readOnly: !guest && readOnly,
     home,
     tree,
     recent,
     apps,
     shared,
     docStates,
-    settle,
-    moved,
+    settle: guest ? guest.work.settle : settle,
+    moved: guest ? guest.work.moved : moved,
     unsavedAt,
-    open,
-    focusWhenShown,
+    open: guest ? (p) => void guest.open(p) : open,
+    focusWhenShown: guest?.work.focusWhenShown ?? focusWhenShown,
     keep,
-    closeTabs,
-    reload,
+    closeTabs: guest?.work.closeTabs ?? closeTabs,
+    reload: guest ? guest.work.relist : reload,
+    guest: guest?.work,
     switchTo,
     systemDialogs,
     pickSave: pickSave.pick,
@@ -903,7 +905,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     doc: !!doc && !doc.notText,
     notText: !!doc?.notText && doc.path === current,
     hubs: hubs.length > 0,
-    recent: recentItems,
+    recent: guest?.recent ?? recentItems,
     undo: {
       files: !!undoWords.files,
       undo: undoWords.undo,
@@ -1062,7 +1064,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           commands={commands}
           ws={ws}
           home={home}
-          recent={recentItems}
+          recent={guest?.recent ?? recentItems}
           hubs={hubs}
           opening={opener.opening}
           onOpenFolder={openFolder}
@@ -1183,7 +1185,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                 onWidth={setFilesW}
                 files={tree.files}
                 people={guest?.hub?.files}
-                readOnly={!!guest || readOnly}
+                readOnly={!guest && readOnly}
                 onNewScript={() => newScript("")}
                 onNewFolder={() => newFolder("")}
                 more={[
@@ -1191,8 +1193,8 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                   "-",
                   trashMenuItem(trashList?.list.length ?? 0, () => setDialog("trash")),
                 ]}
-                actions={guest ? { onOpen: (e) => guest.open(e.path) } : treeActions}
-                menu={guest ? () => [] : menuFor}
+                actions={guest ? { ...treeActions, onOpen: (e) => void guest.open(e.path) } : treeActions}
+                menu={menuFor}
                 reveal={revealed}
                 treeView={treeView}
                 onChosen={setChosenFiles}
@@ -1230,10 +1232,10 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     unavailable={guest?.unavailable ?? false}
                     apps={apps}
                     openOther={(p) => void openAny(p, "keep", true)}
-                    strip={guest ? [...tabs] : strip}
+                    strip={strip}
                     onShow={guest?.open ?? ((p) => open(p, "look"))}
                     onClose={close}
-                    tabMenu={guest ? () => [] : tabItems}
+                    tabMenu={tabItems}
                     onKeep={keep}
                     unsavedAt={unsavedAt}
                     isJl={isJl}
@@ -1370,7 +1372,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           making={making}
           setMaking={setMaking}
           pickFolder={pickFolder}
-          reload={reload}
+          reload={guest ? guest.work.relist : reload}
           askFolder={askFolder}
           setAskFolder={setAskFolder}
           settingsPage={settingsPage}

@@ -1,7 +1,9 @@
 import { editorText } from "./scriptText.ts";
-import { useSharedHub } from "@paperboatlab/ui/workspace";
+import { editorView } from "./useDocument.ts";
+import { addRecent, parseRecent, recentFor, recentMenu, useSharedHub } from "@paperboatlab/ui/workspace";
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AskDialog, Key, type Ask, type Command } from "@paperboatlab/ui";
+import { addToHub } from "./api.ts";
 import { guestBoard } from "./board/guestBoard.tsx";
 import { isBoard } from "../shared/live.ts";
 import type { Doc } from "./useDraft.ts";
@@ -17,6 +19,16 @@ import { initialGuestPath, openable, parseScalarInput } from "./guestInput.ts";
 /** The shared hub as the server lists it: its tree, the files of it Julix edits live, and its Boards. */
 export type Listing = { tree: Entry[]; live: string[]; boards: string[] };
 export type Access = Listing & { actor?: string; name: string };
+/** The files of this hub opened in this browser, the newest first: Open recent, and what an address without a name opens. */
+const RECENT = () => `julix.recent:${location.pathname}`;
+function readRecent() {
+  try {
+    return parseRecent(JSON.parse(localStorage.getItem(RECENT()) ?? "null"));
+  } catch {
+    return parseRecent(null);
+  }
+}
+const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
 const fallback: Workspace = { kind: "folder", root: "Shared files", name: "Shared files" };
 
 // One live document owns the visible editor. A tab or Board switch first
@@ -28,7 +40,10 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   } = usePage();
   const [listing, setListing] = useState<Listing | undefined>(access);
   const files = useMemo(() => openable(listing), [listing]);
-  const [target, select] = useState(() => initialGuestPath(files, new URLSearchParams(location.search).get("open")));
+  const [recent, setRecent] = useState(readRecent);
+  const [target, select] = useState(() =>
+    initialGuestPath(files, new URLSearchParams(location.search).get("open"), recent.recent[0]?.path),
+  );
   const { unavailable } = target;
   const [revoked, stop] = useState(false);
   const [connection, set] = useState<Connection>();
@@ -41,17 +56,24 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     trashed = mine?.trashed,
     lost = mine?.lost;
   const hub = useSharedHub(access ? "julix" : undefined, path);
+  useEffect(() => {
+    if (!access || !path) return;
+    const next = addRecent(readRecent(), { kind: "file", app: "julix", path, at: Math.floor(Date.now() / 1000) });
+    localStorage.setItem(RECENT(), JSON.stringify(next));
+    setRecent(next);
+  }, [access, path]);
   // The files again, and the tabs behind the shown one follow theirs: the shown one is told as it happens.
   async function relist() {
     try {
       const query = new URLSearchParams(tabs.tabs.filter((tab) => tab !== path).map((tab) => ["tab", tab]));
       const r = await fetch(`tree?${query}`);
-      if (!r.ok) return;
+      if (!r.ok) return listing;
       const { moved = {}, ...found }: Listing & { moved?: Record<string, string> } = await r.json();
       setListing(found);
       for (const [from, to] of Object.entries(moved)) dispatch({ type: "tabs/moved", from, to });
+      return found;
     } catch {
-      /* as it was */
+      return listing; // as it was
     }
   }
   // others make and remove files too: listed again as the window comes back
@@ -64,6 +86,8 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   }, [access, revoked]);
   // the tab, the address and the list follow the file
   const [renamed, setRenamed] = useState<{ from: string; to: string }>();
+  // where this page's own move takes the file shown: not news to say
+  const own = useRef("");
   useEffect(() => {
     if (!mine || !at || !path || at === path) return;
     dispatch({ type: "tabs/moved", from: path, to: at });
@@ -71,7 +95,7 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     const url = new URL(location.href);
     url.searchParams.set("open", at);
     history.replaceState(history.state, "", url);
-    setRenamed({ from: path, to: at });
+    if (own.current !== at) setRenamed({ from: path, to: at });
   }, [mine, at, path, dispatch]);
   // and the list is read again when the file has moved, or gone and come back
   const listedFor = useRef<{ mine?: Connection; now?: string }>({});
@@ -174,6 +198,13 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   // runs name the document as the server knows it
   const queue = useQueue(connection, runtime, target.path);
   const [asking, setAsking] = useState<Ask | null>(null);
+  const focusNext = useRef("");
+  const joined = !!connection?.session.status().joined;
+  useEffect(() => {
+    if (!joined || connection?.session.path !== focusNext.current) return;
+    focusNext.current = "";
+    editorView()?.focus();
+  }, [connection, joined]);
   const [failed, setFailed] = useState("");
   if (!access) return;
   const { actor } = access;
@@ -188,8 +219,8 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   const visible = s?.joined && !s.off;
   const doc: Doc | null =
     visible && session && !onBoard && path ? { path, hash: "", text: editorText(session.text) } : null;
-  async function change(next: string | null, close?: string) {
-    if (leaving.current || revoked || (next && !files.includes(next))) return;
+  async function change(next: string | null, close?: string, known = files) {
+    if (leaving.current || revoked || (next && !known.includes(next))) return;
     if (path !== next) {
       // a file that was trashed or deleted can be left as it is when nothing of it is unsent
       const dropped = !!(active?.trashed || active?.lost) && !active.session.pending && !active.recovery.size;
@@ -240,23 +271,23 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     }).catch(() => undefined);
     setFailed(reply?.ok ? "" : "Could not restore it. Use Save as.");
   }
-  function saveAs(from: string, text: () => string) {
+  /** The shown file's text in a new file of the hub, which is then shown; `replaces`: the old tab goes. */
+  function saveAs(from: string, text: () => string, replaces: boolean) {
     setAsking({
       title: "Save as",
       label: "File",
       value: from,
       ok: "Save",
       run: async (to) => {
-        const reply = await fetch(`../malachite/api/upload?path=${encodeURIComponent(to)}`, {
-          method: "POST",
-          body: text(),
-        }).catch(() => undefined);
-        const saved: unknown = reply?.ok ? (await reply.json()).path : undefined;
-        if (typeof saved !== "string") return setFailed("Could not save it there. Try another name.");
+        if (to === from && !replaces) return save();
+        const saved = await addToHub(to, text()).catch(() => undefined);
+        if (!saved) return setFailed("Could not save it there. Try another name.");
         setFailed("");
-        await relist();
-        dispatch({ type: "tabs/close", paths: [from] });
-        show(saved);
+        const found = openable(await relist());
+        if (replaces) {
+          dispatch({ type: "tabs/close", paths: [from] });
+          show(saved.path);
+        } else await change(saved.path, undefined, found);
       },
     });
   }
@@ -264,19 +295,64 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     if (await change(null)) location.assign(url);
   }
   async function open(p: string) {
-    if (files.includes(p)) return change(p);
+    // a file made or brought back a moment ago may not be listed yet
+    const known = files.includes(p) ? files : openable(await relist());
+    if (known.includes(p)) return change(p, undefined, known);
     // a note, a flowsheet, a picture: its app shows it
     const target = hub?.destination(p);
     if (target) return navigate(target);
   }
-  function close(p: string) {
-    const next = tabsReducer(tabs, { type: "tabs/close", paths: [p] }).current;
-    void change(path === p ? next : path, p);
+  /** These tabs close; where the shown one is among them it is left first, as for any other. */
+  async function closeTabs(paths: string[]) {
+    const next = tabsReducer(tabs, { type: "tabs/close", paths }).current;
+    if (path && paths.includes(path) && !(await change(next))) return;
+    dispatch({ type: "tabs/close", paths });
   }
+  const close = (p: string) => void closeTabs([p]);
   function toggle(on: boolean) {
     if (on === onBoard) return;
     void change(on ? (board ?? null) : (tabs.current ?? files.find((p) => !isBoard(p)) ?? null));
   }
+  // those of them that are still there
+  const openRecent = recentMenu(
+    recentFor({ version: 1, recent: recent.recent.filter((e) => files.includes(e.path)) }, "julix"),
+    (e) => void open(e.path),
+    () => {
+      localStorage.removeItem(RECENT());
+      setRecent(parseRecent(null));
+    },
+  );
+  // what Files' steps need of the page (client/useFiles.ts)
+  const work = {
+    relist,
+    closeTabs,
+    /** A file made here takes the keys once it is shown. */
+    focusWhenShown(p: string) {
+      focusNext.current = p;
+    },
+    /** What is typed in `dir` or under it (anywhere, without one) saved; false if it couldn't be. */
+    async settle(dir?: string) {
+      if (!session || !path || !s?.joined || active?.trashed || active?.lost) return true;
+      if (dir !== undefined && !under(path, dir)) return true;
+      const { saved } = await session.save();
+      return saved && !session.pending;
+    },
+    moved(from: string, to: string) {
+      if (!active || !path || !under(path, from)) return;
+      own.current = to + path.slice(from.length);
+      active.follow(own.current);
+    },
+    /** Files' steps closed these tabs: the shown one is left for the next, its file is in the trash. */
+    closed(paths: string[]) {
+      if (path && paths.includes(path)) show(tabsReducer(tabs, { type: "tabs/close", paths }).current);
+    },
+    async drop(dropped: File[], dir: string) {
+      for (const file of dropped) await addToHub(dir ? `${dir}/${file.name}` : file.name, file);
+    },
+    saveAs() {
+      if (path && session) saveAs(path, () => session.text, false);
+    },
+  };
   const missingBoard = onBoard && !visible && (
     <div className="board-view">
       {refused ? (
@@ -312,7 +388,7 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
           )}
           {s.joined && (
             <>
-              <Key size="sm" onClick={() => saveAs(path ?? "", () => active.session.text)}>
+              <Key size="sm" onClick={() => saveAs(path ?? "", () => active.session.text, true)}>
                 Save as…
               </Key>
               <Key size="sm" onClick={() => download(at?.split("/").pop() ?? "draft.jl", active.session.text)}>
@@ -368,6 +444,8 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     visible,
     tools,
     banner,
+    work,
+    recent: openRecent,
     ended,
     doc,
     renamed,
@@ -391,6 +469,7 @@ export function guestCommand(c: Command, guest: Guest): Command {
     const state = guest.connection?.session.status();
     return { ...c, enabled: !!state?.joined && !state.away && !state.off, run: guest.save };
   }
+  if (c.id === "file.saveAs") return { ...c, enabled: !!guest.doc, run: guest.work.saveAs };
   if (c.id === "file.close" && guest.onBoard) return { ...c, enabled: false, why: "Return to the script first." };
   if (c.id === "edit.undo" && guest.onBoard)
     return {
@@ -429,6 +508,8 @@ export function guestCommand(c: Command, guest: Guest): Command {
       "view.focus",
       "view.board",
       "kernel.controls",
+      "file.new",
+      "file.recent",
     ].includes(c.id) ||
     c.id.startsWith("view.theme.") ||
     c.id.startsWith("editor.keys.")
