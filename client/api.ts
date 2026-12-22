@@ -4,6 +4,7 @@ import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { FileOpReason, FileOps, Stamp, TrashItem } from "@paperboatlab/ui/files";
 import { docsUrl } from "./help.ts";
+import { heard, isAway, OTHER_PLACE, placeHeaders, placeQuery, shows } from "./place.ts";
 import type { Board, BoardFile, BoardList, Pinned, PinnedFigure } from "../shared/boards.ts";
 import type { Num } from "../shared/numbers.ts";
 import type {
@@ -60,12 +61,13 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   if (guestMode) throw new Error("This operation needs desktop Julix.");
   const r = await fetch(url, {
     method,
-    headers: body ? { "content-type": "application/json" } : {},
+    headers: { ...placeHeaders(), ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({ error: r.statusText }));
   // a refusal names its catalogue message (shared/messages.ts): its toast offers Learn more on the docs' page
-  if (!r.ok)
+  if (!r.ok) {
+    if (j.id === OTHER_PLACE) heard(j.workspace); // another is open than this page's: nothing was done
     throw Object.assign(new Error(j.error ?? r.statusText), {
       status: r.status,
       reason: REASONS[r.status],
@@ -73,6 +75,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
       ...(j.install ? { install: j.install } : {}),
       ...(j.conflict ? { conflict: { board: j.board ?? null, rev: j.rev ?? null } } : {}),
     });
+  }
   return j as T;
 }
 const q = encodeURIComponent;
@@ -82,8 +85,8 @@ const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 41
 export const api = {
   paperboat: () => call<{ version: string | null }>("GET", "/api/paperboat"),
   /** `error`: why the folder's session didn't start (Retry is `startSession`). */
-  workspace: () =>
-    call<{
+  workspace: async () => {
+    const answer = await call<{
       workspace: Workspace | null;
       home: string;
       documents?: string;
@@ -102,7 +105,10 @@ export const api = {
       /** A folder that could not be opened where no request could refuse it (the one Julix started on): the message,
        *  with its catalogue id. Said once. */
       refused?: { error: string; id: string };
-    }>("GET", "/api/workspace"),
+    }>("GET", "/api/workspace");
+    shows(answer.workspace?.root ?? "");
+    return answer;
+  },
   /** Work in a folder (a whole path) or a hub (its id); null: Close, back to Start. */
   workIn: (to: { kind: "folder"; path: string } | { kind: "hub"; id: string } | { kind: null }) =>
     call<Workspace | null>("POST", "/api/workspace", to),
@@ -245,8 +251,10 @@ export const api = {
   runtimes: () => call<Peek>("GET", "/api/runtimes"),
   /** Makes Podman's virtual machine (a Mac's; paperboatd's machine.init), on the user's key in the engine's toast. */
   makeMachine: () => call("POST", "/api/machine"),
-  figure: (f: { run: string; n: number }) => `${guestMode ? "" : "/api/"}figure?run=${q(f.run)}&n=${f.n}`,
-  thumb: (f: { run: string; n: number }) => `${guestMode ? "" : "/api/"}figure?run=${q(f.run)}&n=${f.n}&thumb`,
+  figure: (f: { run: string; n: number }) =>
+    `${guestMode ? "" : "/api/"}figure?run=${q(f.run)}&n=${f.n}${placeQuery()}`,
+  thumb: (f: { run: string; n: number }) =>
+    `${guestMode ? "" : "/api/"}figure?run=${q(f.run)}&n=${f.n}&thumb${placeQuery()}`,
 };
 
 /** Undo in Files' three operations, each checked on disk by the server. */
@@ -255,7 +263,13 @@ export const fileOps: FileOps = { move: api.move, trash: api.trash, restore: api
 /** Server-Sent Events: files, runs, variables, the session; one stream for the page (the kit's eventStream). */
 /** The server's events (shared/types.ts `ServerEvent`), as they come: what it returns stops listening. */
 export const events: ReturnType<typeof eventStream> = guestMode ? () => () => {} : eventStream("/events");
-export const listen: (on: (e: ServerEvent) => void) => () => void = events;
+// which folder or hub is open, heard before anything else of an event
+if (!guestMode) events((e: ServerEvent) => void (e.type === "folder" && heard(e.workspace)));
+/** What is said to every window, whatever folder or hub it is on. */
+const EVERY = new Set<ServerEvent["type"]>(["folder", "settings", "runtime", "packages"]);
+export const listen: (on: (e: ServerEvent) => void) => () => void = (on) =>
+  // the rest is about the folder or hub that is open: a page on another takes none of it
+  events((e: ServerEvent) => void ((EVERY.has(e.type) || !isAway()) && on(e)));
 
 // The engine's events heard before the engine's toasts listen. The settings open the stream before the app draws
 // (main.tsx), and a page that connects while Podman's machine starts is told so at once (julix#308): without this,

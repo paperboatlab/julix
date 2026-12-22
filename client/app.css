@@ -1142,3 +1142,8 @@ button.drow.on {
   flex: 1;
   min-height: 0;
 }
+
+/* the words take the focus as a window on another folder or hub than the open one says so (OtherPlace.tsx): no ring */
+.other-place > p:focus {
+  outline: none;
+}

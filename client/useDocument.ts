@@ -10,6 +10,7 @@ import { EditorView } from "@codemirror/view";
 import { type RefObject, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { api, type Workspace } from "./api.ts";
 import { toast } from "./help.ts";
+import { isAway, isOtherPlace } from "./place.ts";
 import { reloadScript } from "./scriptText.ts";
 import { usePage } from "./state/page.tsx";
 import { moveIn } from "./state/tabs.ts";
@@ -197,6 +198,7 @@ export function useDocument(o: DocumentOf) {
         return false;
       }
       if (p === currentRef.current && asking()) return false; // the page asks which stays first
+      if (isAway() || gone.current) return false; // kept here till this window's folder or hub is open again, or let go
       const id = unsaved.current.get(p);
       // asked since this save was made: the same text on disk is not asked about again, whatever the answer was
       const ask = (d: Doc) => {
@@ -211,7 +213,7 @@ export function useDocument(o: DocumentOf) {
         const { hash } =
           (await put(d0?.path === p ? d0.hash : left.current.get(p)?.base.hash)
             .catch(async (e) => {
-              if ((e as { status?: number }).status !== 409) throw e;
+              if ((e as { status?: number }).status !== 409 || isOtherPlace(e)) throw e;
               // the file holds something else than it was read with: one of our own saves got there first, or a change from elsewhere
               const d = await api.file(p);
               if (!ours(p, d.text)) {
@@ -239,6 +241,7 @@ export function useDocument(o: DocumentOf) {
         }
         return true;
       } catch (e) {
+        if (isOtherPlace(e)) return false; // as above: the window says so, and saves once its own is open
         // changed again, from elsewhere, while it retried: ask which stays
         if ((e as { status?: number }).status === 409) {
           api.file(p).then(ask, () => {});
@@ -295,6 +298,12 @@ export function useDocument(o: DocumentOf) {
         show({ id, ...toast("julix.msg.saved", { name: baseName(p) }) });
       }
     });
+  // Discard changes, on another folder or hub than the window's (OtherPlace.tsx): nothing more of it is saved, and
+  // loading the page again asks nothing
+  const gone = useRef(false);
+  const letGo = () => {
+    gone.current = true;
+  };
   // save what is typed after a pause (700 ms after the last key); the file is the record
   const autosave = useRef<ReturnType<typeof setTimeout>>(undefined);
   // another script shown before the one left was saved: its typing is kept apart before the next one loads, and saved
@@ -316,10 +325,10 @@ export function useDocument(o: DocumentOf) {
   // before a script with unsaved typing closes, alone or with its folder or hub, Unsaved asks: Save, Don't save,
   // Cancel; one script at a time
   const dirty = unsavedPaths().length > 0;
-  // and leaving the page (a reload, a morph, the window closing) asks while one is
+  // and leaving the page (a reload, a morph, the window closing) asks while one is, unless all of them were let go
   useEffect(() => {
     if (!dirty) return;
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    const ask = (e: BeforeUnloadEvent) => void (gone.current || e.preventDefault());
     addEventListener("beforeunload", ask);
     return () => removeEventListener("beforeunload", ask);
   }, [dirty]);
@@ -351,6 +360,12 @@ export function useDocument(o: DocumentOf) {
     let all = true;
     for (const x of unsavedPaths()) if (!p || under(x, p)) all = (await saveOf(x)) && all;
     return all;
+  };
+  /** This window's folder or hub is open again: the script shown read again, and what wasn't saved is. */
+  const resume = () => {
+    const c = currentRef.current;
+    if (c && draftRef.current === null) reread(c);
+    for (const p of unsavedPaths()) void save(p, textOf(p));
   };
   /** A file or folder moved: unsaved typing goes with it. */
   const moved = (from: string, to: string) => {
@@ -414,6 +429,9 @@ export function useDocument(o: DocumentOf) {
     settle,
     moved,
     unsavedAt,
+    unsavedTexts: () => unsavedPaths().map((path) => ({ path, text: textOf(path) })),
+    resume,
+    letGo,
     textNow,
     text,
     focusWhenShown,
