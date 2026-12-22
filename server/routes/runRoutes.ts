@@ -61,19 +61,19 @@ export const runRoutes: Routes<SessionCtx> = {
     return { result: await session.ask(op, body.args && typeof body.args === "object" ? body.args : {}) };
   },
   "GET /api/values": async ({ q, url, session }) => await session.values(q("name"), url.searchParams.has("full")),
-  "PUT /api/series": async ({ body, str, session }) => {
+  "PUT /api/series": async ({ body, str, session, permit }) => {
     if (!isSeriesEdit(body.patch)) throw new FolderError(say("julix.msg.bad-request", { why: "Invalid series edit" }));
-    await session.editSeries(str("name"), body.patch);
+    await session.editSeries(str("name"), body.patch, permit);
     return {};
   },
   // the variable editor: the same name, new numbers, each a JSON number or its text where JSON has none ("NaN", "Inf",
   // "-Inf", an integer's digits past 2^53); null, from an older page, is NaN
-  "PUT /api/values": async ({ body, str, session }) => {
+  "PUT /api/values": async ({ body, str, session, permit }) => {
     const v = body.value;
     const ok = (x: unknown) => isNum(x);
     if (!(ok(v) || (Array.isArray(v) && v.every((r) => ok(r) || (Array.isArray(r) && r.every(ok))))))
       throw new FolderError(say("julix.msg.bad-request", { why: "value is a number, a list or a list of rows" }));
-    await session.setValues(str("name"), v as Num | Num[] | Num[][]);
+    await session.setValues(str("name"), v as Num | Num[] | Num[][], permit);
     return {};
   },
   "GET /api/help": async ({ url, session }) => await session.helpItems(url.searchParams.get("q") ?? ""),

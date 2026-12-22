@@ -140,6 +140,37 @@ test("the session's events end once the permission to run code is taken away", {
   while (!(await reader.read()).done);
 });
 
+test("a variable's change that waits is not made once its person may not run code", { timeout: 20000 }, async (t) => {
+  const sent: string[] = [];
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  t.mock.method(
+    JuliaSession.prototype as unknown as { open: () => unknown },
+    "open",
+    async function (this: JuliaSession) {
+      const request = async (op: string, args?: { code?: string }) => {
+        sent.push(args?.code ?? "");
+        if (args?.code === "held()") await held;
+        return op === "variables" ? [] : {};
+      };
+      const s = { source: "a.jl", lease: { id: "test-lease" }, rt: { request, close: () => {} } };
+      this.state = "running";
+      this.variables = [{ name: "gain", type: "Int64", summary: "1" }];
+      (this as unknown as { session: Promise<unknown> }).session = Promise.resolve(s);
+      return s;
+    },
+  );
+  const { asks, user } = await shared(t, true);
+  assert.equal((await asks("POST /api/run", { kind: "console", code: "held()" })).status, 200);
+  while (!sent.includes("held()")) await delay(10);
+  const write = asks("PUT /api/values", { name: "gain", value: 2 });
+  await delay(200); // it waits behind the cell
+  user.execute = false;
+  release();
+  assert.equal((await write).status, 403);
+  assert.ok(!sent.some((code) => code.includes("gain")), "nothing of the change reached Julia");
+});
+
 test("same-second desktop and shared figures and records survive reopening", async (t) => {
   const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "guest-runs-")), { hub: true });
   t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));

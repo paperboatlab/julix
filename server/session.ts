@@ -9,7 +9,7 @@ import path from "node:path";
 import { rememberStart, startsByItself } from "./autostart.ts";
 import type { Control, Lease } from "./control.ts";
 import { Figures, KEEP } from "./figures.ts";
-import type { Folder } from "./folder.ts";
+import { type Folder, FolderError } from "./folder.ts";
 import { SERIES_CHANNELS, channelLabel, validMeta, seriesWidth } from "../shared/series.ts";
 import { julia } from "./julia.ts";
 import { juliaState } from "./peek.ts";
@@ -593,7 +593,6 @@ export class JuliaSession {
       ...(debug ? { debug: true } : {}),
       ...by,
     };
-    if (permit) this.sharedRuns.add(run);
     this.runs = [...this.runs.slice(-299), run];
     const out = new RunOutput(run, this.emit, this.figures);
     out.send();
@@ -679,23 +678,6 @@ export class JuliaSession {
     s.cell = cell || source;
   }
 
-  // This token exists only while Julia evaluates one user part. Refreshing
-  // variables, storing a figure and starting the next part are separate work.
-  private evaluation?: { run: Run; session: Session; signal?: Promise<unknown> };
-  private readonly sharedRuns = new WeakSet<Run>();
-  evaluating(run: Run) {
-    return this.evaluation?.run === run;
-  }
-  interruptEvaluation(run: Run) {
-    const active = this.evaluation;
-    if (!active || active.run !== run) return false;
-    const { lease, rt } = active.session;
-    active.signal ??= this.control.call("interrupt", { lease: lease.id }).catch(() => {
-      if (this.evaluation === active) return rt.request("interrupt").catch(() => {});
-    });
-    return true;
-  }
-
   /** A run's code: a debug run as one, any other in parts at its clear() and clc() (splitAt), each at its own lines.
    *  After `clear()` the session starts afresh; after `clc()` the console is cleared. The last part's value. */
   private async evalParts(
@@ -709,19 +691,8 @@ export class JuliaSession {
     let result: EvalResult | undefined;
     for (const part of parts) {
       guard();
-      if (part.code.trim()) {
-        this.evaluation = { run, session: s };
-        if (this.sharedRuns.has(run)) out.send();
-        try {
-          result = await this.evalPart(s, run, out, atLine(part.code, run.line + part.line - 1), debug);
-        } finally {
-          const active = this.evaluation;
-          this.evaluation = undefined;
-          // Never send a late fallback interrupt into the next evaluation.
-          if (active.signal) await active.signal;
-          if (this.sharedRuns.has(run)) out.send();
-        }
-      }
+      if (part.code.trim())
+        result = await this.evalPart(s, run, out, atLine(part.code, run.line + part.line - 1), debug);
       if (part.then) result = undefined; // its value is the last statement's: clear() and clc() have none
       if (part.then === "clear") {
         guard();
@@ -838,30 +809,14 @@ export class JuliaSession {
     return text;
   }
 
-  // Read, check, edit and refresh in one turn of the same queue as Run.
-  // Never start Julia to inspect a cell or carry a pending edit across a restart.
-  withVariable<T>(
-    name: string,
-    permit: () => boolean,
-    job: (editor: {
-      read: () => Promise<Values | null>;
-      set: (value: Num | Num[] | Num[][]) => Promise<void>;
-      series: (patch: SeriesEdit) => Promise<void>;
-    }) => Promise<T>,
-  ) {
-    const generation = this.generation;
-    const guard = () => {
-      if (!permit() || generation !== this.generation || !this.known(name)) throw new Error("Variable unavailable");
-    };
-    const now = (code: string, label: string) => this.quietNow(code, label, false, guard);
-    return this.queued(async () => {
-      guard();
-      return job({
-        read: () => this.values(name, false, now),
-        set: (value) => this.setValues(name, value, now),
-        series: (patch) => this.editSeries(name, patch, now),
-      });
-    });
+  /** A variable's change, in its turn of the queue. `permit`: a shared hub's, asked again then, as for a run. */
+  private write(code: string, label: string, permit?: () => boolean) {
+    return this.queued(() =>
+      this.quietNow(code, label, false, () => {
+        if (permit && !permit())
+          throw new FolderError(say("julix.msg.bad-request", { why: "the permission to run code was withdrawn" }), 403);
+      }),
+    );
   }
 
   private known(name: string) {
@@ -871,9 +826,9 @@ export class JuliaSession {
   /** A variable's numbers (the Workspace panel, a Board's card, the variable editor): a real scalar, vector (up to
    *  100 000) or matrix (up to 400 × 400), or one of JulixBase's time series (16 channels, all for pin and export); null
    *  for anything else. */
-  async values(name: string, full = false, evaluate = this.quiet.bind(this)): Promise<Values | null> {
+  async values(name: string, full = false): Promise<Values | null> {
     if (!this.known(name)) return null;
-    const text = await evaluate(
+    const text = await this.quiet(
       julia("values", { VARIABLE: ref(name), LIMIT: full ? "typemax(Int)" : SERIES_CHANNELS }),
       "workspace",
       false,
@@ -881,9 +836,9 @@ export class JuliaSession {
     return parseValues(text);
   }
 
-  async editSeries(name: string, patch: SeriesEdit, evaluate = this.quiet.bind(this)) {
+  async editSeries(name: string, patch: SeriesEdit, permit?: () => boolean) {
     if (!this.known(name)) throw new Error(`${name} isn't a variable of the session`);
-    const result = await evaluate(seriesCode(name, patch), "edit series");
+    const result = await this.write(seriesCode(name, patch), "edit series", permit);
     if (result !== "ok") throw new Error("The series couldn't be updated");
     await this.refreshVariables();
   }
@@ -906,10 +861,10 @@ export class JuliaSession {
 
   /** The variable editor's change: the same name, the new numbers, its element type kept (Int8 stays Int8, Float32
    *  Float32; anything else Float64). */
-  async setValues(name: string, value: Num | Num[] | Num[][], evaluate = this.quiet.bind(this)): Promise<void> {
+  async setValues(name: string, value: Num | Num[] | Num[][], permit?: () => boolean): Promise<void> {
     if (!this.known(name)) throw new Error(`${name} isn't a variable of the session`);
     const code = valueCode(name, this.variables.find((v) => v.name === name)?.type ?? "", value);
-    await evaluate(code, "variable editor", false);
+    await this.write(code, "variable editor", permit);
     await this.refreshVariables();
   }
 
