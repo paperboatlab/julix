@@ -70,7 +70,6 @@ const ANY_WORKSPACE = new Set([
   "GET /api/runtimes",
   "GET /api/paperboat",
   "POST /api/machine",
-  "POST /api/hubs/malachite",
   "POST /api/launcher",
 ]);
 
@@ -295,7 +294,9 @@ export function serve(
   };
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url ?? "/", "http://x");
+    // `//` and the like are no address: unanswered, its error would end the server
+    const url = URL.parse(req.url ?? "/", "http://x");
+    if (!url) return send(res, 400, refusal(say("julix.msg.bad-request", { why: "not an address" })));
     try {
       if (!hosts().includes(req.headers.host ?? ""))
         return send(res, 421, refusal(say("julix.msg.bad-request", { why: "wrong host" })));

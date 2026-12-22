@@ -519,6 +519,18 @@ export const MESSAGES = msg([
     fix: "Run a script that plots; its figure appears next to the script.",
   },
 
+  // ── shared hubs ──
+  {
+    id: "julix.msg.file-renamed",
+    level: "done",
+    from: "page",
+    title: "{from} is now {to}",
+    params: { from: "the file's path before", to: "its path now" },
+    meaning:
+      "A file open in a shared hub was renamed or moved, by somebody else or by another app. The tab followed it, with what you typed.",
+    fix: "Nothing to do.",
+  },
+
   // ── hubs, apps ──
   {
     id: "julix.msg.hub-unknown",
@@ -554,15 +566,6 @@ export const MESSAGES = msg([
     title: "a hub's name has no / \\ or quotes",
     meaning: "A new hub's name can't hold / \\ or quotes.",
     fix: "Choose another name.",
-  },
-  {
-    id: "julix.msg.hub-opens-in-malachite",
-    level: "done",
-    from: "page",
-    title: "{hub} opens in Malachite",
-    params: { hub: "the hub" },
-    meaning: "Malachite is opening the hub in its own window.",
-    fix: "Nothing to do.",
   },
   {
     id: "julix.msg.app-not-installed",
