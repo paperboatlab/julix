@@ -18,14 +18,16 @@ export function connect<T>(path: string, revoked: () => void, runtime?: (event: 
   function refresh() {
     for (const listener of listeners) listener();
   }
-  // Where the file is now, and the trash entry that has it: anybody may rename, move or trash it. The session goes on
-  // calling it by the name it joined with.
+  // Where the file is now, the trash entry that has it, or that it is nowhere: anybody may rename, move, trash or
+  // delete it. The session goes on calling it by the name it joined with.
   let at = path,
-    trash: string | undefined;
-  function file(to = path, entry?: string) {
-    if (to === at && entry === trash) return;
+    trash: string | undefined,
+    lost = false;
+  function file(to = path, entry?: string, gone = false) {
+    if (to === at && entry === trash && gone === lost) return;
     at = to;
     trash = entry;
+    lost = gone;
     refresh();
   }
   // Recovery writes are serial. Capture a displaced Board before the connector
@@ -61,6 +63,7 @@ export function connect<T>(path: string, revoked: () => void, runtime?: (event: 
     if (!closed && (response.status === 401 || response.status === 403)) revoked();
     const answer = await response.json();
     if (route === "join" && answer?.trash) file(at, answer.trash);
+    else if (route === "join" && answer?.lost) file(at, undefined, true);
     else if (route === "join" && response.ok) file(answer?.at);
     if (!closed && response.status === 409 && answer?.missingWindow) {
       disconnect();
@@ -103,7 +106,7 @@ export function connect<T>(path: string, revoked: () => void, runtime?: (event: 
     const event = JSON.parse(e.data);
     if (event.type === "revoked") return revoked();
     if (event.type === "runtime") return runtime?.(event);
-    if (event.type === "file") return file(event.at, event.trash);
+    if (event.type === "file") return file(event.at, event.trash, event.lost);
     session.event(event);
   };
   function listen() {
@@ -144,6 +147,10 @@ export function connect<T>(path: string, revoked: () => void, runtime?: (event: 
     /** The trash entry that has the file, while it is in the trash. */
     get trashed() {
       return trash;
+    },
+    /** The file is neither in the hub nor in its trash. */
+    get lost() {
+      return lost;
     },
     // A snapshot can appear or be confirmed without changing the live status.
     subscribe(listener: () => void) {

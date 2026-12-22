@@ -160,6 +160,7 @@ export function ScriptPanel({
         </div>
       )}
       <div className="body">
+        {current && guest?.banner}
         {!current && (
           <div className="empty-state">
             <div className="welcome">

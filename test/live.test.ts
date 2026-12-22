@@ -972,3 +972,28 @@ test("a tab follows its file's new name, with the caret and what was typed", { s
   await b.locator(".cm-line").filter({ hasText: "# one two" }).waitFor();
   await saved(b);
 });
+
+test("a file deleted for good says so above its text, and the top bar stays as it was", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const page = await w.open("Rae", 1);
+  await page.getByText("saved", { exact: true }).waitFor();
+  fs.rmSync(w.folder.resolve(file));
+  const strip = page.locator(".ed [role=status]").filter({ hasText: "This file is no longer there" });
+  await strip.waitFor();
+  for (const name of ["Save as…", "Download copy"]) await strip.getByRole("button", { name }).waitFor();
+  assert.equal(await strip.getByRole("button", { name: "Restore" }).count(), 0);
+  assert.equal(
+    await page
+      .locator("header")
+      .getByRole("button", { name: /Download|Save as|Retry save/ })
+      .count(),
+    0,
+  );
+  assert.equal(await page.locator("header [role=status]").count(), 0);
+  const [copy] = await Promise.all([
+    page.waitForEvent("download"),
+    strip.getByRole("button", { name: "Download copy" }).click(),
+  ]);
+  assert.equal(fs.readFileSync(await copy.path(), "utf8"), start);
+});

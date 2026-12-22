@@ -38,7 +38,8 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   const [named, setNamed] = useState<{ connection: Connection; path: string }>();
   const path = mine && named?.connection === mine ? named.path : target.path;
   const at = mine?.at,
-    trashed = mine?.trashed;
+    trashed = mine?.trashed,
+    lost = mine?.lost;
   const hub = useSharedHub(access ? "julix" : undefined, path);
   // The files again, and the tabs behind the shown one follow theirs: the shown one is told as it happens.
   async function relist() {
@@ -72,14 +73,14 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     history.replaceState(history.state, "", url);
     setRenamed({ from: path, to: at });
   }, [mine, at, path, dispatch]);
-  // and the list is read again when the file has moved, or gone to the trash and come back
+  // and the list is read again when the file has moved, or gone and come back
   const listedFor = useRef<{ mine?: Connection; now?: string }>({});
   useEffect(() => {
-    const now = `${path ?? ""}\0${trashed ?? ""}`,
+    const now = `${path ?? ""}\0${trashed ?? ""}\0${lost ?? ""}`,
       was = listedFor.current;
     listedFor.current = { mine, now };
     if (mine && was.mine === mine && was.now !== now) void listAgain();
-  }, [mine, path, trashed]);
+  }, [mine, path, trashed, lost]);
   const tree = useMemo(() => ({ files: listing?.tree ?? [] }), [listing]);
   const hubId = hub?.id;
   const workspace: Workspace = useMemo(
@@ -190,8 +191,8 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   async function change(next: string | null, close?: string) {
     if (leaving.current || revoked || (next && !files.includes(next))) return;
     if (path !== next) {
-      // a trashed file with nothing unsent can be left as it is: the trash has all of it
-      const dropped = !!active?.trashed && !active.session.pending && !active.recovery.size;
+      // a file that was trashed or deleted can be left as it is when nothing of it is unsent
+      const dropped = !!(active?.trashed || active?.lost) && !active.session.pending && !active.recovery.size;
       if (
         path &&
         !refused &&
@@ -298,39 +299,53 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   const save = () => {
     if (s?.joined && !s.away && !s.off) void session?.save();
   };
+  // A file that was trashed or deleted: what it says and what can be done stand above its text, in its own panel.
+  const held = !onBoard && (!!trashed || !!lost);
+  const banner = held && active && s && (
+    <FileStrip
+      keys={
+        <>
+          {trashed && (
+            <Key size="sm" onClick={() => void restore(trashed)}>
+              Restore
+            </Key>
+          )}
+          {s.joined && (
+            <>
+              <Key size="sm" onClick={() => saveAs(path ?? "", () => active.session.text)}>
+                Save as…
+              </Key>
+              <Key size="sm" onClick={() => download(at?.split("/").pop() ?? "draft.jl", active.session.text)}>
+                Download copy
+              </Key>
+            </>
+          )}
+        </>
+      }
+    >
+      {failed || (trashed ? "Moved to the trash" : "This file is no longer there")}
+    </FileStrip>
+  );
   const tools = (
     <div className="live-tools">
       {actor && <SignOut connection={active} stop={() => stop(true)} />}
       {active && s && !refused && (
         <>
-          <span role="status">
-            {failed ||
-              (trashed
-                ? "Moved to the trash"
-                : s.off
-                  ? "Download a copy and refresh Julix to resume editing."
-                  : s.away
-                    ? "Disconnected"
-                    : (s.why ?? s.head))}
-          </span>
-          {trashed && (
-            <>
-              <Key size="sm" onClick={() => void restore(trashed)}>
-                Restore
-              </Key>
-              {s.joined && (
-                <Key size="sm" onClick={() => saveAs(path ?? "", () => active.session.text)}>
-                  Save as…
-                </Key>
-              )}
-            </>
+          {!held && (
+            <span role="status">
+              {s.off
+                ? "Download a copy and refresh Julix to resume editing."
+                : s.away
+                  ? "Disconnected"
+                  : (s.why ?? s.head)}
+            </span>
           )}
-          {!trashed && s.joined && !s.off && s.head === "not saved" && (
+          {!held && s.joined && !s.off && s.head === "not saved" && (
             <Key size="sm" onClick={save} disabled={s.away}>
               Retry save
             </Key>
           )}
-          <Drafts connection={active} />
+          <Drafts connection={active} copy={!held} />
           {asking && <AskDialog ask={asking} onClose={() => setAsking(null)} />}
         </>
       )}
@@ -352,6 +367,7 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     connection: active,
     visible,
     tools,
+    banner,
     ended,
     doc,
     renamed,
@@ -566,23 +582,37 @@ function useQueue(connection: Connection | undefined, runtime: RuntimeView, path
     interrupt: own ? () => cancel(own.id) : undefined,
   };
 }
-function Drafts({ connection }: { connection: Connection }) {
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text]));
+  const link = document.createElement("a");
+  link.download = name;
+  link.href = url;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** The line above the text of a file that is in the trash or gone, with its keys: the look of the kit's ExampleBanner. */
+function FileStrip({ children, keys }: { children: string; keys: React.ReactNode }) {
+  return (
+    <div className="example-banner file-strip" role="status">
+      <p>{children}</p>
+      <span className="file-strip-keys">{keys}</span>
+    </div>
+  );
+}
+
+/** `copy`: offer the text while it isn't saved (a file that is held offers it above its text instead). */
+function Drafts({ connection, copy = true }: { connection: Connection; copy?: boolean }) {
   const { session, recovery } = connection;
   const status = session.status();
-  function download(text: string) {
-    const url = URL.createObjectURL(new Blob([text]));
-    const link = document.createElement("a");
-    link.download = isBoard(session.path) ? "board.json" : (connection.at.split("/").pop() ?? "draft.jl");
-    link.href = url;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  const save = (text: string) =>
+    download(isBoard(session.path) ? "board.json" : (connection.at.split("/").pop() ?? "draft.jl"), text);
   // Local edits can change the document without changing its status.
   return (
     <>
-      {status.joined && status.head !== "saved" && <Key onClick={() => download(session.text)}>Download copy</Key>}
+      {copy && status.joined && status.head !== "saved" && <Key onClick={() => save(session.text)}>Download copy</Key>}
       {[...recovery].map((snapshot, index) => (
-        <Key key={snapshot} onClick={() => download(snapshot)}>
+        <Key key={snapshot} onClick={() => save(snapshot)}>
           Download recovery {index + 1}
         </Key>
       ))}

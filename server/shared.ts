@@ -14,7 +14,7 @@ import { destination, inPackages, LIMIT, liveDocument, OTHERS, packageDirs } fro
 import { type Live, openFiles } from "./openFiles.ts";
 import { sharedRuns } from "./sharedRuns.ts";
 import type { Control } from "./control.ts";
-import { type Folder, nodeOf } from "./folder.ts";
+import { type Folder, identity, nodeOf } from "./folder.ts";
 import type { Entry } from "../shared/types.ts";
 
 export type Access = {
@@ -90,7 +90,7 @@ export function lister(folder: Folder) {
   async function walk(): Promise<Listing> {
     const now = new Map<string, string>();
     const all = await folder.treeInTurns((rel, stat) => {
-      const node = `${stat.dev}:${stat.ino}`;
+      const node = identity(stat);
       had.set(rel, node);
       now.set(node, rel);
     });
@@ -220,14 +220,13 @@ export function serveShared(
       );
       return doc;
     },
-    // where its file is now: a window shows the new name, or that it is in the trash
+    // where its file is now: a window shows the new name, or that it is in the trash or gone
     (doc, from) => {
       if (from !== doc.at()) hub.renamed(from, doc.at());
+      const file = { type: "file", at: doc.at(), trash: doc.trashed(), lost: files.lost(doc) };
       for (const c of clients.values()) {
         if (c.doc !== doc || !c.who()) continue;
-        c.stream.write(
-          `data: ${JSON.stringify({ type: "file", path: c.path, at: doc.at(), trash: doc.trashed() })}\n\n`,
-        );
+        c.stream.write(`data: ${JSON.stringify({ ...file, path: c.path })}\n\n`);
       }
     },
     (doc) => broadcast(doc, { type: "live-held", why: "File unavailable. Download your draft." }),
@@ -251,17 +250,18 @@ export function serveShared(
     const user = c.who(),
       path = b.path;
     if (!user || typeof path !== "string" || b.window !== c.id) return { status: 403, body: null };
-    // nothing of a trashed file is read or written until it is back
-    const gone = (trash: string) => ({ status: 409, body: { busy: true, trash } });
+    // nothing of a trashed or a lost file is read or written until it is back
+    const held = (why: { trash: string } | { lost: true }) => ({ status: 409, body: { busy: true, ...why } });
     if (route === "join") {
       const found = files.join(c.id, user.session, path, c.path === path ? c.doc : undefined);
       if (!found) return { status: 404, body: null };
-      if ("trash" in found) return gone(found.trash);
+      if ("trash" in found) return held(found);
       if (c.doc !== found.doc) relay.clear(c.id);
       c.path = path;
       c.doc = found.doc;
       const trash = found.doc.trashed();
-      if (trash) return gone(trash);
+      if (trash) return held({ trash });
+      if (files.lost(found.doc)) return held({ lost: true });
     }
     const doc = c.doc;
     if (!doc || c.path !== path) return { status: 409, body: null };

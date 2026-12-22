@@ -6,7 +6,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { ChangeSet } from "@codemirror/state";
-import { Folder } from "../server/folder.ts";
+import { Folder, identity } from "../server/folder.ts";
 import { serveShared } from "../server/shared.ts";
 import { tempDir } from "./helpers.ts";
 import { listening, portOf } from "./server.ts";
@@ -220,4 +220,44 @@ test("a file chosen again after it was renamed or trashed is found, by a page th
   const later = await w.open("Rae", "model.jl");
   assert.deepEqual((await later.join()).body, { busy: true, trash: w.trashed() });
   assert.equal((await (await w.open("Rae", "never.jl")).join()).status, 404);
+});
+
+test("a deleted file's inode on a new file is no rename: the tab is held and the new file keeps its bytes", async (t) => {
+  const w = await share(t);
+  const rae = await w.open("Rae");
+  await rae.join();
+  const main = path.join(w.folder.root, "main.jl");
+  const { ino } = fs.statSync(main);
+  // deleted for good, then files made until the drive gives one the same number
+  fs.rmSync(main);
+  let taken = "";
+  for (let i = 0; i < 2000 && !taken; i++) {
+    fs.writeFileSync(path.join(w.folder.root, `made-${i}.jl`), "other = 1\n");
+    if (fs.statSync(path.join(w.folder.root, `made-${i}.jl`)).ino === ino) taken = `made-${i}.jl`;
+  }
+  if (!taken) return t.skip("this drive gave no new file the deleted one's inode");
+  await told(rae.events, (e) => e.type === "file" && e.lost === true);
+  assert.deepEqual(
+    rae.events.filter((e) => e.type === "file" && e.at !== "main.jl"),
+    [],
+    "the tab stays on its own name",
+  );
+  assert.equal((await rae.type("# unsent\n")).status, 409);
+  assert.deepEqual((await rae.join()).body, { busy: true, lost: true });
+  assert.equal(w.read(taken), "other = 1\n");
+  assert.ok(!fs.existsSync(main), "nothing is written back");
+  // a file at its place again is the tab's own, as anywhere
+  fs.writeFileSync(main, START);
+  await told(rae.events, (e) => e.type === "file" && e.lost === false);
+  assert.equal((await rae.join()).status, 200);
+});
+
+test("where a drive keeps no birth time, a file written later is another file", () => {
+  const was = { dev: 1, ino: 2, birthtimeMs: 0, mtimeMs: 100, size: 3 };
+  assert.equal(identity({ ...was }), identity(was)); // a rename leaves both
+  assert.notEqual(identity({ ...was, mtimeMs: 200 }), identity(was));
+  assert.notEqual(identity({ ...was, size: 4 }), identity(was));
+  // with one, the time it was made tells them apart however they were written
+  assert.notEqual(identity({ ...was, birthtimeMs: 60 }), identity({ ...was, birthtimeMs: 50 }));
+  assert.equal(identity({ ...was, birthtimeMs: 50, mtimeMs: 900 }), identity({ ...was, birthtimeMs: 50 }));
 });

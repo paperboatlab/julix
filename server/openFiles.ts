@@ -14,7 +14,7 @@ const AGAIN = 5000;
 export function openFiles(
   folder: Folder,
   create: (at: string) => Live,
-  /** The document's file is elsewhere than at `from` now, or in the trash. */
+  /** The document's file is elsewhere than at `from` now, in the trash, nowhere (`lost`), or found again. */
   moved: (doc: Live, from: string) => void,
   unavailable: (doc: Live) => void,
   /** Which file each path of the hub has had, for a path a page still names after its file went. */
@@ -27,7 +27,17 @@ export function openFiles(
   const windows = new Map<string, Was>();
   const missed = new WeakMap<Live, number>(),
     sought = new WeakMap<Live, number>(),
-    seeking = new WeakSet<Live>();
+    seeking = new WeakSet<Live>(),
+    gone = new WeakSet<Live>();
+  /** Its file is neither in the hub nor in the trash: nothing of it is written, and its windows are told once. */
+  function lose(doc: Live) {
+    sought.set(doc, Date.now());
+    if (!gone.has(doc)) {
+      gone.add(doc);
+      moved(doc, doc.at());
+    }
+    unavailable(doc);
+  }
   const node = (rel: string) => {
     try {
       return nodeOf(folder.resolve(rel));
@@ -52,6 +62,7 @@ export function openFiles(
       doc.moved(to);
     } finally {
       // the windows are told even when the file can't be read at its new place
+      gone.delete(doc);
       remember(doc);
       moved(doc, from);
     }
@@ -67,18 +78,15 @@ export function openFiles(
       if (documents.get(key(doc)) !== doc || node(from) === file) return;
       if (to && !documents.has(to)) return move(doc, to);
       const entry = inTrash(from, file);
-      if (!entry) {
-        sought.set(doc, Date.now());
-        return unavailable(doc);
-      }
+      if (!entry) return lose(doc);
       if (doc.trashed() === entry) return;
       documents.delete(key(doc));
       doc.trash(entry);
       documents.set(key(doc), doc);
+      gone.delete(doc);
       moved(doc, from);
     } catch {
-      sought.set(doc, Date.now());
-      unavailable(doc);
+      lose(doc);
     } finally {
       seeking.delete(doc);
     }
@@ -95,6 +103,8 @@ export function openFiles(
     if (node(at)) {
       missed.delete(doc);
       doc.refresh();
+      // a file at its place again
+      if (gone.delete(doc)) moved(doc, at);
       return;
     }
     // gone at two looks: an editor that saves by renaming leaves the place empty for a moment
@@ -103,6 +113,8 @@ export function openFiles(
     if (looks > 1) void follow(doc);
   }
   return {
+    /** Whether the document's file is nowhere to be found. */
+    lost: (doc: Live) => gone.has(doc),
     /** Where a window's file went while nothing of it was open here; asked before it joins again. */
     async locate(window: string, session: string, path: unknown) {
       let was = windows.get(window);

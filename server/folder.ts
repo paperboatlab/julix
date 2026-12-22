@@ -112,11 +112,17 @@ async function walkInTurns(root: string, dir: string, seen?: (rel: string, stat:
   return sorted(out);
 }
 
-/** Which file is at `abs`: the same after a rename, a move or a trip to the trash; "" when there is none. */
+/** Which file `stat` is of: the same after a rename, a move or a trip to the trash. A drive may give a deleted file's
+ *  inode to the next file made, so when the file was made counts too. Where the drive keeps no birth time, when it was
+ *  last written and its size stand for it: a rename leaves both. */
+export function identity(stat: Pick<fs.Stats, "dev" | "ino" | "birthtimeMs" | "mtimeMs" | "size">) {
+  return `${stat.dev}:${stat.ino}:${stat.birthtimeMs || `${stat.mtimeMs}:${stat.size}`}`;
+}
+
+/** `identity` of the file at `abs`; "" when there is none. */
 export function nodeOf(abs: string) {
   try {
-    const stat = fs.statSync(abs);
-    return `${stat.dev}:${stat.ino}`;
+    return identity(fs.statSync(abs));
   } catch {
     return "";
   }
@@ -207,7 +213,7 @@ export class Folder {
   async find(node: string): Promise<string | undefined> {
     let found: string | undefined;
     await walkInTurns(this.root, this.root, (rel, stat) => {
-      if (`${stat.dev}:${stat.ino}` === node) found ??= rel;
+      if (identity(stat) === node) found ??= rel;
     });
     return found;
   }
