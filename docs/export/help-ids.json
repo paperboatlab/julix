@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-help-ids/1",
   "app": "julix",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "ids": [
     {
       "id": "julix.page.start",
@@ -412,6 +412,11 @@
       "id": "julix.msg.no-folder-open",
       "kind": "message",
       "title": "no folder open: open one first"
+    },
+    {
+      "id": "julix.msg.other-hub",
+      "kind": "message",
+      "title": "another window opened another hub: nothing was read or written"
     },
     {
       "id": "julix.msg.no-figure-yet",
