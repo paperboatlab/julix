@@ -1318,7 +1318,15 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     onHidden={(h) => (h ? closeFigure() : toggle("f", false))}
                     width={figureOpen ? figW : 0}
                     onSave={(f) =>
-                      saveFigure(f, { ws, documents: info?.documents, home, pickSave: pickSave.pick, show, fail })
+                      saveFigure(f, {
+                        ws,
+                        documents: info?.documents,
+                        home,
+                        pickSave: pickSave.pick,
+                        ask: setAsk,
+                        show,
+                        fail,
+                      })
                     }
                     onClear={removal.clear}
                   />

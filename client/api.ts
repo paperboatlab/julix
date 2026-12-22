@@ -257,6 +257,9 @@ export const api = {
   /** What a figure saves as (SVG, PNG), and why not SVG when it can't. */
   figureFormats: (run: string, n: number) =>
     julia<{ formats: ("svg" | "png")[]; why?: string }>("GET", `/api/figure/formats?run=${q(run)}&n=${n}`),
+  /** A figure's bytes as `format`, base64, for a shared hub's download (`png` as `saveFigure`'s). */
+  figureData: (run: string, n: number, format: "svg" | "png", png?: string) =>
+    julia<{ data: string }>("POST", "/api/figure/download", { run, n, format, ...(png ? { png } : {}) }),
   /** Writes a figure to a whole path (`png`: the page's drawing, for a JulixPlot figure the session no longer keeps). */
   saveFigure: (run: string, n: number, path: string, png?: string) =>
     call<{ path: string }>("POST", "/api/figure/save", { run, n, path, ...(png ? { png } : {}) }),

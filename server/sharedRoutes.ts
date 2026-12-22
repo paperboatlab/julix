@@ -28,6 +28,7 @@ export const GUEST: Record<string, "julia" | "closed"> = {
   "GET /api/figures": "julia",
   "GET /api/figure": "julia",
   "GET /api/figure/formats": "julia",
+  "POST /api/figure/download": "julia",
   "POST /api/figure/thumb": "julia",
   "POST /api/figures/remove": "julia",
   "POST /api/figures/restore": "julia",
