@@ -9,7 +9,6 @@ import { Icon, Spinner } from "@paperboatlab/ui";
 import type { Placed } from "@paperboatlab/ui/board";
 import { BoardGone } from "@paperboatlab/ui/board";
 import { GraphInstrument, Instrument, TexText } from "@paperboatlab/ui/plot";
-import { baseName } from "@paperboatlab/ui/workspace";
 import { type CSSProperties, Suspense, lazy, memo, useCallback, useEffect, useState } from "react";
 import { readVariable } from "../variableAccess.ts";
 import { guestMode, type Figure, type Values, type Variable } from "../api.ts";
@@ -18,7 +17,7 @@ import { SeriesGraph } from "../SeriesGraph.tsx";
 import { arraySize, ValuesTable } from "../ValuesTable.tsx";
 import type { BoardCard, Pinned, PinnedFigure } from "../../shared/boards.ts";
 import type { FigureSource } from "./BoardFigure.tsx";
-import { cardName, figureOf, pinFits, pinGone, plotOf, runTime, showOf } from "./model.ts";
+import { cardName, figureOf, pinFits, pinGone, plotOf, runTime, showOf, sourceName } from "./model.ts";
 
 const BoardFigure = lazy(() => import("./BoardFigure.tsx").then((m) => ({ default: m.BoardFigure })));
 
@@ -80,7 +79,7 @@ export const FigureFace = memo(function FigureFace({
   const key = at && "key" in at ? at.key : "";
   const titles = key ? plots[key] : undefined;
   const reported = useCallback((t: string[]) => onPlots(key, t), [onPlots, key]);
-  const script = baseName(card.script ?? "");
+  const script = sourceName(card.script ?? "");
   const isPlot = card.kind === "plot";
   const title = isPlot && titles?.[(card.plot ?? 1) - 1];
   const name = title ? <TexText text={title} /> : shownName;

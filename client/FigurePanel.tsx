@@ -1,12 +1,12 @@
 // The figure panel: the figure shown (the page's state: client/state/figures.ts), drawn by the figure code, which loads
 // with the first figure shown (most of the bundle, none of the start); Reset view, Save and Clear figure in its head.
 import { Key, Panel, Spinner, type usePanelFit } from "@paperboatlab/ui";
-import { baseName } from "@paperboatlab/ui/workspace";
 import { Suspense, lazy, useState } from "react";
 import type { Figure } from "./api.ts";
 import { HELP } from "./help.ts";
 import { usePage } from "./state/page.tsx";
 import { CLEAR_FIGURE } from "./commands.ts";
+import { sourceName } from "./board/model.ts";
 import { FIGURE } from "../shared/types.ts";
 
 const FigurePane = lazy(() => import("./figure/Figure.tsx").then((m) => ({ default: m.Figure })));
@@ -36,7 +36,7 @@ export function FigurePanel({
     <Panel
       help={HELP.figure}
       name={shownFig ? `Figure ${shownFig.n}` : "Figure"}
-      count={shownFig ? baseName(shownFig.source) : undefined}
+      count={shownFig ? sourceName(shownFig.source) : undefined}
       side="right"
       {...panel}
       icon="file-media"
@@ -81,7 +81,7 @@ export function FigurePanel({
           >
             <FigurePane
               f={shownFig}
-              label={`Figure ${shownFig.n} of ${baseName(shownFig.source)}`}
+              label={`Figure ${shownFig.n} of ${sourceName(shownFig.source)}`}
               resetSeq={resetSeq}
             />
           </Suspense>

@@ -1,9 +1,11 @@
 // The console: what every run printed, returned, drew and threw, on the screen (black in both themes),
 // and a REPL line into the same session: Enter runs, ↑ ↓ recall, Tab completes (`\pi` Tab is π, as in
-// Julia's REPL), Ctrl C interrupts. The kit's bottom Panel: hidden, it keeps its head.
-import { Panel, Spinner, readStored, writeStored } from "@paperboatlab/ui";
+// Julia's REPL), Ctrl C interrupts. The kit's bottom Panel with a foot: under the screen a strip holds REPL at the left
+// (its tooltip the run count; pressed, the line to type in), the run dock and the expand key, the same strip when
+// hidden.
+import { Key, Panel, Spinner, readStored, writeStored } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { julia, type Completions } from "@paperboatlab/ui/editor";
 import { kept, session, type Run } from "./api.ts";
 import type { Waits } from "../shared/types.ts";
@@ -111,6 +113,8 @@ export function Console({
   onFigure,
   onRun,
   onInterrupt,
+  dock,
+  blocked,
 }: {
   runs: Run[];
   running: boolean;
@@ -126,6 +130,10 @@ export function Console({
   onFigure: (run: string, n: number) => void;
   onRun: (code: string) => void;
   onInterrupt: () => void;
+  /** The run dock, standing in the strip under the screen. */
+  dock: ReactNode;
+  /** Why this person of a shared hub may not run code: the screen says it, and the line is off. */
+  blocked?: string;
 }) {
   const fig = useRef(onFigure);
   fig.current = onFigure;
@@ -181,15 +189,28 @@ export function Console({
     );
   };
 
+  const count = !runs.length ? "No runs yet" : runs.length === 1 ? "1 run" : `${runs.length} runs`;
+  // REPL, pressed: the line to type in, the panel shown first
+  const type = () => {
+    if (hidden) onHidden(false);
+    requestAnimationFrame(() => field.current?.focus());
+  };
+
   return (
     <Panel
       help={HELP.console}
-      name="Console"
+      name="REPL"
+      showName={false}
       side="bottom"
       hidden={hidden}
       onHidden={onHidden}
       className="cons"
-      count={runs.length ? `${runs.length} runs` : "julia"}
+      head={
+        <Key size="sm" kind="quiet" className="cons-name" data-tip={count} aria-description={count} onClick={type}>
+          REPL
+        </Key>
+      }
+      foot={dock}
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: a click anywhere in the console focuses its line; the line itself is the keyboard's way in */}
       <div
@@ -200,15 +221,17 @@ export function Console({
         <div className="clines">
           {runs.length === 0 && (
             <div className="d">
-              {state === "starting"
-                ? "Julia is starting: F5 runs the open script, or type below; runs wait for it."
-                : state === "running"
-                  ? "Julia is ready: F5 runs the open script, or type below."
-                  : failed
-                    ? "Julia didn't start: Retry or F5 tries again (F5 runs the open script), or type below."
-                    : waits
-                      ? waitsLine(waits)
-                      : "Julia starts with the first run: F5 runs the open script, or type below."}
+              {blocked
+                ? blocked
+                : state === "starting"
+                  ? "Julia is starting: F5 runs the open script, or type below; runs wait for it."
+                  : state === "running"
+                    ? "Julia is ready: F5 runs the open script, or type below."
+                    : failed
+                      ? "Julia didn't start: Retry or F5 tries again (F5 runs the open script), or type below."
+                      : waits
+                        ? waitsLine(waits)
+                        : "Julia starts with the first run: F5 runs the open script, or type below."}
             </div>
           )}
           {runs.map((r) => (
@@ -232,13 +255,14 @@ export function Console({
         >
           <span className="pr">julia&gt;</span>
           <input
+            disabled={!!blocked}
             ref={field}
             value={input}
             onChange={(e) => {
               setInput(e.target.value);
               setHint("");
             }}
-            placeholder="an expression · \pi then Tab · ↑ history"
+            placeholder={blocked ? "" : "an expression · \\pi then Tab · ↑ history"}
             aria-label="Julia expression"
             autoComplete="off"
             spellCheck={false}

@@ -488,7 +488,7 @@ test("a figure of the Console is told by its run: each run's Figure 1 keeps its 
   assert.equal(one.run, "r3");
   assert.deepEqual(figureOf(one, figures), { figure: figures[1] }, "not the newest Console run's Figure 1");
   const gone = figureOf({ ...one, run: "r0" }, figures) as { why: string };
-  assert.match(gone.why, /Figure 1 of that run of console is cleared/);
+  assert.match(gone.why, /Figure 1 of that run of the REPL is cleared/);
   // a script's figure follows its latest run, and holds no run
   const live = cardOf({ kind: "figure", script: "a.jl", figure: 1, run: "r2" }, { name: "B", columns: 6, cards: [] });
   assert.equal(live.run, undefined);

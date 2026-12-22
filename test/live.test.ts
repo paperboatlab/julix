@@ -906,3 +906,25 @@ test("a file deleted for good says so above its text, and the top bar stays as i
   ]);
   assert.equal(fs.readFileSync(await copy.path(), "utf8"), start);
 });
+
+test("a guest who may only edit is told why once: Edit only in the dock, one line on the screen", {
+  skip,
+}, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const page = await w.open("Rae", 1);
+  await page.locator(".cm-content").waitFor();
+  const why = "Edit only. Running Julia needs host permission.";
+  await page.locator(".cons .clines").getByText(why).waitFor();
+  assert.equal(await page.evaluate((s) => document.body.innerText.split(s).length - 1, why), 1, "said once");
+  const line = page.getByLabel("Julia expression");
+  assert.ok(await line.isDisabled());
+  assert.equal(await line.getAttribute("placeholder"), "");
+  // the dock: the word, and the whole sentence under it
+  assert.equal((await page.locator(".notch-peek").innerText()).trim(), "Edit only");
+  await page.keyboard.press("Control+.");
+  const kernel = page.locator(".notch[data-open] .rn-rt");
+  assert.equal((await kernel.innerText()).trim(), "Edit only");
+  await kernel.hover();
+  assert.equal(await page.locator(".bar-tip").innerText(), why);
+});

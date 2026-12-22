@@ -92,7 +92,7 @@ test("julix#273: the run dock stays on the screen in Board view and runs, stops 
 
     // Run, from the Board
     await dock.locator(".notch-peek").hover();
-    await dock.getByRole("button", { name: /^Run a\.jl/ }).click();
+    await dock.getByRole("button", { name: "Run", exact: true }).click();
     await page.waitForTimeout(200);
     assert.deepEqual(sent, ["run a.jl"], "Run started the open script");
     await serverSays(page, { type: "run", run: run("running") });

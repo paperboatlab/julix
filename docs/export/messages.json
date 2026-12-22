@@ -173,7 +173,7 @@
       "from": "server",
       "title": "Julia's package manager stopped:\n{output}",
       "params": {
-        "output": "why Pkg stopped, without Julia's stack trace; the console has all it printed"
+        "output": "why Pkg stopped, without Julia's stack trace; the REPL has all it printed"
       },
       "meaning": "Getting the folder's packages ready (Project.toml, Manifest.toml) failed, so Julia can't start.",
       "fix": "Read Pkg's output: a package that doesn't resolve, or no network. Fix Project.toml, or add the package in Paperboat Launcher › Runtimes › julia › Packages, then Retry."
@@ -621,14 +621,6 @@
       },
       "meaning": "The hub's own file, .paperboat/hub.toml, can't be read just now: a folder on a cloud or network drive can be busy or still loading, and the file is then unreadable or empty. A hub is known by that file, so Julix does not open the folder as a plain folder: its Boards and trash would go to .julix/, where the hub does not show them. Nothing is opened or written.",
       "fix": "Try again in a moment. If it stays, check that the drive has finished loading the folder and that the file is there and readable, or open the hub in Malachite."
-    },
-    {
-      "id": "julix.msg.hub-name",
-      "level": "error",
-      "from": "server",
-      "title": "a hub's name has no / \\ or quotes",
-      "meaning": "A new hub's name can't hold / \\ or quotes.",
-      "fix": "Choose another name."
     },
     {
       "id": "julix.msg.app-not-installed",

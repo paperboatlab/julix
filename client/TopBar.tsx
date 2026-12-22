@@ -32,10 +32,8 @@ export function TopBar({
   hubs,
   opening,
   onOpenFolder,
-  onConnect,
   onCloseWorkspace,
-  onSwitchHub,
-  onNewHub,
+  onLeave,
   onFiles,
   notes,
   shown,
@@ -56,16 +54,15 @@ export function TopBar({
   hubs: HubInfo[];
   opening: Opening | null;
   onOpenFolder: () => void;
-  onConnect: () => void;
   onCloseWorkspace: () => void;
-  onSwitchHub: (id: string) => void;
-  onNewHub: () => void;
+  /** The unsaved-work question, then `go`: the Launcher asks it before it takes the window to another hub. */
+  onLeave: (go: () => void) => void;
   onFiles: () => void;
   notes: ReturnType<typeof useToasts>;
   /** Whether a panel shows, and show or hide one. */
   shown: (id: string) => boolean;
   onToggle: (id: string, hide?: boolean) => void;
-  /** The Board key: the Board used last in place of the script, the Figure pane and the Console; again, back. */
+  /** The Board key: the Board used last in place of the script, the Figure pane and the REPL; again, back. */
   board?: { on: boolean; onToggle: () => void };
 }) {
   const { state: session, peekVersion } = usePage().state.session;
@@ -84,13 +81,11 @@ export function TopBar({
           hubs={hubs.map(kitHub)}
           opening={opening}
           onOpenFolder={onOpenFolder}
-          onConnect={guest ? undefined : onConnect}
           onClose={guest ? undefined : onCloseWorkspace}
-          onSwitchHub={guest ? undefined : onSwitchHub}
-          onNewHub={guest ? undefined : onNewHub}
-          onUseFolder={guest ? undefined : onOpenFolder}
           onFiles={onFiles}
+          onLeave={onLeave}
           onSignOut={guest?.signOut}
+          hubData={guest?.hubData}
         />
       )}
       {guest?.tools}

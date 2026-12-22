@@ -115,7 +115,9 @@ test("its tab says the file isn't text: opened, kept from last time, and turned 
     const shows = async (text: string) => {
       await editor.filter({ hasText: text }).waitFor();
     };
-    const run = page.locator(".ed").getByRole("button", { name: "Run cell" });
+    // the dock's Run, on for a script that is text; off, saying why, for one that isn't
+    const run = (title: string) =>
+      page.locator(`.cons .notch-content .key[title="${title}"]`).first().waitFor({ state: "attached" });
 
     await open("data.bin");
     await line.waitFor();
@@ -136,16 +138,16 @@ test("its tab says the file isn't text: opened, kept from last time, and turned 
     // a script that turns into another encoding under its open tab, and back
     await open("a.jl");
     await shows("x = 1");
-    await run.waitFor();
+    await run("Run a.jl (F5)");
     fs.writeFileSync(at("a.jl"), NOT_TEXT["latin1.jl"]);
     await line.waitFor();
     assert.equal(await editor.count(), 0);
-    assert.equal(await run.count(), 0, "nothing to run");
+    await run("a.jl isn't UTF-8 text: it can't run");
     await page.keyboard.press("ControlOrMeta+s");
     await page.keyboard.press("F5");
     assert.deepEqual(fs.readFileSync(at("a.jl")), NOT_TEXT["latin1.jl"]);
     fs.writeFileSync(at("a.jl"), ""); // empty is text
-    await run.waitFor();
+    await run("Run a.jl (F5)");
     assert.equal(await line.count(), 0);
     await editor.waitFor();
     assert.equal((await editor.innerText()).trim(), "");

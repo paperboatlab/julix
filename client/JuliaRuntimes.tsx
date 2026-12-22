@@ -9,6 +9,7 @@ import { usePage } from "./state/page.tsx";
 import { say } from "../shared/messages.ts";
 
 import { PACKAGES } from "./commands.ts";
+import { sourceName } from "./board/model.ts";
 export { PACKAGES };
 
 /** A shared hub's page: why this person may not run code, and the session's keys where they may. */
@@ -71,7 +72,7 @@ function HostRuntimes({ running, starting, version }: { running: boolean; starti
                 lang: "julia",
                 busy: !!s.running,
                 now: s.running
-                  ? `${baseName(s.running.source)}${s.running.kind === "console" ? "" : `, line ${s.running.line}`}`
+                  ? `${sourceName(s.running.source)}${s.running.kind === "console" ? "" : `, line ${s.running.line}`}`
                   : undefined,
                 onInterrupt: () => act(api.interrupt),
                 onRestart: () => act(api.restart),

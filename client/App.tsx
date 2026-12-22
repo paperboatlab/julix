@@ -21,6 +21,7 @@ import {
   useScale,
   useShortcuts,
   useTheme,
+  tipsRef,
   useEngineNotices,
   useToasts,
   writeStored,
@@ -207,7 +208,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const [search, setSearch] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [dialog, setDialog] = useState<
-    "settings" | "about" | "help" | "hub" | "ask" | "open" | "save" | "folder" | "file" | "copy" | "trash" | null
+    "settings" | "about" | "help" | "ask" | "open" | "save" | "folder" | "file" | "copy" | "trash" | null
   >(null);
   const [settingsPage, setSettingsPage] = useState<string>(); // the page Settings opens on (Help › Keyboard shortcuts: "shortcuts")
   const settings = (page?: string) => {
@@ -515,8 +516,12 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       paused={paused}
       debugging={debugging}
       script={isJl ? current : null}
+      front={current}
+      notText={notText}
       runtime={julia && `julia ${julia.version}`}
       blocked={blocked}
+      shared={!!guest}
+      error={notStartedWhy}
       onRun={() => run("file")}
       onCell={runCellAtCursor}
       onInterrupt={interrupt}
@@ -783,9 +788,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     copyTo,
     copyExample,
     connect,
-    toHub,
     closeWorkspace,
-    newHub,
     openRecent,
     recentItems,
     hub,
@@ -802,7 +805,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     setRecent,
     offer,
     setOffer,
-    setAsk,
     setDialog,
     show,
     fail,
@@ -1115,10 +1117,9 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           hubs={hubs}
           opening={opener.opening}
           onOpenFolder={openFolder}
-          onConnect={connect}
           onCloseWorkspace={closeWorkspace}
-          onSwitchHub={toHub}
-          onNewHub={newHub}
+          // before the Launcher takes the window to another hub: what is typed is asked about first
+          onLeave={guest ? guest.leave : (go) => guard(ws?.kind === "hub" ? "the hub" : "the folder", go)}
           onFiles={showFiles}
           notes={notes}
           shown={panelShown}
@@ -1128,7 +1129,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
 
         {info && !ws && (
           <main className="ws start">
-            <div className="mid bay">
+            <div className="mid bay" ref={tipsRef}>
               <section className="panel start-card" data-help={HELP.start}>
                 <Start
                   app="Julix"
@@ -1179,7 +1180,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                       toggle("l", false);
                     }}
                   />
-                  <div className="mid bay">
+                  <div className="mid bay" ref={tipsRef}>
                     <BoardView
                       shared={guest?.canvas}
                       onUndoChange={guest ? undefined : boardUndoChanged}
@@ -1250,7 +1251,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                 home={home}
               />
 
-              <div className="mid bay">
+              <div className="mid bay" ref={tipsRef}>
                 {example && (
                   <ExampleBanner
                     name={example.name}
@@ -1287,7 +1288,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     onKeep={keep}
                     unsavedAt={unsavedAt}
                     isJl={isJl}
-                    onRunCell={runCellAtCursor}
                     bpItems={bpItems}
                     readOnly={readOnly}
                     onNewScript={() => newScript("")}
@@ -1332,24 +1332,23 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                   />
                 </Split>
 
-                {/* the notch before the console in the tab order (its layer is fixed: where it sits is the bay's edge): the
-              console's line keeps Tab for completion */}
-                {runDock(!onBoard)}
-                {!blocked && (
-                  <Console
-                    runs={runs}
-                    running={running}
-                    state={session}
-                    failed={!!notStartedWhy}
-                    waits={waits}
-                    log={startLog}
-                    hidden={hidden.b}
-                    onHidden={(h) => toggle("b", h)}
-                    onRun={runConsole}
-                    onInterrupt={interrupt}
-                    onFigure={(run, n) => showFigure({ run, n })}
-                  />
-                )}
+                {/* the run dock stands in the console's strip, before its line in the tab order, which keeps Tab for
+              completion */}
+                <Console
+                  dock={runDock(!onBoard)}
+                  blocked={blocked}
+                  runs={runs}
+                  running={running}
+                  state={session}
+                  failed={!!notStartedWhy}
+                  waits={waits}
+                  log={startLog}
+                  hidden={hidden.b}
+                  onHidden={(h) => toggle("b", h)}
+                  onRun={runConsole}
+                  onInterrupt={interrupt}
+                  onFigure={(run, n) => showFigure({ run, n })}
+                />
               </div>
 
               {!blocked && (
@@ -1454,10 +1453,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
               dialog={dialog}
               onClose={() => setDialog(null)}
               hubs={hubs}
-              opening={opener.opening}
-              wsHub={ws?.hub}
-              onHub={toHub}
-              onNewHub={newHub}
               onLocal={pickLocal}
               onConnect={connect}
               pickHub={pickHub}

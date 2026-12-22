@@ -1,10 +1,10 @@
-// The dialogs that open and save: Connect to a hub, Open file… (a local file or a hub), a hub's own picker to open
-// from and save to, and a whole path typed (in a browser, where there is no system dialog).
+// The dialogs that open and save: Open file… (a local file or a hub), a hub's own picker to open from and save to, and
+// a whole path typed (in a browser, where there is no system dialog).
 import { HelpScope, formatBytes, shortWhen } from "@paperboatlab/ui";
-import { ConnectHub, OpenFile, SaveFile, type Hub } from "@paperboatlab/ui/hub";
-import { AskOpen, TypedPath, baseName, type Opening } from "@paperboatlab/ui/workspace";
+import { OpenFile, SaveFile, type Hub } from "@paperboatlab/ui/hub";
+import { AskOpen, TypedPath, baseName } from "@paperboatlab/ui/workspace";
 import type { Entry, HubInfo } from "./api.ts";
-import { entryAt, kitHub, rows } from "./entries.ts";
+import { entryAt, rows } from "./entries.ts";
 import { HELP } from "./help.ts";
 
 /** What Julix opens: the pickers' types. */
@@ -14,10 +14,6 @@ export function OpenDialogs({
   dialog,
   onClose,
   hubs,
-  opening,
-  wsHub,
-  onHub,
-  onNewHub,
   onLocal,
   onConnect,
   pickHub,
@@ -33,16 +29,10 @@ export function OpenDialogs({
   dialog: string | null;
   onClose: () => void;
   hubs: HubInfo[];
-  /** A folder or hub on its way. */
-  opening: Opening | null;
-  /** The hub the workspace is, if it is one. */
-  wsHub?: string;
-  /** Connect to a hub: to another one, or a new one. */
-  onHub: (id: string) => void;
-  onNewHub: () => void;
   /** Open file…: a local file, or connect to a hub. */
   onLocal: () => void;
-  onConnect: () => void;
+  /** The Hubs window; undefined where no Launcher can draw it. */
+  onConnect?: () => void;
   /** The hub the pickers show, and its files. */
   pickHub: Hub;
   files: Entry[];
@@ -57,32 +47,17 @@ export function OpenDialogs({
 }) {
   return (
     <>
-      {dialog === "hub" && (
-        <HelpScope id={HELP["connect-hub"]}>
-          <ConnectHub
-            app="Julix"
-            hubs={hubs.map(kitHub)}
-            opening={opening}
-            onClose={onClose}
-            onConnect={(id) => {
-              onClose();
-              if (id !== wsHub) onHub(id);
-            }}
-            onNew={() => {
-              onClose();
-              onNewHub();
-            }}
-          />
-        </HelpScope>
-      )}
-      {dialog === "ask" && (
+      {dialog === "ask" && onConnect && (
         <HelpScope id={HELP["open-file"]}>
           <AskOpen
             what="a script"
             types={TYPES}
             hubs={hubs.length}
             onLocal={onLocal}
-            onConnect={onConnect}
+            onConnect={() => {
+              onClose();
+              onConnect();
+            }}
             onClose={onClose}
           />
         </HelpScope>

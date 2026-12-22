@@ -10,7 +10,6 @@ import {
   VariableRow,
   type ValueGridValue,
 } from "@paperboatlab/ui";
-import { baseName } from "@paperboatlab/ui/workspace";
 import { Plot2D } from "@paperboatlab/ui/plot";
 import { type DragEvent, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, guestMode, type Figure, type Variable } from "./api.ts";
@@ -19,7 +18,7 @@ import { SeriesInspector } from "./SeriesInspector.tsx";
 import { FIGURE } from "../shared/types.ts";
 
 import type { FigureRef } from "./state/figures.ts";
-import type { Dragged } from "./board/model.ts";
+import { type Dragged, sourceName } from "./board/model.ts";
 import { exactCells, finiteSamples, type Num, toNumber, toNumbers } from "../shared/numbers.ts";
 import { arraySize, ValuesTable } from "./ValuesTable.tsx";
 
@@ -136,7 +135,7 @@ export function WorkspacePanel({
           <VariableList>
             {variables.length === 0 && (
               <p className="empty-note">
-                No variables yet. Run a script (F5) or type in the console; what you define shows here.
+                No variables yet. Run a script (F5) or type in the REPL; what you define shows here.
               </p>
             )}
             {/* a row opens in place to its inspector; a double-click (or the inspector's Open key) opens the editor */}
@@ -187,7 +186,7 @@ export function WorkspacePanel({
           {runs.map(([run, fs]) => (
             <div key={run}>
               <div className="frun">
-                <b>{baseName(fs[0].source)}</b>
+                <b>{sourceName(fs[0].source)}</b>
                 {clockTime(fs[0].time)}
                 <span>
                   {fs.length} {fs.length === 1 ? "figure" : "figures"}
@@ -226,12 +225,12 @@ export function WorkspacePanel({
                     <span>
                       <b>Figure {f.n}</b>
                       <small>
-                        {baseName(f.source)} ·{" "}
+                        {sourceName(f.source)} ·{" "}
                         {f.mime === FIGURE ? "JulixPlot" : f.mime === "image/png" ? "PNG" : "SVG"}
                       </small>
                     </span>
                   </button>
-                  <RemoveKey label={`Delete Figure ${f.n} of ${baseName(f.source)}`} onClick={() => onRemove([f])} />
+                  <RemoveKey label={`Delete Figure ${f.n} of ${sourceName(f.source)}`} onClick={() => onRemove([f])} />
                 </div>
               ))}
             </div>

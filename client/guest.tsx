@@ -3,6 +3,7 @@ import { editorView } from "./useDocument.ts";
 import { addRecent, parseRecent, recentFor, recentMenu, useSharedHub } from "@paperboatlab/ui/workspace";
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AskDialog, Key, type Ask, type Command } from "@paperboatlab/ui";
+import type { HubData } from "@paperboatlab/ui/hub";
 import { addToHub } from "./api.ts";
 import { guestBoard } from "./board/guestBoard.tsx";
 import { isBoard } from "../shared/live.ts";
@@ -20,6 +21,15 @@ export type Access = Listing & { actor?: string; name: string; execute: boolean 
 const EDIT_ONLY = "Edit only. Running Julia needs host permission.";
 /** The files of this hub opened in this browser, the newest first: Open recent, and what an address without a name opens. */
 const RECENT = () => `julix.recent:${location.pathname}`;
+/** Text of a live file the hub hasn't saved, or a draft of it still in this page. */
+const unsent = (c: Connection) =>
+  c.recovery.size > 0 || (c.session.status().joined && c.session.status().head !== "saved");
+/** What the hub holds, for the page's own hub window: the overview route of the Paperboat that shares it. */
+async function hubData(): Promise<HubData> {
+  const r = await fetch("../api/launcher/overview");
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+  return r.json();
+}
 function readRecent() {
   try {
     return parseRecent(JSON.parse(localStorage.getItem(RECENT()) ?? "null"));
@@ -133,7 +143,7 @@ export function useGuest(access: Access | undefined) {
     if (!connection) return;
     const c = connection;
     function unload(e: BeforeUnloadEvent) {
-      if (c.recovery.size || (c.session.status().joined && c.session.status().head !== "saved")) {
+      if (unsent(c)) {
         e.preventDefault();
         e.returnValue = true;
       }
@@ -346,6 +356,17 @@ export function useGuest(access: Access | undefined) {
       {failed || (trashed ? "Moved to the trash" : "This file is no longer there")}
     </FileStrip>
   );
+  // Before the Launcher takes this window to another hub: text the hub hasn't saved is asked about first.
+  const leave = (go: () => void) => {
+    if (!active || !unsent(active)) return go();
+    setAsking({
+      title: "Leave with unsaved text?",
+      note: "The hub has not saved what you typed yet.",
+      ok: "Leave",
+      danger: true,
+      run: go,
+    });
+  };
   // Signing out leaves the page; with unsent work it stays instead, so a local download is still there.
   const signOut = async () => {
     const action = "../auth/sign-out";
@@ -416,6 +437,8 @@ export function useGuest(access: Access | undefined) {
     close,
     save,
     signOut: actor ? signOut : undefined,
+    hubData: actor ? hubData : undefined,
+    leave,
     toggle,
     board,
     onBoard,
@@ -441,6 +464,8 @@ export function signOutCommands({ signOut }: Guest): Command[] {
 const SESSION = ["kernel.run", "kernel.cell", "kernel.debug", "kernel.controls", "kernel.interrupt", "kernel.restart"];
 /** What is the computer's: only the person who shares the hub. */
 const HOSTS = ["kernel.runtimes", "kernel.packages", "files.makePackage"];
+/** What a person who may not run code has no use of. The run controls and the REPL stay: they say why. */
+const RUNNING = [...SESSION.filter((id) => id !== "kernel.controls"), "view.workspace", "view.figure"];
 
 export function guestCommand(c: Command, guest: Guest): Command {
   if (c.id === "file.save") {
@@ -460,8 +485,7 @@ export function guestCommand(c: Command, guest: Guest): Command {
   if (c.id === "hub.switch" && !guest.hub?.targets.length)
     return { ...c, enabled: false, why: "No other shared app available." };
   if (c.id === "view.board" && !guest.board) return { ...c, enabled: false, why: "No Board shared." };
-  if (guest.blocked && (SESSION.includes(c.id) || ["view.console", "view.workspace", "view.figure"].includes(c.id)))
-    return { ...c, enabled: false, why: guest.blocked, run: () => {} };
+  if (guest.blocked && RUNNING.includes(c.id)) return { ...c, enabled: false, why: guest.blocked, run: () => {} };
   if (HOSTS.includes(c.id))
     return { ...c, enabled: false, why: "Only on the computer that shares this hub.", run: () => {} };
   if (

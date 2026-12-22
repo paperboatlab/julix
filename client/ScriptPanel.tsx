@@ -49,7 +49,6 @@ export function ScriptPanel({
   onKeep,
   unsavedAt,
   isJl,
-  onRunCell,
   bpItems,
   readOnly,
   onNewScript,
@@ -80,7 +79,6 @@ export function ScriptPanel({
   unsavedAt: (p: string) => boolean;
   /** The shown file is a Julia script. */
   isJl: boolean;
-  onRunCell: () => void;
   /** The breakpoint gutter's right-click menu. */
   bpItems: (at: { path: string; line: number }) => MenuEntry[];
   readOnly: boolean;
@@ -134,18 +132,6 @@ export function ScriptPanel({
           ) : (
             other.words
           ))}
-        {isJl && (
-          <Key
-            size="sm"
-            kind="quiet"
-            icon="play"
-            disabled={!!guest?.blocked}
-            onClick={onRunCell}
-            title={guest?.blocked ?? `Run the cell at the cursor (${describe("Ctrl Enter")})`}
-          >
-            Run cell
-          </Key>
-        )}
       </EditorTabs>
       {bpAt && (
         <div
@@ -225,9 +211,8 @@ export function ScriptPanel({
         <div className="efoot">
           <Where cursor={cursor} cells={cells} />
           {!guest?.hub && people.map((p) => <PersonDisc key={p.by} name={p.name} color={p.color} />)}
-          {guest?.blocked ? (
-            <span>{guest.blocked}</span>
-          ) : (
+          {/* that a guest may only edit is said by the dock and the REPL, not here as well */}
+          {!guest?.blocked && (
             <span className="efoot-keys">
               <span>
                 <kbd className="kbd">{describe("Ctrl Enter")}</kbd> cell

@@ -18,7 +18,6 @@ export const kitHub = (h: HubInfo): Hub => ({
   notHub: h.notHub,
   problem: h.problem,
   conflicts: h.conflicts,
-  holds: h.holds,
 });
 /** The entry at a path in the server's tree. */
 export const entryAt = (es: Entry[], p: string): Entry | undefined => {
