@@ -171,7 +171,15 @@ function setup(o: { checkout?: boolean } = {}) {
   return async (more: Partial<ServerOptions> = {}) => {
     const d = await daemon(tmp);
     const cli = paperboat(tmp, d.subscribed);
-    const options: ServerOptions = { tmp, bin: cli.bin, daemon: d.sock, eager: true, startedBefore: true, env, ...more };
+    const options: ServerOptions = {
+      tmp,
+      bin: cli.bin,
+      daemon: d.sock,
+      eager: true,
+      startedBefore: true,
+      env,
+      ...more,
+    };
     return { d, cli, ws, options };
   };
 }
