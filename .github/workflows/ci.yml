@@ -30,6 +30,9 @@ jobs:
       - run: npm run docs:export -- --check # docs/export/ as the code makes it (paperboat-ui docs/export.md)
       - run: npm run build # before the tests: keys.test.ts drives the built page in Chrome
       - run: npm test
+        env:
+          # this test of test/live.test.ts fails at random: out of `check` until it is fixed. e2e runs the whole file
+          NODE_OPTIONS: '--test-skip-pattern="an initially identical recovery snapshot"'
 
   # Exercise the session snippets and reopen Board exports with the pinned Julia consumer.
   series:
