@@ -11,16 +11,16 @@ export type VariableAccess = {
 
 // The editor owns the revision it actually opened, even as the inspector
 // refreshes. Chain rapid commits on the preceding receipt, never on a peer's.
-export async function readVariable(name: string, window?: string): Promise<VariableAccess> {
+export async function readVariable(name: string, window?: string, recorded?: string): Promise<VariableAccess> {
   if (!guestMode)
     return {
-      value: await api.values(name),
+      value: await api.values(name, false, recorded),
       set: (value) => api.setValues(name, value),
       series: (patch) => api.editSeries(name, patch),
     };
   if (!window) throw new Error("Reconnect to inspect variables.");
   async function send(route: string, fields: object) {
-    const body = JSON.stringify({ window, name, ...fields });
+    const body = JSON.stringify({ window, name, recorded, ...fields });
     for (let attempt = 0; ; attempt++) {
       const reply = await fetch(route, {
         method: "POST",

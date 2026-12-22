@@ -189,8 +189,11 @@ export const api = {
   startSession: () => call("POST", "/api/session/start", {}),
   variables: () => call<Variable[]>("GET", "/api/variables"),
   runs: () => call<Run[]>("GET", "/api/runs"),
-  values: (name: string, full = false) =>
-    call<Values | null>("GET", `/api/values?name=${q(name)}${full ? "&full" : ""}`),
+  values: (name: string, full = false, recorded?: string) =>
+    call<Values | null>(
+      "GET",
+      `/api/values?name=${q(name)}${full ? "&full" : ""}${recorded === undefined ? "" : `&recorded=${q(recorded)}`}`,
+    ),
   editSeries: (name: string, patch: SeriesEdit) => call("PUT", "/api/series", { name, patch }),
   setValues: (name: string, value: Num | Num[] | Num[][]) => call("PUT", "/api/values", { name, value }),
   helpItems: (query: string) =>

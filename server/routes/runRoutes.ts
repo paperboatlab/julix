@@ -60,7 +60,13 @@ export const runRoutes: Routes<FolderCtx> = {
       throw new FolderError(say("julix.msg.bad-request", { why: "op is lint or complete" }));
     return { result: await session.ask(op, body.args && typeof body.args === "object" ? body.args : {}) };
   },
-  "GET /api/values": async ({ q, url, session }) => await session.values(q("name"), url.searchParams.has("full")),
+  "GET /api/values": async ({ q, url, session }) =>
+    await session.values(
+      q("name"),
+      url.searchParams.has("full"),
+      undefined,
+      url.searchParams.get("recorded") ?? undefined,
+    ),
   "PUT /api/series": async ({ body, str, session }) => {
     if (!isSeriesEdit(body.patch)) throw new FolderError(say("julix.msg.bad-request", { why: "Invalid series edit" }));
     await session.editSeries(str("name"), body.patch);

@@ -249,3 +249,36 @@ test("Julia session edits and standalone Board signals round trip through JulixB
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("a flow run's recorded series are listed and read by their names", {
+  skip: !project && "set JULIX_SERIES_PROJECT to the instantiated test/series project",
+  timeout: 120_000,
+}, () => {
+  // a run as a To series block leaves it: its samples, and the recording's name, unit and interpolation. Neither script
+  // reads its station, which only a built one can give: an empty one stands in
+  const input = `using JulixBase, Dates
+ using JulixBase: FlowRun, Record, recording, OrderedDict
+ records = [Record("rec", "in", t, false, v) for (t, v) in ((0.0, 0.0), (0.5, 1.5), (1.0, 2.0))]
+ recordings = OrderedDict("w_meas" => recording(Dict("node" => "rec", "name" => "w_meas", "unit" => "rad/s")))
+ station = ccall(:jl_new_struct_uninit, Any, (Any,), JulixBase.Station)
+ out = FlowRun("step.psf", records, Dict("w_meas" => [1, 2, 3]), true, String[], station, nothing, Any[], "", nothing,
+               Dict{String, Any}(), now(), now(), Any[], recordings)
+ plain = 1.0
+ ${julia("series-info", { VARIABLES: "out, plain" })}
+ print("|||")
+ ${julia("values", { VARIABLE: 'out["w_meas"]', LIMIT: 16 })}`;
+  const printed = execFileSync("julia", ["--startup-file=no", `--project=${project}`, "-"], {
+    input,
+    encoding: "utf8",
+    env: { ...process.env, PAPERBOAT_PBR: "" },
+  });
+  const [rows, read] = printed.split("|||");
+  const [variable, row] = rows.trim().split("\t");
+  assert.equal(variable, "1", "the run's line, and none for a number");
+  assert.deepEqual(JSON.parse(row), {
+    recorded: [{ name: "w_meas", size: [3], unit: "rad/s", span: "0.0–1.0 s" }],
+  });
+  const w = decoded(read);
+  assert.deepEqual(w.t, [0, 0.5, 1]);
+  assert.deepEqual(w.channels, [{ label: "w_meas", unit: "rad/s", values: [0, 1.5, 2] }]);
+});
