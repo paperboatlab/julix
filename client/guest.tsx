@@ -1,7 +1,7 @@
 import { editorText } from "./scriptText.ts";
 import { useSharedHub } from "@paperboatlab/ui/workspace";
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
-import { Key, type Command } from "@paperboatlab/ui";
+import { DraftKeys, Key, type Command } from "@paperboatlab/ui";
 import { guestBoard } from "./board/guestBoard.tsx";
 import { isBoard } from "../shared/live.ts";
 import type { Doc } from "./useDraft.ts";
@@ -523,26 +523,6 @@ function useQueue(connection: Connection | undefined, runtime: RuntimeView, path
     interrupt: own ? () => cancel(own.id) : undefined,
   };
 }
-function Drafts({ connection }: { connection: Connection }) {
-  const { session, recovery } = connection;
-  const status = session.status();
-  function download(text: string) {
-    const url = URL.createObjectURL(new Blob([text]));
-    const link = document.createElement("a");
-    link.download = isBoard(session.path) ? "board.json" : (session.path.split("/").pop() ?? "draft.jl");
-    link.href = url;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-  // Local edits can change the document without changing its status.
-  return (
-    <>
-      {status.joined && status.head !== "saved" && <Key onClick={() => download(session.text)}>Download copy</Key>}
-      {[...recovery].map((snapshot, index) => (
-        <Key key={snapshot} onClick={() => download(snapshot)}>
-          Download recovery {index + 1}
-        </Key>
-      ))}
-    </>
-  );
+function Drafts({ connection: { session, recovery } }: { connection: Connection }) {
+  return <DraftKeys session={session} recovery={recovery} name={isBoard(session.path) ? "board.json" : undefined} />;
 }

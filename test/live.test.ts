@@ -748,11 +748,13 @@ test("peer anchors follow both views across wrapping, scroll, expiry, switches a
       ["pointer", pos],
       ["caret", caret],
     ] as const) {
-      const target = to.locator(`.peer-${mark}`);
+      const target = to.locator(mark === "pointer" ? ".peer-pointer" : `.pb-peer-${mark}`);
       await target.waitFor();
       await to.waitForFunction(
         ({ mark, x, y, bottom }) => {
-          const r = document.querySelector(`.peer-${mark}`)?.getBoundingClientRect();
+          const r = document
+            .querySelector(mark === "pointer" ? ".peer-pointer" : `.pb-peer-${mark}`)
+            ?.getBoundingClientRect();
           if (mark === "pointer") return !!r && Math.abs(r.left + r.width / 2 - x) < 3 && Math.abs(r.top - bottom) < 2;
           return !!r && Math.abs(r.left - x) < 3 && Math.abs(r.top + r.height / 2 - y) < 4;
         },
@@ -760,37 +762,37 @@ test("peer anchors follow both views across wrapping, scroll, expiry, switches a
       );
       assert.equal(await target.getAttribute("data-name"), name);
     }
-    await to.locator(".peer-selection").first().waitFor();
-    return to.locator(".peer-caret").evaluate((el) => getComputedStyle(el).color);
+    await to.locator(".pb-peer-selection").first().waitFor();
+    return to.locator(".pb-peer-caret").evaluate((el) => getComputedStyle(el).color);
   }
   const color = await point(a, b, "Rae");
   assert.notEqual(await point(b, a, "Sam"), color);
   assert.equal(w.folder.read(file), script);
   const before = sockets;
   await disconnect();
-  await b.locator(".peer-caret").waitFor({ state: "detached" });
-  await b.locator(".peer-caret").waitFor();
+  await b.locator(".pb-peer-caret").waitFor({ state: "detached" });
+  await b.locator(".pb-peer-caret").waitFor();
   assert.ok(sockets > before);
   quiet = true;
-  await b.locator(".peer-caret").waitFor({ state: "detached", timeout: 10000 });
+  await b.locator(".pb-peer-caret").waitFor({ state: "detached", timeout: 10000 });
   quiet = false;
   await a.keyboard.press("ArrowRight");
-  await b.locator(".peer-caret").waitFor();
+  await b.locator(".pb-peer-caret").waitFor();
   await chooseFile(a, "other.jl");
   await a.locator(".cm-line").filter({ hasText: "a = 3" }).waitFor();
-  await b.locator(".peer-caret").waitFor({ state: "detached" });
+  await b.locator(".pb-peer-caret").waitFor({ state: "detached" });
   await a.locator(".cm-content").focus();
   assert.equal(await a.locator(".peer-pointer").count(), 0);
   await chooseFile(a, file);
   await a.locator(".cm-line").filter({ hasText: "abcd" }).waitFor();
   await a.locator(".cm-content").focus();
-  await b.locator(".peer-caret").waitFor();
+  await b.locator(".pb-peer-caret").waitFor();
   await a.reload();
   await a.locator(".cm-content").focus();
-  await b.locator(".peer-caret").waitFor();
+  await b.locator(".pb-peer-caret").waitFor();
   for (const [k, s] of w.sessions) if (s.name === "Rae") w.sessions.delete(k);
   await a.getByText(/Access ended/).waitFor();
-  await b.locator(".peer-caret").waitFor({ state: "detached" });
+  await b.locator(".pb-peer-caret").waitFor({ state: "detached" });
   assert.equal(w.folder.read(file), script);
 });
 
