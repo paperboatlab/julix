@@ -197,7 +197,7 @@ export function serveShared(
       if (url.pathname === "/start") {
         const user = c.who();
         if (!runs || !user?.execute || !c.path || !user.files.includes(c.path)) return send(res, 403, {});
-        runs.start();
+        runs.start(true);
         return send(res, 202, {});
       }
       const result = handle(c, url.pathname.slice(1) as LiveRoute, b);

@@ -19,6 +19,7 @@ import type {
   SeriesEdit,
   ServerEvent,
   SessionState,
+  Waits,
   Values,
   Variable,
   Workspace,
@@ -96,6 +97,8 @@ export const api = {
       error?: string;
       /** What Julia's package manager printed, when it stopped the last start. */
       log?: string;
+      /** Julia waits for a first run here. */
+      waits?: Waits;
       /** A folder that could not be opened where no request could refuse it (the one Julix started on): the message,
        *  with its catalogue id. Said once. */
       refused?: { error: string; id: string };
