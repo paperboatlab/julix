@@ -937,3 +937,25 @@ test("Files, tabs and Board keys use only granted paths and checked saves", { sk
   await a.locator(".cm-line").filter({ hasText: "#x = 1" }).waitFor();
   assert.equal(await a.evaluate(() => localStorage.getItem("julix.tabs")), JSON.stringify(["src/hidden.jl"]));
 });
+
+test("a guest who may only edit is told why once: Edit only in the dock, one line on the screen", {
+  skip,
+}, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const page = await w.open("Rae", 1);
+  await page.locator(".cm-content").waitFor();
+  const why = "Edit only. Running Julia needs host permission.";
+  await page.locator(".cons .clines").getByText(why).waitFor();
+  assert.equal(await page.evaluate((s) => document.body.innerText.split(s).length - 1, why), 1, "said once");
+  const line = page.getByLabel("Julia expression");
+  assert.ok(await line.isDisabled());
+  assert.equal(await line.getAttribute("placeholder"), "");
+  // the dock: the word, and the whole sentence under it
+  assert.equal((await page.locator(".notch-peek").innerText()).trim(), "Edit only");
+  await page.keyboard.press("Control+.");
+  const kernel = page.locator(".notch[data-open] .rn-rt");
+  assert.equal((await kernel.innerText()).trim(), "Edit only");
+  await kernel.hover();
+  assert.equal(await page.locator(".bar-tip").innerText(), why);
+});

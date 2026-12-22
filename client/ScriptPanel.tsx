@@ -211,7 +211,8 @@ export function ScriptPanel({
           <Where cursor={cursor} cells={cells} />
           {!guest?.hub && people.map((p) => <PersonDisc key={p.by} name={p.name} color={p.color} />)}
           {guest && !guest.ready ? (
-            <span>{guest.reason}</span>
+            // that a guest may only edit is said by the dock and the Console, not here as well
+            guest.runtime.runs && <span>{guest.reason}</span>
           ) : (
             <span className="efoot-keys">
               <span>

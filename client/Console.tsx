@@ -280,7 +280,10 @@ export function Console({
               guest
                 ? guest.ready
                   ? "name = number · numeric scalar only"
-                  : guest.reason
+                  : // a guest who may only edit reads why at the top, once: the line is off, with no words
+                    guest.runtime.runs && guest.reason
+                    ? guest.reason
+                    : ""
                 : "an expression · \\pi then Tab · ↑ history"
             }
             aria-label="Julia expression"
@@ -303,19 +306,17 @@ export function Console({
               }
             }}
           />
-          {guest ? (
-            <span className="ac">
-              {guest.runtime.runs
-                ? "Shared Console creates numeric scalars only; Julia code runs from saved scripts."
-                : "Edit only. Running Julia needs host permission."}
-            </span>
-          ) : (
-            running && (
-              <span className="ac">
-                <Spinner size={12} /> Ctrl C interrupts
-              </span>
-            )
-          )}
+          {guest
+            ? guest.runtime.runs && (
+                <span className="ac">
+                  Shared Console creates numeric scalars only; Julia code runs from saved scripts.
+                </span>
+              )
+            : running && (
+                <span className="ac">
+                  <Spinner size={12} /> Ctrl C interrupts
+                </span>
+              )}
         </form>
       </div>
     </Panel>
