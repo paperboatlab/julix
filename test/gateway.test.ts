@@ -30,31 +30,33 @@ test("the private mount checks file boundaries and never exposes a desktop route
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "private-")));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, script), start);
+  fs.mkdirSync(path.join(root, ".paperboat"));
+  fs.writeFileSync(path.join(root, ".paperboat", "hub.toml"), "schema = 3");
   fs.mkdirSync(path.join(root, "nested", ".paperboat"), { recursive: true });
   fs.writeFileSync(path.join(root, "nested", ".paperboat", "hub.toml"), "schema = 3");
   fs.writeFileSync(path.join(root, "nested", script), start);
-  const grant = { files: [script], execute: false };
+  const grant = { execute: false };
   const person = { actor: "current", name: "Rae", color: 1, session: crypto.randomUUID() };
+  // a Paperboat that still grants a list of scripts would give the whole hub unawares: nothing starts
   await assert.rejects(
-    mountShared(root, { ...grant, files: [`nested/${script}`] }, () => person),
-    /Nested hub/,
+    mountShared(root, { ...grant, files: [script] } as { execute: boolean }, () => person),
+    /^Error: Update Paperboat to share Julix\.$/,
   );
-  // a Board granted by its old place: the share names it and where a Board is granted now, and does not start
+  // nor would one with no folder for what the guests' runs leave
   await assert.rejects(
-    mountShared(root, { ...grant, files: [script, ".julix/boards/plots.toml"] }, () => person),
-    /\.julix\/boards\/plots\.toml .*\.paperboat\/julix\/boards\/<name>\.toml/,
+    mountShared(root, { execute: true }, () => person),
+    /^Error: Update Paperboat to share Julix\.$/,
   );
   const mount = await mountShared(root, grant, (req) => (req.headers["x-test"] === "ok" ? person : undefined));
   t.after(() => mount.close());
   const base = `http://127.0.0.1:${mount.port}`;
   const headers = { "x-test": "ok" };
   assert.equal((await fetch(`${base}/access`)).status, 401);
-  assert.deepEqual(await (await fetch(`${base}/access`, { headers })).json(), {
-    files: grant.files,
-    name: person.name,
-    actor: person.actor,
-  });
-  assert.equal((await fetch(`${base}/api/file`, { headers })).status, 404);
+  // what the other apps' pages open in Julix: a script made now too
+  assert.deepEqual(mount.scripts(), [script]);
+  const access = await (await fetch(`${base}/access`, { headers })).json();
+  assert.deepEqual([access.name, access.actor, access.live, access.boards], [person.name, person.actor, [script], []]);
+  assert.equal((await fetch(`${base}/api/file`, { headers })).status, 403);
   assert.equal((await fetch(`${base}/index.html`, { headers })).status, 404);
   assert.equal((await fetch(`${base}/events?window=${crypto.randomUUID()}&actor=old`, { headers })).status, 403);
   assert.equal((await fetch(`${base}/run`, { method: "POST", headers })).status, 403);
@@ -76,8 +78,9 @@ async function fixture(t: TestContext, execute: boolean) {
   );
   fs.mkdirSync(path.dirname(here(board)), { recursive: true });
   fs.writeFileSync(here(script), start);
-  fs.writeFileSync(here("second.jl"), "# second granted script");
-  fs.writeFileSync(here("other.jl"), "hidden = 1");
+  fs.writeFileSync(here("second.jl"), "# second script");
+  fs.mkdirSync(here(".hidden"));
+  fs.writeFileSync(here(".hidden/secret.jl"), "hidden = 1");
   fs.writeFileSync(here(board), writeBoard({ name: "Plots", columns: 6, cards: [] }));
   const probe = net.createServer().listen(0, "127.0.0.1");
   await once(probe, "listening");
@@ -87,11 +90,11 @@ async function fixture(t: TestContext, execute: boolean) {
   const origin = `http://127.0.0.1:${port}`;
   const base = `${origin}/h/${hub}`;
   const url = `${base}/julix/`;
-  const grant = { root, hub, files: [script, "second.jl", board], execute: execute ? "full-workspace" : undefined };
   const browser = await launch();
-  const child = spawn(process.execPath, [gateway!, root], {
+  // what `paperboat share <hub folder> [--run-code]` starts
+  const child = spawn(process.execPath, [gateway!, root, ...(execute ? ["--run-code"] : [])], {
     stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, PAPERBOAT_SHARE_PORT: String(port), PAPERBOAT_SHARE_JULIX: JSON.stringify(grant) },
+    env: { ...process.env, PAPERBOAT_SHARE_PORT: String(port) },
   });
   const exited = once(child, "exit");
   t.after(async () => {
@@ -117,7 +120,11 @@ async function fixture(t: TestContext, execute: boolean) {
       const path = new URL(r.url()).pathname;
       if (!page.url().startsWith(url) && !r.url().startsWith(url)) return;
       if (path.includes("/api/") || path === "/events") {
-        if (path !== new URL(well).pathname || r.method() !== "GET") desktop.push(path);
+        // (Malachite does a shared hub's file work; who may run code asks Julix's run routes)
+        const files =
+          (execute && path.includes("/julix/api/")) ||
+          /\/malachite\/api\/(trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path);
+        if (!files && (path !== new URL(well).pathname || r.method() !== "GET")) desktop.push(path);
       }
       if (r.method() === "POST") requests.push(path);
     });
@@ -128,7 +135,9 @@ async function fixture(t: TestContext, execute: boolean) {
     await page.locator("input[name=name]").fill(name);
     await page.locator("input[name=code]").fill(codes.readCode(root));
     await page.locator("input[name=code]").press("Enter");
-    if (open !== null && open !== script)
+    // no name in the address and nothing opened here before: nothing is open
+    if (open === null) await page.locator(".filesp").getByText(script, { exact: true }).waitFor();
+    else if (open !== script)
       await page
         .getByText("The requested file is unavailable or not shared. Choose an available file from Files.")
         .waitFor();
@@ -165,9 +174,14 @@ const post = (page: Page, route: string, body: object) =>
     { route, body },
   );
 const windowOf = (sockets: WebSocket[]) => new URL(sockets.at(-1)!.url()).searchParams.get("window");
-test("an unavailable explicit open stays empty until a granted file is deliberately selected", options, async (t) => {
+// Sign out is in the hub's menu, which the icon in the bar opens
+const signOut = async (p: Page) => {
+  await p.locator(".ws-menu-key").click();
+  await p.getByRole("menuitem", { name: "Sign out of shared hub" }).click();
+};
+test("an unavailable explicit open stays empty until a file is deliberately selected", options, async (t) => {
   const w = await fixture(t, false);
-  const { page, requests } = await w.signIn("Rae", "other.jl");
+  const { page, requests } = await w.signIn("Rae", ".hidden/secret.jl");
   const unavailable = "The requested file is unavailable or not shared. Choose an available file from Files.";
   await page.getByText(unavailable).waitFor();
   assert.equal(await page.locator(".cm-content").count(), 0);
@@ -215,7 +229,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   await page.keyboard.press("Escape");
   for (const mount of ["malachite", "simplicial"])
     assert.equal((await page.request.get(`${w.base}/${mount}/`)).status(), 200);
-  assert.equal((await page.request.get(`${w.url}api/file?path=other.jl`)).status(), 404);
+  assert.equal((await page.request.get(`${w.url}api/file?path=${script}`)).status(), 403);
   assert.equal((await page.request.get(`${w.url}index.html`)).status(), 404);
   assert.equal(
     (await page.request.post(`${w.url}run`, { headers: { origin: "https://other.invalid" } })).status(),
@@ -230,7 +244,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   assert.equal(
     await page
       .locator(".filesp")
-      .getByText(/toml|other.jl/)
+      .getByText(/toml|secret.jl/)
       .count(),
     0,
   );
@@ -255,7 +269,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   const window = windowOf(sockets);
   assert.ok(!requests.some((r) => /\/(run|segment|variable|cancel|start)$/.test(r)));
   assert.equal(await post(page, "start", { window }), 403);
-  assert.equal(await post(page, "join", { window, path: "other.jl" }), 403);
+  assert.equal(await post(page, "join", { window, path: ".hidden/secret.jl" }), 404);
   assert.equal(await post(page, "run", { window, path: script, execute: true }), 403);
   assert.equal(await post(page, "segment", { window, path: script, kind: "cell", line: 1 }), 403);
   assert.equal(await post(page, "variable", { window, path: script, name: "x", value: 7 }), 403);
@@ -426,7 +440,7 @@ test("two gateway profiles edit, run once, cancel and lose access on sign-out an
   await b.keyboard.press("F5");
   await b.getByText(/Reply unavailable/).waitFor();
   await choose(b, "second.jl");
-  await b.locator(".cm-line").filter({ hasText: "second granted script" }).waitFor();
+  await b.locator(".cm-line").filter({ hasText: "second script" }).waitFor();
   assert.equal(await b.getByText("Retry request", { exact: true }).count(), 0);
   assert.equal(aborted, 1);
   assert.equal(bRequests.filter((r) => /\/run$/.test(r)).length, 1);
@@ -623,7 +637,7 @@ write("unexpected.txt","ran")`,
   const otherTab = await b.context().newPage();
   await otherTab.goto(w.url);
   const closed = sb.at(-1)!.waitForEvent("close", { timeout: 12000 });
-  await otherTab.getByText("Sign out", { exact: true }).click();
+  await signOut(otherTab);
   await otherTab.locator("input[name=name]").waitFor();
   await closed;
   await b.getByText(/Access ended/).waitFor();
@@ -700,6 +714,29 @@ for (const held of [false, true])
     },
   );
 
+test("a shared hub's icon opens the menu with its name and Sign out; the name shows the files", options, async (t) => {
+  const w = await fixture(t, false);
+  const { page } = await w.signIn("Rae");
+  const tree = page.getByRole("tree", { name: "Files" });
+  await page.keyboard.press("ControlOrMeta+b");
+  await tree.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  await tree.waitFor();
+  await page.getByRole("button", { name: "Hub: Test · sign out", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Hub" });
+  assert.equal(await menu.locator(".menu-head").textContent(), "Test");
+  // no other hub, no local folder, no Close hub: a page in a browser can do none of them
+  assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["Sign out of shared hub"]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "Sign out of shared hub" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Hub: Test · sign out", exact: true }).click();
+  await menu.getByRole("menuitem").click();
+  await page.locator("input[name=name]").waitFor();
+  assert.equal((await page.request.get(`${w.url}access`)).status(), 401);
+});
+
 test("signing out with an unwritten revision keeps a local download", options, async (t) => {
   const w = await fixture(t, false);
   const { page } = await w.signIn("Rae");
@@ -707,7 +744,7 @@ test("signing out with an unwritten revision keeps a local download", options, a
   await page.locator(".cm-content").focus();
   await page.keyboard.insertText("unwritten");
   await page.getByText(/Write failed/).waitFor();
-  await page.getByText("Sign out", { exact: true }).click();
+  await signOut(page);
   await page.getByText(/Access ended/).waitFor();
   assert.equal((await page.request.get(`${w.url}access`)).status(), 401);
   const getting = page.waitForEvent("download");
@@ -819,7 +856,7 @@ test("installed text pointers follow the local line and keep their names in both
   await b.context().setOffline(false);
   await saved(b);
   await point(b, a, "Sam", 25);
-  await b.getByText("Sign out", { exact: true }).click();
+  await signOut(b);
   await a.locator(".pb-pointer-name,.pb-text-pointer,.peer-caret").first().waitFor({ state: "detached" });
 });
 
@@ -1194,8 +1231,8 @@ test("hub command search, people and file locations follow one sign-in", options
     await p.locator(".search-box").getByText("Simplicial", { exact: true }).waitFor();
     await p.keyboard.press("Escape");
     await p.keyboard.press("ControlOrMeta+k");
-    await box.fill("other.jl");
-    assert.equal(await p.locator(".search-box").getByText("other.jl", { exact: true }).count(), 0);
+    await box.fill("secret.jl");
+    assert.equal(await p.locator(".search-box").getByText("secret.jl", { exact: true }).count(), 0);
     await box.fill("Guide.md");
     await p.locator(".search-box").getByText("Guide.md", { exact: true }).waitFor();
     await p.keyboard.press("Escape");
@@ -1386,5 +1423,210 @@ for (const { kind, text, eol } of replacements)
     await shows(reopened, text);
     await saved(reopened);
     assert.equal(fs.readFileSync(w.here(script), "utf8"), savedBytes(text, eol));
-    assert.equal(fs.readFileSync(w.here("other.jl"), "utf8"), "hidden = 1");
+    assert.equal(fs.readFileSync(w.here(".hidden/secret.jl"), "utf8"), "hidden = 1");
   });
+
+test("the tab follows a renamed file, and a trashed one offers Restore and Save as", options, async (t) => {
+  const w = await fixture(t, false);
+  const { page: a } = await w.signIn("Rae");
+  await saved(a);
+  fs.renameSync(w.here(script), w.here("model.jl"));
+  await a.getByText(`${script} is now model.jl`).waitFor();
+  await a.waitForURL(`${w.url}?open=model.jl`);
+  // trashed in Malachite, by somebody signed in
+  const trash = () =>
+    a.evaluate(async () => {
+      const body = JSON.stringify({ path: "model.jl" });
+      const headers = { "content-type": "application/json" };
+      return (await fetch("../malachite/api/trash", { method: "POST", headers, body })).status;
+    });
+  assert.equal(await trash(), 200);
+  await a.getByText("Moved to the trash", { exact: true }).waitFor();
+  await a.getByRole("button", { name: "Restore", exact: true }).click();
+  await saved(a);
+  assert.equal(fs.readFileSync(w.here("model.jl"), "utf8"), start);
+  assert.equal(await trash(), 200);
+  await a.getByRole("button", { name: "Save as…" }).click();
+  const box = a.getByRole("dialog");
+  await box.getByRole("textbox").fill("kept.jl");
+  await box.getByRole("button", { name: "Save", exact: true }).click();
+  await a.waitForURL(`${w.url}?open=kept.jl`);
+  await saved(a);
+  assert.equal(fs.readFileSync(w.here("kept.jl"), "utf8"), start);
+  assert.ok(!fs.existsSync(w.here("model.jl")));
+});
+
+test(
+  "anybody who may edit makes, renames, drops, downloads, trashes and brings back the hub's files",
+  options,
+  async (t) => {
+    const w = await fixture(t, false);
+    const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae", null), w.signIn("Sam")]);
+    assert.equal(await a.locator(".cm-content").count(), 0);
+    const file = (p: Page, name: string) => p.locator(".filesp").getByText(name, { exact: true }).first();
+    const choose = async (p: Page, name: string, entry: RegExp) => {
+      await file(p, name).click({ button: "right" });
+      await p.getByRole("menuitem", { name: entry }).click();
+    };
+    const answer = async (p: Page, text: string, ok: string) => {
+      const box = p.getByRole("dialog");
+      await box.getByRole("textbox").fill(text);
+      await box.getByRole("button", { name: ok, exact: true }).click();
+    };
+    const there = async (name: string, present = true) => {
+      for (let i = 0; fs.existsSync(w.here(name)) !== present; i++) {
+        assert.ok(i < 100, `${name} ${present ? "was not made" : "is still there"}`);
+        await delay(100);
+      }
+    };
+    const again = (p: Page) => p.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+    // a folder, and a script in it, which opens
+    await a.getByRole("button", { name: "New folder", exact: true }).click();
+    await answer(a, "runs", "Create");
+    await there("runs");
+    await choose(a, "runs", /^New script here/);
+    await answer(a, "sweep", "Create");
+    await there("runs/sweep.jl");
+    await a.waitForURL(`${w.url}?open=runs%2Fsweep.jl`);
+    await a.locator(".cm-content").waitFor();
+    // the other person sees it, and it opens for both
+    await again(b);
+    await file(b, "runs").click();
+    await file(b, "sweep.jl").click();
+    await b.locator(".cm-content").waitFor();
+
+    await choose(a, "sweep.jl", /^Rename/);
+    await answer(a, "runs/step.jl", "Rename");
+    await there("runs/step.jl");
+    await there("runs/sweep.jl", false);
+    await b.getByText("runs/sweep.jl is now runs/step.jl").waitFor();
+    // what was opened in this hub is in File › Open recent, by the name it has now
+    await a.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
+    await a.getByRole("menuitem", { name: /^Open recent/ }).click();
+    await a.getByRole("menuitem", { name: "step.jl" }).waitFor();
+    await a.keyboard.press("Escape");
+    await a.keyboard.press("Escape");
+    await choose(a, "step.jl", /^Duplicate/);
+    await there("runs/step-2.jl");
+
+    // a file from the computer, dropped on a folder
+    const dropped = await a.evaluateHandle(() => {
+      const data = new DataTransfer();
+      data.items.add(new File(["t,x\n0,1\n"], "data.csv"));
+      return data;
+    });
+    await file(a, "runs").dispatchEvent("dragover", { dataTransfer: dropped });
+    await file(a, "runs").dispatchEvent("drop", { dataTransfer: dropped });
+    await there("runs/data.csv");
+
+    const [got] = await Promise.all([a.waitForEvent("download"), choose(a, "data.csv", /^Download/)]);
+    assert.equal(got.suggestedFilename(), "data.csv");
+    assert.equal(fs.readFileSync(await got.path(), "utf8"), "t,x\n0,1\n");
+
+    await choose(a, "data.csv", /^Move to trash/);
+    await there("runs/data.csv", false);
+    await a.getByRole("button", { name: "More", exact: false }).first().click();
+    await a.getByRole("menuitem", { name: /^Trash \(/ }).click();
+    await a.getByRole("dialog").getByRole("button", { name: "Restore" }).first().click();
+    await there("runs/data.csv");
+
+    // what nobody gets out with: a path outside the hub, what is under .paperboat, a link that leaves
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "outside-"));
+    t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+    fs.writeFileSync(path.join(outside, "private.jl"), "private = 1");
+    fs.symlinkSync(outside, w.here("out"), "junction");
+    const toml = fs.readFileSync(w.here(".paperboat/hub.toml"), "utf8");
+    for (const [route, body] of [
+      ["move", { from: "second.jl", to: "../second.jl" }],
+      ["move", { from: "second.jl", to: ".paperboat/second.jl" }],
+      ["move", { from: "second.jl", to: "out/second.jl" }],
+      ["move", { from: ".paperboat/hub.toml", to: "hub.toml" }],
+      ["move", { from: "out/private.jl", to: "private.jl" }],
+      ["trash", { path: ".paperboat/hub.toml" }],
+      ["trash", { path: "out/private.jl" }],
+      ["folder", { path: ".paperboat/made" }],
+      ["folder", { path: "../made" }],
+      ["folder", { path: "out/made" }],
+    ] as [string, object][]) {
+      const status = await a.evaluate(
+        async ({ route, body }) =>
+          (
+            await fetch(`../malachite/api/${route}`, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body,
+            })
+          ).status,
+        { route, body: JSON.stringify(body) },
+      );
+      assert.ok(status >= 400, `${route} ${JSON.stringify(body)} answered ${status}`);
+    }
+    for (const p of [".paperboat/x.jl", "../x.jl", "out/x.jl"])
+      assert.ok((await post(a, `../malachite/api/upload?path=${encodeURIComponent(p)}`, {})) >= 400, p);
+    // (.paperboat/hub.toml itself is read by design: the pages read the hub's settings)
+    for (const p of [".paperboat/x.jl", "out/private.jl", "../x"])
+      assert.ok((await a.request.get(`${w.base}/malachite/api/raw?path=${encodeURIComponent(p)}`)).status() >= 400, p);
+    assert.equal(fs.readFileSync(w.here(".paperboat/hub.toml"), "utf8"), toml);
+    assert.deepEqual(fs.readdirSync(outside), ["private.jl"]);
+    assert.ok(fs.existsSync(w.here("second.jl")));
+  },
+);
+
+test(
+  "with the permission the desktop's run routes answer a guest, and everybody sees each run and who started it",
+  options,
+  async (t) => {
+    const w = await fixture(t, true);
+    const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae"), w.signIn("Sam")]);
+    type Ran = { id: string; state: string; by?: string };
+    const ask = (p: Page, route: string, body?: object) =>
+      p.evaluate(
+        async ({ route, body }) => {
+          const headers = { "content-type": "application/json" };
+          const r = await fetch(route, body ? { method: "POST", headers, body } : {});
+          return { status: r.status, body: await r.json() };
+        },
+        { route, body: body && JSON.stringify(body) },
+      );
+    const run = async (p: Page, code: string) => {
+      const sent = await ask(p, "api/run", { kind: "console", path: "console", code });
+      assert.equal(sent.status, 200);
+      return (sent.body as Ran).id;
+    };
+    const ended = async (p: Page, id: string) => {
+      for (let i = 0; ; i++) {
+        const found = ((await ask(p, "api/runs")).body as Ran[]).find((r) => r.id === id);
+        if (found && (found.state === "done" || found.state === "failed")) return found;
+        assert.ok(i < 1200, `${id} did not end`);
+        await delay(100);
+      }
+    };
+    // Sam's page hears the session as a desktop window does
+    await b.evaluate(async () => {
+      const { actor } = await (await fetch("access")).json();
+      const heard: string[] = [];
+      Object.assign(window, { heard });
+      new EventSource(`api/events?actor=${actor}`).onmessage = (e) => heard.push(e.data);
+    });
+    const first = await run(a, "shared = 6 * 7");
+    assert.deepEqual([(await ended(b, first)).state, (await ended(b, first)).by], ["done", "Rae"]);
+    await b.waitForFunction(() =>
+      (window as unknown as { heard: string[] }).heard.some(
+        (d) => JSON.parse(d).type === "variables" && d.includes("shared"),
+      ),
+    );
+    const value = await ask(b, "api/values?name=shared");
+    assert.equal(value.status, 200);
+    assert.match(JSON.stringify(value.body), /42/);
+    for (const route of ["api/file?path=first.jl", "api/settings", "api/runtimes", "api/hubs", "api/workspace"])
+      assert.equal((await ask(a, route)).status, 403, route);
+    // a run that waits doesn't start once its person has signed out
+    await run(b, "sleep(3)");
+    const waiting = await run(a, 'write("after.txt", "1")');
+    await signOut(a);
+    await a.locator("input[name=name]").waitFor();
+    assert.equal((await ended(b, waiting)).state, "failed");
+    assert.ok(!fs.existsSync(w.here("after.txt")));
+  },
+);

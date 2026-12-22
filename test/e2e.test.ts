@@ -637,7 +637,7 @@ test("an eager session starts as the folder opens, warmed; a run sent meanwhile 
     { eager: true },
   );
   try {
-    s.start();
+    s.start(true); // as Retry: a folder never started before waits otherwise
     assert.equal(s.state, "starting");
     const r = s.run("line", "a.jl", "x = 1");
     await new Promise((z) => setTimeout(z, 200));

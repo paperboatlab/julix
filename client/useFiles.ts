@@ -31,7 +31,7 @@ import {
   type SwitchItem,
 } from "@paperboatlab/ui/workspace";
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
-import { api, fileOps, type Entry, type Workspace } from "./api.ts";
+import { api, fileOps, rawFile, type Entry, type Workspace } from "./api.ts";
 import type { PanelId } from "./commands.ts";
 import { HELP, toast } from "./help.ts";
 import { MAKE_WHY } from "./makeWords.ts";
@@ -76,11 +76,37 @@ export type FilesOf = {
   show: Toasts["show"];
   fail: Toasts["fail"];
   copy: Toasts["copy"];
+  /** A shared hub's page (client/guest.tsx): the host's computer isn't its, and the hub's files come in and out. */
+  guest?: {
+    /** These tabs closed, their files in the trash. */
+    closed: (paths: string[]) => void;
+    /** Files dropped from the computer into the folder `dir`. */
+    drop: (files: File[], dir: string) => Promise<void>;
+  };
 };
 
 /** The file menu's entries that change the folder: off in an example. */
 const WRITES = new Set(["new", "folder", "rename", "dup", "trash"]);
 const LOCKED = "an example: copy it to change it";
+/** The menu's entries that are the host's computer's, and those a shared page has no room for. */
+const HOSTS = new Set(["reveal", "side", "run", "browser", "make-package"]);
+
+/** A file's or folder's menu in a shared hub: without what is the host's, and a file with Download. */
+function forGuest(items: MenuEntry[], e?: FileEntry): MenuEntry[] {
+  const kept = items.filter((m) => typeof m === "string" || ("id" in m && !HOSTS.has(m.id)));
+  if (e?.kind === "file") {
+    const at = kept.findIndex((m) => typeof m === "object" && "id" in m && m.id === "path");
+    kept.splice(at + 1, 0, { id: "download", label: "Download", run: () => download(e.path) });
+  }
+  // what was taken out leaves no line of its own, two in a row or at the end
+  return kept.filter((m, i) => m !== "-" || (i > 0 && i < kept.length - 1 && kept[i - 1] !== "-"));
+}
+function download(path: string) {
+  const a = document.createElement("a");
+  a.href = rawFile(path);
+  a.download = baseName(path);
+  a.click();
+}
 const NEW_SCRIPT = `# A Julia script. F5 runs it; ${describe("Ctrl Enter")} runs the cell at the cursor (a cell starts at ##).\n\n## First cell\n`;
 
 export function useFiles(o: FilesOf) {
@@ -110,6 +136,7 @@ export function useFiles(o: FilesOf) {
     show,
     fail,
     copy,
+    guest,
   } = o;
   const { state: page, dispatch } = usePage();
   const { tabs, current, preview, pinned } = page.tabs;
@@ -136,7 +163,10 @@ export function useFiles(o: FilesOf) {
     const gone = tabsRef.current.filter((x) => under(x, p) && !unsavedAt(x));
     for (const x of gone) wasOpen.current.add(x);
     docStates.drop(p);
-    if (gone.length) dispatch({ type: "tabs/close", paths: gone });
+    if (gone.length) {
+      dispatch({ type: "tabs/close", paths: gone });
+      guest?.closed(gone);
+    }
     setTrashVersion((n) => n + 1);
   };
   const restoredHere = (p: string) => {
@@ -395,10 +425,15 @@ export function useFiles(o: FilesOf) {
         onRedo: () => {
           void fileSteps.redo();
         },
+        // the guest's way to do what the host does in a file manager
+        ...(guest && {
+          // what was added before one failed shows too
+          onDropFiles: (files: File[], e?: FileEntry) => void guest.drop(files, into(e)).catch(fail).then(reload),
+        }),
       };
   // an example's: what would change it stays in the menu, off, saying why
   const menuFor = (e?: FileEntry, chosen?: FileEntry[]): MenuEntry[] => {
-    const items = menuItems(e, chosen);
+    const items = guest ? forGuest(menuItems(e, chosen), e) : menuItems(e, chosen);
     return readOnly
       ? items.map((m) =>
           typeof m === "object" && "id" in m && WRITES.has(m.id) ? { ...m, disabled: true, why: LOCKED } : m,

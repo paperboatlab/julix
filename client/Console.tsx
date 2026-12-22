@@ -6,6 +6,8 @@ import { baseName } from "@paperboatlab/ui/workspace";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { julia, type Completions } from "@paperboatlab/ui/editor";
 import { api, session, type Run } from "./api.ts";
+import type { Waits } from "../shared/types.ts";
+import { waitsLine } from "./waits.ts";
 import { ours } from "./traceback.ts";
 import { completed } from "./complete.ts";
 import { HELP } from "./help.ts";
@@ -115,6 +117,7 @@ export function Console({
   state,
   failed,
   log,
+  waits,
   hidden,
   onHidden,
   onFigure,
@@ -128,6 +131,8 @@ export function Console({
   failed?: boolean;
   /** What Julia's package manager printed, when it stopped that start: all of it. */
   log?: string;
+  /** Julia waits for a first run here. */
+  waits?: Waits;
   hidden: boolean;
   onHidden: (h: boolean) => void;
   onFigure: (run: string, n: number) => void;
@@ -218,7 +223,9 @@ export function Console({
                     ? "Julia is ready: F5 runs the open script, or type below."
                     : failed
                       ? "Julia didn't start: Retry or F5 tries again (F5 runs the open script), or type below."
-                      : "Julia starts with the first run: F5 runs the open script, or type below."}
+                      : waits
+                        ? waitsLine(waits)
+                        : "Julia starts with the first run: F5 runs the open script, or type below."}
             </div>
           )}
           {runs.map((r) => (

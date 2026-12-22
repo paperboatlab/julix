@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import type http from "node:http";
 import path from "node:path";
+import { rememberStart } from "../server/autostart.ts";
 import { Control } from "../server/control.ts";
 import type { Examples } from "../server/examples.ts";
 import { serve } from "../server/main.ts";
@@ -53,6 +54,9 @@ export interface ServerOptions {
   known?: Examples;
   /** serve's `eager`: the folder's session starts as it opens, as the julix command's. */
   eager?: boolean;
+  /** A person started Julia in `dir` before, with the package files it holds now: an eager server then starts it as
+   *  the folder opens (server/autostart.ts). */
+  startedBefore?: boolean;
 }
 
 export interface Started {
@@ -73,6 +77,7 @@ export async function startServer(dir: string | null, o: ServerOptions): Promise
     ...(o.bin && { PAPERBOAT_BIN: o.bin }),
     ...o.env,
   });
+  if (o.startedBefore && dir) rememberStart(fs.realpathSync(dir));
   const control =
     o.daemon === "real" ? new Control() : new Control(o.daemon ?? path.join(o.tmp, "control.sock"), false);
   const { server, ready } = serve(dir, { port: 0, control, share: o.share, known: o.known, eager: o.eager });

@@ -88,7 +88,7 @@ async function julix(run: (url: string, d: Awaited<ReturnType<typeof daemon>>) =
   quietCli(cli);
   const d = await daemon(sock);
   // eager: Julia starts as the folder opens, as the julix command's
-  const app = await startServer(ws, { tmp, bin: cli, daemon: sock, eager: true });
+  const app = await startServer(ws, { tmp, bin: cli, daemon: sock, eager: true, startedBefore: true });
   try {
     await d.acquiring;
     await run(app.url, d);
@@ -204,7 +204,7 @@ test("a page that opens while the machine starts says Starting Podman until it s
   fs.mkdirSync(ws);
   quietCli(cli);
   const d = await daemon(sock);
-  const a = await startApp(ws, { tmp, bin: cli, daemon: sock, eager: true });
+  const a = await startApp(ws, { tmp, bin: cli, daemon: sock, eager: true, startedBefore: true });
   try {
     await d.acquiring;
     d.say("engine.starting");

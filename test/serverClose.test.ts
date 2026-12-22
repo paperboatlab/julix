@@ -32,7 +32,7 @@ test("closing a test's server closes its connection to paperboatd", async () => 
     c.on("error", () => {});
   });
   await new Promise<void>((r) => daemon.listen(sock, r));
-  const app = await startServer(ws, { tmp, bin: cli, daemon: sock, eager: true });
+  const app = await startServer(ws, { tmp, bin: cli, daemon: sock, eager: true, startedBefore: true });
   try {
     for (let i = 0; i < 100 && !seen; i++) await new Promise((r) => setTimeout(r, 50));
     assert.ok(seen, "the server reached the daemon");

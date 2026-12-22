@@ -38,7 +38,6 @@ import {
   useSettings,
   Start,
   baseName,
-  openInApp,
   shell,
   tilde,
   useOpening,
@@ -50,8 +49,8 @@ import { BoardSwitch } from "@paperboatlab/ui/board";
 import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type Access, guestCommand, useGuest } from "./guest.tsx";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type Access, guestCommand, signOutCommands, useGuest } from "./guest.tsx";
 import { api, guestMode, listenEngine, settingsIO, type Breakpoint, type Entry, type Workspace } from "./api.ts";
 import { cells } from "../shared/cells.ts";
 import { DocumentDialogs } from "./DocumentDialogs.tsx";
@@ -61,7 +60,7 @@ import { TopBar } from "./TopBar.tsx";
 import { useFiles } from "./useFiles.ts";
 import { useOpen, useStopped } from "./useOpen.ts";
 import { searchItems as searchItemsOf } from "./state/search.ts";
-import { useDeepLink, useFirstLoad, useNotStarted } from "./useStartup.ts";
+import { readRun, useDeepLink, useFirstLoad, useNotStarted } from "./useStartup.ts";
 import { useRunKeys, useRuns } from "./useRuns.ts";
 import { inside, leaveExample, opened, useHubsAndRecent, useWorkspace } from "./useWorkspace.ts";
 import { type Closing, editorView, useDocument } from "./useDocument.ts";
@@ -79,6 +78,8 @@ import { Console } from "./Console.tsx";
 import { RunNotch } from "./RunNotch.tsx";
 import { WorkspacePanel, type WorkspaceTab } from "./WorkspacePanel.tsx";
 import { useServerEvents } from "./useServerEvents.ts";
+import { OtherPlace } from "./OtherPlace.tsx";
+import { isAway, isOtherPlace, onPlace } from "./place.ts";
 import { Debug } from "./Debug.tsx";
 import { useDraft, useTheirs } from "./useDraft.ts";
 import { usePage } from "./state/page.tsx";
@@ -162,7 +163,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const [hidden, setHidden] = useState<Record<PanelId, boolean>>(
     () => readStored("julix.panels", isHidden) ?? { l: false, f: false, b: false, r: false },
   );
-  const { runs, state: session, detail, error: notStartedWhy, log: startLog, variables, paused } = page.session;
+  const { runs, state: session, detail, error: notStartedWhy, log: startLog, waits, variables, paused } = page.session;
   const { list: figures, shown } = page.figures;
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("vars");
   // the debugger: breakpoints per file (kept in the browser), and where a debug run waits
@@ -215,7 +216,14 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   // unsaved changes before a file (or the folder or hub holding it) closes: what closes, and what then
   const [closing, setClosing] = useState<Closing | null>(null);
   const notes = useToasts();
-  const { toasts, show, dismiss, fail, copy } = notes;
+  const { toasts, show, dismiss, fail: failed, copy } = notes;
+  // a request refused because another folder or hub is open is said by the window as a whole (below), not as a failure
+  const fail = useCallback<typeof failed>((e, title) => (isOtherPlace(e) ? -1 : failed(e, title)), [failed]);
+  // somebody renamed the file open here: said once
+  const renamed = guest?.renamed;
+  useEffect(() => {
+    if (renamed) show(toast("julix.msg.file-renamed", renamed));
+  }, [renamed, show]);
   // Podman starting, failing or lacking its machine, a lease that runs natively on a Mac, a failed download: the kit says them
   const engine = useEngineNotices(listenEngine, {
     show,
@@ -502,6 +510,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       guest={guest}
       session={session}
       detail={detail}
+      waits={waits}
       runs={runs}
       paused={paused}
       debugging={debugging}
@@ -655,6 +664,9 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     settle,
     moved,
     unsavedAt: localUnsaved,
+    unsavedTexts,
+    resume: resumeDocument,
+    letGo,
     textNow: localTextNow,
     text: localText,
     focusWhenShown,
@@ -699,6 +711,8 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     notStarted,
     cleared,
     moved: () => {
+      // another folder or hub, or something not saved: below, so the page is never told to load twice
+      if (isAway() || unsavedTexts().length || boards.unsent()) return;
       leaveExample();
       location.reload();
     },
@@ -709,6 +723,36 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const running = isRunning(page.session);
 
   useDeepLink({ open, switching, fail });
+
+  // ── another folder or hub is open ── another window opened it. A window with everything saved is loaded again for
+  // it; one with something not saved keeps that and waits for its own (OtherPlace.tsx), and goes on once it is back
+  const away = useSyncExternalStore(onPlace, isAway);
+  const unsaved = unsavedTexts().length > 0 || boards.unsent();
+  const waited = useRef(false);
+  const goOn = useRef(() => {});
+  goOn.current = () => {
+    reload();
+    reloadFigures();
+    boards.resume();
+    resumeDocument();
+    api.workspace().then((v) => {
+      setInfo(v);
+      dispatch({ type: "opened", state: v.session, detail: v.detail, error: v.error, log: v.log, waits: v.waits });
+      readRun(dispatch, stopped);
+    }, fail);
+  };
+  useEffect(() => {
+    if (!away) {
+      if (waited.current) goOn.current();
+      waited.current = false;
+    } else if (switching.current)
+      return; // this window's own switch: it loads itself again
+    else if (unsaved) waited.current = true;
+    else {
+      leaveExample();
+      location.reload();
+    }
+  }, [away, unsaved]);
 
   // the one file workflow: the server switches the workspace (a folder, a hub, none), the page reloads on it
   const home = info?.home;
@@ -782,6 +826,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   };
   // Save as…: in a hub, our picker over it; in a Paperboat window, the system's dialog; in a browser, a download
   const saveAs = () => {
+    if (guest) return guest.work.saveAs();
     if (!current) return;
     const body = draftRef.current ?? doc?.text ?? "";
     if (ws?.kind === "hub") return setDialog("save");
@@ -848,22 +893,23 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     treeView,
     undoWords,
   } = useFiles({
-    ws: guest ? null : ws,
-    readOnly: !!guest || readOnly,
+    ws,
+    readOnly: !guest && readOnly,
     home,
     tree,
     recent,
     apps,
     shared,
     docStates,
-    settle,
-    moved,
+    settle: guest ? guest.work.settle : settle,
+    moved: guest ? guest.work.moved : moved,
     unsavedAt,
-    open,
-    focusWhenShown,
+    open: guest ? (p) => void guest.open(p) : open,
+    focusWhenShown: guest?.work.focusWhenShown ?? focusWhenShown,
     keep,
-    closeTabs,
-    reload,
+    closeTabs: guest?.work.closeTabs ?? closeTabs,
+    reload: guest ? guest.work.relist : reload,
+    guest: guest?.work,
     switchTo,
     systemDialogs,
     pickSave: pickSave.pick,
@@ -897,7 +943,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     doc: !!doc && !doc.notText,
     notText: !!doc?.notText && doc.path === current,
     hubs: hubs.length > 0,
-    recent: recentItems,
+    recent: guest?.recent ?? recentItems,
     undo: {
       files: !!undoWords.files,
       undo: undoWords.undo,
@@ -990,7 +1036,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     },
   });
   const commands = guest
-    ? registry.map((c) => guestCommand(c, guest))
+    ? [...registry.map((c) => guestCommand(c, guest)), ...signOutCommands(guest)]
     : registry
         .map((c) => {
           if (!onBoard || c.id !== "edit.undo") return c;
@@ -1027,19 +1073,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const isJl = !!current && extOf(current) === "jl" && !notText;
   const scriptCells = useMemo(() => (isJl ? cells(text) : []), [isJl, text]);
   const julia = runs.findLast((r) => r.runtime)?.runtime;
-  // the well's Open in Malachite: the hub this window works in, in Malachite (a morph of this window, or a new one)
-  const openInMalachite =
-    hub && !hub.missing
-      ? () => {
-          void openInApp(
-            { app: "malachite", label: appLabels.malachite ?? "Malachite" },
-            () => api.hubInMalachite(hub.id),
-            { mode: shared.open, before: settle, path: "" },
-          ).then(() => {
-            if (shared.open === "window") show(toast("julix.msg.hub-opens-in-malachite", { hub: hub.name }));
-          }, fail);
-        }
-      : undefined;
   // in a window too narrow for the bar's keys: icons only (the kit's useBarFit; the menus one Menu key)
   const bar = useBarFit();
 
@@ -1056,7 +1089,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           commands={commands}
           ws={ws}
           home={home}
-          recent={recentItems}
+          recent={guest?.recent ?? recentItems}
           hubs={hubs}
           opening={opener.opening}
           onOpenFolder={openFolder}
@@ -1065,7 +1098,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           onSwitchHub={toHub}
           onNewHub={newHub}
           onFiles={showFiles}
-          onOpenInMalachite={openInMalachite}
           notes={notes}
           shown={panelShown}
           onToggle={panelToggle}
@@ -1177,7 +1209,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                 onWidth={setFilesW}
                 files={tree.files}
                 people={guest?.hub?.files}
-                readOnly={!!guest || readOnly}
+                readOnly={!guest && readOnly}
                 onNewScript={() => newScript("")}
                 onNewFolder={() => newFolder("")}
                 more={[
@@ -1185,8 +1217,8 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                   "-",
                   trashMenuItem(trashList?.list.length ?? 0, () => setDialog("trash")),
                 ]}
-                actions={guest ? { onOpen: (e) => guest.open(e.path) } : treeActions}
-                menu={guest ? () => [] : menuFor}
+                actions={guest ? { ...treeActions, onOpen: (e) => void guest.open(e.path) } : treeActions}
+                menu={menuFor}
                 reveal={revealed}
                 treeView={treeView}
                 onChosen={setChosenFiles}
@@ -1224,10 +1256,10 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     unavailable={guest?.unavailable ?? false}
                     apps={apps}
                     openOther={(p) => void openAny(p, "keep", true)}
-                    strip={guest ? [...tabs] : strip}
+                    strip={strip}
                     onShow={guest?.open ?? ((p) => open(p, "look"))}
                     onClose={close}
-                    tabMenu={guest ? () => [] : tabItems}
+                    tabMenu={tabItems}
                     onKeep={keep}
                     unsavedAt={unsavedAt}
                     isJl={isJl}
@@ -1278,6 +1310,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                   running={running}
                   state={session}
                   failed={!!notStartedWhy}
+                  waits={waits}
                   log={startLog}
                   hidden={hidden.b}
                   onHidden={(h) => toggle("b", h)}
@@ -1363,7 +1396,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           making={making}
           setMaking={setMaking}
           pickFolder={pickFolder}
-          reload={reload}
+          reload={guest ? guest.work.relist : reload}
           askFolder={askFolder}
           setAskFolder={setAskFolder}
           settingsPage={settingsPage}
@@ -1419,6 +1452,18 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
             />
             {shot.element}
           </>
+        )}
+        {away && unsaved && !switching.current && ws && (
+          <OtherPlace
+            own={ws}
+            unsaved={unsavedTexts}
+            board={boards.unsent()}
+            discard={() => {
+              letGo();
+              leaveExample();
+              location.reload();
+            }}
+          />
         )}
         <Toasts toasts={toasts} onDismiss={dismiss} />
         {!guest && (

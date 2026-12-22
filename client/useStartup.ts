@@ -14,6 +14,22 @@ type Toasts = ReturnType<typeof useToasts>;
 /** What the server says as the page opens (GET /api/workspace). */
 type Opened = Awaited<ReturnType<typeof api.workspace>>;
 
+/** What the server has of the session's work: the variables, the runs so far, and a debug run that waits. */
+export function readRun(dispatch: ReturnType<typeof usePage>["dispatch"], stopped: (p: Paused | null) => void) {
+  api.variables().then(
+    (variables) => dispatch({ type: "variables", variables }),
+    () => {},
+  );
+  api.runs().then(
+    (runs) => dispatch({ type: "runs", runs }),
+    () => {},
+  );
+  api.paused().then(
+    (r) => stopped(r.paused),
+    () => {},
+  );
+}
+
 export function useFirstLoad(o: {
   readHubs: () => unknown;
   readRecent: () => unknown;
@@ -62,7 +78,8 @@ export function useFirstLoad(o: {
       setInfo(v);
       // the folder Julix was started on could not be opened (a hub whose settings can't be read now): the Start page says why
       if (v.refused) fail(Object.assign(new Error(v.refused.error), { id: v.refused.id, help: docsUrl(v.refused.id) }));
-      if (!heard) dispatch({ type: "opened", state: v.session, detail: v.detail, error: v.error, log: v.log });
+      if (!heard)
+        dispatch({ type: "opened", state: v.session, detail: v.detail, error: v.error, log: v.log, waits: v.waits });
       // the server starts the folder's session as it opens (#43): this page may come while it starts, or after it failed
       // (a page that comes in the middle says the step it is on)
       if (!heard && v.session === "starting") {
@@ -83,18 +100,7 @@ export function useFirstLoad(o: {
       writeStored("julix.root", v.workspace.root);
       reload();
       reloadFigures();
-      api.variables().then(
-        (variables) => dispatch({ type: "variables", variables }),
-        () => {},
-      );
-      api.runs().then(
-        (runs) => dispatch({ type: "runs", runs }),
-        () => {},
-      );
-      api.paused().then(
-        (r) => stopped(r.paused),
-        () => {},
-      );
+      readRun(dispatch, stopped);
     }, fail);
   }, [reload, reloadFigures, readHubs, readRecent, fail, stopped, notStarted, show, open]);
 }

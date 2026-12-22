@@ -4,6 +4,7 @@ import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { FileOpReason, FileOps, Stamp, TrashItem } from "@paperboatlab/ui/files";
 import { docsUrl } from "./help.ts";
+import { heard, isAway, OTHER_PLACE, placeHeaders, placeQuery, shows } from "./place.ts";
 import type { Board, BoardFile, BoardList, Pinned, PinnedFigure } from "../shared/boards.ts";
 import type { Num } from "../shared/numbers.ts";
 import type {
@@ -19,6 +20,7 @@ import type {
   SeriesEdit,
   ServerEvent,
   SessionState,
+  Waits,
   Values,
   Variable,
   Workspace,
@@ -55,16 +57,16 @@ export type Peek = {
 };
 
 export const guestMode = typeof document !== "undefined" && document.documentElement.hasAttribute("data-shared");
-async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
-  if (guestMode) throw new Error("This operation needs desktop Julix.");
+async function send<T>(method: string, url: string, body?: unknown, raw?: Blob | string): Promise<T> {
   const r = await fetch(url, {
     method,
-    headers: body ? { "content-type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : undefined,
+    headers: { ...placeHeaders(), ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : raw,
   });
   const j = await r.json().catch(() => ({ error: r.statusText }));
   // a refusal names its catalogue message (shared/messages.ts): its toast offers Learn more on the docs' page
-  if (!r.ok)
+  if (!r.ok) {
+    if (j.id === OTHER_PLACE) heard(j.workspace); // another is open than this page's: nothing was done
     throw Object.assign(new Error(j.error ?? r.statusText), {
       status: r.status,
       reason: REASONS[r.status],
@@ -72,17 +74,48 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
       ...(j.install ? { install: j.install } : {}),
       ...(j.conflict ? { conflict: { board: j.board ?? null, rev: j.rev ?? null } } : {}),
     });
+  }
   return j as T;
 }
+async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+  if (guestMode) throw new Error("This operation needs desktop Julix.");
+  return send<T>(method, url, body);
+}
 const q = encodeURIComponent;
+// The files of a shared hub: Malachite does the file work there, by its own rules for what a guest may change. It
+// takes the same requests as Julix's own server, but for a new file (an upload) and a new folder.
+const inHub = "../malachite";
+function work<T>(method: string, url: string, body?: unknown): Promise<T> {
+  return guestMode ? send<T>(method, inHub + url, body) : call<T>(method, url, body);
+}
+/** Where a file of a shared hub is read as it is (Download). */
+export const rawFile = (p: string) => `${inHub}/api/raw?path=${q(p)}`;
+/** A new file of a shared hub, with a number where its name is taken, as Julix numbers one (`Folder.create`). */
+export async function addToHub(p: string, data: Blob | string): Promise<{ path: string; expect?: Stamp }> {
+  const { tree } = await send<{ tree: Entry[] }>("GET", "tree");
+  const taken = new Set<string>();
+  const walk = (entries: Entry[]) => {
+    for (const e of entries) {
+      taken.add(e.path);
+      walk(e.children ?? []);
+    }
+  };
+  walk(tree);
+  const dot = p.lastIndexOf("."),
+    at = dot > p.lastIndexOf("/") + 1 ? dot : p.length;
+  let free = p;
+  for (let n = 2; taken.has(free); n++) free = `${p.slice(0, at)}-${n}${p.slice(at)}`;
+  // what is made there meanwhile is never written over: the upload numbers its own then
+  return send("POST", `${inHub}/api/upload?path=${q(free)}`, undefined, data);
+}
 /** A refusal's status as undo in Files reads it (paperboat-ui#205): in the way, gone, not in the trash, not allowed. */
 const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 410: "trash-gone", 403: "refused" };
 
 export const api = {
   paperboat: () => call<{ version: string | null }>("GET", "/api/paperboat"),
   /** `error`: why the folder's session didn't start (Retry is `startSession`). */
-  workspace: () =>
-    call<{
+  workspace: async () => {
+    const answer = await call<{
       workspace: Workspace | null;
       home: string;
       documents?: string;
@@ -96,10 +129,15 @@ export const api = {
       error?: string;
       /** What Julia's package manager printed, when it stopped the last start. */
       log?: string;
+      /** Julia waits for a first run here. */
+      waits?: Waits;
       /** A folder that could not be opened where no request could refuse it (the one Julix started on): the message,
        *  with its catalogue id. Said once. */
       refused?: { error: string; id: string };
-    }>("GET", "/api/workspace"),
+    }>("GET", "/api/workspace");
+    shows(answer.workspace?.root ?? "");
+    return answer;
+  },
   /** Work in a folder (a whole path) or a hub (its id); null: Close, back to Start. */
   workIn: (to: { kind: "folder"; path: string } | { kind: "hub"; id: string } | { kind: null }) =>
     call<Workspace | null>("POST", "/api/workspace", to),
@@ -123,7 +161,6 @@ export const api = {
   config: () => call<{ path: string; text: string | null }>("GET", "/api/config"),
   hubs: () => call<HubInfo[]>("GET", "/api/hubs"),
   hubNew: (name: string) => call<Workspace>("POST", "/api/hubs/new", { name }),
-  hubInMalachite: (id: string) => call<{ url: string }>("POST", "/api/hubs/malachite", { id }),
   /** Manage runtimes…: the Paperboat Launcher on Runtimes › julia. */
   manageRuntimes: () => call("POST", "/api/launcher", {}),
   /** Make a package from these… (julix#114, server/make.ts): `paths` as chosen (taken or not), else the folder's files
@@ -157,20 +194,32 @@ export const api = {
   /** `base`: the hash of the text it was typed over; refused (409) when the file holds something else now. None: written whatever is there. */
   save: (p: string, text: string, base?: string) =>
     call<{ hash: string }>("PUT", `/api/file?path=${q(p)}`, { text, ...(base ? { base } : {}) }),
-  // `expect`: the stamp a step left, so undoing it later is checked against the disk (paperboat-ui#205)
-  create: (p: string, text = "") => call<{ path: string; expect: Stamp }>("POST", "/api/new", { path: p, text }),
-  mkdir: (p: string) => call<{ path: string; expect: Stamp }>("POST", "/api/mkdir", { path: p }),
+  // `expect`: the stamp a step left, so undoing it later is checked against the disk (paperboat-ui#205). A new file
+  // of a shared hub has none: its Undo trashes it as it then is
+  create: (p: string, text = ""): Promise<{ path: string; expect?: Stamp }> =>
+    guestMode ? addToHub(p, text) : call("POST", "/api/new", { path: p, text }),
+  mkdir: (p: string) =>
+    work<{ path: string; expect: Stamp }>("POST", guestMode ? "/api/folder" : "/api/mkdir", { path: p }),
   move: (from: string, to: string, expect?: Stamp) =>
-    call<{ expect: Stamp; changed: boolean }>("POST", "/api/move", { from, to, expect }),
-  copy: (from: string, to: string) => call<{ path: string; expect: Stamp }>("POST", "/api/copy", { from, to }),
+    work<{ expect: Stamp; changed: boolean }>("POST", "/api/move", { from, to, expect }),
+  copy: (from: string, to: string): Promise<{ path: string; expect?: Stamp }> =>
+    guestMode
+      ? fetch(rawFile(from)).then(async (r) => {
+          if (!r.ok) throw new Error(r.statusText);
+          return addToHub(to, await r.blob());
+        })
+      : call("POST", "/api/copy", { from, to }),
   trash: (p: string, expect?: Stamp) =>
-    call<{ id: string; path: string; changed: boolean }>("POST", "/api/trash", { path: p, expect }),
+    work<{ id: string; path: string; changed: boolean }>("POST", "/api/trash", { path: p, expect }),
   /** The trash, newest first; `keep`: how long it keeps things in ms (null: until emptied). */
-  trashed: () => call<{ list: TrashItem[]; keep: number | null }>("GET", "/api/trash"),
+  trashed: () =>
+    guestMode
+      ? send<{ list: TrashItem[]; keep: number | null }>("GET", "trash")
+      : call<{ list: TrashItem[]; keep: number | null }>("GET", "/api/trash"),
   /** Back where it was, or to `to`; beside a newcomer as "name (restored)". */
-  restore: (id: string, to?: string) => call<{ path: string; expect: Stamp }>("POST", "/api/trash/restore", { id, to }),
-  purge: (id: string) => call("POST", "/api/trash/delete", { id }),
-  emptyTrash: () => call("POST", "/api/trash/empty", {}),
+  restore: (id: string, to?: string) => work<{ path: string; expect: Stamp }>("POST", "/api/trash/restore", { id, to }),
+  purge: (id: string) => work("POST", "/api/trash/delete", { id }),
+  emptyTrash: () => work("POST", "/api/trash/empty", {}),
   reveal: (p: string) => call("POST", "/api/reveal", { path: p }),
   run: (
     kind: Kind,
@@ -246,8 +295,10 @@ export const api = {
   runtimes: () => call<Peek>("GET", "/api/runtimes"),
   /** Makes Podman's virtual machine (a Mac's; paperboatd's machine.init), on the user's key in the engine's toast. */
   makeMachine: () => call("POST", "/api/machine"),
-  figure: (f: { run: string; n: number }) => `${guestMode ? "" : "/api/"}figure?run=${q(f.run)}&n=${f.n}`,
-  thumb: (f: { run: string; n: number }) => `${guestMode ? "" : "/api/"}figure?run=${q(f.run)}&n=${f.n}&thumb`,
+  figure: (f: { run: string; n: number }) =>
+    `${guestMode ? "" : "/api/"}figure?run=${q(f.run)}&n=${f.n}${placeQuery()}`,
+  thumb: (f: { run: string; n: number }) =>
+    `${guestMode ? "" : "/api/"}figure?run=${q(f.run)}&n=${f.n}&thumb${placeQuery()}`,
 };
 
 /** Undo in Files' three operations, each checked on disk by the server. */
@@ -256,7 +307,13 @@ export const fileOps: FileOps = { move: api.move, trash: api.trash, restore: api
 /** Server-Sent Events: files, runs, variables, the session; one stream for the page (the kit's eventStream). */
 /** The server's events (shared/types.ts `ServerEvent`), as they come: what it returns stops listening. */
 export const events: ReturnType<typeof eventStream> = guestMode ? () => () => {} : eventStream("/events");
-export const listen: (on: (e: ServerEvent) => void) => () => void = events;
+// which folder or hub is open, heard before anything else of an event
+if (!guestMode) events((e: ServerEvent) => void (e.type === "folder" && heard(e.workspace)));
+/** What is said to every window, whatever folder or hub it is on. */
+const EVERY = new Set<ServerEvent["type"]>(["folder", "settings", "runtime", "packages"]);
+export const listen: (on: (e: ServerEvent) => void) => () => void = (on) =>
+  // the rest is about the folder or hub that is open: a page on another takes none of it
+  events((e: ServerEvent) => void ((EVERY.has(e.type) || !isAway()) && on(e)));
 
 // The engine's events heard before the engine's toasts listen. The settings open the stream before the app draws
 // (main.tsx), and a page that connects while Podman's machine starts is told so at once (julix#308): without this,

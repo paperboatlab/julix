@@ -67,6 +67,8 @@ export type Run = {
   outputs: Output[];
   runtime?: { name: string; version: string; backend: string };
   debug?: boolean;
+  /** In a shared hub: who started it. */
+  by?: string;
 };
 
 /** A variable of the session, as the Workspace panel lists it. */
@@ -157,6 +159,10 @@ export type Made = {
 /** Whether the workspace's Julia session is up. */
 export type SessionState = "stopped" | "starting" | "running";
 
+/** Julia waits for a person's first run before it starts in this folder (server/autostart.ts). `changed`: the package
+ *  files that differ from the last start a person asked for. */
+export type Waits = { changed: string[] };
+
 /** Julia packages that came or went, of the kinds Julix uses (server/changes.ts, from paperboat's `packages.changed`). */
 export type PackageNews = {
   type: "packages";
@@ -176,8 +182,9 @@ export type PackageNews = {
 export type ServerEvent =
   /** Files changed on disk, by anyone: their paths in the workspace. */
   | { type: "files"; changed: string[] }
-  /** Another page moved the server to another workspace. */
-  | { type: "folder" }
+  /** The server is on this folder or hub now, by its root ("": none, the Start page). `now`: not a switch, only said
+   *  to a page as its events start. */
+  | { type: "folder"; workspace: string; now?: true }
   /** settings.json as it is now, after a change made anywhere. */
   | { type: "settings"; settings: Record<string, unknown> }
   /** A run started, or ended: the whole run. */
@@ -199,7 +206,7 @@ export type ServerEvent =
   | { type: "debug"; run: string; paused: Paused | null; ended?: true }
   /** The session's state; `detail`: the step it is on while starting (`once`: the step is JulixPlot's install, done
    *  once); `error`: why it didn't start. */
-  | { type: "session"; state: SessionState; detail?: string; once?: true; error?: string; log?: string }
+  | { type: "session"; state: SessionState; detail?: string; once?: true; error?: string; log?: string; waits?: Waits }
   /** paperboatd's own event, as it came (the page doesn't use it). */
   | { type: "runtime"; event: Record<string, unknown> }
   /** Packages came or went: the toast that says so, and whether a restart is needed to use them. */

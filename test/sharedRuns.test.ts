@@ -12,6 +12,7 @@ import { JuliaSession } from "../server/session.ts";
 import { RuntimeError } from "../server/runtime.ts";
 import { sharedOutputs, sharedRuns } from "../server/sharedRuns.ts";
 import { liveDocument } from "../server/liveDocument.ts";
+import { BOARDS } from "../shared/live.ts";
 
 test("shared Console preserves long text, plot order and errors without host details", () => {
   const text = "a".repeat(3000);
@@ -39,6 +40,7 @@ test("shared Console preserves long text, plot order and errors without host det
 function fixture(t: TestContext) {
   const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "tickets-")), { hub: true });
   t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
+  folder.create(".paperboat/hub.toml", 'id = "h_tickets"\n');
   folder.create("a.jl", "a = 1");
   return folder;
 }
@@ -47,7 +49,7 @@ function queue(t: TestContext) {
   const folder = fixture(t);
   const control = new Control();
   const interrupts = t.mock.method(control, "call", async () => ({}));
-  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1, files: ["a.jl"] };
+  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1 };
   const doc = liveDocument(
     folder,
     "a.jl",
@@ -61,7 +63,7 @@ function queue(t: TestContext) {
       200,
     );
   const list = () => q.list(user).runs;
-  return { submit, list, user, q, cancel: (id: string) => q.cancel(user, id), interrupts };
+  return { folder, submit, list, user, q, cancel: (id: string) => q.cancel(user, id), interrupts };
 }
 function latch() {
   let release!: () => void;
@@ -80,7 +82,7 @@ async function until(done: () => boolean) {
 test("shared startup exposes safe progress and can retry after a failed start", async (t) => {
   const folder = fixture(t);
   const control = new Control();
-  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1, files: ["a.jl"] };
+  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1 };
   let q!: ReturnType<typeof sharedRuns>;
   let attempts = 0;
   const notices: Array<ReturnType<ReturnType<typeof sharedRuns>["list"]>> = [];
@@ -110,12 +112,12 @@ test("shared startup exposes safe progress and can retry after a failed start", 
   );
   q = sharedRuns(folder, control, () => {});
 
-  q.start();
+  q.start(true);
   await until(() => q.list(user).session.failed);
   assert.deepEqual(q.list(user).session, { state: "stopped", failed: true });
   assert.deepEqual(notices[0].session, { state: "starting", failed: false, detail: "Precompiling" });
 
-  q.start();
+  q.start(true);
   await until(() => q.list(user).session.state === "running");
   assert.equal(attempts, 2);
   assert.deepEqual(q.list(user).session, {
@@ -130,7 +132,7 @@ test("shared startup exposes safe progress and can retry after a failed start", 
 test("an idle shared run skips a false queue notification", async (t) => {
   const folder = fixture(t);
   const control = new Control();
-  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1, files: ["a.jl"] };
+  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1 };
   const doc = liveDocument(
     folder,
     "a.jl",
@@ -161,8 +163,8 @@ test("an idle shared run skips a false queue notification", async (t) => {
 test("shared runs keep FIFO order and only their owner can cancel queued work", async (t) => {
   const folder = fixture(t);
   const control = new Control();
-  const firstUser = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1, files: ["a.jl"] };
-  const secondUser = { session: crypto.randomUUID(), execute: true, name: "Rae", color: 2, files: ["a.jl"] };
+  const firstUser = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1 };
+  const secondUser = { session: crypto.randomUUID(), execute: true, name: "Rae", color: 2 };
   const doc = liveDocument(
     folder,
     "a.jl",
@@ -304,6 +306,44 @@ test("all active tickets remain reachable beyond twenty, with a separate history
   assert.equal(list().length, 20);
 });
 
+test("what a guest's run leaves is kept in the share's folder, not among the hub's own", async (t) => {
+  const folder = fixture(t),
+    cache = fs.mkdtempSync(path.join(os.tmpdir(), "share-")),
+    home = path.join(cache, "by-a-link");
+  t.after(() => fs.rmSync(cache, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(cache, "share"));
+  // as on a computer whose cache folder is behind a link
+  fs.symlinkSync(path.join(cache, "share"), home, "junction");
+  t.mock.method(
+    JuliaSession.prototype as unknown as { open: () => unknown },
+    "open",
+    async function (this: JuliaSession) {
+      this.state = "running";
+      const request = async () => ({ data: { "image/svg+xml": "<svg/>" } });
+      return { source: "a.jl", lease: { id: "test-lease" }, rt: { request } };
+    },
+  );
+  const user = { session: crypto.randomUUID(), execute: true, name: "Sam", color: 1 };
+  const doc = liveDocument(
+    folder,
+    "a.jl",
+    () => true,
+    () => {},
+  );
+  const q = sharedRuns(folder, new Control(), () => {}, home);
+  assert.equal(
+    q.submit(() => user, doc, { ...doc.head(), request: crypto.randomUUID() }),
+    200,
+  );
+  await until(() => q.list(user).runs[0]?.state === "done");
+  const run = q.list(user).runs[0].id;
+  const kept = path.join(fs.realpathSync(home), "julix", "figures", run);
+  assert.equal(q.figure(user, run, 1), path.join(kept, "1.svg"));
+  assert.ok(fs.existsSync(path.join(kept, "run.json")));
+  assert.ok(!fs.existsSync(path.join(folder.data, "figures")), "nothing of it among the hub's own");
+  q.close();
+});
+
 test("same-second desktop and shared figures and records survive reopening", async (t) => {
   const folder = fixture(t);
   const child = `
@@ -349,7 +389,7 @@ test("same-second desktop and shared figures and records survive reopening", asy
 });
 
 test("variable writes recheck the grant and snapshot inside the run queue, including concurrent retries", async (t) => {
-  const { user, q, submit, list } = queue(t);
+  const { folder, user, q, submit, list } = queue(t);
   const gate = latch(),
     started = latch();
   let hold = false,
@@ -405,4 +445,9 @@ test("variable writes recheck the grant and snapshot inside the run queue, inclu
   assert.equal(writes, 1);
   user.execute = true;
   assert.equal((await read()).status, 200);
+  // what a window has open need not be a script: a Board or a data file reads them too, a hidden file doesn't
+  fs.mkdirSync(path.join(folder.root, BOARDS), { recursive: true });
+  for (const file of [`${BOARDS}plots.toml`, "data.csv", ".env"]) fs.writeFileSync(path.join(folder.root, file), "");
+  const from = async (open: string) => (await q.values(() => user, open, { name: "a" }, false)).status;
+  assert.deepEqual(await Promise.all([from(`${BOARDS}plots.toml`), from("data.csv"), from(".env")]), [200, 200, 403]);
 });
