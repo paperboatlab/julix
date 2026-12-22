@@ -2,7 +2,7 @@
 // belong to it), the tree, the figures, the runs so far; and a deep link (?open=) that opens a file.
 import { type Example, readStored, type useToasts, writeStored } from "@paperboatlab/ui";
 import { type RefObject, useCallback, useEffect, useRef } from "react";
-import { api, guestMode, listen, type Paused } from "./api.ts";
+import { api, guestMode, hearSession, listen, type Paused } from "./api.ts";
 import { brief } from "../shared/messages.ts";
 import { docsUrl, setDocsVersion, toast } from "./help.ts";
 import { usePage } from "./state/page.tsx";
@@ -98,6 +98,30 @@ export function useFirstLoad(o: {
       );
     }, fail);
   }, [reload, reloadFigures, readHubs, readRecent, fail, stopped, notStarted, show, open]);
+}
+
+/** A shared hub's page of somebody who may run code: it hears the hub's session from here on, as a desktop window
+ *  does, and reads what that holds already. */
+export function useSharedSession(o: {
+  may: boolean;
+  /** This sign-in. */
+  actor?: string;
+  reloadFigures: () => unknown;
+  stopped: (p: Paused | null) => void;
+  fail: Toasts["fail"];
+}) {
+  const { may, actor, reloadFigures, stopped, fail } = o;
+  const { dispatch } = usePage();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `dispatch` is stable
+  useEffect(() => {
+    if (!may) return;
+    const stop = hearSession(actor);
+    reloadFigures();
+    api.variables().then((variables) => dispatch({ type: "variables", variables }), fail);
+    api.runs().then((runs) => dispatch({ type: "runs", runs }), fail);
+    api.paused().then((r) => stopped(r.paused), fail);
+    return stop;
+  }, [may, actor, reloadFigures, stopped, fail]);
 }
 
 /** A deep link opens a file (the Launcher and other apps use it). */

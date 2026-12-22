@@ -831,7 +831,8 @@ button.drow.on {
   margin-left: 6px;
 }
 /* the runtime: the kit's NotchChip, round, with its dot */
-.notch-chip.rn-rt {
+.notch-chip.rn-rt,
+.notch-time.rn-rt {
   display: inline-flex;
   align-items: center;
   gap: 6px;

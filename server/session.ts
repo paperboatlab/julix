@@ -579,7 +579,7 @@ export class JuliaSession {
     line = 1,
     debug?: { breakpoints: Breakpoint[] },
     permit?: () => boolean,
-    by?: string,
+    by?: Pick<Run, "by" | "actor">,
   ): Run {
     const run: Run = {
       // Shared mounts and the desktop can plot in the same folder and second.
@@ -591,7 +591,7 @@ export class JuliaSession {
       state: "queued",
       outputs: [],
       ...(debug ? { debug: true } : {}),
-      ...(by ? { by } : {}),
+      ...by,
     };
     if (permit) this.sharedRuns.add(run);
     this.runs = [...this.runs.slice(-299), run];

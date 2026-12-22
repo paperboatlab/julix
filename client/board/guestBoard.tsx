@@ -55,7 +55,6 @@ export function guestBoard(
   }
   return {
     shown: { file, board },
-    windowId: guest.connection.id,
     change,
     canUndo: session.state.history.length > 0,
     undo: () => apply(undo(session.state)),

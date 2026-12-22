@@ -139,9 +139,9 @@ export function ScriptPanel({
             size="sm"
             kind="quiet"
             icon="play"
-            disabled={guest && !guest.ready}
+            disabled={!!guest?.blocked}
             onClick={onRunCell}
-            title={guest && !guest.ready ? guest.reason : `Run the cell at the cursor (${describe("Ctrl Enter")})`}
+            title={guest?.blocked ?? `Run the cell at the cursor (${describe("Ctrl Enter")})`}
           >
             Run cell
           </Key>
@@ -214,7 +214,7 @@ export function ScriptPanel({
                 variables={variables}
                 onFigure={onFigure}
                 appTheme={appTheme}
-                session={!guest && state === "running" ? juliaSession : undefined}
+                session={state === "running" && !guest?.blocked ? juliaSession : undefined}
                 readOnly={readOnly}
                 run={run}
               />
@@ -225,8 +225,8 @@ export function ScriptPanel({
         <div className="efoot">
           <Where cursor={cursor} cells={cells} />
           {!guest?.hub && people.map((p) => <PersonDisc key={p.by} name={p.name} color={p.color} />)}
-          {guest && !guest.ready ? (
-            <span>{guest.reason}</span>
+          {guest?.blocked ? (
+            <span>{guest.blocked}</span>
           ) : (
             <span className="efoot-keys">
               <span>

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -18,14 +20,14 @@ test("every route of the desktop is listed for a shared hub, and only listed Jul
 });
 
 /** A shared hub with one person; `asks` sends one of the routes as their page would. */
-async function shared(t: TestContext, execute: boolean) {
+async function shared(t: TestContext, execute: boolean, home?: string) {
   const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "guest-routes-")), { hub: true });
   t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
   folder.create(".paperboat/hub.toml", 'schema = 3\nname = "Test"\nid = "h_guest"\n');
   folder.create("a.jl", "a = 1\n");
   const user: Access = { session: "s", name: "Rae", color: 1, execute };
   let signedIn = true;
-  const mount = serveShared(folder, () => (signedIn ? user : undefined), new Control());
+  const mount = serveShared(folder, () => (signedIn ? user : undefined), new Control(), home);
   t.after(() => mount.close());
   await new Promise((done) => mount.server.on("listening", done));
   const { port } = mount.server.address() as { port: number };
@@ -37,7 +39,7 @@ async function shared(t: TestContext, execute: boolean) {
       body: method === "GET" ? undefined : JSON.stringify(body),
     });
   };
-  return { asks, signOut: () => (signedIn = false) };
+  return { asks, folder, user, signOut: () => (signedIn = false) };
 }
 
 test("without the permission to run code, no route of the desktop answers a guest", async (t) => {
@@ -88,4 +90,99 @@ test("a guest's start adds no package to the hub's project", async (t) => {
   }
   // the start and its one retry, and no run of the package manager before them
   assert.deepEqual(leases, ["session", "session"]);
+});
+
+/** Julia that is up at once, and answers everything with a figure: nothing reaches paperboatd. */
+const figureJulia = (t: TestContext) =>
+  t.mock.method(
+    JuliaSession.prototype as unknown as { open: () => unknown },
+    "open",
+    async function (this: JuliaSession) {
+      this.state = "running";
+      const request = async () => ({ data: { "image/svg+xml": "<svg/>" } });
+      return { source: "a.jl", lease: { id: "test-lease" }, rt: { request } };
+    },
+  );
+
+test("a guest's run says who started it, and what it leaves is kept in the share's folder", async (t) => {
+  const cache = fs.mkdtempSync(path.join(os.tmpdir(), "share-")),
+    home = path.join(cache, "by-a-link");
+  t.after(() => fs.rmSync(cache, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(cache, "share"));
+  // as on a computer whose cache folder is behind a link
+  fs.symlinkSync(path.join(cache, "share"), home, "junction");
+  figureJulia(t);
+  const { asks, folder } = await shared(t, true, home);
+  const run = await (await asks("POST /api/run", { kind: "file", path: "a.jl" })).json();
+  assert.equal(run.by, "Rae");
+  for (let i = 0; (await (await asks("GET /api/runs")).json())[0]?.state !== "done"; i++) {
+    assert.ok(i < 500);
+    await delay(10);
+  }
+  const figure = await asks(`GET /api/figure?run=${run.id}&n=1`);
+  assert.equal(figure.status, 200);
+  assert.equal(await figure.text(), "<svg/>");
+  const kept = path.join(fs.realpathSync(home), "julix", "figures", run.id);
+  assert.ok(fs.existsSync(path.join(kept, "1.svg")));
+  assert.ok(fs.existsSync(path.join(kept, "run.json")));
+  assert.ok(!fs.existsSync(path.join(folder.data, "figures")), "nothing of it among the hub's own");
+});
+
+test("the session's events end once the permission to run code is taken away", { timeout: 20000 }, async (t) => {
+  figureJulia(t);
+  const { asks, user } = await shared(t, true);
+  const stream = await asks("GET /api/events");
+  assert.equal(stream.status, 200);
+  const reader = (stream.body as ReadableStream<Uint8Array>).getReader();
+  let text = "";
+  while (!text.includes('"type":"session"')) text += new TextDecoder().decode((await reader.read()).value);
+  user.execute = false;
+  while (!(await reader.read()).done);
+});
+
+test("same-second desktop and shared figures and records survive reopening", async (t) => {
+  const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "guest-runs-")), { hub: true });
+  t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
+  folder.create(".paperboat/hub.toml", 'id = "h_runs"\n');
+  folder.create("a.jl", "a = 1\n");
+  const child = `
+ import {mock} from "node:test";
+ import {Folder} from "./server/folder.ts";
+ import {Control} from "./server/control.ts";
+ import {JuliaSession} from "./server/session.ts";
+ mock.timers.enable({apis:["Date"],now:1700000000000});
+ const [root,kind,mime]=process.argv.slice(1);
+ const s=new JuliaSession(new Folder(root,{hub:true}),new Control(),()=>{});
+ s.open=async()=>({source:"a.jl",lease:{},rt:{request:async()=>({data:{[mime]:kind}})}});
+ const run=s.run("file","a.jl",kind,1,undefined,kind==="desktop"?undefined:()=>true);
+ await s.queue;
+ console.log(run.id);
+ `;
+  const reopened = new JuliaSession(folder, new Control(), () => {}).figures;
+  for (const mime of ["image/svg+xml", "image/png"]) {
+    const ids = await Promise.all(
+      ["desktop", "shared"].map(async (kind) =>
+        (
+          await promisify(execFile)(process.execPath, [
+            "--input-type=module",
+            "-e",
+            child,
+            folder.root,
+            kind,
+            kind === "desktop" ? "image/svg+xml" : mime,
+          ])
+        ).stdout.trim(),
+      ),
+    );
+    assert.notEqual(ids[0], ids[1]);
+    for (const [index, kind] of ["desktop", "shared"].entries()) {
+      const id = ids[index];
+      const file = reopened.file(id, 1);
+      assert.equal(
+        fs.readFileSync(file, "utf8"),
+        kind === "shared" && mime === "image/png" ? Buffer.from(kind, "base64").toString() : kind,
+      );
+      assert.equal(JSON.parse(fs.readFileSync(path.join(reopened.dir(id), "run.json"), "utf8")).code, kind);
+    }
+  }
 });

@@ -17,7 +17,11 @@ type Toasts = ReturnType<typeof useToasts>;
 
 /** What runs need of the window. */
 export type RunsOf = {
-  submit?: (kind: "file" | "cell" | "line", code?: string, line?: number, offset?: number) => void;
+  /** A shared hub's page, before a run: the live text it shows is saved. False: nothing runs. */
+  before?: () => Promise<boolean>;
+  /** A shared hub's page: this sign-in, and whether others are in the hub now. What stops another's run, and a restart
+   *  while others are here, are asked first. */
+  shared?: { me?: string; others: boolean };
   /** A change on disk waits for an answer: nothing runs till then. */
   asking: () => boolean;
   draftRef: RefObject<string | null>;
@@ -56,36 +60,57 @@ export function useRuns(o: RunsOf) {
   const { current } = tabs;
   const { runs, paused } = session;
   const debugging = runs.some((r) => r.debug && (r.state === "running" || r.state === "queued"));
+  const { before, shared } = o;
+  /** Does `go`, which stops the run that's going: in a shared hub, asked first when another person started it. */
+  const stopping = useCallback(
+    (go: () => void) => {
+      const run = runs.find((r) => r.state === "running");
+      if (!shared || !run?.by || run.actor === shared.me) return go();
+      const what = run.kind === "console" ? "a Console line" : baseName(run.source);
+      setAsk({ title: `${run.by} is running ${what}. Stop it?`, ok: "Stop", danger: true, run: go });
+    },
+    [runs, shared, setAsk],
+  );
+  const interrupt = useCallback(() => stopping(() => void api.interrupt().catch(fail)), [stopping, fail]);
+  const restart = useCallback(() => {
+    const go = () => void api.restart().catch(fail);
+    if (!shared?.others) return go();
+    setAsk({
+      title: "Restart Julia?",
+      note: "Everybody's variables are cleared.",
+      ok: "Restart",
+      danger: true,
+      run: go,
+    });
+  }, [shared, setAsk, fail]);
   const command = useCallback(
     (c: DebugCommand) => {
-      api.debug(c).catch(fail);
+      const go = () => void api.debug(c).catch(fail);
+      if (c === "stop") stopping(go);
+      else go();
     },
-    [fail],
+    [fail, stopping],
   );
   // the run notch: Kernel › Run controls opens or closes it, as Ctrl . does (hover, focus and its key open it too)
   const notch = useRef<NotchHandle>(null);
-  const { submit } = o;
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it, and the listed value is a trigger
   const run = useCallback(
-    (kind: "file" | "cell" | "line", code?: string, line = 1, debug = false, offset?: number) => {
-      if (submit) {
-        if (!debug) submit(kind, code, line, offset);
-        return;
-      }
+    (kind: "file" | "cell" | "line", code?: string, line = 1, debug = false) => {
       if (kind === "file" && paused && !debug) return command("continue"); // F5 while a debug run waits goes on
       if (!current || extOf(current) !== "jl") return; // as the Run key: off, and its hover says why
       if (doc?.notText && doc.path === current) return; // no text to run: its tab says so
+      if (before && doc?.path !== current) return; // a shared hub's page runs what it shows: not before it does
       if (asking()) return; // the script changed on disk: which text runs waits for the answer
       const now = draftRef.current ?? doc?.text ?? "";
       if (draftRef.current !== null) save(current, draftRef.current);
       keep(current); // a running file's tab (its spinner) stays
       const dbg = debug ? { debug: true, breakpoints: breakpointsByFile[current] ?? [] } : {};
-      api
-        .run(kind, kind === "file" ? { path: current, code: now, ...dbg } : { path: current, code, line, ...dbg })
-        .catch(fail);
+      const send = () =>
+        api.run(kind, kind === "file" ? { path: current, code: now, ...dbg } : { path: current, code, line, ...dbg });
+      (before ? before().then((ok) => (ok ? send() : undefined)) : send()).catch(fail);
       setHidden((h) => (h.b ? { ...h, b: false } : h));
     },
-    [current, doc, save, show, fail, paused, command, breakpointsByFile, asking, keep, submit],
+    [current, doc, save, show, fail, paused, command, breakpointsByFile, asking, keep, before],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it
   const setBreakpoints = useCallback(
@@ -162,6 +187,8 @@ export function useRuns(o: RunsOf) {
   return {
     debugging,
     command,
+    interrupt,
+    restart,
     notch,
     run,
     setBreakpoints,

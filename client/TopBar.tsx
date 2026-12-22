@@ -16,12 +16,13 @@ import type { Ref } from "react";
 import type { HubInfo, Workspace } from "./api.ts";
 import { BOARD_KEYS, GROUP_TITLES, MENUS, PANELS } from "./commands.ts";
 import { kitHub } from "./entries.ts";
-import { JuliaRuntimes } from "./JuliaRuntimes.tsx";
+import { JuliaRuntimes, type SharedKeys } from "./JuliaRuntimes.tsx";
 import { LAYOUT } from "./panelLayout.ts";
 import { usePage } from "./state/page.tsx";
 
 export function TopBar({
   guest,
+  julia,
   barRef,
   running,
   commands,
@@ -44,6 +45,8 @@ export function TopBar({
 }: {
   /** The kit's useBarFit: icons only in a window too narrow for the keys. */
   guest?: import("./guest.tsx").Guest;
+  /** A shared hub's page: its Julia session's keys, for the runtimes card. */
+  julia?: SharedKeys;
   barRef: Ref<HTMLElement>;
   running: boolean;
   commands: Command[];
@@ -96,7 +99,7 @@ export function TopBar({
       {guest?.tools}
       <span className="bend">
         {guest?.hub && <HubPeople hub={guest.hub} open={guest.open} />}
-        <JuliaRuntimes guest={guest} running={running} starting={session === "starting"} version={peekVersion} />
+        <JuliaRuntimes shared={julia} running={running} starting={session === "starting"} version={peekVersion} />
         <Notifications {...notes} />
         {board && (
           <Key
@@ -112,7 +115,12 @@ export function TopBar({
           </Key>
         )}
         <PanelsKey
-          panels={PANELS.map((p) => ({ id: p.id, label: p.name, keys: p.keys, shown: shown(p.id) }))}
+          panels={PANELS.filter((p) => !guest?.blocked || p.id === "l").map((p) => ({
+            id: p.id,
+            label: p.name,
+            keys: p.keys,
+            shown: shown(p.id),
+          }))}
           layout={LAYOUT}
           onToggle={onToggle}
         />

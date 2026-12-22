@@ -3,7 +3,7 @@ import { type Theirs, DocumentSession, SessionSocket, type Ask, type LiveOptions
 import { FormattedSession as ScriptSession } from "./scriptHistory.ts";
 import { script, boardAdapter, boardText, isBoard } from "../shared/live.ts";
 
-export function connect<T>(path: string, revoked: () => void, runtime?: (event: T) => void, actor?: string) {
+export function connect(path: string, revoked: () => void, actor?: string) {
   let closed = false;
   const query = new URLSearchParams();
   if (actor) query.set("actor", actor);
@@ -105,7 +105,6 @@ export function connect<T>(path: string, revoked: () => void, runtime?: (event: 
   const message = (e: MessageEvent) => {
     const event = JSON.parse(e.data);
     if (event.type === "revoked") return revoked();
-    if (event.type === "runtime") return runtime?.(event);
     if (event.type === "file") return file(event.at, event.trash, event.lost);
     session.event(event);
   };

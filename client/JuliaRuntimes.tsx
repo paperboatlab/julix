@@ -5,56 +5,58 @@
 import { RuntimesKey, sessionRuntime, useRuntimesPeek, type Runtime } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { api } from "./api.ts";
+import { usePage } from "./state/page.tsx";
 import { say } from "../shared/messages.ts";
 
 import { PACKAGES } from "./commands.ts";
 export { PACKAGES };
 
+/** A shared hub's page: why this person may not run code, and the session's keys where they may. */
+export type SharedKeys = { blocked?: string; interrupt: () => void; restart: () => void };
+
 export function JuliaRuntimes({
-  guest,
-  running,
-  starting,
-  version,
+  shared,
+  ...host
 }: {
-  guest?: import("./guest.tsx").Guest;
+  shared?: SharedKeys;
   running: boolean;
   starting: boolean;
   version: number;
 }) {
+  return shared ? <SharedRuntime {...shared} /> : <HostRuntimes {...host} />;
+}
+
+// The hub's one session in a shared hub, as the page hears it: paperboatd and its other sessions are the host's.
+function SharedRuntime({ blocked, interrupt, restart }: SharedKeys) {
+  const { runs, state, detail, error } = usePage().state.session;
+  if (blocked) return <RuntimesKey scope="this hub" runtimes={[]} footer={() => <span>{blocked}</span>} />;
+  const julia = runs.findLast((r) => r.runtime)?.runtime;
+  const going = runs.find((r) => r.state === "running");
+  const off = state === "stopped";
+  const row: Runtime = {
+    id: "jl",
+    name: julia ? `Julia ${julia.version}` : "Julia",
+    lang: "julia",
+    state: state === "starting" ? "starting" : going ? "busy" : !off ? "idle" : error ? "failed" : "off",
+    via: julia?.backend,
+    now: going ? (going.kind === "console" ? "a Console line" : baseName(going.source)) : detail,
+    note: off && error ? "Julia could not start. Start it again to retry." : undefined,
+    onInterrupt: going ? interrupt : undefined,
+    onRestart: off ? undefined : restart,
+    onStart: off ? () => void api.startSession().catch(() => {}) : undefined,
+  };
+  return (
+    <RuntimesKey
+      scope="this hub"
+      runtimes={[row]}
+      live={state === "starting" || !!going}
+      footer={() => <span>The hub's Julia session, shared with everyone who may run code.</span>}
+    />
+  );
+}
+
+function HostRuntimes({ running, starting, version }: { running: boolean; starting: boolean; version: number }) {
   const { peek, error, act, onOpenChange } = useRuntimesPeek(api.runtimes, version);
-  if (guest) {
-    // Shared sessions receive scoped updates over the existing runtime stream.
-    // The desktop daemon and its session-wide controls stay on the host.
-    const { session, runs } = guest.runtime;
-    const active = runs?.find((r) => r.state === "running" || r.state === "cancelling");
-    const state = session?.failed
-      ? "failed"
-      : starting || session?.state === "starting"
-        ? "starting"
-        : active
-          ? "busy"
-          : session?.state === "running"
-            ? "idle"
-            : "off";
-    const row: Runtime = {
-      id: "jl",
-      name: session?.version ? `Julia ${session.version}` : "Julia",
-      lang: "julia",
-      state,
-      via: session?.backend,
-      now: active ? baseName(active.path) : session?.detail,
-      note: session?.failed ? "Julia could not start. Start Julia again to retry." : undefined,
-      onInterrupt: active?.mine && active.cancellable ? () => guest.cancel(active.id) : undefined,
-      onStart: state === "off" || state === "failed" ? guest.start : undefined,
-    };
-    return (
-      <RuntimesKey
-        scope="this folder"
-        runtimes={runs ? [row] : []}
-        footer={() => <span>{runs ? "Shared Julia session" : "Edit only. Running Julia needs host permission."}</span>}
-      />
-    );
-  }
   const s = peek?.sessions[0],
     name = `Julia ${peek?.julia?.version ?? ""}`.trim();
   const rows: Runtime[] | undefined = !peek

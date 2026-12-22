@@ -119,19 +119,19 @@ export const FigureFace = memo(function FigureFace({
 });
 
 /** Read on each fresh variable list. Editing samples can leave both the type and summary unchanged. */
-function useValues(v: Variable | undefined, windowId?: string): Values | null | undefined {
+function useValues(v: Variable | undefined): Values | null | undefined {
   const [vals, setVals] = useState<Values | null | undefined>(undefined);
   useEffect(() => {
     if (!v) return setVals(undefined);
     let live = true;
-    readVariable(v.name, windowId).then(
+    readVariable(v.name).then(
       (r) => live && setVals(r.value),
       () => live && setVals(null),
     );
     return () => {
       live = false;
     };
-  }, [v, windowId]);
+  }, [v]);
   return vals;
 }
 
@@ -140,7 +140,6 @@ function useValues(v: Variable | undefined, windowId?: string): Values | null | 
 export const VariableFace = memo(function VariableFace({
   card,
   variable: now,
-  windowId,
   pin,
   file,
   hub,
@@ -148,13 +147,12 @@ export const VariableFace = memo(function VariableFace({
 }: {
   card: BoardCard;
   variable: Variable | undefined;
-  windowId?: string;
   pin: Pinned | null | undefined;
   file: string;
   hub?: boolean;
   place: Placed;
 }) {
-  const read = useValues(card.pinned ? undefined : now, windowId);
+  const read = useValues(card.pinned ? undefined : now);
   const name = cardName(card);
   if (guestMode && card.pinned) return <BoardGone name={name} why="Pinned copies are available in desktop Julix." />;
   if (card.pinned && pin === undefined) return <Instrument name={name} value={<RunTime time={card.pinned} pinned />} />;
@@ -168,7 +166,7 @@ export const VariableFace = memo(function VariableFace({
         name={name}
         why={
           guestMode
-            ? `No shared value for ${name}. The host must allow Julia and the script must define it.`
+            ? `No value for ${name}. It shows once Julia has run the script that makes it.`
             : `${name} is gone: cleared, or not made by the last run. Run the script that makes it (F5); the card fills again`
         }
       />

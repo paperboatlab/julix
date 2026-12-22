@@ -24,7 +24,8 @@ import { HELP } from "./help.ts";
 import { errorLine, errorText, lastRun, peekOf, seconds, stopped, type Session } from "./notchState.ts";
 
 export type RunNotchProps = {
-  guest?: import("./guest.tsx").Guest;
+  /** Why this person of a shared hub may not run code: said on the keys that would. */
+  blocked?: string;
   session: Session;
   /** What a starting session is doing ("Precompiling JulixPlot", Pkg's latest line). */
   detail?: string;
@@ -41,7 +42,8 @@ export type RunNotchProps = {
   onCell: () => void;
   onInterrupt: () => void;
   onRestart: () => void;
-  onRuntimes: () => void;
+  /** Manage runtimes; none in a shared hub, where they are the host's. */
+  onRuntimes?: () => void;
   onDebug: (c: DebugCommand) => void;
   /** Shows a line of a script (where an error came from). */
   onLine: (path: string, line: number) => void;
@@ -77,15 +79,24 @@ export function RunNotch(p: RunNotchProps) {
   const openOn = p.paused ? `${p.paused.run}:${p.paused.line}:${p.paused.frames.length}` : lead;
   const sep = <NotchSep />,
     wideSep = <NotchSep className="rn-wide" />; // rn-wide: gone with what follows it in a narrow room
-  const runtime = p.guest ? (
-    <span className="rn-wide">{p.guest.runtime.runs ? "Shared Julia" : "Edit only"}</span>
-  ) : (
-    <NotchChip className="rn-rt rn-wide" title="The Julia session's runtime: Manage runtimes…" onClick={p.onRuntimes}>
+  const said = (
+    <>
       <span className={`rn-dot${p.session === "starting" ? " busy" : p.session === "stopped" ? " off" : ""}`} />
       {p.runtime ?? "julia"}
       {p.session === "starting" && <i> · {p.detail ?? "starting"}</i>}
       {p.session === "stopped" && p.waits && <i> · {waitsShort(p.waits)}</i>}
+    </>
+  );
+  const runtime = p.blocked ? (
+    <span className="rn-wide">Edit only</span>
+  ) : p.onRuntimes ? (
+    <NotchChip className="rn-rt rn-wide" title="The Julia session's runtime: Manage runtimes…" onClick={p.onRuntimes}>
+      {said}
     </NotchChip>
+  ) : (
+    <span className="notch-time rn-rt rn-wide" title="The hub's Julia session">
+      {said}
+    </span>
   );
   let keys: ReactNode;
   if (p.debugging) {
@@ -141,7 +152,7 @@ export function RunNotch(p: RunNotchProps) {
         )}
       </>
     );
-  } else if (going && !p.guest) {
+  } else if (going) {
     keys = (
       <>
         <Key kind="primary" icon="debug-stop" title="Interrupt (Ctrl C in the console)" onClick={p.onInterrupt}>
@@ -159,16 +170,15 @@ export function RunNotch(p: RunNotchProps) {
     );
   } else {
     const failed = last?.state === "failed" && !stopped(last),
-      line = failed && !p.guest ? errorLine(last) : undefined;
+      line = failed ? errorLine(last) : undefined;
     keys = (
       <>
         <Key
           kind="primary"
           icon="play"
-          label={p.guest ? "Run" : undefined}
-          disabled={p.guest ? !p.guest.ready : !p.script}
+          disabled={!p.script || !!p.blocked}
           title={
-            p.guest?.reason ??
+            p.blocked ??
             (p.script
               ? `Run ${baseName(p.script)} (F5)${p.session === "starting" ? ": it waits for Julia" : ""}`
               : "Open a .jl script to run it")
@@ -181,27 +191,18 @@ export function RunNotch(p: RunNotchProps) {
         <Key
           kind="quiet"
           icon="play"
-          disabled={!p.script || (p.guest && !p.guest.ready)}
-          title={`Run the selection, or the cell at the cursor (${describe("Ctrl Enter")})`}
+          disabled={!p.script || !!p.blocked}
+          title={p.blocked ?? `Run the selection, or the cell at the cursor (${describe("Ctrl Enter")})`}
           onClick={p.onCell}
         >
           <span className="rn-word">Run cell</span>
         </Key>
         {sep}
-        {p.guest ? (
-          <Key
-            kind="quiet"
-            round
-            icon="debug-stop"
-            disabled={!p.guest.interrupt}
-            label="Cancel my run"
-            onClick={p.guest.interrupt}
-          />
-        ) : (
-          <Key kind="quiet" round icon="debug-pause" label="Interrupt (nothing is running)" disabled />
-        )}
-        {!p.guest && (
-          <Key kind="quiet" round icon="debug-restart" label="Restart the Julia session" onClick={p.onRestart} />
+        {!p.blocked && (
+          <>
+            <Key kind="quiet" round icon="debug-pause" label="Interrupt (nothing is running)" disabled />
+            <Key kind="quiet" round icon="debug-restart" label="Restart the Julia session" onClick={p.onRestart} />
+          </>
         )}
         {failed ? sep : wideSep}
         {runtime}
@@ -236,7 +237,7 @@ export function RunNotch(p: RunNotchProps) {
       open={p.open}
       onOpenChange={p.onOpenChange}
       openOn={openOn}
-      peek={p.guest && !p.guest.runtime.runs ? { text: "Edit only" } : peek}
+      peek={p.blocked ? { text: "Edit only" } : peek}
       drops={DROPS}
     >
       <span className="run-notch">{keys}</span>

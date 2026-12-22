@@ -9,11 +9,11 @@ import { socketChannel, WebSocketEndpoint, type LiveRoute } from "@paperboatlab/
 import { TextPresenceRelay } from "@paperboatlab/collab/presence";
 import { BOARDS, isBoard } from "../shared/live.ts";
 import type { Scope } from "@paperboatlab/collab/core";
-import { failed, file, json, send, TYPES } from "./responses.ts";
+import { failed, file, json, send } from "./responses.ts";
 import { destination, inPackages, LIMIT, liveDocument, OTHERS, packageDirs } from "./liveDocument.ts";
 import { type Live, openFiles } from "./openFiles.ts";
-import { sharedRuns } from "./sharedRuns.ts";
-import { guestRoute } from "./sharedRoutes.ts";
+import { JuliaSession } from "./session.ts";
+import { guestRoute, TOLD } from "./sharedRoutes.ts";
 import { ANSWERED } from "./routes/context.ts";
 import { say } from "../shared/messages.ts";
 import type { Control } from "./control.ts";
@@ -196,19 +196,16 @@ export function serveShared(
     const data = `data: ${JSON.stringify(e)}\n\n`;
     for (const [res, who] of consoles) if (who()) res.write(data);
   };
-  function report(c: Client) {
-    const user = c.who();
-    c.stream.write(`data: ${JSON.stringify({ type: "runtime", ...(runs && user?.execute && runs.list(user)) })}\n\n`);
-  }
-  const runs = control
-    ? sharedRuns(
+  // the hub's one Julia session, for the people who may run code; its figures and run records go to the share's own
+  // folder (by its real path, as a figure is served only by that)
+  const kernel = control
+    ? new JuliaSession(
         folder,
         control,
-        () => {
-          for (const c of clients.values()) report(c);
+        (e) => {
+          if (TOLD.has(e.type)) tell(e);
         },
-        home,
-        tell,
+        { guest: true, eager: true, kept: home && path.join(fs.realpathSync(home), "julix") },
       )
     : undefined;
   const hub = lister(folder);
@@ -301,16 +298,18 @@ export function serveShared(
       const user = authorize(req);
       return user?.session === access.session && user.execute ? user : undefined;
     };
-    if (!runs || !who()) return send(res, 403, {});
+    if (!kernel || !who()) return send(res, 403, {});
     if (req.method === "GET" && url.pathname === "/api/events") {
       if (access.actor && url.searchParams.get("actor") !== access.actor) return send(res, 403, {});
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
       res.write(": connected\n\n");
       consoles.set(res, who);
       res.on("close", () => consoles.delete(res));
-      runs.start();
-      const { state, error, waits } = runs.session;
-      res.write(`data: ${JSON.stringify({ type: "session", state, error, waits })}\n\n`);
+      // warmed as the desktop's is when its folder opens: where it may start by itself, else by the first run
+      kernel.start();
+      const { state, error, waits, step, once } = kernel;
+      const now = { type: "session", state, error, waits, ...(state === "starting" ? { detail: step, once } : {}) };
+      res.write(`data: ${JSON.stringify(now)}\n\n`);
       return;
     }
     const route = guestRoute(`${req.method} ${url.pathname}`);
@@ -328,12 +327,12 @@ export function serveShared(
         url,
         res,
         folder,
-        session: runs.session,
+        session: kernel,
         emit: tell,
         q: (key) => need(url.searchParams.get(key), key),
         str: (key) => need(body[key], key),
         permit: () => !!who(),
-        by: user.name,
+        by: { by: user.name, actor: access.actor },
       });
       if (out !== ANSWERED) send(res, 200, out);
     } catch (e) {
@@ -348,8 +347,10 @@ export function serveShared(
       const access = authorize(req);
       if (!access) return send(res, 401, {});
       if (url.pathname.startsWith("/api/")) return await julia(req, res, url, access);
-      if (req.method === "GET" && url.pathname === "/access")
-        return send(res, 200, { name: access.name, actor: access.actor, ...(await hub.list()) });
+      if (req.method === "GET" && url.pathname === "/access") {
+        const execute = !!kernel && !!access.execute;
+        return send(res, 200, { name: access.name, actor: access.actor, execute, ...(await hub.list()) });
+      }
       if (req.method === "GET" && url.pathname === "/tree") {
         // `tab`: the files a page has open behind the one it shows, to follow them too
         const found = await hub.list();
@@ -376,24 +377,6 @@ export function serveShared(
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
         res.write(": connected\n\n");
         res.on("close", () => close(c));
-        // Warm the same folder session that handles Run. An edit-only
-        // connection must never acquire a runtime.
-        if (access.execute) runs?.start();
-        report(c);
-        return;
-      }
-      if (req.method === "GET" && url.pathname === "/figure") {
-        const source = runs?.figure(access, url.searchParams.get("run") ?? "", Number(url.searchParams.get("n")));
-        if (!source) return send(res, 403, {});
-        res.writeHead(200, {
-          "content-type": TYPES[path.extname(source)],
-          "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
-          "cache-control": "no-store",
-          "x-content-type-options": "nosniff",
-        });
-        fs.createReadStream(source)
-          .on("error", () => res.destroy())
-          .pipe(res);
         return;
       }
       if (req.method === "GET") {
@@ -406,43 +389,13 @@ export function serveShared(
           return send(res, 404, {});
         return file(req, res, url.pathname);
       }
-      if (
-        req.method !== "POST" ||
-        !/^\/(join|steps|save|keep|leave|here|run|segment|variable|cancel|start|values|edit)$/.test(url.pathname)
-      )
+      if (req.method !== "POST" || !/^\/(join|steps|save|keep|leave|here)$/.test(url.pathname))
         return send(res, 404, {});
       const b = await json(req);
       const c = clients.get(b.window);
       if (!c && authorize(req)?.session === access.session) return send(res, 409, { missingWindow: true });
       if (!c || c.who()?.session !== access.session || authorize(req)?.session !== access.session)
         return send(res, 403, {});
-      if (url.pathname === "/values" || url.pathname === "/edit") {
-        if (!runs || !c.doc || !access.execute) return send(res, 403, {});
-        const path = c.doc.at();
-        const who = () => (authorize(req)?.session === access.session ? c.who() : undefined);
-        const result = await runs.values(who, path, b, url.pathname === "/edit");
-        if (!who()?.execute) return send(res, 403, {});
-        return send(res, result.status, result);
-      }
-      if (
-        url.pathname === "/segment" ||
-        url.pathname === "/run" ||
-        url.pathname === "/variable" ||
-        url.pathname === "/cancel"
-      ) {
-        const user = c.who();
-        if (!runs || !user?.execute || !c.path) return send(res, 403, {});
-        if (url.pathname === "/cancel") return send(res, runs.cancel(user, b.id), {});
-        const doc = c.doc;
-        if (!doc || b.path !== c.path) return send(res, 409, {});
-        return send(res, runs.submit(c.who, doc, b, url.pathname === "/variable", url.pathname === "/segment"), {});
-      }
-      if (url.pathname === "/start") {
-        const user = c.who();
-        if (!runs || !user?.execute || !c.path) return send(res, 403, {});
-        runs.start(true);
-        return send(res, 202, {});
-      }
       if (url.pathname === "/join") {
         await files.locate(c.id, access.session, b.path);
         if (clients.get(c.id) !== c) return send(res, 409, { missingWindow: true });
@@ -512,7 +465,7 @@ export function serveShared(
     close: () => {
       for (const c of clients.values()) close(c);
       for (const res of consoles.keys()) res.end();
-      runs?.close();
+      kernel?.close();
       server.close();
     },
   };
