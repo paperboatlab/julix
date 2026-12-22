@@ -107,7 +107,13 @@ export function useWorkspace(o: WorkspaceOf) {
   ) => {
     const work = async () => {
       switching.current = true;
-      const r = await go();
+      // nothing is typed into what is being left, on a switch that takes a while
+      const page = document.getElementById("root");
+      if (page) page.inert = true;
+      const r = await go().catch((e) => {
+        if (page) page.inert = false;
+        throw e;
+      });
       const w = r && "path" in r ? r.workspace : (r as Workspace | null);
       writeStored("julix.root", w?.root ?? null);
       writeStored("julix.tabs", r && "path" in r ? [r.path] : []);

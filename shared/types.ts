@@ -178,8 +178,9 @@ export type PackageNews = {
 export type ServerEvent =
   /** Files changed on disk, by anyone: their paths in the workspace. */
   | { type: "files"; changed: string[] }
-  /** Another page moved the server to another workspace. */
-  | { type: "folder" }
+  /** The server is on this folder or hub now, by its root ("": none, the Start page). `now`: not a switch, only said
+   *  to a page as its events start. */
+  | { type: "folder"; workspace: string; now?: true }
   /** settings.json as it is now, after a change made anywhere. */
   | { type: "settings"; settings: Record<string, unknown> }
   /** A run started, or ended: the whole run. */
