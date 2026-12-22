@@ -44,6 +44,21 @@ jobs:
           JULIX_SERIES_PROJECT: ${{ github.workspace }}/test/series
           JULIA_DEPOT_PATH: "${{ runner.temp }}/series:"
 
+  # Julix's own examples (examples/<name>/example.toml), each in its own environment, as a released paperboat checks them
+  examples:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40 # the cart-pole one downloads CasADi's binaries
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with: { version: "1.11" }
+      - name: paperboat example check
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download v0.12.1 -R paperboatlab/paperboat -p 'paperboat-cli_*_amd64.deb' -D "$RUNNER_TEMP/pb"
+          dpkg-deb -x "$RUNNER_TEMP"/pb/paperboat-cli_*_amd64.deb "$RUNNER_TEMP/pb/root"
+          "$RUNNER_TEMP/pb/root/usr/bin/paperboat" example check --strict examples/*
+
   # the docs hub (docs/, a Malachite hub) as the site and the release export it, with the Malachite release pinned here:
   # --check is the docs' warnings-as-errors (a link or picture to nothing, a help id of docs/export/ no page documents),
   # and the export must read offline, as Julix ships it for F1 (scripts/docs-offline.ts)
