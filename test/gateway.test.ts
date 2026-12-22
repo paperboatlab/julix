@@ -56,7 +56,7 @@ test("the private mount checks file boundaries and never exposes a desktop route
   assert.deepEqual(mount.scripts(), [script]);
   const access = await (await fetch(`${base}/access`, { headers })).json();
   assert.deepEqual([access.name, access.actor, access.live, access.boards], [person.name, person.actor, [script], []]);
-  assert.equal((await fetch(`${base}/api/file`, { headers })).status, 404);
+  assert.equal((await fetch(`${base}/api/file`, { headers })).status, 403);
   assert.equal((await fetch(`${base}/index.html`, { headers })).status, 404);
   assert.equal((await fetch(`${base}/events?window=${crypto.randomUUID()}&actor=old`, { headers })).status, 403);
   assert.equal((await fetch(`${base}/run`, { method: "POST", headers })).status, 403);
@@ -224,7 +224,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   await page.keyboard.press("Escape");
   for (const mount of ["malachite", "simplicial"])
     assert.equal((await page.request.get(`${w.base}/${mount}/`)).status(), 200);
-  assert.equal((await page.request.get(`${w.url}api/file?path=${script}`)).status(), 404);
+  assert.equal((await page.request.get(`${w.url}api/file?path=${script}`)).status(), 403);
   assert.equal((await page.request.get(`${w.url}index.html`)).status(), 404);
   assert.equal(
     (await page.request.post(`${w.url}run`, { headers: { origin: "https://other.invalid" } })).status(),
