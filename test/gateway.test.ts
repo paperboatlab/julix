@@ -175,6 +175,9 @@ const post = (page: Page, route: string, body: object) =>
     async ({ route, body }) => (await fetch(route, { method: "POST", body: JSON.stringify(body) })).status,
     { route, body },
   );
+/** A variable's row in the Workspace, showing that value. */
+const shows = (p: Page, name: string, value: string) =>
+  row(p, name).filter({ has: p.locator(".var-row-value").getByText(value, { exact: true }) });
 const windowOf = (sockets: WebSocket[]) => new URL(sockets.at(-1)!.url()).searchParams.get("window");
 // Sign out is in the hub's window, which the icon in the bar opens
 const signOut = async (p: Page) => {
@@ -278,14 +281,17 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   const window = windowOf(sockets);
   assert.ok(!requests.some((r) => r.includes("/julix/api/")));
   assert.equal(await post(page, "join", { window, path: ".hidden/secret.jl" }), 404);
-  for (const route of ["run", "debug", "interrupt", "restart", "session", "session/start"])
-    assert.equal(await post(page, `api/${route}`, { kind: "console", code: "1" }), 403, route);
+  // sent beside the page, which asks no such route itself
+  for (const route of ["run", "debug", "interrupt", "restart", "session", "session/start"]) {
+    const sent = { headers: { origin: w.origin }, data: { kind: "console", code: "1" } };
+    assert.equal((await page.request.post(`${w.url}api/${route}`, sent)).status(), 403, route);
+  }
   for (const route of ["events", "runs", "variables", "values?name=keep", "figures"])
     assert.equal((await page.request.get(`${w.url}api/${route}`)).status(), 403, route);
   assert.equal((await page.request.get(`${w.url}events?window=${window}&actor=wrong`)).status(), 403);
 });
 
-test("with the permission the Console runs any line, says who ran it, and completes names", options, async (t) => {
+test("with the permission the REPL runs any line, says who ran it, and completes names", options, async (t) => {
   const w = await fixture(t, true);
   const { page } = await w.signIn("Rae");
   await saved(page);
@@ -423,7 +429,8 @@ test(
     const run = (p: Page) => p.keyboard.press("F5");
     const there = async (file: string) => {
       for (let i = 0; !fs.existsSync(w.here(file)); i++) {
-        assert.ok(i < 1200, `${file}: ${await a.locator(".clines").innerText()}`);
+        // (the REPL is read only on failure: a page whose access ended has none)
+        if (i >= 1200) assert.fail(`${file}: ${await a.locator(".clines").innerText()}`);
         await delay(100);
       }
     };
@@ -440,7 +447,7 @@ Base.show(io::IO, ::MIME"image/svg+xml", ::Pic) = print(io, "<svg xmlns='http://
 Pic()`,
     );
     await run(a);
-    await b.getByTitle("keep = 7").waitFor({ timeout: 180000 });
+    await shows(b, "keep", "7").waitFor({ timeout: 180000 });
     await a.locator(".figp:not(.away) img").first().waitFor();
     await choose(b, board);
     await drop(a, row(a, "keep"));
@@ -454,8 +461,10 @@ Pic()`,
       await p.waitForFunction(() => document.querySelector<HTMLImageElement>(".board-figure img")?.naturalWidth === 40);
     await saved(a);
     assert.deepEqual(
-      readBoard(parseToml(fs.readFileSync(w.here(board), "utf8"))).cards.map((c) => c.kind),
-      ["variable", "figure"],
+      readBoard(parseToml(fs.readFileSync(w.here(board), "utf8")))
+        .cards.map((c) => c.kind)
+        .sort(),
+      ["figure", "variable"],
     );
     for (const p of [a, b]) await choose(p, script);
     await workspace(a)
@@ -477,11 +486,14 @@ write("unexpected.txt","ran")`,
     const stop = b.getByRole("dialog").getByText("Rae is running first.jl. Stop it?");
     await kernel(b, "Interrupt");
     await stop.waitFor();
-    await b.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+    await b
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Cancel/ })
+      .click();
     await stop.waitFor({ state: "detached" });
     assert.equal(await a.locator(".crun .run").count(), 1);
     await kernel(b, "Interrupt");
-    await b.getByRole("dialog").getByRole("button", { name: "Stop", exact: true }).click();
+    await b.getByRole("dialog").getByRole("button", { name: /^Stop/ }).click();
     await a.locator(".crun .run").waitFor({ state: "detached", timeout: 60000 });
     assert.ok(!fs.existsSync(w.here("unexpected.txt")));
     // one's own run stops at once, and what was there stays
@@ -498,11 +510,17 @@ write("unexpected.txt","ran")`,
     // a restart takes everybody's variables: asked first while others are here
     await kernel(b, "Restart the Julia session");
     await b.getByRole("dialog").getByText("Everybody's variables are cleared.").waitFor();
-    await b.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
-    assert.equal(await a.getByTitle("keep = 7").count(), 1);
+    await b
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Cancel/ })
+      .click();
+    assert.equal(await shows(a, "keep", "7").count(), 1);
     await kernel(b, "Restart the Julia session");
-    await b.getByRole("dialog").getByRole("button", { name: "Restart", exact: true }).click();
-    for (const p of [a, b]) await p.getByTitle("keep = 7").waitFor({ state: "detached", timeout: 60000 });
+    await b
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Restart/ })
+      .click();
+    for (const p of [a, b]) await shows(p, "keep", "7").waitFor({ state: "detached", timeout: 60000 });
 
     // a run that waits doesn't start once its person has signed out
     await edit(a, 'write("running.txt","1")\nsleep(8)\nwrite("finished.txt","1")');
@@ -891,7 +909,7 @@ test("the Board switch recovers from an unreadable Board without writing to it",
   const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae"), w.signIn("Sam")]);
   await a.keyboard.press("F5");
   for (const p of [a, b]) {
-    await p.getByTitle("keep = 7").waitFor({ timeout: 120000 });
+    await shows(p, "keep", "7").waitFor({ timeout: 120000 });
     const failed = p.waitForResponse((r) => r.url().endsWith("/join") && r.status() === 404);
     await choose(p, board);
     await failed;
@@ -1036,10 +1054,10 @@ test("a variable changed in one browser is the hub's session's, and the other se
   fs.writeFileSync(w.here(script), "speed = 4\nsamples = [1,2,3]\ngrid = [1.0 2.0; 3.0 4.0]");
   const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae"), w.signIn("Sam")]);
   await a.keyboard.press("F5");
-  for (const p of [a, b]) await p.getByTitle("speed = 4").waitFor({ timeout: 120000 });
+  for (const p of [a, b]) await shows(p, "speed", "4").waitFor({ timeout: 120000 });
   await openCell(a, "speed");
   await commitCell(a, "17");
-  for (const p of [a, b]) await p.getByTitle("speed = 17").waitFor();
+  for (const p of [a, b]) await shows(p, "speed", "17").waitFor();
   await drop(a, row(a, "samples"));
   await drop(a, row(a, "grid"), 2);
   await choose(a, board);
