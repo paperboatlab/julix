@@ -1,0 +1,9 @@
+# The Julia packages the shared hub's plot test runs with (test/gateway.test.ts, JULIX_SHARE_PACKAGES), as
+# scripts/fetch-gateway.sh installs them.
+[deps]
+JulixBase = "72d29053-f956-442a-9faf-58a0ffe5c22e"
+JulixPlot = "a0581f93-fa5f-40d4-84b8-c56ea884187e"
+
+[sources]
+JulixBase = {url = "https://github.com/paperboatlab/JulixBase.jl", rev = "07a886be2873a8f8ef52ab6f6eaf350423f7735d"}
+JulixPlot = {url = "https://github.com/paperboatlab/JulixPlot.jl", rev = "a22fcae8e7b80c55b43f6ed95dc492278ac3243a"}
