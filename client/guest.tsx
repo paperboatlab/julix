@@ -2,7 +2,7 @@ import { editorText } from "./scriptText.ts";
 import { editorView } from "./useDocument.ts";
 import { addRecent, parseRecent, recentFor, recentMenu, useSharedHub } from "@paperboatlab/ui/workspace";
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
-import { AskDialog, Key, type Ask, type Command } from "@paperboatlab/ui";
+import { AskDialog, Banner, DraftKeys, Key, type Ask, type Command } from "@paperboatlab/ui";
 import type { HubData } from "@paperboatlab/ui/hub";
 import { addToHub, exampleToHub } from "./api.ts";
 import { guestBoard } from "./board/guestBoard.tsx";
@@ -351,7 +351,8 @@ export function useGuest(access: Access | undefined) {
   // A file that was trashed or deleted: what it says and what can be done stand above its text, in its own panel.
   const held = !onBoard && (!!trashed || !!lost);
   const banner = held && active && s && (
-    <FileStrip
+    <Banner
+      className="file-strip"
       keys={
         <>
           {trashed && (
@@ -373,7 +374,7 @@ export function useGuest(access: Access | undefined) {
       }
     >
       {failed || (trashed ? "Moved to the trash" : "This file is no longer there")}
-    </FileStrip>
+    </Banner>
   );
   // Before the Launcher takes this window to another hub: text the hub hasn't saved is asked about first.
   const leave = (go: () => void) => {
@@ -543,31 +544,10 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** The line above the text of a file that is in the trash or gone, with its keys: the look of the kit's ExampleBanner. */
-function FileStrip({ children, keys }: { children: string; keys: React.ReactNode }) {
-  return (
-    <div className="example-banner file-strip" role="status">
-      <p>{children}</p>
-      <span className="file-strip-keys">{keys}</span>
-    </div>
-  );
-}
-
 /** `copy`: offer the text while it isn't saved (a file that is held offers it above its text instead). */
-function Drafts({ connection, copy = true }: { connection: Connection; copy?: boolean }) {
-  const { session, recovery } = connection;
-  const status = session.status();
-  const save = (text: string) =>
-    download(isBoard(session.path) ? "board.json" : (connection.at.split("/").pop() ?? "draft.jl"), text);
-  // Local edits can change the document without changing its status.
-  return (
-    <>
-      {copy && status.joined && status.head !== "saved" && <Key onClick={() => save(session.text)}>Download copy</Key>}
-      {[...recovery].map((snapshot, index) => (
-        <Key key={snapshot} onClick={() => save(snapshot)}>
-          Download recovery {index + 1}
-        </Key>
-      ))}
-    </>
-  );
+function Drafts({ connection: { session, recovery, at }, copy = true }: { connection: Connection; copy?: boolean }) {
+  // For a held file the kit's keys show the recovery copies only.
+  const shown = copy ? session : { path: session.path, text: "", status: () => ({ joined: false, head: "" }) };
+  const name = isBoard(session.path) ? "board.json" : at.split("/").pop();
+  return <DraftKeys session={shown} recovery={recovery} name={name} />;
 }
