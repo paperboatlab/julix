@@ -4,7 +4,7 @@ import { addRecent, parseRecent, recentFor, recentMenu, useSharedHub } from "@pa
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AskDialog, Key, type Ask, type Command } from "@paperboatlab/ui";
 import type { HubData } from "@paperboatlab/ui/hub";
-import { addToHub } from "./api.ts";
+import { addToHub, exampleToHub } from "./api.ts";
 import { guestBoard } from "./board/guestBoard.tsx";
 import { isBoard } from "../shared/live.ts";
 import type { Doc } from "./useDraft.ts";
@@ -245,6 +245,24 @@ export function useGuest(access: Access | undefined) {
       },
     });
   }
+  /** One of the host's installed examples, copied into a new folder of the hub, and its script shown. */
+  function copyExample(e: { id: string; name: string }, fail: (error: unknown, title: string) => void) {
+    setAsking({
+      title: `Copy ${e.name} into this hub`,
+      label: "Folder",
+      value: e.id.slice(e.id.lastIndexOf("/") + 1),
+      ok: "Copy",
+      run: async (to) => {
+        try {
+          const script = await exampleToHub(e.id, to);
+          await relist();
+          if (script) await open(script);
+        } catch (error) {
+          fail(error, `Could not copy ${e.name}`);
+        }
+      },
+    });
+  }
   async function navigate(url: string) {
     if (await change(null)) location.assign(url);
   }
@@ -306,6 +324,7 @@ export function useGuest(access: Access | undefined) {
     saveAs() {
       if (path && session) saveAs(path, () => session.text, false);
     },
+    copyExample,
   };
   const missingBoard = onBoard && !visible && (
     <div className="board-view">
@@ -490,6 +509,7 @@ export function guestCommand(c: Command, guest: Guest): Command {
     return { ...c, enabled: false, why: "Only on the computer that shares this hub.", run: () => {} };
   if (
     SESSION.includes(c.id) ||
+    c.id.startsWith("example:") ||
     [
       "view.search",
       "hub.files",

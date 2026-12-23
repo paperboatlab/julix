@@ -1050,9 +1050,12 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       },
       about: () => setDialog("about"),
       keep: (p) => keep(p),
+      // an example's window: its own folder. A shared hub's page copies the example into the hub
       openExample: (id) => {
-        void openExample(id);
-      }, // an example's window: its own folder
+        const e = guest && examples.find((x) => x.id === id);
+        if (e) guest.work.copyExample(e, fail);
+        else void openExample(id);
+      },
       offerExample: (e) =>
         e.package &&
         offerExample({ id: e.id, name: e.name, pkg: e.package, version: e.version ?? undefined, index: e.index }),

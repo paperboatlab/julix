@@ -62,10 +62,10 @@ export function useFirstLoad(o: {
   const { dispatch } = usePage();
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it
   useEffect(() => {
+    api.examples().then(setExamples, () => {});
     if (guestMode) return;
     readHubs();
     readRecent();
-    api.examples().then(setExamples, () => {});
     // the answer and the events come on two connections: a session event heard while it was on its way is the newer,
     // and useServerEvents has shown it, so what the answer says of the session is left out
     let heard = false;

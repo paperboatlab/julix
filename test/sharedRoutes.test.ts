@@ -218,3 +218,31 @@ test("same-second desktop and shared figures and records survive reopening", asy
     }
   }
 });
+
+test("a shared hub's page reads an installed example: no path of the host, no hidden file, no link", async (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "guest-examples-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const demo = path.join(tmp, "demo");
+  for (const dir of ["data", "build"]) fs.mkdirSync(path.join(demo, dir), { recursive: true });
+  for (const name of ["main.jl", "data/u.csv", "build/left.o", ".env"]) fs.writeFileSync(path.join(demo, name), "1\n");
+  fs.writeFileSync(path.join(tmp, "outside.txt"), "the host's\n");
+  fs.symlinkSync(path.join(tmp, "outside.txt"), path.join(demo, "link.txt"));
+  const listed = { id: "julix/demo", name: "Demo", app: "julix", kind: "julia", description: "A demo" };
+  // the CLI's answer to `example list`
+  const cli = path.join(tmp, "paperboat");
+  fs.writeFileSync(cli, `#!/bin/sh\necho '${JSON.stringify([{ ...listed, path: demo, source: "examples" }])}'\n`);
+  fs.chmodSync(cli, 0o755);
+  const before = process.env.PAPERBOAT_BIN;
+  process.env.PAPERBOAT_BIN = cli;
+  t.after(() => {
+    if (before === undefined) delete process.env.PAPERBOAT_BIN;
+    else process.env.PAPERBOAT_BIN = before;
+  });
+  const { asks, signOut } = await shared(t, false);
+  assert.deepEqual(await (await asks("GET /examples")).json(), [{ ...listed, path: null }]);
+  const files = (await (await asks("GET /examples?id=julix%2Fdemo")).json()) as { path: string; data: string }[];
+  assert.deepEqual(files.map((f) => f.path).sort(), ["data/u.csv", "main.jl"]);
+  assert.equal((await asks("GET /examples?id=julix%2Fnone")).status, 404);
+  signOut();
+  assert.equal((await asks("GET /examples")).status, 401);
+});

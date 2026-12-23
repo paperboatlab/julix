@@ -14,6 +14,7 @@ import { destination, inPackages, LIMIT, liveDocument, OTHERS, packageDirs } fro
 import { type Live, openFiles } from "./openFiles.ts";
 import { JuliaSession } from "./session.ts";
 import { guestRoute, TOLD } from "./sharedRoutes.ts";
+import { exampleFiles, sharedExamples } from "./sharedExamples.ts";
 import { ANSWERED } from "./routes/context.ts";
 import { say } from "../shared/messages.ts";
 import type { Control } from "./control.ts";
@@ -355,6 +356,14 @@ export function serveShared(
         // `tab`: the files a page has open behind the one it shows, to follow them too
         const found = await hub.list();
         return send(res, 200, { ...found, moved: hub.moved(url.searchParams.getAll("tab")) });
+      }
+      // the installed examples, and one's files to copy into the hub
+      if (req.method === "GET" && url.pathname === "/examples") {
+        const id = url.searchParams.get("id");
+        return await (id === null ? sharedExamples() : exampleFiles(id)).then(
+          (found) => send(res, 200, found),
+          (e) => failed(res, e),
+        );
       }
       // the trash as Julix lists it; what is done with what is in it goes through Malachite
       if (req.method === "GET" && url.pathname === "/trash")
