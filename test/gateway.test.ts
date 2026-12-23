@@ -62,6 +62,33 @@ test("the private mount checks file boundaries and never exposes a desktop route
   assert.equal((await fetch(`${base}/run`, { method: "POST", headers })).status, 403);
 });
 
+/** What `paperboat share <hub folder> [--run-code]` starts, on a port that is free now. `taken`: it ended saying the
+ *  port no longer is (it listens only after its apps have started, and one of them may be given that port). */
+async function share(root: string, execute: boolean) {
+  const probe = net.createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const { port } = probe.address() as net.AddressInfo;
+  probe.close();
+  await once(probe, "close");
+  const child = spawn(process.execPath, [gateway!, root, ...(execute ? ["--run-code"] : [])], {
+    stdio: ["ignore", "ignore", "pipe"],
+    env: { ...process.env, PAPERBOAT_SHARE_PORT: String(port) },
+  });
+  let said = "";
+  child.stderr.on("data", (chunk) => {
+    said += chunk;
+    process.stderr.write(chunk);
+  });
+  // one of its apps that outlives it holds the pipe open: that must not hold this process
+  (child.stderr as net.Socket).unref();
+  return {
+    child,
+    origin: `http://127.0.0.1:${port}`,
+    exited: once(child, "exit"),
+    taken: () => said.includes("paperboat share: listen EADDRINUSE"),
+  };
+}
+
 async function fixture(t: TestContext, execute: boolean) {
   execFileSync("scripts/sandbox.sh", ["--check"]);
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "hub-"));
@@ -82,33 +109,28 @@ async function fixture(t: TestContext, execute: boolean) {
   fs.mkdirSync(here(".hidden"));
   fs.writeFileSync(here(".hidden/secret.jl"), "hidden = 1");
   fs.writeFileSync(here(board), writeBoard({ name: "Plots", columns: 6, cards: [] }));
-  const probe = net.createServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const port = (probe.address() as net.AddressInfo).port;
-  probe.close();
-  await once(probe, "close");
-  const origin = `http://127.0.0.1:${port}`;
-  const base = `${origin}/h/${hub}`;
-  const url = `${base}/julix/`;
   const browser = await launch();
-  // what `paperboat share <hub folder> [--run-code]` starts
-  const child = spawn(process.execPath, [gateway!, root, ...(execute ? ["--run-code"] : [])], {
-    stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, PAPERBOAT_SHARE_PORT: String(port) },
-  });
-  const exited = once(child, "exit");
+  let gate = await share(root, execute);
   t.after(async () => {
     await browser.close();
-    if (child.exitCode === null) child.kill();
-    await exited;
+    if (gate.child.exitCode === null) gate.child.kill();
+    await gate.exited;
     fs.rmSync(codes.codeFile(root), { force: true });
     fs.rmSync(root, { recursive: true, force: true });
   });
-  for (let i = 0; ; i++) {
-    if (child.exitCode !== null || i > 180) throw Error("Gateway failed to start");
-    if ((await fetch(`${url}access`).catch(() => null))?.status === 401) break;
+  for (let i = 0, again = 0; ; i++) {
+    if (gate.child.exitCode !== null) {
+      await delay(100); // what it said last may still be in the pipe
+      if (!gate.taken() || ++again > 3) throw Error("Gateway failed to start");
+      gate = await share(root, execute);
+      i = 0;
+    } else if (i > 180) throw Error("Gateway failed to start");
+    if ((await fetch(`${gate.origin}/h/${hub}/julix/access`).catch(() => null))?.status === 401) break;
     await delay(100);
   }
+  const { origin } = gate;
+  const base = `${origin}/h/${hub}`;
+  const url = `${base}/julix/`;
   async function signIn(name: string, open: string | null = script) {
     const page = await (await browser.newContext()).newPage();
     page.setDefaultTimeout(12000);
