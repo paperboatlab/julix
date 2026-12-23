@@ -415,8 +415,8 @@ test(
     ] as const) {
       await from.locator(".cm-line").first().click();
       await from.keyboard.press("Shift+ArrowLeft");
-      await to.locator(".peer-selection").first().waitFor();
-      assert.equal(await to.locator(".peer-caret").getAttribute("data-name"), name);
+      await to.locator(".pb-text-peer-selection").first().waitFor();
+      assert.equal(await to.locator(".pb-text-peer-caret").getAttribute("data-name"), name);
       assert.equal(await to.locator(".peer-pointer").getAttribute("data-name"), name);
     }
     assert.equal(await post(a, "join", { window: windowOf(sb), path: script }), 403);
@@ -713,8 +713,8 @@ test("installed text pointers follow the local line and keep their names in both
     await from.mouse.down();
     await from.mouse.up();
     await from.keyboard.press("Shift+ArrowLeft");
-    await to.locator(".peer-selection").first().waitFor();
-    assert.equal(await to.locator(".peer-caret").getAttribute("data-name"), name);
+    await to.locator(".pb-text-peer-selection").first().waitFor();
+    assert.equal(await to.locator(".pb-text-peer-caret").getAttribute("data-name"), name);
   }
   await b.keyboard.press("ArrowRight");
   await b.keyboard.insertText("local");
@@ -726,7 +726,7 @@ test("installed text pointers follow the local line and keep their names in both
   assert.equal(fs.readFileSync(w.here(script), "utf8"), text);
   await choose(b, board);
   await b.locator(".board-layer-board").waitFor();
-  await a.locator(".pb-pointer-name,.pb-text-pointer,.peer-caret").first().waitFor({ state: "detached" });
+  await a.locator(".pb-pointer-name,.pb-text-pointer,.pb-text-peer-caret").first().waitFor({ state: "detached" });
   await choose(b, script);
   await b.locator(".cm-content").focus();
   await point(b, a, "Sam", 15);
@@ -736,7 +736,7 @@ test("installed text pointers follow the local line and keep their names in both
   await saved(b);
   await point(b, a, "Sam", 25);
   await signOut(b);
-  await a.locator(".pb-pointer-name,.pb-text-pointer,.peer-caret").first().waitFor({ state: "detached" });
+  await a.locator(".pb-pointer-name,.pb-text-pointer,.pb-text-peer-caret").first().waitFor({ state: "detached" });
 });
 
 test("two moving names stay attached through crossing, clipping and zoom reset", options, async (t) => {

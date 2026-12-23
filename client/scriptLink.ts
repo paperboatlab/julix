@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EditorView } from "@codemirror/view";
 import { fileTextHistory, followView, type FileTextSession } from "@paperboatlab/collab/client";
-import { peerLayer, type Person } from "./peers.ts";
+import { peerLayer, type Person } from "@paperboatlab/ui/editor/peers";
 import type { Connection } from "./live.ts";
 export function useScriptLink(connection?: Connection, setPeople?: (p: Person[]) => void) {
   const session = connection?.session as FileTextSession | undefined;
