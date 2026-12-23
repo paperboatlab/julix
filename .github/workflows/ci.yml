@@ -53,6 +53,22 @@ jobs:
           JULIX_SERIES_PROJECT: ${{ github.workspace }}/test/series
           JULIA_DEPOT_PATH: "${{ runner.temp }}/series:"
 
+  # Julix's own examples (examples/<name>/example.toml), each in its own environment, as a released paperboat checks them
+  examples:
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40 # the cart-pole one downloads CasADi's binaries
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with: { version: "1.11" }
+      - name: paperboat example check
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download v0.12.1 -R paperboatlab/paperboat -p 'paperboat-cli_*_amd64.deb' -D "$RUNNER_TEMP/pb"
+          dpkg-deb -x "$RUNNER_TEMP"/pb/paperboat-cli_*_amd64.deb "$RUNNER_TEMP/pb/root"
+          "$RUNNER_TEMP/pb/root/usr/bin/paperboat" example check --strict examples/*
+
   # the docs hub (docs/, a Malachite hub) as the site and the release export it, with the Malachite release pinned here:
   # --check is the docs' warnings-as-errors (a link or picture to nothing, a help id of docs/export/ no page documents),
   # and the export must read offline, as Julix ships it for F1 (scripts/docs-offline.ts)
@@ -86,6 +102,8 @@ jobs:
       - run: npm ci && npm run build
       - run: scripts/fetch-handoff.sh "$RUNNER_TEMP/deps"
         env: { GH_TOKEN: "${{ github.token }}" }
+      # what Paperboat knows of Julix: every problem app.toml has, said by the pinned release
+      - run: scripts/sandbox.sh -- "$RUNNER_TEMP/deps/pb/usr/bin/paperboat" app check .
       - run: |
           set -o pipefail  # bash -e alone would pass a failing test through tee
           scripts/sandbox.sh -- node --test test/handoff.test.ts | tee "$RUNNER_TEMP/handoff.log"

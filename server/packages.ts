@@ -1,7 +1,8 @@
 // Before a folder's first session its packages are made ready, the platform's way (the CLI's `package add`
 // recipe): a short exec lease with the network for that step only; they land in the folder's deps volume
 // (paperboatd keeps one per runtime and project path), which the session loads from. JulixPlot comes with
-// Julix: added when Project.toml doesn't list it (a writable project). A Manifest whose packages neither the deps
+// Julix: app.toml pins the julixplot package, so it is in every folder's sessions and no project needs to list it.
+// A Manifest whose packages neither the deps
 // volume nor the shared depot holds (an example, a copied or moved folder, a fresh install) is instantiated, with
 // the project left read-only: the Manifest stays as it is. Every other package is managed in Paperboat Launcher ›
 // Runtimes › julia › Packages (`paperboat package add julia …`).
@@ -26,13 +27,6 @@ export class PackageError extends Error {
   }
 }
 
-// The release the julixplot package pins (JulixPlot.jl v0.2.2, paperboat#260); a project gets it from here only on a
-// paperboat or indexes without that package
-const JULIXPLOT = {
-  url: "https://github.com/paperboatlab/JulixPlot.jl",
-  rev: "a22fcae8e7b80c55b43f6ed95dc492278ac3243a",
-};
-
 /** Whether the user has JulixPlot from the julixplot package: its julia-package add-on is recorded, owned by the
  *  package (then it is in every folder's sessions, paperboat's user scope, and no project needs to list it). A
  *  julixplot whose add-on was skipped (a paperboat before #260) brought nothing: the name alone isn't JulixPlot. */
@@ -48,9 +42,9 @@ export async function userHasJulixPlot(): Promise<boolean> {
   }
 }
 
-/** Installs the julixplot package for the user (`paperboat package install julixplot`), only when it brings JulixPlot;
- *  false when this paperboat can't, and the folder's project gets JulixPlot as before. Nothing is attempted that is
- *  expected to fail: a failed install is an error in the Launcher (julix#151's QA), and indexes without julixplot are
+/** Installs the julixplot package for the user (`paperboat package install julixplot`) when the pin didn't (an app
+ *  install that was offline, a Julix run from its checkout), only when it brings JulixPlot; false when this paperboat
+ *  can't, and the session goes on without JulixPlot. Nothing is attempted that is expected to fail: a failed install is an error in the Launcher (julix#151's QA), and indexes without julixplot are
  *  a miss Julix expects. So the indexes are searched first (read-only, quiet on a miss), and the dry run must say
  *  JulixPlot's add-on installs (an older paperboat skips a git julia-package). */
 export async function installJulixPlotPackage(): Promise<boolean> {
@@ -91,15 +85,13 @@ export function hasJulixPlot(root: string): boolean {
 const LIST =
   'for p in values(Pkg.dependencies()); p.is_direct_dep && println("PKG ", p.name, " ", something(p.version, "")); end; println("JULIX-DONE")';
 
-/** The Julia code that adds JulixPlot (not registered yet: from its repository, or a local checkout copied into
- * the folder), then lists the direct dependencies and says it finished. */
-export function recipe(local = false, hub = false): string {
+/** The Julia code that develops the JulixPlot checkout copied into the folder, then lists the direct dependencies
+ * and says it finished. */
+export function recipe(hub = false): string {
   const own = [...dataFolder(hub), "JulixPlot.jl"].map((n) => `"${n}"`).join(", ");
   return (
     'import Pkg; Pkg.activate(ENV["PAPERBOAT_PROJECT"]; io=devnull); ' +
-    (local
-      ? `Pkg.develop(path=joinpath(ENV["PAPERBOAT_PROJECT"], ${own})); `
-      : `Pkg.add(Pkg.PackageSpec(url="${JULIXPLOT.url}", rev="${JULIXPLOT.rev}")); `) +
+    `Pkg.develop(path=joinpath(ENV["PAPERBOAT_PROJECT"], ${own})); ` +
     LIST
   );
 }
@@ -231,21 +223,19 @@ export function instantiate(control: Control, folder: Folder, progress?: (line: 
   return exec(control, folder, INSTANTIATE, { network: true }, progress);
 }
 
-/** Adds JulixPlot to the folder's project (which installs the rest of its Manifest too). */
-export async function addJulixPlot(
+/** For work on JulixPlot itself (JULIXPLOT=<checkout>): adds that checkout to the folder's project, which installs
+ *  the rest of its Manifest too. The container sees only the folder, so it is copied in. */
+export async function developJulixPlot(
   control: Control,
   folder: Folder,
+  checkout: string,
   progress?: (line: string) => void,
 ): Promise<Package[]> {
-  // a JulixPlot checkout to develop (JULIXPLOT=<path>): the container sees only the folder, so it is copied in
-  const checkout = process.env.JULIXPLOT;
-  if (checkout) {
-    const dest = path.join(folder.root, ...dataFolder(folder.hub), "JulixPlot.jl");
-    removeWithin(folder.root, dest);
-    checkWithin(folder.root, dest);
-    fs.cpSync(checkout, dest, { recursive: true, filter: (src) => !src.split(path.sep).includes(".git") });
-  }
-  return exec(control, folder, recipe(!!checkout, folder.hub), { network: true, writable_project: true }, progress);
+  const dest = path.join(folder.root, ...dataFolder(folder.hub), "JulixPlot.jl");
+  removeWithin(folder.root, dest);
+  checkWithin(folder.root, dest);
+  fs.cpSync(checkout, dest, { recursive: true, filter: (src) => !src.split(path.sep).includes(".git") });
+  return exec(control, folder, recipe(folder.hub), { network: true, writable_project: true }, progress);
 }
 
 // biome-ignore-start lint/suspicious/noControlCharactersInRegex: ESC starts the ANSI colour codes it strips
