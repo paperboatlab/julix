@@ -9,7 +9,7 @@ Sharing a hub is done with Paperboat: [Share a hub](pb:paperboat/guides/hubs/sha
 ## Steps
 
 1. Run `paperboat share <hub folder>`. Add `--run-code` to let people run Julia.
-2. Give them the address and the code the command shows.
+2. Give them the address and the code the command shows. From another computer they first forward the share's port over SSH ([Share a hub](pb:paperboat/guides/hubs/share)).
 3. They sign in with a name and choose Julix.
 
 ## What you see when it worked

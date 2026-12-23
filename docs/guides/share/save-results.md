@@ -1,6 +1,6 @@
 # Save results to a file
 
-Use this to keep numbers, with their units and what made them, in a `.pbr` file that every Paperboat app reads.
+Use this to keep numbers, with their units and what made them, in a `.pbr` file, Paperboat's results format.
 
 ## Before you start
 

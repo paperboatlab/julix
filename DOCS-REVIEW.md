@@ -313,7 +313,7 @@ Paths are under `docs/`. "Read only" means there is nothing to try.
 
 ### Links
 
-- All 24 distinct `pb:` links and their headings exist on the other repos' `docs/1.0.0` branches as of 2026-12-23.
+- Checked with all five guides' `docs/1.0.0` exported together and `--guides` given: every `pb:` link written in a page, with its heading, resolves. The shared line that a `reference` block draws still links old Paperboat pages (below).
 - Paperboat's 1.0.0 docs have no page for its command search, so none is linked.
 
 ### Help ids
@@ -387,3 +387,17 @@ for page in GROUPS[ARGS[1]]
 end
 println("\nfailed: ", failed)
 ```
+
+## Cross-check of the five guides
+
+Changed:
+
+- `guides/share/share-a-hub`: a guest on another computer forwards the share's port over SSH first; the share answers only on the host (`apps/share/src/gateway.ts`).
+- `with-other-apps`: it is Malachite that records a hub's history (`server/history.ts`).
+- `guides/share/save-results`: a `.pbr` is no longer said to be read by every app.
+
+**App bug (Malachite's reader, `shared/reader/reference.ts`), affects the four app guides:** the line a `reference` block writes about shared entries links `user/shortcuts`, `user/commands`, `user/settings` and `user/messages-launcher` in the Paperboat guide. At 1.0.0 those pages are `reference/...`, so 16 links (four in each app guide) lead nowhere on the site. The export's `--check` does not report them. No docs change can fix it without stand-in pages at the old addresses.
+
+To check by hand:
+
+- [ ] `guides/share/share-a-hub`: join from a second computer through the SSH forward.

@@ -8,7 +8,7 @@ Paperboat installs and opens Julix, keeps the Julia runtime and its packages, an
 
 ## Malachite
 
-**Julix works in a hub.** With Malachite installed, {menu}`File > Connect to a hub…` opens one, so scripts sit beside the notes, data and results they belong to. The hub keeps the scripts' history with the notes' and shares their trash, and the Hubs window opens the same hub in Malachite.
+**Julix works in a hub.** With Malachite installed, {menu}`File > Connect to a hub…` opens one, so scripts sit beside the notes, data and results they belong to. Malachite records the scripts' history with the notes', and they share one trash, and the Hubs window opens the same hub in Malachite.
 
 **A note runs a script.** A note that embeds a script shows it as a run card, which runs in the hub's own Julia session, not Julix's, from the script's folder, with its output and figures under the card: the card has what the script defines, not what Julix's session holds. A link to a `.jl` file opens it in Julix. See [run cells](pb:malachite/guides/run/run-cells).
 
