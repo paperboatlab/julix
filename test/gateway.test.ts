@@ -1601,3 +1601,40 @@ test("a note is typed in at once in Julix and in Malachite, followed, trashed an
   await delay(1000);
   assert.equal(disk("Closed.md"), closed);
 });
+
+test(
+  "in a note too, another's words that come in between a touch and the editor hearing of it leave the caret there",
+  options,
+  async (t) => {
+    const w = await fixture(t, false);
+    fs.writeFileSync(w.here("Guide.md"), "one\ntwo\nthree\n");
+    const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae"), w.signIn("Ada")]);
+    for (const p of [a, b]) {
+      await p.locator(".filesp").getByText("Guide.md", { exact: true }).click();
+      await p.locator(".cm-line").filter({ hasText: "three" }).waitFor();
+    }
+    await a.locator(".cm-line").filter({ hasText: "three" }).click();
+    await a.keyboard.press("End");
+    // a touch moves the caret at once and the editor reads it later: here the note's new text is taken first
+    await a.evaluate(() => {
+      const json = Response.prototype.json;
+      Response.prototype.json = async function () {
+        const value = await json.call(this);
+        if (String(value?.text).includes("peer ")) {
+          Response.prototype.json = json;
+          const second = document.querySelectorAll(".cm-line")[1];
+          getSelection()!.collapse(document.createTreeWalker(second, NodeFilter.SHOW_TEXT).nextNode()!, 1);
+        }
+        return value;
+      };
+    });
+    // before the old caret, on its line: the editor has to move that caret, and writes it on the page
+    await b.locator(".cm-line").filter({ hasText: "three" }).click();
+    await b.keyboard.press("Home");
+    await b.keyboard.insertText("peer ");
+    await a.locator(".cm-line").filter({ hasText: "peer " }).waitFor();
+    await a.keyboard.insertText("!");
+    await a.locator(".cm-line").filter({ hasText: "!" }).waitFor();
+    assert.deepEqual((await a.locator(".cm-line").allTextContents()).slice(0, 3), ["one", "t!wo", "peer three"]);
+  },
+);
