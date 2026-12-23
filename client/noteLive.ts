@@ -1,10 +1,10 @@
 // A note in a shared hub is Malachite's, so this page edits Malachite's copy of it. Each change is written on top of the
 // text last read (PUT /api/note's `base`), what others typed meanwhile is merged in first, so nothing of theirs is
 // written over, and their Malachite windows take the change in. Malachite's events say when to read it again.
-import { ChangeSet, Text, Transaction } from "@codemirror/state";
+import { type ChangeSet, Text, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { diff, type Hunk } from "@paperboatlab/collab/core";
 import { sha256Hex } from "@paperboatlab/ui/pbr";
+import { incoming } from "./noteMerge.ts";
 
 export const isNote = (path: string) => /\.md$/i.test(path);
 
@@ -25,21 +25,6 @@ async function ask(route: string, init?: RequestInit): Promise<Answer> {
   }
 }
 const why = (body: unknown, otherwise: string) => (body as { error?: string }).error ?? otherwise;
-
-/** What to change in `mine` for it to have what `theirs` did to `base`; a change both made is taken once. */
-export function incoming(base: string, mine: string, theirs: string): ChangeSet {
-  const from = base.split("");
-  const ours = diff(from, mine.split(""));
-  const both = (t: Hunk<string>) =>
-    ours.some((o) => o.from === t.from && o.to === t.to && o.with.join("") === t.with.join(""));
-  const set = (hunks: Hunk<string>[]) =>
-    ChangeSet.of(
-      hunks.map((h) => ({ from: h.from, to: h.to, insert: h.with.join("") })),
-      base.length,
-    );
-  // theirs was written first: where both typed at one spot, theirs comes before
-  return set(diff(from, theirs.split("")).filter((t) => !both(t))).map(set(ours), true);
-}
 
 /** A note as the editor and the page see it: the part of a script's session they use (client/live.ts). */
 export class NoteSession {
