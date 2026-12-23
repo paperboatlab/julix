@@ -1,14 +1,19 @@
-// What a person in a shared hub may ask of each of the desktop's routes. "julia": with the host's permission to run
-// code, for the hub's one session. "closed": the host's alone, or done another way there (the hub's files are
-// Malachite's). Every desktop route is listed here: test/sharedRoutes.test.ts fails while one isn't.
+// What a person in a shared hub may ask of each of the desktop's routes. "hub": the hub's own, for everybody who may
+// edit it. "julia": with the host's permission to run code, for the hub's one session. "closed": the host's alone, or
+// done another way there (the hub's files are Malachite's). Every desktop route is listed here:
+// test/sharedRoutes.test.ts fails while one isn't.
+import { boardRoutes } from "./routes/boardRoutes.ts";
+import { type BoardCtx, Router, type Routes, type SessionCtx } from "./routes/context.ts";
 import { figureRoutes } from "./routes/figureRoutes.ts";
 import { runRoutes } from "./routes/runRoutes.ts";
 import type { ServerEvent } from "../shared/types.ts";
 
 /** The session's events a guest's page is told: not paperboatd's own, nor what the computer's packages do. */
 export const TOLD = new Set<ServerEvent["type"]>(["run", "output", "clc", "variables", "debug", "session", "figures"]);
+/** The hub's own events, told to every page in it, whether or not its person may run code. */
+export const HUB = new Set<ServerEvent["type"]>(["boards", "board-write"]);
 
-export const GUEST: Record<string, "julia" | "closed"> = {
+export const GUEST: Record<string, "hub" | "julia" | "closed"> = {
   // runs, the debugger, the Console, variables and Help
   "POST /api/run": "julia",
   "GET /api/debug": "julia",
@@ -50,16 +55,17 @@ export const GUEST: Record<string, "julia" | "closed"> = {
   "POST /api/trash/empty": "closed",
   "POST /api/reveal": "closed",
 
-  // the Boards a guest works on are the live ones (join, steps)
-  "GET /api/boards": "closed",
-  "PUT /api/boards/:file": "closed",
-  "DELETE /api/boards/:file": "closed",
-  "POST /api/boards/:file/rename": "closed",
-  "GET /api/boards/:file/pins/:id": "closed",
-  "PUT /api/boards/:file/pins/:id": "closed",
-  "DELETE /api/boards/:file/pins/:id": "closed",
-  "POST /api/boards/:file/pins/:id/figure": "closed",
-  "GET /api/boards/results": "closed",
+  // the hub's Boards; pinning a run's figure takes it from the session. Saving to a path of the computer is the
+  // host's (a guest downloads the file)
+  "GET /api/boards": "hub",
+  "PUT /api/boards/:file": "hub",
+  "DELETE /api/boards/:file": "hub",
+  "POST /api/boards/:file/rename": "hub",
+  "GET /api/boards/:file/pins/:id": "hub",
+  "PUT /api/boards/:file/pins/:id": "hub",
+  "DELETE /api/boards/:file/pins/:id": "hub",
+  "POST /api/boards/:file/pins/:id/figure": "julia",
+  "GET /api/boards/results": "hub",
   "POST /api/boards/save": "closed",
 
   // the computer's: packages made or installed on it, its runtimes, apps, hubs, folders and settings
@@ -93,6 +99,16 @@ export const GUEST: Record<string, "julia" | "closed"> = {
   "POST /api/screenshots": "closed",
 };
 
-const routes = { ...runRoutes, ...figureRoutes };
-/** The desktop's handler for a guest's request, where the table opens it to those who may run code. */
-export const guestRoute = (name: string) => (GUEST[name] === "julia" ? routes[name] : undefined);
+type GuestCtx = SessionCtx & BoardCtx;
+const routes: Routes<GuestCtx> = { ...runRoutes, ...figureRoutes, ...boardRoutes };
+const of = (need: "hub" | "julia") =>
+  new Router(Object.fromEntries(Object.entries(routes).filter(([name]) => GUEST[name] === need)));
+const hubs = of("hub"),
+  julias = of("julia");
+/** The desktop's handler for a guest's request, where the table opens it. `runs`: only for those who may run code. */
+export function guestRoute(method: string, pathname: string) {
+  const hub = hubs.find(method, pathname);
+  if (hub) return { ...hub, runs: false };
+  const julia = julias.find(method, pathname);
+  return julia && { ...julia, runs: true };
+}

@@ -1,7 +1,5 @@
-import type { Canvas, CanvasEdit } from "@paperboatlab/collab/canvas";
-import { type Theirs, DocumentSession, SessionSocket, type Ask, type LiveOptions } from "@paperboatlab/collab/session";
+import { SessionSocket, type Ask, type LiveOptions } from "@paperboatlab/collab/session";
 import { FileTextSession } from "@paperboatlab/collab/client";
-import { boardAdapter, boardText, isBoard } from "../shared/live.ts";
 import type { connectNote } from "./noteLive.ts";
 
 export function connect(path: string, revoked: () => void, actor?: string) {
@@ -31,24 +29,11 @@ export function connect(path: string, revoked: () => void, actor?: string) {
     lost = gone;
     refresh();
   }
-  // Recovery writes are serial. Capture a displaced Board before the connector
-  // queues it, including a second loss while the first write is still in flight.
+  // Recovery writes are serial: what a write holds is kept until it lands.
   function remember(text: string | null | undefined) {
     if (text != null && !recovery.has(text)) {
       recovery.add(text);
       refresh();
-    }
-  }
-  class BoardSession extends DocumentSession<Canvas, CanvasEdit> {
-    protected receive(steps: unknown[]) {
-      const change = super.receive(steps);
-      remember(change?.lost);
-      return change;
-    }
-    protected resync(snapshot: Theirs, kept?: number, reopened?: boolean) {
-      const change = super.resync(snapshot, kept, reopened);
-      remember(change.lost);
-      return change;
     }
   }
   const fallback: Ask = async (route, body, keepalive) => {
@@ -98,11 +83,7 @@ export function connect(path: string, revoked: () => void, actor?: string) {
     recover: () => session.again(),
   });
   const options: LiveOptions = { path, window: id, ask: socket.ask, connected: online, text: "" };
-  // A refused Board gesture cannot be fixed by retrying the same payload.
-  if (isBoard(path)) options.refusal = (r) => (r.status === 404 || r.status === 422 ? "off" : undefined);
-  const session = isBoard(path)
-    ? new BoardSession({ ...options, text: boardText({ name: "Board", columns: 6, cards: [] }) }, boardAdapter)
-    : new FileTextSession(options);
+  const session = new FileTextSession(options);
   const message = (e: MessageEvent) => {
     const event = JSON.parse(e.data);
     if (event.type === "revoked") return revoked();
@@ -193,5 +174,5 @@ export function connect(path: string, revoked: () => void, actor?: string) {
     },
   };
 }
-/** A shared page's live file: a script or a Board here, a note through Malachite (noteLive.ts). */
+/** A shared page's live file: a script here, a note through Malachite (noteLive.ts). */
 export type Connection = ReturnType<typeof connect> | ReturnType<typeof connectNote>;

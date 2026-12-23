@@ -55,12 +55,39 @@ test("the private mount checks file boundaries and never exposes a desktop route
   // what the other apps' pages open in Julix: a script made now too
   assert.deepEqual(mount.scripts(), [script]);
   const access = await (await fetch(`${base}/access`, { headers })).json();
-  assert.deepEqual([access.name, access.actor, access.live, access.boards], [person.name, person.actor, [script], []]);
+  assert.deepEqual([access.name, access.actor, access.live], [person.name, person.actor, [script]]);
   assert.equal((await fetch(`${base}/api/file`, { headers })).status, 403);
   assert.equal((await fetch(`${base}/index.html`, { headers })).status, 404);
   assert.equal((await fetch(`${base}/events?window=${crypto.randomUUID()}&actor=old`, { headers })).status, 403);
   assert.equal((await fetch(`${base}/run`, { method: "POST", headers })).status, 403);
 });
+
+/** What `paperboat share <hub folder> [--run-code]` starts, on a port that is free now. `taken`: it ended saying the
+ *  port no longer is (it listens only after its apps have started, and one of them may be given that port). */
+async function share(root: string, execute: boolean) {
+  const probe = net.createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const { port } = probe.address() as net.AddressInfo;
+  probe.close();
+  await once(probe, "close");
+  const child = spawn(process.execPath, [gateway!, root, ...(execute ? ["--run-code"] : [])], {
+    stdio: ["ignore", "ignore", "pipe"],
+    env: { ...process.env, PAPERBOAT_SHARE_PORT: String(port) },
+  });
+  let said = "";
+  child.stderr.on("data", (chunk) => {
+    said += chunk;
+    process.stderr.write(chunk);
+  });
+  // one of its apps that outlives it holds the pipe open: that must not hold this process
+  (child.stderr as net.Socket).unref();
+  return {
+    child,
+    origin: `http://127.0.0.1:${port}`,
+    exited: once(child, "exit"),
+    taken: () => said.includes("paperboat share: listen EADDRINUSE"),
+  };
+}
 
 async function fixture(t: TestContext, execute: boolean) {
   execFileSync("scripts/sandbox.sh", ["--check"]);
@@ -82,33 +109,28 @@ async function fixture(t: TestContext, execute: boolean) {
   fs.mkdirSync(here(".hidden"));
   fs.writeFileSync(here(".hidden/secret.jl"), "hidden = 1");
   fs.writeFileSync(here(board), writeBoard({ name: "Plots", columns: 6, cards: [] }));
-  const probe = net.createServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const port = (probe.address() as net.AddressInfo).port;
-  probe.close();
-  await once(probe, "close");
-  const origin = `http://127.0.0.1:${port}`;
-  const base = `${origin}/h/${hub}`;
-  const url = `${base}/julix/`;
   const browser = await launch();
-  // what `paperboat share <hub folder> [--run-code]` starts
-  const child = spawn(process.execPath, [gateway!, root, ...(execute ? ["--run-code"] : [])], {
-    stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, PAPERBOAT_SHARE_PORT: String(port) },
-  });
-  const exited = once(child, "exit");
+  let gate = await share(root, execute);
   t.after(async () => {
     await browser.close();
-    if (child.exitCode === null) child.kill();
-    await exited;
+    if (gate.child.exitCode === null) gate.child.kill();
+    await gate.exited;
     fs.rmSync(codes.codeFile(root), { force: true });
     fs.rmSync(root, { recursive: true, force: true });
   });
-  for (let i = 0; ; i++) {
-    if (child.exitCode !== null || i > 180) throw Error("Gateway failed to start");
-    if ((await fetch(`${url}access`).catch(() => null))?.status === 401) break;
+  for (let i = 0, again = 0; ; i++) {
+    if (gate.child.exitCode !== null) {
+      await delay(100); // what it said last may still be in the pipe
+      if (!gate.taken() || ++again > 3) throw Error("Gateway failed to start");
+      gate = await share(root, execute);
+      i = 0;
+    } else if (i > 180) throw Error("Gateway failed to start");
+    if ((await fetch(`${gate.origin}/h/${hub}/julix/access`).catch(() => null))?.status === 401) break;
     await delay(100);
   }
+  const { origin } = gate;
+  const base = `${origin}/h/${hub}`;
+  const url = `${base}/julix/`;
   async function signIn(name: string, open: string | null = script) {
     const page = await (await browser.newContext()).newPage();
     page.setDefaultTimeout(12000);
@@ -120,10 +142,11 @@ async function fixture(t: TestContext, execute: boolean) {
       const path = new URL(r.url()).pathname;
       if (!page.url().startsWith(url) && !r.url().startsWith(url)) return;
       if (path.includes("/api/") || path === "/events") {
-        // (Malachite does a shared hub's file work, the gateway says what the hub holds, and who may run code asks
-        // Julix's run routes)
+        // (Malachite does a shared hub's file work, the gateway says what the hub holds, the Boards are Julix's for
+        // anybody, and who may run code asks Julix's run routes)
         const files =
           (execute && path.includes("/julix/api/")) ||
+          /\/julix\/api\/(events$|boards(\/|$))/.test(path) ||
           /\/malachite\/api\/(note|trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path) ||
           path === `${new URL(base).pathname}/api/launcher/overview`;
         if (!files && (path !== new URL(well).pathname || r.method() !== "GET")) desktop.push(path);
@@ -414,8 +437,8 @@ test(
     ] as const) {
       await from.locator(".cm-line").first().click();
       await from.keyboard.press("Shift+ArrowLeft");
-      await to.locator(".peer-selection").first().waitFor();
-      assert.equal(await to.locator(".peer-caret").getAttribute("data-name"), name);
+      await to.locator(".pb-text-peer-selection").first().waitFor();
+      assert.equal(await to.locator(".pb-text-peer-caret").getAttribute("data-name"), name);
       assert.equal(await to.locator(".peer-pointer").getAttribute("data-name"), name);
     }
     assert.equal(await post(a, "join", { window: windowOf(sb), path: script }), 403);
@@ -562,38 +585,27 @@ write("unexpected.txt","ran")`,
 
 for (const held of [false, true])
   test(
-    `two ${held ? "held" : "offline"} edits in a script and Board stay downloadable through code rotation`,
+    `two ${held ? "held" : "offline"} edits in a script stay downloadable through code rotation`,
     options,
     async (t) => {
       const w = await fixture(t, false);
-      const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae"), w.signIn("Sam")]);
+      const { page: a } = await w.signIn("Rae");
       await a.locator(".cm-content").focus();
-      await choose(b, board);
-      await b.getByLabel("Variable name").waitFor();
-      const boardDisk = fs.readFileSync(w.here(board), "utf8");
-      if (held) {
-        for (const name of [script, board]) fs.chmodSync(w.here(name), 0o444);
-      } else {
-        for (const p of [a, b]) {
-          await p.context().setOffline(true);
-          await p.getByText("Disconnected").waitFor();
-        }
+      if (held) fs.chmodSync(w.here(script), 0o444);
+      else {
+        await a.context().setOffline(true);
+        await a.getByText("Disconnected").waitFor();
       }
       const scriptCopy = await twoEdits(a, start, held);
-      const boardCopy = await twoEdits(b, undefined, held);
       w.rotate();
-      for (const p of [a, b]) {
-        if (!held) await p.context().setOffline(false);
-        await p.getByText(/Access ended/).waitFor();
-        assert.equal(await p.locator(".cm-content,.board-cell").count(), 0);
-      }
+      if (!held) await a.context().setOffline(false);
+      await a.getByText(/Access ended/).waitFor();
+      assert.equal(await a.locator(".cm-content").count(), 0);
       await scriptCopy();
-      await boardCopy();
       const fresh = await w.signIn("Pat");
       if (held) await fresh.page.getByText(/Write failed/).waitFor();
       else await saved(fresh.page);
       assert.equal(fs.readFileSync(w.here(script), "utf8"), start);
-      assert.equal(fs.readFileSync(w.here(board), "utf8"), boardDisk);
     },
   );
 
@@ -723,8 +735,8 @@ test("installed text pointers follow the local line and keep their names in both
     await from.mouse.down();
     await from.mouse.up();
     await from.keyboard.press("Shift+ArrowLeft");
-    await to.locator(".peer-selection").first().waitFor();
-    assert.equal(await to.locator(".peer-caret").getAttribute("data-name"), name);
+    await to.locator(".pb-text-peer-selection").first().waitFor();
+    assert.equal(await to.locator(".pb-text-peer-caret").getAttribute("data-name"), name);
   }
   await b.keyboard.press("ArrowRight");
   await b.keyboard.insertText("local");
@@ -735,8 +747,8 @@ test("installed text pointers follow the local line and keep their names in both
   await a.locator(".cm-line").filter({ hasText: "local" }).waitFor({ state: "detached" });
   assert.equal(fs.readFileSync(w.here(script), "utf8"), text);
   await choose(b, board);
-  await b.getByText("Add figure").waitFor();
-  await a.locator(".pb-pointer-name,.pb-text-pointer,.peer-caret").first().waitFor({ state: "detached" });
+  await b.locator(".board-layer-board").waitFor();
+  await a.locator(".pb-pointer-name,.pb-text-pointer,.pb-text-peer-caret").first().waitFor({ state: "detached" });
   await choose(b, script);
   await b.locator(".cm-content").focus();
   await point(b, a, "Sam", 15);
@@ -746,7 +758,7 @@ test("installed text pointers follow the local line and keep their names in both
   await saved(b);
   await point(b, a, "Sam", 25);
   await signOut(b);
-  await a.locator(".pb-pointer-name,.pb-text-pointer,.peer-caret").first().waitFor({ state: "detached" });
+  await a.locator(".pb-pointer-name,.pb-text-pointer,.pb-text-peer-caret").first().waitFor({ state: "detached" });
 });
 
 test("two moving names stay attached through crossing, clipping and zoom reset", options, async (t) => {
@@ -896,36 +908,18 @@ test("two moving names stay attached through crossing, clipping and zoom reset",
   }
 });
 
-test("the Board switch recovers from an unreadable Board without writing to it", options, async (t) => {
-  const w = await fixture(t, true);
+test("a Board file that can't be read is said and left as it is, until it can", options, async (t) => {
+  const w = await fixture(t, false);
   const invalid = 'title = "Overview"\n';
   fs.writeFileSync(w.here(board), invalid);
-  const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae"), w.signIn("Sam")]);
-  await a.keyboard.press("F5");
-  for (const p of [a, b]) {
-    await shows(p, "keep", "7").waitFor({ timeout: 120000 });
-    const failed = p.waitForResponse((r) => r.url().endsWith("/join") && r.status() === 404);
-    await choose(p, board);
-    await failed;
-    await p.getByRole("alert").filter({ hasText: "Cannot open" }).waitFor();
-  }
-  await a.getByText("Back to script").click();
-  await a.locator(".cm-content").waitFor();
+  const { page } = await w.signIn("Rae");
+  await choose(page, board);
+  const bad = page.getByRole("list", { name: "Files that aren't Boards" });
+  await bad.getByText(/plots\.toml isn't a Board file/).waitFor();
   assert.equal(fs.readFileSync(w.here(board), "utf8"), invalid);
-  const empty = writeBoard({ name: "Overview", columns: 6, cards: [] });
-  fs.writeFileSync(w.here(board), empty);
-  await b.getByText("Retry Board").click();
-  await choose(a, board);
-  for (const p of [a, b]) {
-    await p.getByText("Nothing on this Board yet.").waitFor();
-    await p.context().setOffline(true);
-    await p.getByText("Disconnected").waitFor();
-    await p.context().setOffline(false);
-    await saved(p);
-    await p.getByText("Nothing on this Board yet.").waitFor();
-    await choose(p, script);
-  }
-  assert.equal(fs.readFileSync(w.here(board), "utf8"), empty);
+  fs.writeFileSync(w.here(board), writeBoard({ name: "Overview", columns: 6, cards: [] }));
+  await bad.waitFor({ state: "detached" });
+  await page.getByText("Nothing on this Board yet.").waitFor();
 });
 
 test("installed Julia plots and series reach both Boards", {
@@ -1184,9 +1178,9 @@ test("shared Run cell executes just its saved cell and keeps the ordinary editor
   fs.unlinkSync(w.here("two.txt"));
 
   // Ctrl . opens the ordinary notch; its play key runs the whole file, matching F5.
-  const notch = a.locator(".notch");
+  const notch = a.locator(".cons .notch");
   if ((await notch.getAttribute("data-open")) !== null) await a.keyboard.press("Escape");
-  await a.locator(".notch:not([data-open]) .notch-peek").waitFor();
+  await a.locator(".cons .notch:not([data-open]) .notch-peek").waitFor();
   await a.keyboard.press("Control+.");
   const controls = notch.locator(".notch-full");
   await controls.getByRole("button", { name: /^Run\b(?! cell)/ }).click();

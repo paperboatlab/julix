@@ -160,6 +160,35 @@ jobs:
           PAPERBOATD: ${{ runner.temp }}/deps/pb/usr/bin/paperboatd
           PAPERBOAT_BIN: ${{ runner.temp }}/deps/pb/usr/bin/paperboat
 
+  # test/gateway.test.ts, Julix in a shared hub, which npm test skips here (no Paperboat gateway): the gateway
+  # (paperboat's apps/share) with this checkout's Julix, Malachite and Simplicial as the hub's apps, and a real Julia
+  # session for what the guests run, in a sandbox. scripts/fetch-gateway.sh pins them. This job fails if a test skips
+  # or none ran.
+  gateway:
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: julia-actions/setup-julia@v2
+        with: { version: "1.11" } # the Julia of the runtime's image, whose packages' precompiled caches it then reads
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm2cpio cpio podman
+      - run: npm ci && npm run build
+      - run: scripts/fetch-gateway.sh "$RUNNER_TEMP/gateway"
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: |
+          set -o pipefail  # bash -e alone would pass a failing test through tee
+          scripts/sandbox.sh -- node --test --test-reporter=tap test/gateway.test.ts | tee "$RUNNER_TEMP/gateway.log"
+          if grep -q '# SKIP' "$RUNNER_TEMP/gateway.log"; then echo "gateway.test.ts skipped" >&2; exit 1; fi
+          grep -q '^# pass [1-9]' "$RUNNER_TEMP/gateway.log" || { echo "gateway.test.ts: no test ran" >&2; exit 1; }
+        env:
+          JULIX_SHARE_GATEWAY: ${{ runner.temp }}/gateway/paperboat/apps/share/dist/main.mjs
+          JULIX_SHARE_PACKAGES: ${{ runner.temp }}/gateway/julia
+          PAPERBOATD: ${{ runner.temp }}/gateway/pb/usr/bin/paperboatd
+          PAPERBOAT_BIN: ${{ runner.temp }}/gateway/pb/usr/bin/paperboat # as paperboat share hands it to the gateway
+
   # the release tarball, packed as a tag packs it and started from it alone (no checkout or node_modules above it): a
   # server import the tarball doesn't ship fails a pull request, not a tag (Malachite v0.2.0 didn't start: malachite#257)
   tarball:

@@ -74,6 +74,9 @@ export type SessionCtx = Pick<
   "body" | "url" | "q" | "str" | "res" | "emit" | "folder" | "session" | "permit" | "by"
 >;
 
+/** What a Board route needs, but for saving one to a path: a shared hub has this much for its guests too. */
+export type BoardCtx = Pick<FolderCtx, "body" | "params" | "q" | "str" | "folder" | "session" | "boards">;
+
 /** An answer other than 200 OK with JSON. */
 export class Reply {
   readonly status: number;

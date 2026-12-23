@@ -5,10 +5,7 @@ import { diff, matchesPosition, OrderedSession, type Scope, type Batch } from "@
 import { type LiveRoute, type Answer, type Adapter, STEPS } from "@paperboatlab/collab/session";
 import { writeNew, writeWhole } from "@paperboatlab/ui/write-server";
 import { type Folder, hashOf, nodeOf } from "./folder.ts";
-import { readBoard, isBoardFile } from "../shared/boards.ts";
 import { fileText, type FileText } from "@paperboatlab/collab/text";
-import { BOARDS, boardAdapter, boardText, isBoard, toBoard } from "../shared/live.ts";
-import { parseToml, writeBoard } from "./boardToml.ts";
 
 type Fields = Record<string, unknown>;
 export type Broadcast = (event: Fields, except?: string) => void;
@@ -61,27 +58,17 @@ export function inPackages(file: string, packages: string[]) {
 }
 
 /** Where a file of a shared hub that Julix may edit live is on disk; an Error that names the file when it may not: a
- *  file of the hub that is no link, not hidden, not another app's, in no hub of its own and none of the hub's packages;
- *  or a Board in the hub's `.paperboat/julix/boards/`. Whether it is text is seen when it is read. */
+ *  file of the hub that is no link, not hidden, not another app's, in no hub of its own and none of the hub's packages.
+ *  Whether it is text is seen when it is read. */
 export function destination(folder: Folder, file: string, packages?: string[]) {
   const parts = file.split("/");
-  // a share is always a hub's: a Board named by the place a plain folder keeps it is told where it is now
-  if (file.startsWith(".julix/boards/"))
-    throw new Error(`Invalid destination: ${file} is the old place of a Board; a Board is at ${BOARDS}<name>.toml`);
-  const board = file.startsWith(BOARDS) && parts.length === 4 && isBoardFile(parts[3].slice(0, -5));
-  if (
-    parts.some((p) => !p || p === ".." || p === "." || p.includes("\\")) ||
-    (isBoard(file) ? !board || !file.endsWith(".toml") : OTHERS.test(file) || parts.some((p) => p.startsWith(".")))
-  )
+  if (parts.some((p) => !p || p.startsWith(".") || p.includes("\\")) || OTHERS.test(file))
     throw new Error(`Invalid destination: ${file}`);
-  if (!board) {
-    for (let i = 1; i < parts.length; i++) {
-      const dir = path.join(folder.root, ...parts.slice(0, i));
-      if (fs.existsSync(path.join(dir, ".paperboat", "hub.toml"))) throw new Error(`Nested hub: ${file}`);
-    }
-    if (inPackages(file, packages ?? packageDirs(folder.root)))
-      throw new Error(`A file of the hub's packages: ${file}`);
+  for (let i = 1; i < parts.length; i++) {
+    const dir = path.join(folder.root, ...parts.slice(0, i));
+    if (fs.existsSync(path.join(dir, ".paperboat", "hub.toml"))) throw new Error(`Nested hub: ${file}`);
   }
+  if (inPackages(file, packages ?? packageDirs(folder.root))) throw new Error(`A file of the hub's packages: ${file}`);
   const abs = folder.writable(file);
   if (fs.realpathSync(abs) !== abs) throw new Error(`Invalid file: ${file}`);
   const stat = fs.statSync(abs);
@@ -325,22 +312,15 @@ export function liveDocument(
       content: () => serialize(state),
     };
   }
-  return isBoard(file)
-    ? open(
-        boardAdapter,
-        (raw) => boardAdapter.read(boardText(readBoard(parseToml(raw)))),
-        (s) => writeBoard(toBoard(s)),
-        () => 0,
-      )
-    : open(
-        fileText,
-        fileText.read,
-        fileText.write,
-        (s) => s.editor.doc.length,
-        (state, stored) =>
-          state.bom === stored.bom &&
-          state.editor.doc.eq(stored.editor.doc) &&
-          fileText.write(stored) === fileText.write(state),
-        between,
-      );
+  return open(
+    fileText,
+    fileText.read,
+    fileText.write,
+    (s) => s.editor.doc.length,
+    (state, stored) =>
+      state.bom === stored.bom &&
+      state.editor.doc.eq(stored.editor.doc) &&
+      fileText.write(stored) === fileText.write(state),
+    between,
+  );
 }

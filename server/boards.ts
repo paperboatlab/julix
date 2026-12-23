@@ -33,7 +33,7 @@ import { say } from "../shared/messages.ts";
 import { parseToml, TomlError, writeBoard } from "./boardToml.ts";
 import type { Figures } from "./figures.ts";
 import { type Folder, FolderError } from "./folder.ts";
-import { within } from "./paths.ts";
+import { unplaced, within } from "./paths.ts";
 
 /** How long a write waits for the rest of a burst of changes. */
 export const GATHER_MS = 150;
@@ -85,19 +85,26 @@ export class Boards {
   private readonly retry: number;
   private readonly scratch: boolean;
   private readonly within: string | undefined;
+  private readonly closed: string | undefined;
   /** Told when a Board's write fails (`error`: why; it is kept and tried again) and when it is written after that
    *  (`error` null). */
   onWrite: ((file: string, name: string, error: string | null) => void) | undefined;
 
   /** `dir`: the folder's `boards` (`.julix/boards`, in a hub `.paperboat/julix/boards`). `gather`: how long a write waits; `retry`: how long a failed one waits first
    *  (a test shortens them). `scratch`: the Boards are kept in a scratch folder (a read-only example's). `within`: the
-   *  folder every change stays in (the server always gives it). */
-  constructor(dir: string, gather = GATHER_MS, o: { retry?: number; scratch?: boolean; within?: string } = {}) {
+   *  folder every change stays in (the server always gives it). `closed`: a shared hub's, the place in the hub that is
+   *  said for `dir`; nothing outside `within` is read either, and what goes wrong is said without where the hub is. */
+  constructor(
+    dir: string,
+    gather = GATHER_MS,
+    o: { retry?: number; scratch?: boolean; within?: string; closed?: string } = {},
+  ) {
     this.dir = dir;
     this.gather = gather;
     this.retry = o.retry ?? RETRY_MS;
     this.scratch = !!o.scratch;
     this.within = o.within;
+    this.closed = o.closed;
   }
 
   /** The Board the server holds for `file` now: what waits to be written, else its file's (null: none). A 409 when the
@@ -119,7 +126,7 @@ export class Boards {
   private load(file: string): Board {
     let text: string;
     try {
-      text = fs.readFileSync(this.path(file), "utf8");
+      text = this.text(this.path(file));
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "ENOENT")
         throw new FolderError(say("julix.msg.board-unknown", { file }), 404);
@@ -136,13 +143,15 @@ export class Boards {
    *  written goes first; a Board that can't be written now is listed as the server holds it, and in `failing`. */
   list(): BoardList {
     this.flush();
-    const out: BoardList = { boards: [], bad: [], dir: this.dir, scratch: this.scratch };
+    const out: BoardList = { boards: [], bad: [], dir: this.closed ?? this.dir, scratch: this.scratch };
     let names: string[] = [];
     try {
       names = fs
         .readdirSync(this.dir, { withFileTypes: true })
         .flatMap((d) =>
-          (d.isFile() || (d.isSymbolicLink() && this.linksToFile(d.name))) && d.name.endsWith(EXT)
+          ((d.isFile() && !this.closed) ||
+            ((d.isFile() || d.isSymbolicLink()) && this.fileInside(path.join(this.dir, d.name)))) &&
+          d.name.endsWith(EXT)
             ? [d.name.slice(0, -EXT.length)]
             : [],
         );
@@ -156,21 +165,33 @@ export class Boards {
         const board = this.pending.get(file) ?? parse(fs.readFileSync(path.join(this.dir, file + EXT), "utf8"));
         out.boards.push({ file, board, rev: revOf(board) });
       } catch (e) {
-        out.bad.push({ file, error: why(e) } satisfies BoardProblem);
+        out.bad.push({ file, error: this.said(why(e)) } satisfies BoardProblem);
       }
     }
     if (this.failing.size) out.failing = [...this.failing].map(([file, error]) => ({ file, error }));
     return out;
   }
 
-  /** Whether the link `name` in the Boards folder points to a file where it may be saved. */
-  private linksToFile(name: string): boolean {
+  /** What went wrong, as it may be told. */
+  private said(why: string) {
+    return this.closed && this.within ? unplaced(this.within, why) : why;
+  }
+
+  /** Whether `p` is a file where it may be saved: no link, at it or above it, leads out of the folder. */
+  private fileInside(p: string): boolean {
     try {
-      const to = fs.realpathSync(path.join(this.dir, name));
+      const to = fs.realpathSync(p);
       return (!this.within || within(fs.realpathSync(this.within), to)) && fs.statSync(to).isFile();
     } catch {
       return false; // to nothing
     }
+  }
+
+  /** A file's text. In a shared hub what a link leads to outside the folder reads as no file. */
+  private text(p: string): string {
+    if (this.closed && !this.fileInside(p))
+      throw Object.assign(new Error(`${p}: not a file of the folder`), { code: "ENOENT" });
+    return fs.readFileSync(p, "utf8");
   }
 
   /** One Board, as the server holds it (what is waiting to be written goes first). */
@@ -213,7 +234,7 @@ export class Boards {
         this.write(file, board);
         if (this.failing.delete(file)) this.onWrite?.(file, board.name, null);
       } catch (e) {
-        const error = (e as Error).message;
+        const error = this.said((e as Error).message);
         this.pending.set(file, board);
         if (this.failing.get(file) !== error) {
           console.error(`julix: Board ${file}: ${error}`);
@@ -312,7 +333,7 @@ export class Boards {
   /** A pinned card's data (what it keeps of its run), or undefined when there is none. */
   pinned(file: string, id: string): unknown {
     try {
-      return JSON.parse(fs.readFileSync(this.pin(file, id), "utf8"));
+      return JSON.parse(this.text(this.pin(file, id)));
     } catch {
       return undefined;
     }
@@ -324,7 +345,7 @@ export class Boards {
     const p = this.pin(file, id);
     let text: string;
     try {
-      text = fs.readFileSync(p, "utf8");
+      text = this.text(p);
     } catch {
       throw new FolderError(say("julix.msg.board-pin-unknown", { card: id }), 404);
     }
@@ -429,8 +450,11 @@ export class Boards {
 }
 
 /** A folder's Boards: in `boards` of its Julix folder (`Folder.data`), which is a scratch folder when it is an example's. */
-export const boardsOf = (folder: Folder, gather?: number) =>
-  new Boards(path.join(folder.data, "boards"), gather, {
+export const boardsOf = (folder: Folder, gather?: number, shared?: boolean) => {
+  const dir = path.join(folder.data, "boards");
+  return new Boards(dir, gather, {
+    closed: shared ? path.relative(folder.root, dir).replaceAll("\\", "/") : undefined,
     scratch: path.relative(folder.root, folder.data).startsWith(".."),
     within: folder.dataRoot,
   });
+};

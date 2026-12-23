@@ -20,10 +20,10 @@ import { JuliaSession } from "./session.ts";
 import type { ServerEvent, Workspace } from "../shared/types.ts";
 import { WORKSPACE_HEADER, workspaceTag } from "../shared/workspaceTag.ts";
 import { Share } from "./share.ts";
-import { failed, file, json, refusal, send } from "./responses.ts";
+import { failed, file, json, refusal, respond, send } from "./responses.ts";
 import { absolute, real, within } from "./paths.ts";
-import { ANSWERED, type Ctx, type FolderCtx, type Handler, Reply, Router, type Routes } from "./routes/context.ts";
-import { boardRoutes } from "./routes/boardRoutes.ts";
+import { type Ctx, type FolderCtx, type Handler, Router, type Routes } from "./routes/context.ts";
+import { boardRoutes, boardSaveRoutes } from "./routes/boardRoutes.ts";
 import { figureRoutes, figureSaveRoutes } from "./routes/figureRoutes.ts";
 import { fileRoutes } from "./routes/fileRoutes.ts";
 import { exampleRoutes } from "./routes/exampleRoutes.ts";
@@ -43,6 +43,7 @@ const inFolder: Routes<FolderCtx> = {
   ...figureRoutes,
   ...figureSaveRoutes,
   ...boardRoutes,
+  ...boardSaveRoutes,
   ...makeRoutes,
 };
 const IN_FOLDER = new Router(inFolder);
@@ -446,11 +447,4 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
       flush();
       process.exit(0);
     });
-}
-
-/** A route's result as the response: its JSON (200 unless a `Reply` says otherwise), or nothing when the route has
- *  answered itself. */
-function respond(res: http.ServerResponse, out: unknown) {
-  if (out === ANSWERED) return;
-  return out instanceof Reply ? send(res, out.status, out.body) : send(res, 200, out);
 }

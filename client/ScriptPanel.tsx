@@ -12,6 +12,7 @@ import {
   WebPageBar,
 } from "@paperboatlab/ui";
 import { EditorTabs, type DocStates, type EditorPos, type EditorSettings } from "@paperboatlab/ui/editor";
+import type { Person } from "@paperboatlab/ui/editor/peers";
 import { mediaOf } from "@paperboatlab/ui/files";
 import { OpenInKey } from "@paperboatlab/ui/preview";
 import { baseName, fileClick, type AppEntry } from "@paperboatlab/ui/workspace";
@@ -99,7 +100,7 @@ export function ScriptPanel({
   appTheme: "light" | "dark";
   run: Runner;
 }) {
-  const [people, setPeople] = useState<import("./peers.ts").Person[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
   const { state: page, dispatch } = usePage();
   const { current, preview, pinned } = page.tabs;
   const { state, paused, results, variables } = page.session;
