@@ -15,8 +15,8 @@ import { julia } from "./julia.ts";
 import { juliaState } from "./peek.ts";
 import { Runtime, RuntimeError } from "./runtime.ts";
 import {
-  addJulixPlot,
   depsVolumes,
+  developJulixPlot,
   hasJulixPlot,
   installJulixPlotPackage,
   instantiate,
@@ -404,13 +404,11 @@ export class JuliaSession {
       // subscribed before anything that can start a Mac's Podman machine (`paperboat package install`): paperboatd says
       // engine.starting once, to who listens. If it can't be reached, the start goes on, and fails where it did
       await this.control.connect().catch(() => {});
-      // the folder's packages before the first session (server/packages.ts): JulixPlot added when the project
-      // doesn't list it (never to an example's: it runs as it is, with the packages it lists), else what the
-      // Manifest records and the deps volume lacks instantiated (an example's too: into the deps volume, the
-      // project read-only)
-      // JulixPlot comes from the julixplot package, for the user and every folder (paperboat#260); a project gets it
-      // itself only on a paperboat or indexes without that package (or one that wouldn't bring JulixPlot: nothing is
-      // attempted then, julix#151's QA), or with a JulixPlot checkout to develop (JULIXPLOT=<path>)
+      // the folder's packages before the first session (server/packages.ts): what the Manifest records and the deps
+      // volume lacks is instantiated (an example's too: into the deps volume, the project read-only)
+      // JulixPlot comes from the julixplot package, for the user and every folder (paperboat#260; app.toml pins it);
+      // a project gets it itself only with a JulixPlot checkout to develop (JULIXPLOT=<path>; never an example's: it
+      // runs as it is, with the packages it lists)
       const root = this.folder.root,
         step = (detail: string, once?: true) => {
           if (mine === this.starts) {
@@ -420,10 +418,10 @@ export class JuliaSession {
           this.emit({ type: "session", state: "starting", detail, ...(once ? { once } : {}) });
         };
       const needs = !this.guest && !this.folder.readOnly && !hasJulixPlot(root);
-      let packaged = needs && !process.env.JULIXPLOT && (await userHasJulixPlot());
-      if (needs && !process.env.JULIXPLOT && !packaged) {
+      const checkout = needs ? process.env.JULIXPLOT : undefined;
+      if (needs && !checkout && !(await userHasJulixPlot())) {
         step("Installing JulixPlot", true);
-        packaged = await installJulixPlotPackage();
+        await installJulixPlotPackage();
       }
       // nobody asked for this start, or it is no longer the folder's: right before anything of the folder loads (an
       // install, a warm-up) it is looked at once more, and if it may no longer start by itself nothing of it loads
@@ -446,10 +444,10 @@ export class JuliaSession {
       // whether the depots were taken as holding the Manifest's packages (nothing installed): a warm-up whose
       // JulixPlot doesn't load then instantiates and starts again, once
       let trusted = false;
-      if (needs && !packaged) {
+      if (checkout) {
         step("Adding JulixPlot");
         await still();
-        await addJulixPlot(this.control, this.folder, step);
+        await developJulixPlot(this.control, this.folder, checkout, step);
       } else {
         const { own, shared } = await depsVolumes(this.control, root);
         const lacking = missing(root, own, shared);
