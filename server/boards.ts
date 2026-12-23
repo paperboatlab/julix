@@ -85,19 +85,26 @@ export class Boards {
   private readonly retry: number;
   private readonly scratch: boolean;
   private readonly within: string | undefined;
+  private readonly closed: boolean;
   /** Told when a Board's write fails (`error`: why; it is kept and tried again) and when it is written after that
    *  (`error` null). */
   onWrite: ((file: string, name: string, error: string | null) => void) | undefined;
 
   /** `dir`: the folder's `boards` (`.julix/boards`, in a hub `.paperboat/julix/boards`). `gather`: how long a write waits; `retry`: how long a failed one waits first
    *  (a test shortens them). `scratch`: the Boards are kept in a scratch folder (a read-only example's). `within`: the
-   *  folder every change stays in (the server always gives it). */
-  constructor(dir: string, gather = GATHER_MS, o: { retry?: number; scratch?: boolean; within?: string } = {}) {
+   *  folder every change stays in (the server always gives it). `closed`: a shared hub's, where nothing outside that
+   *  folder is read either. */
+  constructor(
+    dir: string,
+    gather = GATHER_MS,
+    o: { retry?: number; scratch?: boolean; within?: string; closed?: boolean } = {},
+  ) {
     this.dir = dir;
     this.gather = gather;
     this.retry = o.retry ?? RETRY_MS;
     this.scratch = !!o.scratch;
     this.within = o.within;
+    this.closed = !!o.closed;
   }
 
   /** The Board the server holds for `file` now: what waits to be written, else its file's (null: none). A 409 when the
@@ -142,7 +149,9 @@ export class Boards {
       names = fs
         .readdirSync(this.dir, { withFileTypes: true })
         .flatMap((d) =>
-          (d.isFile() || d.isSymbolicLink()) && d.name.endsWith(EXT) && this.fileInside(path.join(this.dir, d.name))
+          ((d.isFile() && !this.closed) ||
+            ((d.isFile() || d.isSymbolicLink()) && this.fileInside(path.join(this.dir, d.name)))) &&
+          d.name.endsWith(EXT)
             ? [d.name.slice(0, -EXT.length)]
             : [],
         );
@@ -173,9 +182,10 @@ export class Boards {
     }
   }
 
-  /** A file's text, read from inside the folder only: what a link leads to outside it reads as no file. */
+  /** A file's text. In a shared hub what a link leads to outside the folder reads as no file. */
   private text(p: string): string {
-    if (!this.fileInside(p)) throw Object.assign(new Error(`${p}: not a file of the folder`), { code: "ENOENT" });
+    if (this.closed && !this.fileInside(p))
+      throw Object.assign(new Error(`${p}: not a file of the folder`), { code: "ENOENT" });
     return fs.readFileSync(p, "utf8");
   }
 
@@ -435,8 +445,9 @@ export class Boards {
 }
 
 /** A folder's Boards: in `boards` of its Julix folder (`Folder.data`), which is a scratch folder when it is an example's. */
-export const boardsOf = (folder: Folder, gather?: number) =>
+export const boardsOf = (folder: Folder, gather?: number, closed?: boolean) =>
   new Boards(path.join(folder.data, "boards"), gather, {
+    closed,
     scratch: path.relative(folder.root, folder.data).startsWith(".."),
     within: folder.dataRoot,
   });

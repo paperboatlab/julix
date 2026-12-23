@@ -200,7 +200,7 @@ export function serveShared(
     }
   };
   // the hub's Boards, kept as the desktop keeps them
-  const boards = boardsOf(folder);
+  const boards = boardsOf(folder, undefined, true);
   boards.onWrite = (file, name, error) => tell({ type: "board-write", file, name, error });
   const watched = boards.watch(folder.root, (changed) => tell({ type: "boards", changed }));
   // the hub's one Julia session, for the people who may run code; its figures and run records go to the share's own
