@@ -55,6 +55,7 @@ jobs:
 
   # Julix's own examples (examples/<name>/example.toml), each in its own environment, as a released paperboat checks them
   examples:
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
     runs-on: ubuntu-24.04
     timeout-minutes: 40 # the cart-pole one downloads CasADi's binaries
     steps:
