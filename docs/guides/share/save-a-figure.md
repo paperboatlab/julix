@@ -1,23 +1,37 @@
 # Save a figure
 
-Save the figure shown as an SVG or PNG file (from 0.3.0).
+Use this to keep the figure shown as an SVG or PNG file.
+
+## Steps
 
 1. Show the figure in the **Figure** panel.
-2. Click the **Save** key at the right of the panel's head.
-3. Choose where, and the name. The dialog opens in the folder you opened, with a name such as `main-figure-2.svg`. Give the name `.svg` or `.png` for the format.
+2. Press **Save the figure…** in the panel's head.
+3. Choose where and the name. End it with `.svg` or `.png`.
 
-A notification says where it was saved, for example *Saved main-figure-2.svg*.
+## What you see when it worked
+
+A notification says what was saved, for example *Saved main-figure-2.svg*.
+
+> [!note] Screenshot placeholder: julix-save-a-figure-dialog
+> **Shows:** the save dialog for a figure, with its default name.
+> **State:** 02 Notebook run; Save the figure… pressed.
+> **Label:** 1 the name `main-figure-2.svg`, 2 the format.
+> **Crop:** the dialog. Light and dark.
 
 ## Variations
 
-- **A JulixPlot figure** saves as SVG or PNG, drawn by JulixPlot as the script drew it, not with your pan or zoom. The session keeps the 20 newest figures for this, up to 512 MB together; a larger one saves as PNG. An older one, or one from before a restart, saves as PNG only, as the panel draws it, and the notification says why. Run the script again to save it as SVG.
-- **An image figure** saves as it came: an SVG as SVG, a PNG as PNG.
-- **A name with no extension** gets the first format offered.
-- **An example's figure** saves too: Julix writes the file, not your code. The dialog opens in your Documents folder.
-- **In a browser** (not a Paperboat window), you type the whole path instead of a dialog.
-- **From your code:** `save("figure.svg", fig)` writes the file beside the script. See [Write results into your folder](write-files.md).
+- **A JulixPlot figure** is drawn by JulixPlot as the script drew it, not with your pan or zoom. The session keeps the newest 20, up to 512 MB together, for SVG. An older one, or one from before a restart, saves as PNG.
+- **A picture** saves as it came.
+- **A name with no ending** gets the first format offered.
+- **An example's figure** saves too; the dialog opens in your Documents folder.
+- **In a browser** you type the whole path. In a shared hub the figure downloads.
+- **From code:** `save("figure.svg", fig)`.
 
 ## If it doesn't work
 
-- [Not saved as SVG](../reference/messages.md#julix.msg.figure-format-refused): the figure doesn't save in that format.
-- [Only the newest figures save as SVG](../reference/messages.md#julix.msg.figure-svg-not-kept): the figure is older than the ones the session keeps; run the script again, or save the PNG.
+- [Not saved as that format](../../reference/messages.md#julix.msg.figure-format-refused)
+- [Only the newest figures save as SVG](../../reference/messages.md#julix.msg.figure-svg-not-kept)
+
+## See also
+
+- [Look at a figure](../see-results/look-at-a-figure.md)

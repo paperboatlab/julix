@@ -1,0 +1,37 @@
+# Work on a shared hub
+
+Use this when others should edit your hub's scripts, and maybe run them, in a browser.
+
+## Before you start
+
+Sharing a hub is done with Paperboat: [Share a hub](pb:paperboat/guides/hubs/share). It needs Malachite and Simplicial installed.
+
+## Steps
+
+1. Run `paperboat share <hub folder>`. Add `--run-code` to let people run Julia.
+2. Give them the address and the code the command shows.
+3. They sign in with a name and choose Julix.
+
+## What you see when it worked
+
+Everyone edits the same scripts, and others' cursors show. People who may run code share one Julia session.
+
+> [!note] Screenshot placeholder: julix-share-a-hub-guest
+> **Shows:** Julix in a browser on a shared hub, with another person's cursor and the people in the bar.
+> **State:** two browsers signed in to a shared hub with one script open in both.
+> **Label:** 1 the people in the hub, 2 another person's cursor, 3 the status word.
+> **Crop:** whole window 1440x900. Light and dark.
+
+## Variations
+
+- **Edit only:** without `--run-code`, the run keys are off and say *Edit only. Running Julia needs host permission.*
+- **What only the host can do:** manage runtimes, packages, and make a package.
+- **Leave:** {menu}`File > Sign out of shared hub`.
+
+## If it doesn't work
+
+- **Julix is not shared:** update Julix.
+
+## See also
+
+- [Julix in a shared hub](../../concepts/shared-hubs.md)

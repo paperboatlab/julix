@@ -1,18 +1,38 @@
 # Open a folder or a hub
 
-Choose where Julix works: a folder of scripts on this computer, or a Malachite hub.
+Use this to choose where Julix works: a folder on this computer, or a hub.
+
+## Steps
 
 1. Choose {menu}`File > Open folder…` ({kbd}`Ctrl Shift O`), or **Open folder…** on the Start page.
 2. Pick the folder.
 
-The window switches to the folder, without a restart: **Files** lists it, its well in the bar names it, and its Julia session starts. Unsaved typing in the script you leave is asked about first.
+## What you see when it worked
+
+**Files** lists the folder and its name is in the bar. Its Julia session belongs to it.
+
+> [!note] Screenshot placeholder: julix-open-a-folder-start
+> **Shows:** the Start page with Open folder…, Open file…, New script and the recent list.
+> **State:** Julix with no folder open, after a few folders were used.
+> **Label:** 1 Open folder…, 2 Open file…, 3 New script, 4 recent list.
+> **Crop:** whole window 1440x900. Light and dark.
 
 ## Variations
 
-- **A hub:** {menu}`File > Connect to a hub…`, when Malachite is installed. The scripts sit beside the hub's notes, and the hub's history keeps their versions. The hub's menu in the bar switches hubs, makes a new one, opens it in Malachite, or goes back to a local folder. Without Malachite, Julix says nothing about hubs.
-- **A script from anywhere:** {menu}`File > Open file…` ({kbd}`Ctrl O`). A script from outside the folder brings its folder (or its hub) along.
-- **A recent one:** {menu}`File > Open recent`, or the Start page's list. The list is shared with the other Paperboat apps.
-- **Back to Start:** {menu}`File > Close folder`, or **Close** in the well's menu.
+- **A hub:** press the hub's key in the bar, or choose {menu}`File > Connect to a hub…`. The Hubs window opens. A hub keeps the scripts with their history beside the notes and data. Needs Malachite.
+- **A script:** {menu}`File > Open file…` ({kbd}`Ctrl O`). A script from outside the folder brings its folder along.
+- **A recent one:** {menu}`File > Open recent`, or the Start page's list. Every Paperboat app shares it.
+- **Back to Start:** {menu}`File > Close folder`.
 - **In a terminal:** `paperboat app open julix ~/work`.
+- **A second window:** all Julix windows share one folder or hub. A window with unsaved changes asks before it follows: see [Interface](../../reference/interface.md#another-folder-is-open).
 
-The Start page, the File menu, the well and the pickers are the same in every Paperboat app; see [the File menu](pb:paperboat/user/commands#in-every-app) in Paperboat's docs.
+The Start page, File menu and Hubs window are the same in every app: [Paperboat's window](pb:paperboat/reference/interface#start) and [Hubs](pb:paperboat/concepts/hubs).
+
+## If it doesn't work
+
+- **The File menu has no hub entry:** Malachite is not installed.
+- **There is no system file dialog** (a browser): type the whole path instead.
+
+## See also
+
+- [The folder and its session](../../concepts/folder-and-session.md)

@@ -1,43 +1,15 @@
 # Guides
 
-## Write
+Tasks, grouped by what you want to do.
 
 ```toctree
-[[guides/new-script]]
-[[guides/split-into-cells]]
+[[guides/write/index|Write: scripts and cells]]
+[[guides/run/index|Run: scripts, the REPL, debugging, packages and stations]]
+[[guides/see-results/index|See results: variables, figures and the Board]]
+[[guides/organise/index|Organise: folders, examples, files and panels]]
+[[guides/share/index|Share: files, figures, results, screenshots, packages and hubs]]
 ```
 
-## Run
+## See also
 
-```toctree
-[[guides/run-code]]
-[[guides/use-the-console]]
-[[guides/stop-or-restart]]
-[[guides/debug-a-script]]
-[[guides/use-a-package]]
-```
-
-## See results
-
-```toctree
-[[guides/inspect-a-variable]]
-[[guides/look-at-a-figure]]
-```
-
-## Organise
-
-```toctree
-[[guides/open-a-folder]]
-[[guides/open-an-example]]
-[[guides/manage-files]]
-[[guides/arrange-the-window]]
-```
-
-## Share
-
-```toctree
-[[guides/write-files]]
-[[guides/save-a-figure]]
-[[guides/take-a-screenshot]]
-[[guides/make-a-package]]
-```
+- [Reference](../reference/index.md)

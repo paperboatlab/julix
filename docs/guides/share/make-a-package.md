@@ -1,24 +1,37 @@
 # Make a package from your scripts
 
-Turn `.jl` files into a Julia package that anyone with Paperboat can load with `using`.
+Use this to turn `.jl` files into a Julia package that you can load with `using`.
 
-1. Choose the files in **Files**: {kbd}`Ctrl` click adds a file, {kbd}`Shift` click takes every row from the last one pressed.
-2. Right-click one of them and choose **Make a package from these…**. {kbd}`Ctrl K` has it too.
-3. Check the dialog: each file and what takes it (`.jl`: *Julia package*), the package's **Name**, its **Licence**, and **Where** it goes. Leave **Install it for me now** on.
-4. Click **Make package**.
+## Steps
 
-A notification says it was made and installed, for example *mytools 0.1.0 made · in Pump study/packages/mytools · installed for you · 1 add-on*, with **Show in Packages** and **Save as .pbpkg…**. `using Mytools` now works in every folder.
+1. Choose the files in **Files** with {kbd}`Ctrl` click or {kbd}`Shift` click.
+2. Right-click one and choose **Make a package from these…**.
+3. Check what each file becomes, the package's **Name**, **Licence** and **Where**. Leave **Install it for me now** on.
+4. Press **Make package**.
 
-## What it makes
+## What you see when it worked
 
-- **A Julia package** named after yours, each part capitalised: `my-tools` is `MyTools`. It includes your files in their names' order and exports their top-level functions. Name files so that one that uses another's function comes after it: `1-types.jl`, `2-fit.jl`.
-- **Each** `using` **in your files must be installed already**, or the install is refused, naming it.
-- The files are copied, never moved. Folders are left out: choose the files in them.
-- **In a hub** it goes into the hub's `packages/<name>`, and travels with the hub; otherwise into a folder you pick.
+A notification says the package was made and installed, with **Show in Packages** and **Save as .pbpkg…**.
 
-The dialog, its notifications and **Save as .pbpkg…** are the same in every Paperboat app; see [Make a package](pb:paperboat/user/tasks#make-a-package-from-your-own-files) in Paperboat's docs.
+> [!note] Screenshot placeholder: julix-make-a-package-dialog
+> **Shows:** the Make a package dialog with two scripts chosen.
+> **State:** two `.jl` files with functions chosen in Files.
+> **Label:** 1 files and what each becomes, 2 Name, 3 Licence, 4 Where, 5 Install it for me now.
+> **Crop:** the dialog. Light and dark.
+
+## Variations
+
+- **What it makes:** a package whose module name capitalises each part, so `my-tools` is `MyTools`. It includes your files in their names' order and exports their top-level functions. Name them so that a file that uses another's function comes after it.
+- **In a hub** it goes into the hub's `packages/<name>`; otherwise into a folder you choose.
+- Files are copied, not moved. Folders are left out: choose the files in them.
+
+The dialog is the same in every app: [Make a package](pb:paperboat/user/tasks#make-a-package-from-your-own-files).
 
 ## If it doesn't work
 
-- **Make a package from these…** is greyed in {kbd}`Ctrl K` until files are chosen in **Files**.
-- *not installed*: the package was made, but the install refused it; the notification says why in Paperboat's words, and the package stays where it was made.
+- **The menu entry is greyed:** no files are chosen.
+- **The install is refused:** every package your files `using` must be installed. The notification names what is missing.
+
+## See also
+
+- [Use a Julia package](../run/use-a-package.md)

@@ -1,20 +1,32 @@
 # Write results into your folder
 
-Have a script save a figure, a CSV or any file into the folder you opened (from 0.3.0, with Paperboat 0.5.0).
+Use this to have a script save a figure, a table or any file.
 
-1. In the script, write the file by a plain name, or a path relative to the script:
+## Steps
+
+1. In the script, write to a plain name or a path relative to the script:
 
    ```julia
-   using JulixPlot
+   using JulixPlot, DelimitedFiles
    save("figure.svg", fig)
-   write("results.csv", csv)
+   writedlm("results.csv", [t x], ',')
    ```
 
 2. Run the script.
 
-The file appears beside the script, in **Files**, and it is yours: written as you, not as the container. Code runs in its file's folder, so a plain name means that folder.
+## What you see when it worked
+
+The file appears beside the script in **Files**, and it is yours.
 
 ## Variations
 
 - **A subfolder:** `mkpath("out")` first, then `"out/results.csv"`.
-- **In an example** nothing is written into the example: the run goes on in a copy Julia makes in its own temporary folder, and a write into the example by its whole path fails. Copy the example first: [Open an example](open-an-example.md).
+- **A results file** every Paperboat app reads: [Save results to a file](save-results.md).
+
+## If it doesn't work
+
+- **In an example** nothing is written into the example: the run works on a copy in Julia's temporary folder. Copy the example first.
+
+## See also
+
+- [The folder and its session](../../concepts/folder-and-session.md)

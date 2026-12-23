@@ -1,21 +1,35 @@
 # Open an example
 
-Run one of Julix's examples, and copy it to change it.
+Use this to run one of Julix's examples, and copy it to change it.
+
+## Steps
 
 1. Press {kbd}`Ctrl K` and type `example`.
-2. Choose **Open example:** and the example's name, such as **Open example: 03 JulixPlot**.
+2. Choose **Open example:** and a name, such as **Open example: 02 Notebook**.
+3. Press {kbd}`F5` to run the open script.
+4. To change it, press **Copy to…** on the line at the top, and choose where.
 
-The example opens where it is, in a new window, with a line at the top: *This example is read-only. Copy it to make changes.* Run it as it is: {kbd}`F5` runs the open script.
+## What you see when it worked
 
-3. To change it, click **Copy to** and the folder you opened the example from, or **Copy to a folder…** when none was open, and choose where. The copy opens in its own window, and is yours.
+The example opens where it is, in a new window, with a line at the top that says it is read-only. The copy opens in its own window and is yours.
+
+> [!note] Screenshot placeholder: julix-open-an-example-banner
+> **Shows:** an example open, with the read-only line at the top.
+> **State:** 02 Notebook opened from Ctrl K, run.
+> **Label:** 1 the read-only line, 2 its copy button.
+> **Crop:** whole window 1440x900. Light and dark.
 
 ## Variations
 
-- **An example from a package you don't have:** the examples of packages not installed are listed after the rest, under **Examples in packages to install**. Opening one says what its package adds and offers **Install and open**: the package installs as any install does, then the example opens.
-- **An example that came with a package** shows the package's name beside it, in the search and on the example's line.
-- **In a terminal:** `paperboat example list --app julix` lists them; `paperboat example open julix/03-julixplot` opens one, `paperboat example copy julix/03-julixplot --to ~/work` copies one.
+- **Julix's examples:** 01 Numerics, 02 Notebook, 03 JulixPlot and 04 Cart-Pole Swing-Up.
+- **From a package you don't have:** listed under **Examples in packages to install**. Opening one says what the package adds and offers **Install and open**.
+- **In a terminal:** `paperboat example list --app julix`, `paperboat example open julix/02-notebook`, `paperboat example copy julix/02-notebook --to ~/work`.
 
 ## If it doesn't work
 
-- No examples are listed without Paperboat's command line.
-- Typing, saving or a new script is off: it is an example. See [Examples](../concepts/examples.md).
+- **Typing or saving is off:** it is an example. Copy it first.
+
+## See also
+
+- [Examples](../../concepts/examples.md)
+- [Getting started](../../getting-started.md)
