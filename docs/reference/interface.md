@@ -46,7 +46,7 @@ The folder's files as a tree, with their count.
 - **A click** opens a script in the preview tab; a double click keeps it open.
 - **A script's menu**: **Open**, **Open to the side**, **Run**, **Rename…**, **Duplicate**, **Copy path**, **Reveal in file manager**, **Make a package from these…**, **Move to trash**. A folder's menu has **New script here** and **New folder here** as well. A file another app opens has **Open in** that app. A web page has **Open in browser**.
 - **Choosing several**: {kbd}`Ctrl` click, {kbd}`Shift` click, {kbd}`Shift Up`, {kbd}`Shift Down`, {kbd}`Space`, {kbd}`Ctrl A`; {kbd}`Escape` lets go.
-- **The foot**: the folder's path, or *history kept by Malachite* in a hub.
+- **The foot**: the folder's path, or *history kept* in a hub.
 
 In an example the tree only opens files and copies paths; **⋯** has **Collapse all**. See [Manage files](../guides/organise/manage-files.md).
 

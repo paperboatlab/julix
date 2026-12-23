@@ -24,7 +24,7 @@ Everyone edits the same scripts, and others' cursors show. People who may run co
 
 ## Variations
 
-- **Edit only:** without `--run-code`, the run keys are off and say *Edit only. Running Julia needs host permission.*
+- **Edit only:** without `--run-code`, the run keys are off, the run controls say *Edit only* and the REPL says *Running Julia needs host permission.*
 - **What only the host can do:** manage runtimes, packages, and make a package.
 - **Leave:** {menu}`File > Sign out of shared hub`.
 
