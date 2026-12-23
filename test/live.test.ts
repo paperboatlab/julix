@@ -26,6 +26,52 @@ function fixture() {
   return folder;
 }
 
+test("another's words that come in between a touch and the editor hearing of it leave the caret there", {
+  skip,
+}, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  // `window.touch` runs as the others' words are read, before the page takes them
+  const a = await w.open("Rae", 1, async (page) => {
+      await page.addInitScript(() => {
+        const data = Object.getOwnPropertyDescriptor(MessageEvent.prototype, "data")!;
+        Object.defineProperty(MessageEvent.prototype, "data", {
+          ...data,
+          get() {
+            const value = data.get!.call(this);
+            const page = window as { touch?: () => void };
+            if (page.touch && String(value).includes("live-steps")) {
+              const touch = page.touch;
+              page.touch = undefined;
+              touch();
+            }
+            return value;
+          },
+        });
+      });
+    }),
+    b = await w.open("Sam", 2);
+  await b.locator(".cm-content").waitFor();
+  await a.locator(".cm-content").focus();
+  await a.keyboard.press("ControlOrMeta+End");
+  // a touch moves the caret at once and the editor reads it later: here the words come first
+  await a.evaluate(() => {
+    (window as { touch?: () => void }).touch = () => {
+      const second = document.querySelectorAll(".cm-line")[1];
+      getSelection()!.collapse(document.createTreeWalker(second, NodeFilter.SHOW_TEXT).nextNode()!, 1);
+    };
+  });
+  // on the line of the old caret, before it: the editor has to move that caret, and writes it on the page
+  await b.locator(".cm-content").focus();
+  await b.keyboard.press("ControlOrMeta+End");
+  await b.keyboard.press("Home");
+  await b.keyboard.insertText("peer ");
+  await a.locator(".cm-line").filter({ hasText: "peer " }).waitFor();
+  await a.keyboard.insertText("!");
+  await a.locator(".cm-line").filter({ hasText: "!" }).waitFor();
+  assert.deepEqual(await a.locator(".cm-line").allTextContents(), ["x = 1", "y! = 2", "peer z = 3"]);
+});
+
 test("a peer replacement maps Undo in the deleted text's coordinates", { skip }, async (t) => {
   const w = await windows();
   t.after(() => w.close());
@@ -914,19 +960,19 @@ test("a guest who may only edit is told why once: Edit only in the dock, one lin
   t.after(() => w.close());
   const page = await w.open("Rae", 1);
   await page.locator(".cm-content").waitFor();
-  const why = "Edit only. Running Julia needs host permission.";
+  const why = "Running Julia needs host permission.";
   await page.locator(".cons .clines").getByText(why).waitFor();
   assert.equal(await page.evaluate((s) => document.body.innerText.split(s).length - 1, why), 1, "said once");
   const line = page.getByLabel("Julia expression");
   assert.ok(await line.isDisabled());
   assert.equal(await line.getAttribute("placeholder"), "");
-  // the dock: the word, and the whole sentence under it
+  // the dock: the word, with the sentence under it
   assert.equal((await page.locator(".notch-peek").innerText()).trim(), "Edit only");
   await page.keyboard.press("Control+.");
   const kernel = page.locator(".notch[data-open] .rn-rt");
   assert.equal((await kernel.innerText()).trim(), "Edit only");
   await kernel.hover();
-  assert.equal(await page.locator(".bar-tip").innerText(), why);
+  assert.equal(await page.locator(".bar-tip").innerText(), `Edit only. ${why}`);
   // the Panels key lists the panels this page has: no Figure, no Workspace
   await page.getByRole("button", { name: "Panels: show or hide" }).click();
   const listed = page.getByRole("dialog", { name: "Panels" }).getByRole("group").getByRole("button");
