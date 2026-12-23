@@ -7,7 +7,7 @@ Remove this file before the merge. Branch `docs/1.0.0`, made from `origin/main` 
 1. **No Julia example has been run.** There is no Julia on this computer. Every example on the function pages and in the tutorials is written from JulixBase's source and docstrings.
 2. **JulixBase facts come from JulixBase `origin/main` (`8712061`, v0.4.0)**, which has no release tag for that commit. It is not bundled with Julix; `guides/run/install-julixbase.md` installs it from the repository address.
 3. **`scripts/docs-offline.ts` still opens `guides/debug-a-script.html` and `guides/run-code.html`** (lines 187 and 190). Both pages moved to `guides/run/`, so the script will fail. It is outside `docs/`, so it was not changed.
-4. **27 pictures are placeholders.** The images in `docs/shots/` are kept but no page shows them, so `--check` reports 12 errors.
+4. **26 pictures are placeholders.** The images in `docs/shots/` are kept but no page shows them, so `--check` reports 12 errors.
 5. **Links to the other apps** resolve against their `docs/1.0.0` branches as they are today. They may still move.
 
 ## 1. What changed
