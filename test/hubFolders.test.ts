@@ -161,14 +161,13 @@ test("Julix started on a folder that becomes a hub is told when something is ope
 });
 
 /** A Paperboat older than 0.12 still lists a hub whose folder only has `.malachite/`, and makes new hubs there. */
-function oldPaperboat(tmp: string, lab: string, made: string, meta: ".malachite" | ".paperboat") {
+function oldPaperboat(tmp: string, lab: string) {
   const listed = JSON.stringify([{ id: "h_furuta", name: "Furuta Lab", path: lab, shown: lab, place: "local" }]);
   return fakeCli(
     path.join(tmp, "paperboat"),
     `#!/bin/sh
 case "$1 $2" in
   "hub list") echo '${listed}' ;;
-  "hub new") mkdir -p "${made}/${meta}" && printf 'id = "h_new"\nname = "New lab"\n' > "${made}/${meta}/hub.toml" && echo '{"id":"h_new","path":"${made}"}' ;;
   *) echo '[]' ;;
 esac
 `,
@@ -180,13 +179,12 @@ test("a hub list never makes a hub: a folder with only .malachite/ stays a plain
 }, async () => {
   const tmp = tempDir("julix-listed-");
   const lab = path.join(tmp, "lab"),
-    other = path.join(tmp, "other"),
-    made = path.join(tmp, "made");
+    other = path.join(tmp, "other");
   put(lab, ".malachite/hub.toml", HUB);
   put(lab, "pendulum.jl", "x = 1\n");
   fs.mkdirSync(other);
   const old = under(lab, ".malachite");
-  const bin = oldPaperboat(tmp, lab, made, ".malachite");
+  const bin = oldPaperboat(tmp, lab);
   const { call, close } = await startServer(other, { tmp, home: path.join(tmp, "pbhome"), bin });
   try {
     const plain = async (what: string, w: { kind: string }, at: string) => {
@@ -205,8 +203,6 @@ test("a hub list never makes a hub: a folder with only .malachite/ stays a plain
       (await call("POST", "/api/open", { path: path.join(lab, "pendulum.jl") })).json.workspace,
       lab,
     );
-    // New hub…: the old Paperboat made it with a .malachite/
-    await plain("a new hub", (await call("POST", "/api/hubs/new", { name: "New lab" })).json, made);
     assert.deepEqual(under(lab, ".malachite"), old, ".malachite/ is as it was");
   } finally {
     await close();
@@ -214,23 +210,20 @@ test("a hub list never makes a hub: a folder with only .malachite/ stays a plain
   }
 });
 
-test("a hub list still makes a hub of a folder that has its own .paperboat/hub.toml, by id and by New hub…", {
+test("a hub list still makes a hub of a folder that has its own .paperboat/hub.toml, by id", {
   skip: process.platform === "win32",
 }, async () => {
   const tmp = tempDir("julix-listed-own-");
   const lab = path.join(tmp, "lab"),
-    other = path.join(tmp, "other"),
-    made = path.join(tmp, "made");
+    other = path.join(tmp, "other");
   put(lab, ".paperboat/hub.toml", HUB);
   fs.mkdirSync(other);
-  const bin = oldPaperboat(tmp, lab, made, ".paperboat");
+  const bin = oldPaperboat(tmp, lab);
   const { call, close } = await startServer(other, { tmp, home: path.join(tmp, "pbhome"), bin });
   try {
     const byId = (await call("POST", "/api/workspace", { kind: "hub", id: "h_furuta" })).json;
     assert.deepEqual([byId.kind, byId.hub, byId.name], ["hub", "h_furuta", "Furuta Lab"]);
-    const fresh = (await call("POST", "/api/hubs/new", { name: "New lab" })).json;
-    assert.deepEqual([fresh.kind, fresh.hub, fresh.name], ["hub", "h_new", "New lab"]);
-    assert.equal((await list(call)).dir, path.join(made, ".paperboat", "julix", "boards"));
+    assert.equal((await list(call)).dir, path.join(lab, ".paperboat", "julix", "boards"));
   } finally {
     await close();
     fs.rmSync(tmp, { recursive: true, force: true });

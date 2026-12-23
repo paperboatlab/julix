@@ -200,7 +200,7 @@ test("the run notch runs, interrupts and steers a debug run (#95)", { skip, time
       { timeout: 60_000 },
     );
     await open();
-    assert.match(await notch.locator(".rn-time").innerText(), /^stopped at /);
+    assert.match((await notch.locator(".rn-rt").getAttribute("data-tip")) ?? "", /\nStopped at \d/);
   } finally {
     await app.close();
   }

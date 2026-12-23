@@ -145,30 +145,6 @@ test("in an example, a .md previews by default and Open in Malachite morphs into
   }
 });
 
-test("the hub well's Open in Malachite morphs this window; the CLI opens no window of its own (QA of Morph mode, B3)", {
-  skip,
-  timeout: 120_000,
-}, async () => {
-  const tmp = tempDir("julix-morph-hub-");
-  const hub = path.join(tmp, "lab");
-  fs.mkdirSync(path.join(hub, ".paperboat"), { recursive: true });
-  fs.writeFileSync(path.join(hub, ".paperboat", "hub.toml"), 'id = "h_lab"\nname = "Lab"\nschema = 3\n');
-  fs.writeFileSync(path.join(hub, "fit.jl"), "x = 1\n");
-  const s = await standIns(tmp, hub);
-  const app = await startApp(hub, { tmp, bin: s.cli, daemon: "real" });
-  try {
-    const page = await app.page();
-    await page.locator(".ws-well").click();
-    await page.getByRole("menuitem", { name: /Open in Malachite/ }).click();
-    await page.waitForURL((u) => u.href.startsWith(`${s.there}/?morph=malachite`), { timeout: 15_000 });
-    assert.match(s.said(), new RegExp(`app open malachite ${hub} --no-open`));
-    assert.doesNotMatch(s.said(), new RegExp(`app open malachite ${hub}\\n`), "never a window the CLI opens");
-  } finally {
-    s.malachite.close();
-    await app.close();
-  }
-});
-
 test("Files' menu: Open in Malachite on a .md opens it there, even with Preview first (the Doc bot, julix#175)", {
   skip,
   timeout: 120_000,

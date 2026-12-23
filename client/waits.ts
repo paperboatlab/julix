@@ -3,7 +3,7 @@ import type { Waits } from "../shared/types.ts";
 
 const changed = (w: Waits) => `Packages changed: ${w.changed.join(", ")}`;
 
-/** In the run notch, where "starting" stands. */
+/** In the run dock, in the kernel's tooltip. */
 export const waitsShort = (w: Waits) => (w.changed.length ? changed(w) : "starts with your first run");
 
 /** In the empty console. */

@@ -1,4 +1,4 @@
-// The hub's files and its other apps (paperboat-ui#129, julix#91) end to end in a browser: the well's Files key shows
+// The hub's files and its other apps (paperboat-ui#129, julix#91) end to end in a browser: the well's name shows
 // and focuses a hidden Files panel; Switch app… (Alt A) lists the app running on this workspace and morphs there; a
 // page a morph brought here goes back through it on Alt Left. A stand-in CLI and a stand-in Simplicial page.
 // Needs the built page (npm run build) and a Chrome or Chromium: set CHROME. Skipped without either.
@@ -11,7 +11,7 @@ import { skip, startApp } from "./browser.ts";
 import { layoutStill } from "./figurePage.ts";
 import { tempDir } from "./helpers.ts";
 
-test("the Files key shows and focuses the tree; Alt A switches to the running app; Alt Left goes back through a morph", {
+test("the well's name shows and focuses the tree; Alt A switches to the running app; Alt Left goes back through a morph", {
   skip,
   timeout: 120_000,
 }, async () => {
@@ -44,7 +44,7 @@ esac
     const here = app.url;
     await page.getByRole("treeitem", { name: /a\.jl/ }).first().waitFor();
 
-    // Files hidden (Ctrl B), then the well's Files key: shown, and the focus on a row of it
+    // Files hidden (Ctrl B), then the well's name: shown, and the focus on a row of it
     await page.keyboard.press("Control+b");
     await page.getByRole("tree", { name: "Files" }).waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "Files", exact: true }).click();

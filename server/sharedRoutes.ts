@@ -1,0 +1,93 @@
+// What a person in a shared hub may ask of each of the desktop's routes. "julia": with the host's permission to run
+// code, for the hub's one session. "closed": the host's alone, or done another way there (the hub's files are
+// Malachite's). Every desktop route is listed here: test/sharedRoutes.test.ts fails while one isn't.
+import { figureRoutes } from "./routes/figureRoutes.ts";
+import { runRoutes } from "./routes/runRoutes.ts";
+
+export const GUEST: Record<string, "julia" | "closed"> = {
+  // runs, the debugger, the Console, variables and Help
+  "POST /api/run": "julia",
+  "GET /api/debug": "julia",
+  "POST /api/debug": "julia",
+  "POST /api/interrupt": "julia",
+  "POST /api/restart": "julia",
+  "POST /api/session/start": "julia",
+  "POST /api/session": "julia",
+  "GET /api/runs": "julia",
+  "GET /api/variables": "julia",
+  "GET /api/values": "julia",
+  "PUT /api/values": "julia",
+  "PUT /api/series": "julia",
+  "GET /api/help": "julia",
+  "GET /api/help/page": "julia",
+  // the figures of the session's runs; saving one to a path of the computer is the host's (a guest downloads it)
+  "GET /api/figures": "julia",
+  "GET /api/figure": "julia",
+  "GET /api/figure/formats": "julia",
+  "POST /api/figure/thumb": "julia",
+  "POST /api/figures/remove": "julia",
+  "POST /api/figures/restore": "julia",
+  "POST /api/figure/save": "closed",
+
+  // the hub's files are read in the live copy and changed through Malachite; reveal shows one on the host's screen
+  "GET /api/tree": "closed",
+  "GET /api/file": "closed",
+  "PUT /api/file": "closed",
+  "POST /api/new": "closed",
+  "POST /api/mkdir": "closed",
+  "POST /api/move": "closed",
+  "POST /api/copy": "closed",
+  "POST /api/saveas": "closed",
+  "GET /api/trash": "closed",
+  "POST /api/trash": "closed",
+  "POST /api/trash/restore": "closed",
+  "POST /api/trash/delete": "closed",
+  "POST /api/trash/empty": "closed",
+  "POST /api/reveal": "closed",
+
+  // the Boards a guest works on are the live ones (join, steps)
+  "GET /api/boards": "closed",
+  "PUT /api/boards/:file": "closed",
+  "DELETE /api/boards/:file": "closed",
+  "POST /api/boards/:file/rename": "closed",
+  "GET /api/boards/:file/pins/:id": "closed",
+  "PUT /api/boards/:file/pins/:id": "closed",
+  "DELETE /api/boards/:file/pins/:id": "closed",
+  "POST /api/boards/:file/pins/:id/figure": "closed",
+  "GET /api/boards/results": "closed",
+  "POST /api/boards/save": "closed",
+
+  // the computer's: packages made or installed on it, its runtimes, apps, hubs, folders and settings
+  "POST /api/make": "closed",
+  "POST /api/make/dry": "closed",
+  "POST /api/make/files": "closed",
+  "POST /api/make/install": "closed",
+  "POST /api/make/pack": "closed",
+  "GET /api/examples": "closed",
+  "POST /api/examples/plan": "closed",
+  "POST /api/examples/install": "closed",
+  "POST /api/examples/copy": "closed",
+  "POST /api/examples/open": "closed",
+  "GET /api/workspace": "closed",
+  "POST /api/workspace": "closed",
+  "POST /api/open": "closed",
+  "GET /api/hubs": "closed",
+  "GET /api/recent": "closed",
+  "POST /api/recent": "closed",
+  "POST /api/recent/clear": "closed",
+  "GET /api/sessions": "closed",
+  "GET /api/apps": "closed",
+  "POST /api/apps/open": "closed",
+  "GET /api/config": "closed",
+  "GET /api/settings": "closed",
+  "PUT /api/settings": "closed",
+  "GET /api/runtimes": "closed",
+  "GET /api/paperboat": "closed",
+  "POST /api/launcher": "closed",
+  "POST /api/machine": "closed",
+  "POST /api/screenshots": "closed",
+};
+
+const routes = { ...runRoutes, ...figureRoutes };
+/** The desktop's handler for a guest's request, where the table opens it to those who may run code. */
+export const guestRoute = (name: string) => (GUEST[name] === "julia" ? routes[name] : undefined);

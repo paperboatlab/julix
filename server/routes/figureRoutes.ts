@@ -7,9 +7,9 @@ import { say } from "../../shared/messages.ts";
 import { exampleLocked, FolderError } from "../folder.ts";
 import { absolute, throughLink } from "../paths.ts";
 import { TYPES } from "../responses.ts";
-import { ANSWERED, type FolderCtx, type Routes } from "./context.ts";
+import { ANSWERED, type FolderCtx, type Routes, type SessionCtx } from "./context.ts";
 
-export const figureRoutes: Routes<FolderCtx> = {
+export const figureRoutes: Routes<SessionCtx> = {
   "GET /api/figures": async ({ session }) => session.figures.list(),
   "GET /api/figure": async ({ url, q, res, session }) => {
     const p = session.figures.file(q("run"), Number(q("n")), url.searchParams.has("thumb"));
@@ -24,6 +24,27 @@ export const figureRoutes: Routes<FolderCtx> = {
     return ANSWERED;
   },
   "GET /api/figure/formats": async ({ q, session }) => session.figures.formats(q("run"), Number(q("n"))),
+  "POST /api/figure/thumb": async ({ body, str, emit, session }) => {
+    session.figures.saveThumb(str("run"), Number(body.n), str("png"));
+    emit({ type: "figures" });
+    return {};
+  },
+  // { run, n? }: figure n of the run, or all of its (no n); { token } for `restore`, undefined when there was none
+  "POST /api/figures/remove": async ({ body, str, emit, session }) => {
+    const token = session.figures.remove(str("run"), body.n === undefined ? undefined : [Number(body.n)]);
+    if (token) emit({ type: "figures" });
+    return { token };
+  },
+  // { token }: what a remove took, back
+  "POST /api/figures/restore": async ({ str, emit, session }) => {
+    const restored = session.figures.restore(str("token"));
+    if (restored) emit({ type: "figures" });
+    return { restored };
+  },
+};
+
+/** Save as, to a path of the computer. */
+export const figureSaveRoutes: Routes<FolderCtx> = {
   // { run, n, path, png? }: a figure written by Julix (never by Julia), so an example's saves too
   "POST /api/figure/save": async ({ body, str, known, folder, session }) => {
     const abs = absolute(str("path")),
@@ -50,22 +71,5 @@ export const figureRoutes: Routes<FolderCtx> = {
     }
     writeWhole(abs, bytes, throughLink(folder.root, abs));
     return { path: abs };
-  },
-  "POST /api/figure/thumb": async ({ body, str, emit, session }) => {
-    session.figures.saveThumb(str("run"), Number(body.n), str("png"));
-    emit({ type: "figures" });
-    return {};
-  },
-  // { run, n? }: figure n of the run, or all of its (no n); { token } for `restore`, undefined when there was none
-  "POST /api/figures/remove": async ({ body, str, emit, session }) => {
-    const token = session.figures.remove(str("run"), body.n === undefined ? undefined : [Number(body.n)]);
-    if (token) emit({ type: "figures" });
-    return { token };
-  },
-  // { token }: what a remove took, back
-  "POST /api/figures/restore": async ({ str, emit, session }) => {
-    const restored = session.figures.restore(str("token"));
-    if (restored) emit({ type: "figures" });
-    return { restored };
   },
 };

@@ -3,8 +3,11 @@ import fs from "node:fs";
 import type http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { WriteError } from "@paperboatlab/ui/write-server";
 import { say, type MessageId } from "../shared/messages.ts";
+import { ControlError } from "./control.ts";
 import { FolderError } from "./folder.ts";
+import { PackageError } from "./packages.ts";
 import { settings } from "./store.ts";
 
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -28,6 +31,18 @@ export const refusal = (s: { id: MessageId; title: string }) => ({ error: s.titl
 export function send(res: http.ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
+}
+
+/** What a route threw, as its answer. */
+export function failed(res: http.ServerResponse, e: unknown) {
+  if (e instanceof FolderError) return send(res, e.status, { error: e.message, id: e.id });
+  // a save the kit refused or the disk didn't take, in the kit's words: a read-only file, a full disk
+  if (e instanceof WriteError)
+    return send(res, e.status, { error: e.message, id: say("julix.msg.file-not-written", { error: e.message }).id });
+  if (e instanceof ControlError) return send(res, 503, { error: e.message, id: e.id });
+  if (e instanceof PackageError) return send(res, 422, { error: e.message, id: e.id });
+  console.error(e);
+  return send(res, 500, { error: String((e as Error).message ?? e) });
 }
 
 /** A request's JSON body: an object ({} when empty); too large or not JSON is a refusal. */
