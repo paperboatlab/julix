@@ -90,9 +90,9 @@ The figure shown, beside the script. Its head names the figure and its script.
 
 The panel appears once there is a figure. Drag its edge to resize; {kbd}`Ctrl Alt F` hides it.
 
-> [!note] Picture: julix-look-at-a-figure-julixplot
+> [!note] Picture: julix-look-at-a-figure-cursors
 > **Shows:** the same picture as on the page *Look at a figure*; use the same files.
-> **Alt:** The Figure panel with a line plot above a 3D surface.
+> **Alt:** The Figure panel with a plot, its tools and two upright lines that measure between two points.
 > **Caption:** The Figure panel.
 
 ## Board

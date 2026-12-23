@@ -1,48 +1,69 @@
 # Look at and edit a time series
 
-Use this to see a `Series` or a run over its times, and to correct its samples.
+A [[concepts/time-series|time series]] holds values together with their times, a name and a unit. The Workspace shows one as a graph, and lets you correct a sample by hand. This is a quick way to see a measurement for the first time.
 
-## Before you start
+## See it as a graph
 
-The session holds a series. Make one with [JulixBase](../run/install-julixbase.md):
+Time series come from the JulixBase package: [[guides/run/install-julixbase|install it]] once. Then run this script. It holds the level of a tank, read every half second, and one reading is wrong:
 
 ```julia
 using JulixBase
-s = Series(0:0.1:10, sin.(0:0.1:10); name = "u", unit = "V")
+
+level = [0.0, 0.6, 1.1, 1.5, 1.9, 19.0, 2.4, 2.6, 2.8, 2.9, 3.0]
+raw = Series(0:0.5:5, level; name = "level", unit = "cm")
 ```
 
-## Steps
+```text
+Series(level: 11 samples, cm, linear, 0–5 s)
+```
 
-1. In the **Workspace**'s **Variables** tab, click the series' row.
-2. Read the **Graph** tab.
-3. Open the **Samples** tab. Change a value, or type `missing`.
-4. Set **Name**, **Unit** and **Between samples** (**Linear**, **Hold** or **Samples only**).
-5. Open the **Time** tab for the start, the span, the number of samples, the step and the events.
-
-## What you see when it worked
-
-The graph follows the change, and the variable in the session holds the new value.
+Click the row `raw` in the **Variables** tab. The **Graph** tab draws the series over its times, and the wrong reading stands out as a spike at 2.5 s.
 
 > [!note] Picture: julix-inspect-a-time-series-graph
 > **Shows:** a series open in the Variables tab, on its graph.
 > **State:** the script of this page in the folder `tank`, run; the row `raw` open.
 > **Labels:** 1 Name and Unit, 2 Between samples, 3 the tabs Graph, Samples and Time, 4 the graph.
 > **Crop:** the Workspace panel.
-> **Alt:** A time series in the Workspace with its name, its unit and its graph.
-> **Caption:** A series open in **Variables**. You can change its name, its unit and its samples here.
+> **Alt:** A time series in the Workspace with its name, its unit, and a graph with one spike.
+> **Caption:** A series open in **Variables**. The graph (4) shows the wrong reading. The name, the unit (1) and the way to read between the samples (2) can be changed here.
 
-## Variations
+Drag in the graph to move it, and scroll to zoom. A double click brings the whole series back.
 
-- **Long series:** **Samples** shows 100 rows at a time, with **Previous** and **Next**. **Open…** opens the rows shown as a table.
-- **Many channels:** the graph and table show 16 channels and say how many there are.
-- **A station's run** (`SystemRun`) shows as a graph. What a flow run recorded is listed under it, read-only.
+## Correct a sample
 
-## If it doesn't work
+1. Open the **Samples** tab. It lists the times and values, 100 at a time.
+2. In row 6, change 19.0 to `2.2` and press {kbd}`Enter`.
+3. Go back to **Graph**. The spike is gone.
 
-- **A value is refused:** type a number or `missing`.
-- **You cannot add or remove rows** here: do it in code.
+The series in the session has changed, not the file it came from and not the script. To keep the correction, [[guides/share/save-results|save the series]], or write it into the script.
+
+## Change how it is read
+
+**Name** and **Unit** are the words at the axes. **Between samples** says what the series is worth between two readings:
+
+| Choice | Between two samples | Good for |
+| --- | --- | --- |
+| **Linear** | A straight line | Measurements of something that changes smoothly |
+| **Hold** | The earlier value, until the next sample | The output of a controller, a switch |
+| **Samples only** | Nothing | Single events, laboratory samples |
+
+The graph follows, and so do the functions that read the series at other times, such as [[reference/functions/resample|resample]].
+
+The **Time** tab tells you where the series starts and ends, how many samples it has, the step between them when it is even, and its events.
+
+## Look at a run
+
+The result of [[reference/functions/simulate|simulate]] opens in the same way, with a line for each output. When a flow has run, the series it recorded are listed under it, and you open them one by one. They are for reading only.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| *Enter a number or missing* | The text isn't a number. `missing`, for a sample without a value, works in a series that has one already. |
+| A time is refused | Times never go backwards: a time lies between the one before it and the one after it. |
+| You can't add or remove rows | The Workspace changes samples that are there. To cut or join series, use [[reference/functions/window\|window]] and [[reference/functions/vcat\|vcat]]. |
 
 ## See also
 
-- [Time series](../../concepts/time-series.md)
-- [Series](../../reference/functions/series.md)
+- **Topics:** [[concepts/time-series|Time series]], [[tutorials/measured-signal|Clean a measured signal]]
+- **Functions:** [[reference/functions/series|Series]], [[reference/functions/lines|lines, lines!]], [[reference/functions/window|window]]

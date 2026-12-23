@@ -1,30 +1,25 @@
 # Delete or clear figures
 
-Use this to remove figures you no longer need.
+Julix keeps every figure your scripts draw, also those of last week, and never deletes one by itself. When the list gets long, take away the figures you don't need any more, one by one or a whole run at once.
 
-## Delete figures
+## Delete figures from the list
 
-1. Open the **Workspace**'s **Figures** tab.
-2. Press the **×** on a figure, or select it and press {kbd}`Delete`. The **×** on a run's line removes all its figures.
+Open the **Figures** tab of the **Workspace**. The **×** on a figure deletes that figure, and the **×** on the line of a run deletes all figures of the run. With the keyboard, select a figure and press {kbd}`Delete`.
 
-## Clear the figure in the panel
+A notification offers **Undo**. When the figure is on a [[concepts/boards|Board]], Julix asks first and names the Board, because the card goes too. **Undo** brings back both.
 
-1. Show the figure in the **Figure** panel.
-2. Press **Clear figure** in its head, or {kbd}`Alt Delete`.
+## Clear the Figure panel
 
-## What you see when it worked
+**Clear figure** at the top of the **Figure** panel, or {kbd}`Alt Delete`, takes away the figure you are looking at. It is gone from the list as well, and **Undo** brings it back.
 
-The figure goes from the **Figure** panel and the **Figures** tab. A notification offers **Undo**.
+Clearing never asks and leaves your Boards alone. A pinned card still has its figure, and a card that follows the script is grey until the script runs again.
 
-## Variations
+## Know where they are
 
-- **A figure on a Board:** deleting it asks first, names the Board, and takes its card off too. **Undo** puts both back.
-- **Clear figure** never asks and leaves Board cards in place. A live card says its figure is cleared until the script runs again.
-
-## If it doesn't work
-
-- **Clear figure is greyed:** no figure shows in the panel.
+The figures lie in your folder, in `.julix/figures/`, one folder for each run. In a hub it is `.paperboat/julix/figures/`. They come along when you copy the folder. A JulixPlot figure is kept with all its points, so a figure of a long measurement can take many megabytes.
 
 ## See also
 
-- [Figures](../../concepts/figures.md)
+- **Topics:** [[guides/see-results/look-at-a-figure|Look at a figure]], [[guides/share/save-a-figure|Save a figure]]
+- **Concepts:** [[concepts/figures|Figures]]
+- **Reference:** [[reference/formats|File formats]]
