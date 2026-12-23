@@ -5,8 +5,11 @@
 export type FigureFormat = "svg" | "png";
 
 /** The file name a figure is offered under: its script's name and its number, e.g. `plot-figure-2`. */
-export const figureStem = (source: string, n: number) =>
-  `${(source.split(/[\\/]/).pop() || "console").replace(/\.jl$/i, "")}-figure-${n}`;
+export const figureStem = (source: string, n: number) => {
+  // a figure of a line typed in the REPL has the source "console"
+  const name = (source !== "console" && source.split(/[\\/]/).pop()) || "repl";
+  return `${name.replace(/\.jl$/i, "")}-figure-${n}`;
+};
 
 /** Where the dialog opens: the folder the user opened, or their documents folder for an example (read-only). */
 export const saveFolder = (ws: { root: string; readOnly?: boolean } | null, documents: string) =>

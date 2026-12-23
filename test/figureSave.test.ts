@@ -20,7 +20,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 
 test("Save's default name and folder, and what the dialog's answer means", () => {
   assert.equal(figureStem("sub/plot.jl", 2), "plot-figure-2");
-  assert.equal(figureStem("console", 1), "console-figure-1");
+  assert.equal(figureStem("console", 1), "repl-figure-1");
   assert.equal(saveFolder({ root: "/home/u/work" }, "/home/u/Documents"), "/home/u/work");
   assert.equal(
     saveFolder({ root: "/x/paperboat-examples/julix/01", readOnly: true }, "/home/u/Documents"),

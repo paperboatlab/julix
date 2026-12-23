@@ -120,10 +120,12 @@ async function fixture(t: TestContext, execute: boolean) {
       const path = new URL(r.url()).pathname;
       if (!page.url().startsWith(url) && !r.url().startsWith(url)) return;
       if (path.includes("/api/") || path === "/events") {
-        // (Malachite does a shared hub's file work; who may run code asks Julix's run routes)
+        // (Malachite does a shared hub's file work, the gateway says what the hub holds, and who may run code asks
+        // Julix's run routes)
         const files =
           (execute && path.includes("/julix/api/")) ||
-          /\/malachite\/api\/(trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path);
+          /\/malachite\/api\/(trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path) ||
+          path === `${new URL(base).pathname}/api/launcher/overview`;
         if (!files && (path !== new URL(well).pathname || r.method() !== "GET")) desktop.push(path);
       }
       if (r.method() === "POST") requests.push(path);
@@ -174,10 +176,10 @@ const post = (page: Page, route: string, body: object) =>
     { route, body },
   );
 const windowOf = (sockets: WebSocket[]) => new URL(sockets.at(-1)!.url()).searchParams.get("window");
-// Sign out is in the hub's menu, which the icon in the bar opens
+// Sign out is in the hub's window, which the icon in the bar opens
 const signOut = async (p: Page) => {
   await p.locator(".ws-menu-key").click();
-  await p.getByRole("menuitem", { name: "Sign out of shared hub" }).click();
+  await p.getByRole("dialog", { name: "Hub" }).getByRole("button", { name: "Sign out", exact: true }).click();
 };
 test("an unavailable explicit open stays empty until a file is deliberately selected", options, async (t) => {
   const w = await fixture(t, false);
@@ -239,7 +241,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   await page.keyboard.insertText("#");
   await saved(page);
   assert.equal(fs.readFileSync(w.here(script), "utf8"), start.replace("keep", "#keep"));
-  assert.ok(await page.locator(".ed").getByText("Run cell", { exact: true }).isDisabled());
+  assert.equal(await page.locator(".ed").getByRole("button", { name: /Run/ }).count(), 0);
   assert.ok(await page.getByLabel("Julia expression").isDisabled());
   assert.equal(
     await page
@@ -256,6 +258,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   const run = controls.getByRole("button", { name: /^Run\b(?! cell)/ });
   await run.waitFor();
   assert.ok(await run.isDisabled());
+  assert.ok(await controls.getByRole("button", { name: "Run cell", exact: true }).isDisabled());
   assert.ok(await controls.getByRole("button", { name: "Cancel my run" }).isDisabled());
   await page.keyboard.press("Escape");
   for (const theme of ["Dark", "Light"]) {
@@ -714,28 +717,34 @@ for (const held of [false, true])
     },
   );
 
-test("a shared hub's icon opens the menu with its name and Sign out; the name shows the files", options, async (t) => {
-  const w = await fixture(t, false);
-  const { page } = await w.signIn("Rae");
-  const tree = page.getByRole("tree", { name: "Files" });
-  await page.keyboard.press("ControlOrMeta+b");
-  await tree.waitFor({ state: "hidden" });
-  await page.getByRole("button", { name: "Files", exact: true }).click();
-  await tree.waitFor();
-  await page.getByRole("button", { name: "Hub: Test · sign out", exact: true }).click();
-  const menu = page.getByRole("menu", { name: "Hub" });
-  assert.equal(await menu.locator(".menu-head").textContent(), "Test");
-  // no other hub, no local folder, no Close hub: a page in a browser can do none of them
-  assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["Sign out of shared hub"]);
-  await page.keyboard.press("Escape");
-  await page.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
-  await page.getByRole("menu").getByRole("menuitem", { name: "Sign out of shared hub" }).waitFor();
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Hub: Test · sign out", exact: true }).click();
-  await menu.getByRole("menuitem").click();
-  await page.locator("input[name=name]").waitFor();
-  assert.equal((await page.request.get(`${w.url}access`)).status(), 401);
-});
+test(
+  "a shared hub's icon opens its window with what it holds and Sign out; the name shows the files",
+  options,
+  async (t) => {
+    const w = await fixture(t, false);
+    const { page } = await w.signIn("Rae");
+    const tree = page.getByRole("tree", { name: "Files" });
+    await page.keyboard.press("ControlOrMeta+b");
+    await tree.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "Files", exact: true }).click();
+    await tree.waitFor();
+    await page.getByRole("button", { name: "Hub: Test · sign out", exact: true }).click();
+    const hubWindow = page.getByRole("dialog", { name: "Hub" });
+    assert.equal(await hubWindow.locator(".detail-name").textContent(), "Test");
+    // what the hub holds, from the gateway; no other hub, no Close hub: a browser's page can do neither
+    await hubWindow.locator(".hub-stats").getByText("files").waitFor();
+    assert.deepEqual(await hubWindow.locator(".detail-end button").allInnerTexts(), ["Sign out"]);
+    assert.equal(await hubWindow.getByRole("button", { name: /Close hub|Reveal|file explorer/ }).count(), 0);
+    await page.keyboard.press("Escape");
+    await page.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
+    await page.getByRole("menu").getByRole("menuitem", { name: "Sign out of shared hub" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Hub: Test · sign out", exact: true }).click();
+    await hubWindow.getByRole("button", { name: "Sign out", exact: true }).click();
+    await page.locator("input[name=name]").waitFor();
+    assert.equal((await page.request.get(`${w.url}access`)).status(), 401);
+  },
+);
 
 test("signing out with an unwritten revision keeps a local download", options, async (t) => {
   const w = await fixture(t, false);
@@ -1265,7 +1274,7 @@ test("shared Run cell executes just its saved cell and keeps the ordinary editor
   const w = await fixture(t, true);
   fs.writeFileSync(w.here(script), '## One\r\nwrite("one.txt","1")\r\n## Two\r\nwrite("two.txt","2")');
   const { page: a } = await w.signIn("Rae");
-  const cell = a.locator(".ed").getByRole("button", { name: "Run cell", exact: true });
+  const cell = a.locator(".cons .notch-full").getByRole("button", { name: "Run cell", exact: true });
   await saved(a);
   const runtimes = a.locator("header.bar .runtimes-key");
   assert.equal(await runtimes.count(), 1);
@@ -1295,7 +1304,9 @@ test("shared Run cell executes just its saved cell and keeps the ordinary editor
       .count(),
     0,
   );
+  assert.equal(await a.locator(".ed").getByRole("button", { name: /Run/ }).count(), 0);
   await a.locator(".cm-line").filter({ hasText: "one.txt" }).click();
+  await a.locator(".cons .notch-peek").hover();
   await cell.click();
   async function result(file: string) {
     for (let i = 0; !fs.existsSync(w.here(file)); i++) {

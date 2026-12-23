@@ -134,7 +134,7 @@ export function WindowDialogs({
   /** The last start failed: About says Julia didn't start. */
   failed?: boolean;
   commands: Command[];
-  connect: () => void;
+  connect?: () => void;
   closeWorkspace: () => void;
   trashList: { list: TrashItem[]; keep: number | null } | null;
   restoredHere: (path: string) => void;
@@ -237,7 +237,13 @@ export function WindowDialogs({
             home={home}
             julia={julia}
             commands={commands}
-            onSwitchHub={connect}
+            onSwitchHub={
+              connect &&
+              (() => {
+                setDialog(null);
+                connect();
+              })
+            }
             onCloseHub={closeWorkspace}
           />
         </HelpScope>

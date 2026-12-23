@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Paused, Run } from "../client/api.ts";
-import { errorLine, errorText, peekOf, seconds } from "../client/notchState.ts";
+import { errorLine, errorText, kernelOf, noRun, peekOf, seconds } from "../client/notchState.ts";
 
 const run = (r: Partial<Run>): Run => ({
   id: "r1",
@@ -102,4 +102,62 @@ test("an error's words say its type once", () => {
   );
   assert.equal(e("DomainError", "sqrt was called with -1"), "DomainError: sqrt was called with -1");
   assert.equal(e(undefined, "the runtime ended"), "the runtime ended");
+});
+
+test("why Run is off: nothing in front, a file that is no script, a script that is not text", () => {
+  assert.equal(noRun(null, false, false), "Open a .jl script to run it");
+  assert.equal(noRun("docs/notes.md", false, false), "notes.md isn't a Julia script: open a .jl script to run it");
+  assert.equal(noRun("data.bin", false, true), "data.bin isn't a Julia script: open a .jl script to run it");
+  assert.equal(noRun("sub/fit.jl", true, true), "fit.jl isn't UTF-8 text: it can't run");
+});
+
+test("the kernel in the dock: one word, and everything else in its tooltip's lines", () => {
+  const of = (o: Partial<Parameters<typeof kernelOf>[0]>) => kernelOf({ session: "running", runs: [], ...o });
+  const julia = "julia 1.11.9";
+  assert.deepEqual(of({}), { word: "Idle", lines: ["Julia", "Manage runtimes…"] });
+  assert.deepEqual(of({ session: "stopped" }), {
+    word: "Stopped",
+    lines: ["Julia", "Julia starts with the first run", "Manage runtimes…"],
+  });
+  assert.deepEqual(of({ session: "starting", runtime: julia }), {
+    word: "Starting",
+    lines: [julia, "starting", "Manage runtimes…"],
+  });
+  assert.deepEqual(of({ session: "starting", detail: "Precompiling JulixPlot" }).lines[1], "Precompiling JulixPlot");
+  // why it didn't start, its first line
+  assert.deepEqual(of({ session: "stopped", error: "no Julia runtime\nsee the log" }), {
+    word: "Stopped",
+    lines: ["Julia", "Julia didn't start: no Julia runtime", "Manage runtimes…"],
+  });
+  // Julia waits for a first run in this folder, and says which package files changed
+  assert.equal(of({ session: "stopped", waits: { changed: [] } }).lines[1], "Julia starts with your first run");
+  assert.equal(
+    of({ session: "stopped", waits: { changed: ["Project.toml", "Manifest.toml"] } }).lines[1],
+    "Packages changed: Project.toml, Manifest.toml",
+  );
+  assert.deepEqual(of({ runtime: julia, runs: [run({ state: "running" })] }), {
+    word: "Running",
+    lines: [julia, "Running fit.jl", "Manage runtimes…"],
+  });
+  assert.equal(of({ runs: [run({ state: "running", kind: "console" })] }).lines[1], "Running a REPL line");
+  assert.deepEqual(of({ runtime: julia, runs: [run({ ms: 3800 })] }).lines, [
+    julia,
+    "Last run 3.8 s",
+    "Manage runtimes…",
+  ]);
+  const intr = run({
+    state: "failed",
+    ms: 125_000,
+    outputs: [{ type: "error", error: { type: "InterruptException", message: "" } }],
+  });
+  assert.deepEqual(of({ runs: [intr] }).lines[1], "Stopped at 2 min 5 s");
+  // a shared hub: the host's session, nothing to manage; without the permission to run, only that
+  assert.deepEqual(of({ guest: { runs: true }, runtime: julia, runs: [run({ ms: 3800 })] }), {
+    word: "Idle",
+    lines: [julia, "Shared Julia session", "Last run 3.8 s"],
+  });
+  assert.deepEqual(of({ guest: { runs: false } }), {
+    word: "Edit only",
+    lines: ["Edit only. Running Julia needs host permission."],
+  });
 });

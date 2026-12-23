@@ -55,7 +55,6 @@ const ANY_WORKSPACE = new Set([
   "GET /api/workspace",
   "POST /api/workspace",
   "POST /api/open",
-  "POST /api/hubs/new",
   // the user's own, the same whatever is open
   "GET /api/recent",
   "POST /api/recent/clear",

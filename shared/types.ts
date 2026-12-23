@@ -41,7 +41,6 @@ export type HubInfo = {
   notHub?: boolean;
   problem?: string;
   conflicts?: number;
-  holds?: string;
 };
 
 /** What a run is: a whole file, a cell, a line, or an expression typed in the console. */

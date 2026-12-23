@@ -137,7 +137,7 @@
       "keys": "Ctrl J",
       "mac": "⌘ J",
       "command": "view.console",
-      "label": "Console",
+      "label": "REPL",
       "menu": "View",
       "where": "window"
     },
@@ -219,7 +219,7 @@
       "mac": "F1",
       "command": "help.docs",
       "label": "Julia's docs",
-      "does": "In the script or the console line: Julia's docs. On a panel or dialog: its page in the Interface reference. With nothing focused: Julia's docs",
+      "does": "In the script or the REPL line: Julia's docs. On a panel or dialog: its page in the Interface reference. With nothing focused: Julia's docs",
       "menu": "Help",
       "where": "window"
     },
