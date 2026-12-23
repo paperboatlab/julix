@@ -90,8 +90,8 @@ test("julix#273: the run dock stays on the screen in Board view and runs, stops 
     await dock.waitFor();
     await shot(page, "board");
 
-    // Run, from the Board
-    await dock.locator(".notch-peek").hover();
+    // Run, from the Board: opened by its shortcut, as a press that comes with the pointer's arrival does nothing
+    if ((await dock.getAttribute("data-open")) === null) await page.keyboard.press("Control+.");
     await dock.getByRole("button", { name: "Run", exact: true }).click();
     await page.waitForTimeout(200);
     assert.deepEqual(sent, ["run a.jl"], "Run started the open script");

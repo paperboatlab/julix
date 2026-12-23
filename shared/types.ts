@@ -66,8 +66,9 @@ export type Run = {
   outputs: Output[];
   runtime?: { name: string; version: string; backend: string };
   debug?: boolean;
-  /** In a shared hub: who started it. */
+  /** In a shared hub: who started it, by name and by which sign-in. */
   by?: string;
+  actor?: string;
 };
 
 /** A variable of the session, as the Workspace panel lists it. */

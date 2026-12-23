@@ -397,7 +397,7 @@ function debugging(
 
 export type Runner = {
   cell: (code: string, line: number) => void;
-  line: (code: string, line: number, offset: number) => void;
+  line: (code: string, line: number) => void;
   file: () => void;
   save: () => void;
 };
@@ -474,11 +474,11 @@ export function Code({
           const s = v.state.selection.main;
           // Helix always selects the character under the cursor: there, one character is the cursor's line
           if (s.to - s.from > (helix.current ? 1 : 0)) {
-            r.current.line(v.state.sliceDoc(s.from, s.to), v.state.doc.lineAt(s.from).number, s.from);
+            r.current.line(v.state.sliceDoc(s.from, s.to), v.state.doc.lineAt(s.from).number);
             return true;
           }
           const l = v.state.doc.lineAt(s.head);
-          r.current.line(l.text, l.number, l.from);
+          r.current.line(l.text, l.number);
           if (l.number < v.state.doc.lines) v.dispatch({ selection: { anchor: v.state.doc.line(l.number + 1).from } }); // on to the next line, as a REPL user expects
           return true;
         },

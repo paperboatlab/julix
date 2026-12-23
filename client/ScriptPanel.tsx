@@ -200,7 +200,7 @@ export function ScriptPanel({
                 variables={variables}
                 onFigure={onFigure}
                 appTheme={appTheme}
-                session={!guest && state === "running" ? juliaSession : undefined}
+                session={state === "running" && !guest?.blocked ? juliaSession : undefined}
                 readOnly={readOnly}
                 run={run}
               />
@@ -211,10 +211,8 @@ export function ScriptPanel({
         <div className="efoot">
           <Where cursor={cursor} cells={cells} />
           {!guest?.hub && people.map((p) => <PersonDisc key={p.by} name={p.name} color={p.color} />)}
-          {guest && !guest.ready ? (
-            // that a guest may only edit is said by the dock and the Console, not here as well
-            guest.runtime.runs && <span>{guest.reason}</span>
-          ) : (
+          {/* that a guest may only edit is said by the dock and the REPL, not here as well */}
+          {!guest?.blocked && (
             <span className="efoot-keys">
               <span>
                 <kbd className="kbd">{describe("Ctrl Enter")}</kbd> cell
