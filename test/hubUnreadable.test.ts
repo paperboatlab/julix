@@ -137,6 +137,61 @@ for (const how of NOW)
     }
   });
 
+test("a folder made a hub while Julix is open is a hub from the next page load, unless code runs", async (t) => {
+  const busy = t.mock.method(JuliaSession.prototype, "busy", () => true);
+  const tmp = tempDir("julix-became-");
+  const lab = path.join(tmp, "lab");
+  put(lab, "pendulum.jl", "x = 1\n");
+  const { call, close } = await startServer(lab, { tmp, home: path.join(tmp, "pbhome"), bin: listing(tmp, lab) });
+  const kind = async () => (await call("GET", "/api/workspace")).json.workspace.kind;
+  try {
+    assert.equal(await kind(), "folder");
+    put(lab, ".paperboat/hub.toml", HUB);
+    assert.equal(await kind(), "folder", "a run is going: the session stays");
+    busy.mock.mockImplementation(() => false);
+    assert.equal(await kind(), "hub");
+    assert.equal((await list(call)).dir, path.join(lab, ".paperboat", "julix", "boards"));
+  } finally {
+    await close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("a hub the list marks as no hub, or as unreadable, is not called missing when opened by its id", {
+  skip: HOW.empty.skip,
+}, async () => {
+  const tmp = tempDir("julix-marked-");
+  const plain = path.join(tmp, "plain"),
+    lab = path.join(tmp, "lab");
+  put(plain, "pendulum.jl", "x = 1\n");
+  makeHub(lab);
+  spoil(lab, "empty");
+  // as `paperboat hub list --json` gives them: `missing` with why, when the folder is there
+  const marked = [
+    { id: "h_plain", name: "Plain", path: plain, missing: true, notHub: true },
+    { id: "h_furuta", name: "Furuta Lab", path: lab, missing: true, problem: "the file is empty" },
+    { id: "h_gone", name: "Gone", path: path.join(tmp, "gone"), missing: true },
+  ];
+  const bin = fakeCli(
+    path.join(tmp, "paperboat"),
+    `#!/bin/sh\ncase "$1 $2" in\n  "hub list") echo '${JSON.stringify(marked)}' ;;\n  *) echo '[]' ;;\nesac\n`,
+  );
+  const { call, close } = await startServer(null, { tmp, home: path.join(tmp, "pbhome"), bin });
+  const open = async (id: string) => (await call("POST", "/api/workspace", { kind: "hub", id })).json;
+  try {
+    const said = await open("h_plain");
+    assert.deepEqual([said.id, said.error], ["julix.msg.not-a-hub", "Plain isn't a hub"]);
+    assert.equal((await open("h_furuta")).id, "julix.msg.hub-unreadable");
+    assert.equal((await open("h_gone")).id, "julix.msg.hub-missing");
+    assert.equal((await call("GET", "/api/workspace")).json.workspace, null, "nothing opened");
+    nothingPlain(lab);
+    assert.equal(fs.existsSync(path.join(plain, ".julix")), false);
+  } finally {
+    await close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 for (const how of NOW)
   test(`Open in Julix on a window that moved on, hub.toml ${how}: it stays where it is and the person is told`, {
     skip: HOW[how].skip,
@@ -186,9 +241,15 @@ for (const how of NOW)
       assert.match(said.refused.error, /lab/);
       assert.match(said.refused.error, HOW[how].why);
       nothingPlain(lab);
-      // Open recent, a moment later
+      // a reload or a second page is told too
+      assert.equal((await call("GET", "/api/workspace")).json.refused?.id, "julix.msg.hub-unreadable");
+      // and a load once the file can be read opens the hub
       mend(lab);
-      assert.equal((await call("POST", "/api/workspace", { kind: "folder", path: lab })).json.kind, "hub");
+      const later = (await call("GET", "/api/workspace")).json;
+      assert.deepEqual([later.workspace?.kind, later.workspace?.hub, later.refused], ["hub", "h_furuta", undefined]);
+      // closed since: it stays closed
+      await call("POST", "/api/workspace", { kind: null });
+      assert.equal((await call("GET", "/api/workspace")).json.workspace, null);
     } finally {
       try {
         fs.chmodSync(file(lab), 0o644);

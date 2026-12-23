@@ -157,6 +157,17 @@ export function serve(
    *  `.malachite/` is a plain folder. An example's is no hub of the user's. A hub whose file can't be read now is
    *  thrown (HubUnreadable), never taken for a plain folder. `name`: what the person calls the hub, when a list says. */
   const hubIn = (r: string, name?: string) => (known.locked(r) ? undefined : hubAt(r, name));
+  /** Whether a folder is a hub now; undefined while its hub.toml can't be read. */
+  const isHub = (r: string) => {
+    try {
+      return !!hubIn(r);
+    } catch (e) {
+      if (e instanceof HubUnreadable) return undefined;
+      throw e;
+    }
+  };
+  /** The folder Julix was started on couldn't be read and nothing has been opened since: a page that loads tries it. */
+  let unread = false;
   // the workspace, switched at runtime: a new folder is a new Folder, a new Julia session (the old one is
   // released) and a new watcher; null is no workspace (Start). What opens goes first in recent.json.
   // A hub is a folder that has its own `.paperboat/hub.toml`, whatever a hub list says: `listed` (what the list or
@@ -175,6 +186,10 @@ export function serve(
       throw e;
     }
     const hub = own && (listed ?? own);
+    if (unread) {
+      unread = false;
+      notice = null;
+    }
     if (r !== (folder?.root ?? null) || !!hub !== !!folder?.hub) {
       session?.restart(false);
       watcher?.close();
@@ -267,9 +282,17 @@ export function serve(
   const ready = dir
     ? openFolder(dir).catch((e) => {
         tell(e);
+        unread = e instanceof HubUnreadable;
         return null;
       })
     : Promise.resolve(null);
+
+  /** A page loads: the start's folder that couldn't be read is tried again (and said again), and a plain folder that
+   *  has been made a hub since it was opened is taken as one, once no code runs in it. */
+  const lookAgain = async () => {
+    if (unread && dir) await openFolder(dir).catch(tell);
+    else if (folder && !folder.hub && !session?.busy() && isHub(folder.root)) workIn(folder.root);
+  };
 
   /** Back to the folder this server was started on when the workspace has moved and `open` is a path in it (not a
    *  whole path: the page opens that one where it is), or when it has become a hub (or stopped being one) since it
@@ -280,12 +303,9 @@ export function serve(
     const start = absolute(dir);
     if (!fs.existsSync(start)) return;
     if (folder && real(start) === folder.root) {
-      try {
-        if (!!hubIn(folder.root) === folder.hub) return;
-      } catch (e) {
-        if (e instanceof HubUnreadable) return; // its hub.toml can't be read for now: the window stays as it is
-        throw e;
-      }
+      const hub = isHub(folder.root);
+      // while its hub.toml can't be read, the window stays as it is
+      if (hub === undefined || hub === folder.hub) return;
     }
     await openFolder(start).catch(tell);
   };
@@ -363,6 +383,7 @@ export function serve(
         known,
         ready,
         takeNotice,
+        lookAgain,
         workspace: () => ws,
         folder: () => folder,
         session: () => session,
