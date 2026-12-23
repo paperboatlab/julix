@@ -1,16 +1,17 @@
 # Manage files
 
-Use this to tidy the folder, and take a step back when you need to.
+The **Files** panel shows your folder: scripts, data, and the files of other apps. You make, move, rename and delete files in it, and you can undo every step. This page tidies up a folder with a few keys.
 
-## Steps
+## Tidy up a folder
 
-1. Right-click a file or folder in **Files** for its menu.
-2. Press {kbd}`F2` to rename, or {kbd}`Del` to move to the trash. Drag a row onto a folder to move it.
-3. To undo, press {kbd}`Ctrl Z` while **Files** has the focus, or press **Undo** in the notification.
+Suppose the folder `tank` has the scripts `tank.jl`, `pump.jl` and `signal.jl`, and the measurement `level.csv` beside them. {kbd}`Ctrl Shift E` puts the keyboard into **Files**.
 
-## What you see when it worked
+1. Press the **New folder** key at the top of **Files**, type `data`, and create it.
+2. Drag `level.csv` onto the folder `data`.
+3. Select `pump.jl`, press {kbd}`F2`, and name it `pump-curves.jl`. When the script is open in a tab, the tab takes the new name.
+4. Select `signal.jl` and press {kbd}`Del`. The file goes to the trash.
 
-A notification says what was done, with **Undo**. A script open in a tab follows its rename, and what you typed in it is saved first.
+After each step a notification says what was done and offers **Undo**. You can also press {kbd}`Ctrl Z` while the keyboard is in **Files**: each press takes back one step, and {kbd}`Ctrl Shift Z` does it again.
 
 > [!note] Picture: julix-manage-files-menu
 > **Shows:** Files with the menu of a script open.
@@ -18,26 +19,37 @@ A notification says what was done, with **Undo**. A script open in a tab follows
 > **Labels:** 1 New script, 2 New folder, 3 the ⋯ menu, 4 the menu of the file.
 > **Crop:** the Files panel and the menu.
 > **Alt:** The Files panel with the menu of the script pump.jl.
-> **Caption:** Files. 1 and 2 make a script and a folder, 3 holds undo, redo and the trash, 4 is the menu of a file.
+> **Caption:** Files. Two keys at the top make a script (1) and a folder (2). The ⋯ menu (3) has undo, redo and the trash. A right click on a file shows what you can do with it (4).
 
-## Variations
+A script that reads a file has to know its new place. After step 2, `readdlm("level.csv")` in your script becomes `readdlm("data/level.csv")`.
 
-- **Choose several:** {kbd}`Ctrl` click, {kbd}`Shift` click, {kbd}`Shift Up`, {kbd}`Shift Down`, {kbd}`Space`, {kbd}`Ctrl A`. {kbd}`Escape` lets them go.
-- **Redo:** {kbd}`Ctrl Shift Z` in **Files**. {menu}`Edit > Undo` names the step while **Files** has the focus; in the script it is the script's own undo.
-- **Other actions** in a row's menu: **Duplicate**, **Copy path**, **Reveal in file manager**.
-- **Deep folders:** folders start closed but the open script's, and the ones you open are kept for this folder or hub. A band over the tree names the folders above; click one to go up. A script you open another way is shown in the tree, and a renamed folder stays open.
-- **Close every folder:** **Collapse all** in **⋯**.
-- **Go up:** {kbd}`Left` or {kbd}`Backspace` goes to the folder above.
-- **Restore from the trash:** choose **Trash** in **⋯**, then **Restore**. A folder keeps things 30 days, in `.julix/trash/`; a hub's trash is its own, shared with Malachite.
-- **Many files:** a drag of a folder with more than 100 files asks first.
+## Work on several files at once
 
-Undo, the trash and choosing several are the same in every app: [Files](pb:paperboat/reference/interface#files).
+Click the first file, and then the others with {kbd}`Ctrl` held down, or the last one with {kbd}`Shift` held down for all between them. A drag, {kbd}`Del` or a right click then works on all of them.
 
-## If it doesn't work
+## Get a file back
 
-- **An undo would overwrite something:** it says why and changes nothing.
-- **Nothing can be changed:** the folder is an example.
+The trash keeps deleted files. Choose **Trash** in the **⋯** menu of **Files**, and press **Restore** on the file. It goes back to where it was.
+
+A folder keeps its trash for 30 days, a hub as long as its settings say. [Get back what you deleted](pb:paperboat/guides/organise/trash) in the Paperboat guide says more; the trash is the same in every app.
+
+## Open the files of other apps
+
+A click on a note, a flow or a model shows a preview of it, with a key that opens it in its own app. To go to the app at once, choose **Straight to the app** in the [[reference/settings|Settings]], under **Other apps**. Pictures show in Julix.
+
+**Copy path** in a file's menu gives you its path inside the folder, ready to paste into a script.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| Undo says that something is in the way | Another file has the old name now. Rename that one, and undo again. Nothing was overwritten. |
+| **Rename…** and **Move to trash** are grey | The folder is an example, which can't be changed. [[guides/organise/open-an-example\|Copy it]] first. |
+| A file is missing in **Files** | **Files** leaves out names that begin with a dot, such as `.julix`, where Julix keeps figures and Boards. |
+| {kbd}`Ctrl Z` changed the script | The keyboard was in the script. Click in **Files** first. |
 
 ## See also
 
-- [Interface: Files](../../reference/interface.md#files)
+- **Topics:** [[guides/write/new-script|Make a new script]], [[guides/share/write-files|Read and write files from a script]]
+- **Reference:** [[reference/interface#files|Interface: Files]]
+- [Manage files](pb:paperboat/guides/organise/files) in the Paperboat guide: what is the same in every app

@@ -83,7 +83,7 @@ The **Figures** tab of the **Workspace** lists every figure, by the run that dre
 > **Alt:** The Figures tab with a list of runs and the figures each one drew.
 > **Caption:** The figures of every run, newest first. A click shows a figure again.
 
-{kbd}`Ctrl K` finds a figure too: type the name of its script.
+{kbd}`Ctrl K` lists them as well, each with its script and the time of the run.
 
 ## Tips
 
