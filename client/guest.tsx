@@ -4,7 +4,7 @@ import { addRecent, parseRecent, recentFor, recentMenu, useSharedHub } from "@pa
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AskDialog, Key, type Ask, type Command } from "@paperboatlab/ui";
 import type { HubData } from "@paperboatlab/ui/hub";
-import { addToHub } from "./api.ts";
+import { addToHub, exampleToHub } from "./api.ts";
 import { guestBoard } from "./board/guestBoard.tsx";
 import { isBoard } from "../shared/live.ts";
 import type { Doc } from "./useDraft.ts";
@@ -18,7 +18,7 @@ import { initialGuestPath, openable } from "./guestInput.ts";
 export type Listing = { tree: Entry[]; live: string[]; boards: string[] };
 /** Who this page is in the hub; `execute`: the host lets them run code. */
 export type Access = Listing & { actor?: string; name: string; execute: boolean };
-const EDIT_ONLY = "Edit only. Running Julia needs host permission.";
+const NEEDS_PERMISSION = "Running Julia needs host permission.";
 /** The files of this hub opened in this browser, the newest first: Open recent, and what an address without a name opens. */
 const RECENT = () => `julix.recent:${location.pathname}`;
 /** Text of a live file the hub hasn't saved, or a draft of it still in this page. */
@@ -245,6 +245,24 @@ export function useGuest(access: Access | undefined) {
       },
     });
   }
+  /** One of the host's installed examples, copied into a new folder of the hub, and its script shown. */
+  function copyExample(e: { id: string; name: string }, fail: (error: unknown, title: string) => void) {
+    setAsking({
+      title: `Copy ${e.name} into this hub`,
+      label: "Folder",
+      value: e.id.slice(e.id.lastIndexOf("/") + 1),
+      ok: "Copy",
+      run: async (to) => {
+        try {
+          const script = await exampleToHub(e.id, to);
+          await relist();
+          if (script) await open(script);
+        } catch (error) {
+          fail(error, `Could not copy ${e.name}`);
+        }
+      },
+    });
+  }
   async function navigate(url: string) {
     if (await change(null)) location.assign(url);
   }
@@ -306,6 +324,7 @@ export function useGuest(access: Access | undefined) {
     saveAs() {
       if (path && session) saveAs(path, () => session.text, false);
     },
+    copyExample,
   };
   const missingBoard = onBoard && !visible && (
     <div className="board-view">
@@ -445,7 +464,7 @@ export function useGuest(access: Access | undefined) {
     missingBoard,
     drag: access.execute && !!board && files.some((f) => f.endsWith(".jl")),
     /** Why this person may not run code; undefined where they may. */
-    blocked: access.execute ? undefined : EDIT_ONLY,
+    blocked: access.execute ? undefined : NEEDS_PERMISSION,
     me: actor,
     /** Somebody else is in the hub now: a restart takes their variables too. */
     others: !!hub?.visible.some((p) => p.id !== actor && p.state !== "lost"),
@@ -490,6 +509,7 @@ export function guestCommand(c: Command, guest: Guest): Command {
     return { ...c, enabled: false, why: "Only on the computer that shares this hub.", run: () => {} };
   if (
     SESSION.includes(c.id) ||
+    c.id.startsWith("example:") ||
     [
       "view.search",
       "hub.files",

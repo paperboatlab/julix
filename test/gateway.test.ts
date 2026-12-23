@@ -227,10 +227,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   const runtimes = page.locator("header.bar .runtimes-key");
   assert.equal(await runtimes.count(), 1);
   await runtimes.getByRole("button", { name: "Runtimes" }).click();
-  await page
-    .getByRole("dialog", { name: "Runtimes" })
-    .getByText("Edit only. Running Julia needs host permission.")
-    .waitFor();
+  await page.getByRole("dialog", { name: "Runtimes" }).getByText("Running Julia needs host permission.").waitFor();
   await page.keyboard.press("Escape");
   for (const mount of ["malachite", "simplicial"])
     assert.equal((await page.request.get(`${w.base}/${mount}/`)).status(), 200);
@@ -248,10 +245,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   // the REPL's line is off, no Workspace, and the sentence once on the page
   assert.ok(await page.getByLabel("Julia expression").isDisabled());
   assert.equal(await page.getByRole("tab", { name: /Variables/ }).count(), 0);
-  assert.equal(
-    await page.getByText("Edit only. Running Julia needs host permission.").filter({ visible: true }).count(),
-    1,
-  );
+  assert.equal(await page.getByText("Running Julia needs host permission.").filter({ visible: true }).count(), 1);
   assert.equal(
     await page
       .locator(".filesp")
@@ -1491,3 +1485,43 @@ test(
     assert.ok(!fs.existsSync(w.here("after.txt")));
   },
 );
+
+test("anybody who may edit copies an installed example into a folder of the hub", options, async (t) => {
+  // the host's examples: one, in a folder the CLI reads
+  const examples = fs.mkdtempSync(path.join(os.tmpdir(), "gw-examples-"));
+  t.after(() => fs.rmSync(examples, { recursive: true, force: true }));
+  const demo = path.join(examples, "julix", "demo");
+  fs.mkdirSync(path.join(demo, "data"), { recursive: true });
+  const toml = 'kind = "julia"\napp = "julix"\nname = "Demo"\ndescription = "A demo"\n';
+  for (const [name, text] of Object.entries({ "example.toml": toml, "main.jl": "gain = 2\n", "data/u.csv": "1,2\n" }))
+    fs.writeFileSync(path.join(demo, name), text);
+  const before = process.env.PAPERBOAT_EXAMPLES_DIR;
+  process.env.PAPERBOAT_EXAMPLES_DIR = examples;
+  t.after(() => {
+    if (before === undefined) delete process.env.PAPERBOAT_EXAMPLES_DIR;
+    else process.env.PAPERBOAT_EXAMPLES_DIR = before;
+  });
+  const w = await fixture(t, false);
+  const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae"), w.signIn("Sam")]);
+  await a.locator(".cm-content").focus();
+  await a.keyboard.press("ControlOrMeta+k");
+  await a.getByRole("combobox").fill("Open example");
+  await a.locator(".search-box").getByText("Open example: Demo", { exact: true }).click();
+  const ask = a.getByRole("dialog");
+  await ask.getByRole("textbox", { name: "Folder" }).fill("demo");
+  await ask.getByRole("button", { name: /^Copy/ }).click();
+  await a.locator(".cm-line").filter({ hasText: "gain = 2" }).waitFor();
+  assert.equal(fs.readFileSync(w.here("demo/data/u.csv"), "utf8"), "1,2\n");
+  // the other person's list is read again as their window comes back
+  await b.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await b.locator(".filesp").getByText("demo", { exact: true }).waitFor();
+  // never into a folder that is there
+  fs.writeFileSync(w.here("demo/main.jl"), "gain = 3\n");
+  await a.keyboard.press("ControlOrMeta+k");
+  await a.getByRole("combobox").fill("Open example");
+  await a.locator(".search-box").getByText("Open example: Demo", { exact: true }).click();
+  await ask.getByRole("textbox", { name: "Folder" }).fill("demo");
+  await ask.getByRole("button", { name: /^Copy/ }).click();
+  await a.getByText("demo is there already").waitFor();
+  assert.equal(fs.readFileSync(w.here("demo/main.jl"), "utf8"), "gain = 3\n");
+});

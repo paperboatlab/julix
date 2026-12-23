@@ -2,7 +2,7 @@ import { EditorSelection, type ChangeDesc } from "@codemirror/state";
 import { type EditorView, RectangleMarker, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { PresenceChannel } from "@paperboatlab/collab/session";
 import { mapPresence, textPresence, type TextPresence, type TextPresenceEvent } from "@paperboatlab/collab/presence";
-import type { FormattedSession as ScriptSession } from "./scriptHistory.ts";
+import type { FileTextSession as ScriptSession } from "@paperboatlab/collab/client";
 import { personColor, textPointers, type TextPointer } from "@paperboatlab/ui";
 
 export type Person = Pick<TextPresenceEvent, "name" | "color" | "by">;
