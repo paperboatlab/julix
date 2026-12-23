@@ -15,10 +15,12 @@ import { DOCS_VERSION, VERSION } from "../version.ts";
 import type { Ctx, Routes } from "./context.ts";
 
 export const workspaceRoutes: Routes<Ctx> = {
-  "GET /api/workspace": async ({ ready, workspace, session, takeNotice, elsewhere }) => {
+  "GET /api/workspace": async ({ ready, lookAgain, workspace, session, takeNotice, elsewhere }) => {
     await ready;
+    // a page still on another folder only asks what is open (it does every 2 s)
+    if (!elsewhere) await lookAgain();
     const s = session();
-    // said once: kept for a page that shows what is open, not one still on another
+    // taken once, and kept for a page that shows what is open, not one still on another
     const refused = elsewhere ? null : takeNotice();
     return {
       workspace: workspace(),

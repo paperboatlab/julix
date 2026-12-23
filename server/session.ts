@@ -910,6 +910,11 @@ export class JuliaSession {
     return draw;
   }
 
+  /** A run is waiting or going. */
+  busy() {
+    return this.runs.some((r) => r.state === "queued" || r.state === "running");
+  }
+
   /** Stops the running code: SIGINT through the daemon; a runtime that doesn't answer soon restarts. */
   async interrupt() {
     const run = this.running;

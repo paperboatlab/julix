@@ -137,6 +137,26 @@ for (const how of NOW)
     }
   });
 
+test("a folder made a hub while Julix is open is a hub from the next page load, unless code runs", async (t) => {
+  const busy = t.mock.method(JuliaSession.prototype, "busy", () => true);
+  const tmp = tempDir("julix-became-");
+  const lab = path.join(tmp, "lab");
+  put(lab, "pendulum.jl", "x = 1\n");
+  const { call, close } = await startServer(lab, { tmp, home: path.join(tmp, "pbhome"), bin: listing(tmp, lab) });
+  const kind = async () => (await call("GET", "/api/workspace")).json.workspace.kind;
+  try {
+    assert.equal(await kind(), "folder");
+    put(lab, ".paperboat/hub.toml", HUB);
+    assert.equal(await kind(), "folder", "a run is going: the session stays");
+    busy.mock.mockImplementation(() => false);
+    assert.equal(await kind(), "hub");
+    assert.equal((await list(call)).dir, path.join(lab, ".paperboat", "julix", "boards"));
+  } finally {
+    await close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 for (const how of NOW)
   test(`Open in Julix on a window that moved on, hub.toml ${how}: it stays where it is and the person is told`, {
     skip: HOW[how].skip,
@@ -186,9 +206,15 @@ for (const how of NOW)
       assert.match(said.refused.error, /lab/);
       assert.match(said.refused.error, HOW[how].why);
       nothingPlain(lab);
-      // Open recent, a moment later
+      // a reload or a second page is told too
+      assert.equal((await call("GET", "/api/workspace")).json.refused?.id, "julix.msg.hub-unreadable");
+      // and a load once the file can be read opens the hub
       mend(lab);
-      assert.equal((await call("POST", "/api/workspace", { kind: "folder", path: lab })).json.kind, "hub");
+      const later = (await call("GET", "/api/workspace")).json;
+      assert.deepEqual([later.workspace?.kind, later.workspace?.hub, later.refused], ["hub", "h_furuta", undefined]);
+      // closed since: it stays closed
+      await call("POST", "/api/workspace", { kind: null });
+      assert.equal((await call("GET", "/api/workspace")).json.workspace, null);
     } finally {
       try {
         fs.chmodSync(file(lab), 0o644);
