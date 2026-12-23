@@ -2,6 +2,7 @@ import type { Canvas, CanvasEdit } from "@paperboatlab/collab/canvas";
 import { type Theirs, DocumentSession, SessionSocket, type Ask, type LiveOptions } from "@paperboatlab/collab/session";
 import { FormattedSession as ScriptSession } from "./scriptHistory.ts";
 import { script, boardAdapter, boardText, isBoard } from "../shared/live.ts";
+import type { connectNote } from "./noteLive.ts";
 
 export function connect(path: string, revoked: () => void, actor?: string) {
   let closed = false;
@@ -192,4 +193,5 @@ export function connect(path: string, revoked: () => void, actor?: string) {
     },
   };
 }
-export type Connection = ReturnType<typeof connect>;
+/** A shared page's live file: a script or a Board here, a note through Malachite (noteLive.ts). */
+export type Connection = ReturnType<typeof connect> | ReturnType<typeof connectNote>;

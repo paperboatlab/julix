@@ -124,7 +124,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     },
     [editor, set],
   );
-  const guest = useGuest(access);
+  const guest = useGuest(access, shared.otherFiles);
   /** A shared hub's page of somebody who may not run code: no Console, Workspace or figures. */
   const blocked = guest?.blocked;
   // what Julix works in: a folder, a hub, or nothing (the Start page); undefined till the server says
@@ -1237,7 +1237,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                 onWidth={setFilesW}
                 files={tree.files}
                 people={guest?.hub?.files}
-                readOnly={!guest && readOnly}
+                readOnly={guest ? guest.sealed : readOnly}
                 onNewScript={() => newScript("")}
                 onNewFolder={() => newFolder("")}
                 more={[

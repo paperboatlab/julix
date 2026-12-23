@@ -4,17 +4,24 @@ import { Transaction } from "@codemirror/state";
 import { scriptHistory, type FormattedSession } from "./scriptHistory.ts";
 import { peerLayer, type Person } from "./peers.ts";
 import type { Connection } from "./live.ts";
+import { noteEdits, NoteSession } from "./noteLive.ts";
 export function useScriptLink(connection?: Connection, setPeople?: (p: Person[]) => void) {
-  const session = connection?.session as FormattedSession | undefined;
+  const session = connection?.session as FormattedSession | NoteSession | undefined;
   useEffect(() => () => setPeople?.([]), [setPeople]);
   const presence = useMemo(
-    () => (session && connection && setPeople ? peerLayer(session, connection.socket, setPeople) : []),
-    [session, connection, setPeople],
+    () =>
+      connection && "socket" in connection && setPeople
+        ? peerLayer(connection.session as FormattedSession, connection.socket, setPeople)
+        : [],
+    [connection, setPeople],
   );
   const view = useRef<EditorView | null>(null);
   const [generation, reset] = useState(0);
 
-  const extra = useMemo(() => (session ? scriptHistory(session) : []), [session]);
+  const extra = useMemo(
+    () => (!session ? [] : session instanceof NoteSession ? noteEdits(session) : scriptHistory(session)),
+    [session],
+  );
   useEffect(
     () =>
       session?.watch(() => {

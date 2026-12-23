@@ -10,12 +10,13 @@ import { isBoard } from "../shared/live.ts";
 import type { Doc } from "./useDraft.ts";
 import type { Entry, Workspace } from "./api.ts";
 import { connect, type Connection } from "./live.ts";
+import { connectNote, isNote } from "./noteLive.ts";
 import { usePage } from "./state/page.tsx";
 import { tabsReducer } from "./state/tabs.ts";
 import { initialGuestPath, openable } from "./guestInput.ts";
 
-/** The shared hub as the server lists it: its tree, the files of it Julix edits live, and its Boards. */
-export type Listing = { tree: Entry[]; live: string[]; boards: string[] };
+/** The shared hub as the server lists it: its tree, the files of it Julix edits live, its notes, and its Boards. */
+export type Listing = { tree: Entry[]; live: string[]; notes: string[]; boards: string[] };
 /** Who this page is in the hub; `execute`: the host lets them run code. */
 export type Access = Listing & { actor?: string; name: string; execute: boolean };
 const EDIT_ONLY = "Edit only. Running Julia needs host permission.";
@@ -43,7 +44,8 @@ const fallback: Workspace = { kind: "hub", root: "Shared files", name: "Shared f
 
 // One live document owns the visible editor. A tab or Board switch first
 // waits for the host to confirm leave, with local downloads still available.
-export function useGuest(access: Access | undefined) {
+/** `otherFiles`: Settings › Other files, "app" sends a note to Malachite; else it opens here, as on the desktop. */
+export function useGuest(access: Access | undefined, otherFiles?: "preview" | "app") {
   const {
     state: { tabs },
     dispatch,
@@ -128,7 +130,7 @@ export function useGuest(access: Access | undefined) {
     const { path } = target;
     if (!access || !path || revoked) return;
     if (!isBoard(path)) dispatch({ type: "tabs/open", path, keep: true });
-    const c = connect(path, () => stop(true), access.actor);
+    const c = isNote(path) ? connectNote(path, () => stop(true)) : connect(path, () => stop(true), access.actor);
     set(c);
     const refresh = () => update((n) => n + 1);
     const off = c.subscribe(refresh);
@@ -176,6 +178,12 @@ export function useGuest(access: Access | undefined) {
     visible && session && !onBoard && path ? { path, hash: "", text: editorText(session.text) } : null;
   async function change(next: string | null, close?: string, known = files) {
     if (leaving.current || revoked || (next && !known.includes(next))) return;
+    // a note is written a moment after the typing: written now, before it is left
+    if (path !== next && active && !refused && isNote(active.session.path)) {
+      await active.session.save();
+      if (leaving.current) return;
+    }
+    const s = session?.status();
     if (path !== next) {
       // a file that was trashed or deleted can be left as it is when nothing of it is unsent
       const dropped = !!(active?.trashed || active?.lost) && !active.session.pending && !active.recovery.size;
@@ -269,8 +277,9 @@ export function useGuest(access: Access | undefined) {
   async function open(p: string) {
     // a file made or brought back a moment ago may not be listed yet
     const known = files.includes(p) ? files : openable(await relist());
-    if (known.includes(p)) return change(p, undefined, known);
-    // a note, a flowsheet, a picture: its app shows it
+    const elsewhere = isNote(p) && otherFiles === "app" && hub?.destination(p);
+    if (!elsewhere && known.includes(p)) return change(p, undefined, known);
+    // a flowsheet, a picture, a note that is to open there: its app shows it
     const target = hub?.destination(p);
     if (target) return navigate(target);
   }
@@ -463,6 +472,8 @@ export function useGuest(access: Access | undefined) {
     onBoard,
     missingBoard,
     drag: access.execute && !!board && files.some((f) => f.endsWith(".jl")),
+    /** The shown note is sealed: it is only read. */
+    sealed: !!s?.sealed,
     /** Why this person may not run code; undefined where they may. */
     blocked: access.execute ? undefined : EDIT_ONLY,
     me: actor,

@@ -40,15 +40,17 @@ type Client = {
 };
 type Fields = Record<string, unknown>;
 
-/** A hub as its pages list it: its tree, the files of it Julix edits live, and its Boards. */
-export type Listing = { tree: Entry[]; live: string[]; boards: string[] };
+/** A hub as its pages list it: its tree, the files of it Julix edits live, its notes (Malachite's: edited through it,
+ *  client/noteLive.ts), and its Boards. */
+export type Listing = { tree: Entry[]; live: string[]; notes: string[]; boards: string[] };
+const NOTE = /\.md$/i;
 
 /** What a shared hub holds, for its pages and the other apps'. Read in turns with the typing, one walk at a time
  *  however many ask, and whether a file is text is remembered for as long as its size and time of change stand. */
 export function lister(folder: Folder) {
   const texts = new Map<string, { size?: number; mtime?: number; text: boolean }>();
   let walking: Promise<Listing> | undefined,
-    last: Listing = { tree: [], live: [], boards: [] },
+    last: Listing = { tree: [], live: [], notes: [], boards: [] },
     at = 0;
   // What a rename left behind is found by the renames of open files, else by which file each name has had and the name
   // each file has now (a save gives a file another identity: an open file tells its own as it is let go).
@@ -86,7 +88,10 @@ export function lister(folder: Folder) {
       if (e.kind === "dir")
         return folder.isLocked(e.path) || (await nestedHub(e.path)) ? [] : named(e.children ?? [], packages);
       const may =
-        !OTHERS.test(e.path) && !e.path.includes("\\") && (e.size ?? 0) <= LIMIT && !inPackages(e.path, packages);
+        (!OTHERS.test(e.path) || NOTE.test(e.path)) &&
+        !e.path.includes("\\") &&
+        (e.size ?? 0) <= LIMIT &&
+        !inPackages(e.path, packages);
       return may ? [e] : [];
     });
     return (await Promise.all(found)).flat();
@@ -134,7 +139,13 @@ export function lister(folder: Folder) {
     } catch {
       /* no Board yet */
     }
-    return { tree: listed(all), live: may.map((e) => e.path).filter((p) => opens.has(p)), boards };
+    const text = may.map((e) => e.path).filter((p) => opens.has(p));
+    return {
+      tree: listed(all),
+      live: text.filter((p) => !NOTE.test(p)),
+      notes: text.filter((p) => NOTE.test(p)),
+      boards,
+    };
   }
   function list() {
     walking ??= walk()
@@ -356,6 +367,17 @@ export function serveShared(
         // `tab`: the files a page has open behind the one it shows, to follow them too
         const found = await hub.list();
         return send(res, 200, { ...found, moved: hub.moved(url.searchParams.getAll("tab")) });
+      }
+      // Malachite writes a note, and each write gives its file a new identity: the page tells of it here, so that a
+      // move of the note afterwards is still found
+      if (req.method === "GET" && url.pathname === "/note") {
+        const note = url.searchParams.get("path") ?? "";
+        try {
+          if (NOTE.test(note)) hub.saw(note, nodeOf(folder.resolve(note)));
+        } catch (e) {
+          return failed(res, e);
+        }
+        return send(res, 200, {});
       }
       // the installed examples, and one's files to copy into the hub
       if (req.method === "GET" && url.pathname === "/examples") {
