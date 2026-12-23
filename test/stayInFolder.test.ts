@@ -6,10 +6,10 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { test } from "node:test";
-import { addJulixPlot } from "../server/packages.ts";
+import { developJulixPlot } from "../server/packages.ts";
 import { seedBoard, variable } from "./boardPage.ts";
 import { skip as noBrowser, startApp } from "./browser.ts";
-import { fakeCli, quietCli, setEnv, tempDir } from "./helpers.ts";
+import { fakeCli, quietCli, tempDir } from "./helpers.ts";
 import { type Started, startServer } from "./server.ts";
 
 const skip =
@@ -418,14 +418,12 @@ test("JulixPlot from a checkout is copied only into the folder", { skip }, async
   write(path.join(tmp, "checkout", "Project.toml"), 'name = "JulixPlot"\n');
   write(path.join(out, "JulixPlot.jl", "kept"), "kept\n");
   fs.symlinkSync(out, at(".julix"));
-  const restore = setEnv({ JULIXPLOT: path.join(tmp, "checkout") });
   try {
     const control = { call: () => Promise.reject(new Error("no lease in this test")) };
     const was = tree(out);
-    await assert.rejects(addJulixPlot(control as never, { root: ws } as never), SAID);
+    await assert.rejects(developJulixPlot(control as never, { root: ws } as never, path.join(tmp, "checkout")), SAID);
     assert.deepEqual(tree(out), was);
   } finally {
-    restore();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

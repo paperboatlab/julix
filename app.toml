@@ -1,0 +1,15 @@
+# What Paperboat knows of this app (paperboat docs/technical/config.md, "app.toml"): app.toml in the release archive,
+# and beside the app's entry in the package index.
+name = "julix"
+label = "Julix"
+description = "Julia workbench: scripts, a console, variables and figures"
+launch = "bin/julix"
+port = 30473
+runtimes = ["julia@1.11"]
+commands = []
+opens = ["jl", "mx"]
+views = ["pbr"]
+uses = ["julia-package"]
+# JulixPlot comes with Julix: app install and app update install this version of it, app uninstall takes it away
+packages = { julixplot = "0.2.2" }
+needs = ["node"]
