@@ -241,7 +241,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   await page.keyboard.insertText("#");
   await saved(page);
   assert.equal(fs.readFileSync(w.here(script), "utf8"), start.replace("keep", "#keep"));
-  assert.ok(await page.locator(".ed").getByText("Run cell", { exact: true }).isDisabled());
+  assert.equal(await page.locator(".ed").getByRole("button", { name: /Run/ }).count(), 0);
   assert.ok(await page.getByLabel("Julia expression").isDisabled());
   assert.equal(
     await page
@@ -258,6 +258,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   const run = controls.getByRole("button", { name: /^Run\b(?! cell)/ });
   await run.waitFor();
   assert.ok(await run.isDisabled());
+  assert.ok(await controls.getByRole("button", { name: "Run cell", exact: true }).isDisabled());
   assert.ok(await controls.getByRole("button", { name: "Cancel my run" }).isDisabled());
   await page.keyboard.press("Escape");
   for (const theme of ["Dark", "Light"]) {
@@ -1273,7 +1274,7 @@ test("shared Run cell executes just its saved cell and keeps the ordinary editor
   const w = await fixture(t, true);
   fs.writeFileSync(w.here(script), '## One\r\nwrite("one.txt","1")\r\n## Two\r\nwrite("two.txt","2")');
   const { page: a } = await w.signIn("Rae");
-  const cell = a.locator(".ed").getByRole("button", { name: "Run cell", exact: true });
+  const cell = a.locator(".cons .notch-full").getByRole("button", { name: "Run cell", exact: true });
   await saved(a);
   const runtimes = a.locator("header.bar .runtimes-key");
   assert.equal(await runtimes.count(), 1);
@@ -1303,7 +1304,9 @@ test("shared Run cell executes just its saved cell and keeps the ordinary editor
       .count(),
     0,
   );
+  assert.equal(await a.locator(".ed").getByRole("button", { name: /Run/ }).count(), 0);
   await a.locator(".cm-line").filter({ hasText: "one.txt" }).click();
+  await a.locator(".cons .notch-peek").hover();
   await cell.click();
   async function result(file: string) {
     for (let i = 0; !fs.existsSync(w.here(file)); i++) {

@@ -21,6 +21,7 @@ import {
   useScale,
   useShortcuts,
   useTheme,
+  tipsRef,
   useEngineNotices,
   useToasts,
   writeStored,
@@ -515,7 +516,10 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       paused={paused}
       debugging={debugging}
       script={isJl ? current : null}
+      front={current}
+      notText={notText}
       runtime={julia && `julia ${julia.version}`}
+      error={notStartedWhy}
       onRun={() => run("file")}
       onCell={runCellAtCursor}
       onInterrupt={() => {
@@ -1102,7 +1106,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
 
         {info && !ws && (
           <main className="ws start">
-            <div className="mid bay">
+            <div className="mid bay" ref={tipsRef}>
               <section className="panel start-card" data-help={HELP.start}>
                 <Start
                   app="Julix"
@@ -1153,7 +1157,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                       toggle("l", false);
                     }}
                   />
-                  <div className="mid bay">
+                  <div className="mid bay" ref={tipsRef}>
                     <BoardView
                       shared={guest?.canvas}
                       onUndoChange={guest ? undefined : boardUndoChanged}
@@ -1222,7 +1226,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                 home={home}
               />
 
-              <div className="mid bay">
+              <div className="mid bay" ref={tipsRef}>
                 {example && (
                   <ExampleBanner
                     name={example.name}
@@ -1259,7 +1263,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     onKeep={keep}
                     unsavedAt={unsavedAt}
                     isJl={isJl}
-                    onRunCell={runCellAtCursor}
                     bpItems={bpItems}
                     readOnly={readOnly}
                     onNewScript={() => newScript("")}
@@ -1297,10 +1300,10 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                   />
                 </Split>
 
-                {/* the notch before the console in the tab order (its layer is fixed: where it sits is the bay's edge): the
-              console's line keeps Tab for completion */}
-                {runDock(!onBoard)}
+                {/* the run dock stands in the console's strip, before its line in the tab order, which keeps Tab for
+              completion */}
                 <Console
+                  dock={runDock(!onBoard)}
                   guest={guest}
                   runs={runs}
                   running={running}

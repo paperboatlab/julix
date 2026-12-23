@@ -14,6 +14,7 @@ import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
 import type { Figure, Variable } from "../../shared/types.ts";
 import type { FigureRef } from "./figures.ts";
+import { sourceName } from "../board/model.ts";
 
 export function searchItems(o: {
   /** The workspace's files, by path. */
@@ -55,7 +56,7 @@ export function searchItems(o: {
       (f): SearchItem => ({
         id: `g:${f.run}:${f.n}`,
         label: `Figure ${f.n}`,
-        detail: `${baseName(f.source)} · ${clockTime(f.time)}`,
+        detail: `${sourceName(f.source)} · ${clockTime(f.time)}`,
         group: "Figures",
         scope: "Figures",
         icon: "file-media",

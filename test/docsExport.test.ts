@@ -115,7 +115,7 @@ test("docs/export is as the code makes it, and holds every id", () => {
   assert.ok(keys.some((k) => k.keys === "Ctrl ," && k.command === "file.settings" && k.from === "kit"));
   // F1's entry says what it does in both places: Julia's docs in the script, the Interface reference on a panel or dialog
   const f1 = keys.find((k) => k.keys === "F1") as { does?: string } | undefined;
-  assert.match(f1?.does ?? "", /In the script or the console line: Julia's docs\./);
+  assert.match(f1?.does ?? "", /In the script or the REPL line: Julia's docs\./);
   assert.match(f1?.does ?? "", /On a panel or dialog: its page in the Interface reference/);
   const commands = JSON.parse(fs.readFileSync(path.join(dir, "commands.json"), "utf8")).commands as {
     id: string;

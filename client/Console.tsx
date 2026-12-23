@@ -1,9 +1,11 @@
 // The console: what every run printed, returned, drew and threw, on the screen (black in both themes),
 // and a REPL line into the same session: Enter runs, ↑ ↓ recall, Tab completes (`\pi` Tab is π, as in
-// Julia's REPL), Ctrl C interrupts. The kit's bottom Panel: hidden, it keeps its head.
+// Julia's REPL), Ctrl C interrupts. The kit's bottom Panel with a foot: under the screen a strip holds REPL at the left
+// (its tooltip the run count; pressed, the line to type in), the run dock and the expand key, the same strip when
+// hidden.
 import { Key, Panel, Spinner, readStored, writeStored } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { julia, type Completions } from "@paperboatlab/ui/editor";
 import { api, session, type Run } from "./api.ts";
 import type { Waits } from "../shared/types.ts";
@@ -122,6 +124,7 @@ export function Console({
   onHidden,
   onFigure,
   onRun,
+  dock,
 }: {
   guest?: import("./guest.tsx").Guest;
   runs: Run[];
@@ -137,6 +140,8 @@ export function Console({
   onHidden: (h: boolean) => void;
   onFigure: (run: string, n: number) => void;
   onRun: (code: string) => void;
+  /** The run dock, standing in the strip under the screen. */
+  dock: ReactNode;
 }) {
   const fig = useRef(onFigure);
   fig.current = onFigure;
@@ -170,7 +175,7 @@ export function Console({
   };
   const complete = async () => {
     if (guest) {
-      setHint("Shared Console creates numeric scalars only.");
+      setHint("Shared REPL creates numeric scalars only.");
       return;
     }
     const pos = field.current?.selectionStart ?? input.length;
@@ -196,15 +201,28 @@ export function Console({
     );
   };
 
+  const count = !runs.length ? "No runs yet" : runs.length === 1 ? "1 run" : `${runs.length} runs`;
+  // REPL, pressed: the line to type in, the panel shown first
+  const type = () => {
+    if (hidden) onHidden(false);
+    requestAnimationFrame(() => field.current?.focus());
+  };
+
   return (
     <Panel
       help={HELP.console}
-      name="Console"
+      name="REPL"
+      showName={false}
       side="bottom"
       hidden={hidden}
       onHidden={onHidden}
       className="cons"
-      count={runs.length ? `${runs.length} runs` : "julia"}
+      head={
+        <Key size="sm" kind="quiet" className="cons-name" data-tip={count} aria-description={count} onClick={type}>
+          REPL
+        </Key>
+      }
+      foot={dock}
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: a click anywhere in the console focuses its line; the line itself is the keyboard's way in */}
       <div
@@ -262,7 +280,10 @@ export function Console({
               guest
                 ? guest.ready
                   ? "name = number · numeric scalar only"
-                  : guest.reason
+                  : // a guest who may only edit reads why at the top, once: the line is off, with no words
+                    guest.runtime.runs && guest.reason
+                    ? guest.reason
+                    : ""
                 : "an expression · \\pi then Tab · ↑ history"
             }
             aria-label="Julia expression"
@@ -285,19 +306,17 @@ export function Console({
               }
             }}
           />
-          {guest ? (
-            <span className="ac">
-              {guest.runtime.runs
-                ? "Shared Console creates numeric scalars only; Julia code runs from saved scripts."
-                : "Edit only. Running Julia needs host permission."}
-            </span>
-          ) : (
-            running && (
-              <span className="ac">
-                <Spinner size={12} /> Ctrl C interrupts
-              </span>
-            )
-          )}
+          {guest
+            ? guest.runtime.runs && (
+                <span className="ac">
+                  Shared REPL creates numeric scalars only; Julia code runs from saved scripts.
+                </span>
+              )
+            : running && (
+                <span className="ac">
+                  <Spinner size={12} /> Ctrl C interrupts
+                </span>
+              )}
         </form>
       </div>
     </Panel>

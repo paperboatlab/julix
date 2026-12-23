@@ -59,7 +59,7 @@ export function TopBar({
   /** Whether a panel shows, and show or hide one. */
   shown: (id: string) => boolean;
   onToggle: (id: string, hide?: boolean) => void;
-  /** The Board key: the Board used last in place of the script, the Figure pane and the Console; again, back. */
+  /** The Board key: the Board used last in place of the script, the Figure pane and the REPL; again, back. */
   board?: { on: boolean; onToggle: () => void };
 }) {
   const { state: session, peekVersion } = usePage().state.session;

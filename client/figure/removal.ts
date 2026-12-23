@@ -2,10 +2,10 @@
 // use. No React and no page, so test/figureRemoval.test.ts runs it without a browser.
 import type { Board, BoardCard, BoardFile } from "../../shared/boards.ts";
 import type { Figure } from "../../shared/types.ts";
-import { figureOf, withCard, withoutCard } from "../board/model.ts";
+import { figureOf, sourceName, withCard, withoutCard } from "../board/model.ts";
 
 /** Whether `card` shows `f`: a live card follows figure `n` of its script's latest run (as the Board draws it); a card
- *  pinned keeps the run of its time; a card that keeps a Console run follows that run. */
+ *  pinned keeps the run of its time; a card that keeps a REPL run follows that run. */
 export function showsFigure(card: BoardCard, f: Figure, figures: readonly Figure[]): boolean {
   if (card.kind === "variable" || card.figure !== f.n) return false;
   if (card.run) return card.run === f.run;
@@ -31,12 +31,12 @@ export function holders(
 
 /** A figure as the page calls it: "Figure 1", with its script when it isn't plain ("Figure 1 of a.jl"). */
 export const figureName = (f: Pick<Figure, "n" | "source">) =>
-  `Figure ${f.n}${f.source ? ` of ${f.source.slice(f.source.lastIndexOf("/") + 1)}` : ""}`;
+  `Figure ${f.n}${f.source ? ` of ${sourceName(f.source)}` : ""}`;
 
 /** What the figures are called together: one by its name, several as "3 figures of a.jl". */
 export function figuresName(gone: readonly Pick<Figure, "n" | "source">[]): string {
   if (gone.length === 1) return figureName(gone[0]);
-  const scripts = new Set(gone.map((f) => f.source.slice(f.source.lastIndexOf("/") + 1)));
+  const scripts = new Set(gone.map((f) => sourceName(f.source)));
   return `${gone.length} figures${scripts.size === 1 ? ` of ${[...scripts][0]}` : ""}`;
 }
 
