@@ -10,7 +10,7 @@ import { say } from "../../shared/messages.ts";
 import { exampleLocked, FolderError } from "../folder.ts";
 import { absolute, throughLink } from "../paths.ts";
 import { BoardChanged, revOf } from "../boards.ts";
-import { type FolderCtx, Reply, type Routes } from "./context.ts";
+import { type BoardCtx, type FolderCtx, Reply, type Routes } from "./context.ts";
 
 /** A zip whose first entry is manifest.toml, stored: how every .pbr starts (paperboat docs/pbr/container.md 1.5). */
 const isPbr = (b: Buffer) =>
@@ -19,7 +19,7 @@ const isPbr = (b: Buffer) =>
   b.readUInt16LE(8) === 0 &&
   b.subarray(30, 30 + b.readUInt16LE(26)).toString("utf8") === "manifest.toml";
 
-export const boardRoutes: Routes<FolderCtx> = {
+export const boardRoutes: Routes<BoardCtx> = {
   // { boards: [{ file, board }], bad: [{ file, error }] }: a file that isn't a Board is listed in `bad`, and left as it is
   "GET /api/boards": async ({ boards }): Promise<BoardList> => boards.list(),
   // { board }: the Board kept in this file; a new file when there is none
@@ -62,6 +62,10 @@ export const boardRoutes: Routes<FolderCtx> = {
       throw new FolderError(say("julix.msg.file-not-found", { path: q("path") }), 404);
     return { pbr: fs.readFileSync(abs).toString("base64") };
   },
+};
+
+/** Writing a results file takes a whole path of the computer: the desktop's alone. */
+export const boardSaveRoutes: Routes<FolderCtx> = {
   // { path, pbr, replace }: a Board saved as a results file (its zip, base64), written by Julix to a whole path; a 409
   // when a file is there and `replace` isn't true
   "POST /api/boards/save": async ({ body, str, known, folder }) => {

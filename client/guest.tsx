@@ -5,8 +5,6 @@ import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AskDialog, Key, type Ask, type Command } from "@paperboatlab/ui";
 import type { HubData } from "@paperboatlab/ui/hub";
 import { addToHub, exampleToHub } from "./api.ts";
-import { guestBoard } from "./board/guestBoard.tsx";
-import { isBoard } from "../shared/live.ts";
 import type { Doc } from "./useDraft.ts";
 import type { Entry, Workspace } from "./api.ts";
 import { connect, type Connection } from "./live.ts";
@@ -14,8 +12,8 @@ import { usePage } from "./state/page.tsx";
 import { tabsReducer } from "./state/tabs.ts";
 import { initialGuestPath, openable } from "./guestInput.ts";
 
-/** The shared hub as the server lists it: its tree, the files of it Julix edits live, and its Boards. */
-export type Listing = { tree: Entry[]; live: string[]; boards: string[] };
+/** The shared hub as the server lists it: its tree and the files of it Julix edits live. */
+export type Listing = { tree: Entry[]; live: string[] };
 /** Who this page is in the hub; `execute`: the host lets them run code. */
 export type Access = Listing & { actor?: string; name: string; execute: boolean };
 const NEEDS_PERMISSION = "Running Julia needs host permission.";
@@ -41,7 +39,7 @@ const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
 // A shared page is always in a hub, also before the gateway has named it: the well's menu has Sign out from the start.
 const fallback: Workspace = { kind: "hub", root: "Shared files", name: "Shared files" };
 
-// One live document owns the visible editor. A tab or Board switch first
+// One live document owns the visible editor. A tab switch first
 // waits for the host to confirm leave, with local downloads still available.
 export function useGuest(access: Access | undefined) {
   const {
@@ -127,7 +125,7 @@ export function useGuest(access: Access | undefined) {
   useEffect(() => {
     const { path } = target;
     if (!access || !path || revoked) return;
-    if (!isBoard(path)) dispatch({ type: "tabs/open", path, keep: true });
+    dispatch({ type: "tabs/open", path, keep: true });
     const c = connect(path, () => stop(true), access.actor);
     set(c);
     const refresh = () => update((n) => n + 1);
@@ -166,14 +164,8 @@ export function useGuest(access: Access | undefined) {
   const active = target.path && connection?.session.path === target.path ? connection : undefined;
   const session = active?.session;
   const s = session?.status();
-  const board = files.find(isBoard);
-  const onBoard = !!path && isBoard(path);
-  // There is no document to leave when the first join failed. Never bypass
-  // checked leave for a Board that has already accepted local changes.
-  const refused = onBoard && s?.off && !s.joined;
   const visible = s?.joined && !s.off;
-  const doc: Doc | null =
-    visible && session && !onBoard && path ? { path, hash: "", text: editorText(session.text) } : null;
+  const doc: Doc | null = visible && session && path ? { path, hash: "", text: editorText(session.text) } : null;
   async function change(next: string | null, close?: string, known = files) {
     if (leaving.current || revoked || (next && !known.includes(next))) return;
     if (path !== next) {
@@ -181,7 +173,6 @@ export function useGuest(access: Access | undefined) {
       const dropped = !!(active?.trashed || active?.lost) && !active.session.pending && !active.recovery.size;
       if (
         path &&
-        !refused &&
         !dropped &&
         (!active ||
           !s?.joined ||
@@ -197,7 +188,7 @@ export function useGuest(access: Access | undefined) {
       const root = document.getElementById("root");
       if (root) root.inert = true;
       try {
-        if (active && !refused && !dropped && !(await active.depart())) return;
+        if (active && !dropped && !(await active.depart())) return;
         show(next);
       } finally {
         if (root) root.inert = false;
@@ -281,10 +272,6 @@ export function useGuest(access: Access | undefined) {
     dispatch({ type: "tabs/close", paths });
   }
   const close = (p: string) => void closeTabs([p]);
-  function toggle(on: boolean) {
-    if (on === onBoard) return;
-    void change(on ? (board ?? null) : (tabs.current ?? files.find((p) => !isBoard(p)) ?? null));
-  }
   // those of them that are still there
   const openRecent = recentMenu(
     recentFor({ version: 1, recent: recent.recent.filter((e) => files.includes(e.path)) }, "julix"),
@@ -326,30 +313,11 @@ export function useGuest(access: Access | undefined) {
     },
     copyExample,
   };
-  const missingBoard = onBoard && !visible && (
-    <div className="board-view">
-      {refused ? (
-        <div className="board-bad" role="alert">
-          <p>Cannot open {path}. Ask the host to check the file and its Board name, then retry.</p>
-          <Key onClick={() => select({ path, unavailable: false })}>Retry Board</Key>
-        </div>
-      ) : (
-        <p role="status">
-          {s?.off
-            ? "Editing stopped. Download any changes and reload Julix."
-            : s?.away
-              ? "Disconnected. Waiting to reconnect."
-              : "Opening Board…"}
-        </p>
-      )}
-      {refused && files.some((f) => !isBoard(f)) && <Key onClick={() => toggle(false)}>Back to script</Key>}
-    </div>
-  );
   const save = () => {
     if (s?.joined && !s.away && !s.off) void session?.save();
   };
   // A file that was trashed or deleted: what it says and what can be done stand above its text, in its own panel.
-  const held = !onBoard && (!!trashed || !!lost);
+  const held = !!trashed || !!lost;
   const banner = held && active && s && (
     <FileStrip
       keys={
@@ -408,7 +376,7 @@ export function useGuest(access: Access | undefined) {
   const tools = (
     <div className="live-tools">
       {signOutError && <span role="alert">Could not confirm sign-out. Check the connection and try again.</span>}
-      {active && s && !refused && (
+      {active && s && (
         <>
           {!held && (
             <span role="status">
@@ -458,18 +426,13 @@ export function useGuest(access: Access | undefined) {
     signOut: actor ? signOut : undefined,
     hubData: actor ? hubData : undefined,
     leave,
-    toggle,
-    board,
-    onBoard,
-    missingBoard,
-    drag: access.execute && !!board && files.some((f) => f.endsWith(".jl")),
     /** Why this person may not run code; undefined where they may. */
     blocked: access.execute ? undefined : NEEDS_PERMISSION,
     me: actor,
     /** Somebody else is in the hub now: a restart takes their variables too. */
     others: !!hub?.visible.some((p) => p.id !== actor && p.state !== "lost"),
   };
-  return { ...guest, canvas: guestBoard(guest, () => update((n) => n + 1)) };
+  return guest;
 }
 export type Guest = NonNullable<ReturnType<typeof useGuest>>;
 
@@ -492,18 +455,8 @@ export function guestCommand(c: Command, guest: Guest): Command {
     return { ...c, enabled: !!state?.joined && !state.away && !state.off, run: guest.save };
   }
   if (c.id === "file.saveAs") return { ...c, enabled: !!guest.doc, run: guest.work.saveAs };
-  if (c.id === "file.close" && guest.onBoard) return { ...c, enabled: false, why: "Return to the script first." };
-  if (c.id === "edit.undo" && guest.onBoard)
-    return {
-      ...c,
-      label: "Undo Board change",
-      enabled: !!guest.canvas?.canUndo,
-      why: "No Board change of yours to undo.",
-      run: () => guest.canvas?.undo(),
-    };
   if (c.id === "hub.switch" && !guest.hub?.targets.length)
     return { ...c, enabled: false, why: "No other shared app available." };
-  if (c.id === "view.board" && !guest.board) return { ...c, enabled: false, why: "No Board shared." };
   if (guest.blocked && RUNNING.includes(c.id)) return { ...c, enabled: false, why: guest.blocked, run: () => {} };
   if (HOSTS.includes(c.id))
     return { ...c, enabled: false, why: "Only on the computer that shares this hub.", run: () => {} };
@@ -557,8 +510,7 @@ function FileStrip({ children, keys }: { children: string; keys: React.ReactNode
 function Drafts({ connection, copy = true }: { connection: Connection; copy?: boolean }) {
   const { session, recovery } = connection;
   const status = session.status();
-  const save = (text: string) =>
-    download(isBoard(session.path) ? "board.json" : (connection.at.split("/").pop() ?? "draft.jl"), text);
+  const save = (text: string) => download(connection.at.split("/").pop() ?? "draft.jl", text);
   // Local edits can change the document without changing its status.
   return (
     <>

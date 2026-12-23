@@ -1,11 +1,12 @@
 // Save board as… (the Board's ⋯, julix#224 stage 8): every card fixed as it shows now, live or pinned, written as a
 // results .pbr (boardResults.ts, on the kit's results writer) where the system's dialog says (the kit's usePickSave):
-// in the folder opened, or for an example its documents folder. Julix's server writes the file.
+// in the folder opened, or for an example its documents folder. Julix's server writes the file. A shared hub's page
+// downloads it instead: a path of the computer is the host's.
 import type { Ask, useToasts } from "@paperboatlab/ui";
 import { baseName, type PickSave, shell, tilde } from "@paperboatlab/ui/workspace";
 import type { BoardCard, BoardFile, Pinned } from "../../shared/boards.ts";
 import { FIGURE } from "../../shared/types.ts";
-import { api, type Figure, type Variable, type Workspace } from "../api.ts";
+import { api, type Figure, guestMode, rawFile, type Variable, type Workspace } from "../api.ts";
 import { saveFolder } from "../figure/save.ts";
 import { HELP, toast } from "../help.ts";
 import { boardPbr, type Shown } from "./boardResults.ts";
@@ -18,6 +19,23 @@ function base64(bytes: Uint8Array): string {
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
+}
+
+/** A file's text: a shared hub's page reads it through Malachite. */
+async function textOf(p: string): Promise<string> {
+  if (!guestMode) return (await api.file(p)).text;
+  const r = await fetch(rawFile(p));
+  if (!r.ok) throw new Error(`${p} can't be read (${r.status})`);
+  return r.text();
+}
+
+function download(name: string, bytes: Uint8Array<ArrayBuffer>) {
+  const url = URL.createObjectURL(new Blob([bytes]));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** Figure n of a run as a pinned card keeps it: a JulixPlot figure's JSON, or any other's picture. */
@@ -106,13 +124,15 @@ export async function saveBoard(
   try {
     const { board, file } = shown;
     const dir = saveFolder(ws, documents ?? (home ? `${home}/Documents` : ""));
-    const chosen = await pickSave({
-      name: `${dir.replace(/[\\/]+$/, "")}/${name ?? file}.pbr`,
-      types: ["pbr"],
-      title: "Save the Board as results",
-      home,
-      help: HELP.board,
-    });
+    const chosen = guestMode
+      ? `${name ?? file}.pbr`
+      : await pickSave({
+          name: `${dir.replace(/[\\/]+$/, "")}/${name ?? file}.pbr`,
+          types: ["pbr"],
+          title: "Save the Board as results",
+          home,
+          help: HELP.board,
+        });
     if (!chosen) return;
     const target = /\.pbr$/i.test(chosen) ? chosen : `${chosen}.pbr`;
     const o = { file, hub: ws?.kind === "hub", figures, variables, pinned, lastRun };
@@ -122,8 +142,8 @@ export async function saveBoard(
     const sources = (
       await Promise.all(
         scripts.map((p) =>
-          api.file(p).then(
-            (f) => ({ path: p, text: f.text }),
+          textOf(p).then(
+            (text) => ({ path: p, text }),
             () => null,
           ),
         ),
@@ -140,6 +160,7 @@ export async function saveBoard(
         () => null,
       ),
     });
+    if (guestMode) return download(target, new Uint8Array(bytes));
     const pbr = base64(bytes);
     const said = (r: { path: string }) =>
       show(

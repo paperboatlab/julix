@@ -119,7 +119,7 @@ export class Boards {
   private load(file: string): Board {
     let text: string;
     try {
-      text = fs.readFileSync(this.path(file), "utf8");
+      text = this.text(this.path(file));
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "ENOENT")
         throw new FolderError(say("julix.msg.board-unknown", { file }), 404);
@@ -142,7 +142,7 @@ export class Boards {
       names = fs
         .readdirSync(this.dir, { withFileTypes: true })
         .flatMap((d) =>
-          (d.isFile() || (d.isSymbolicLink() && this.linksToFile(d.name))) && d.name.endsWith(EXT)
+          (d.isFile() || d.isSymbolicLink()) && d.name.endsWith(EXT) && this.fileInside(path.join(this.dir, d.name))
             ? [d.name.slice(0, -EXT.length)]
             : [],
         );
@@ -163,14 +163,20 @@ export class Boards {
     return out;
   }
 
-  /** Whether the link `name` in the Boards folder points to a file where it may be saved. */
-  private linksToFile(name: string): boolean {
+  /** Whether `p` is a file where it may be saved: no link, at it or above it, leads out of the folder. */
+  private fileInside(p: string): boolean {
     try {
-      const to = fs.realpathSync(path.join(this.dir, name));
+      const to = fs.realpathSync(p);
       return (!this.within || within(fs.realpathSync(this.within), to)) && fs.statSync(to).isFile();
     } catch {
       return false; // to nothing
     }
+  }
+
+  /** A file's text, read from inside the folder only: what a link leads to outside it reads as no file. */
+  private text(p: string): string {
+    if (!this.fileInside(p)) throw Object.assign(new Error(`${p}: not a file of the folder`), { code: "ENOENT" });
+    return fs.readFileSync(p, "utf8");
   }
 
   /** One Board, as the server holds it (what is waiting to be written goes first). */
@@ -312,7 +318,7 @@ export class Boards {
   /** A pinned card's data (what it keeps of its run), or undefined when there is none. */
   pinned(file: string, id: string): unknown {
     try {
-      return JSON.parse(fs.readFileSync(this.pin(file, id), "utf8"));
+      return JSON.parse(this.text(this.pin(file, id)));
     } catch {
       return undefined;
     }
@@ -324,7 +330,7 @@ export class Boards {
     const p = this.pin(file, id);
     let text: string;
     try {
-      text = fs.readFileSync(p, "utf8");
+      text = this.text(p);
     } catch {
       throw new FolderError(say("julix.msg.board-pin-unknown", { card: id }), 404);
     }

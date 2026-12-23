@@ -14,9 +14,13 @@ import { serveShared, type Access } from "../server/shared.ts";
 import { GUEST, guestRoute } from "../server/sharedRoutes.ts";
 import type { ServerEvent } from "../shared/types.ts";
 
-test("every route of the desktop is listed for a shared hub, and only listed Julia routes answer there", () => {
+test("every route of the desktop is listed for a shared hub, and only the open ones answer there", () => {
   assert.deepEqual(Object.keys(GUEST).sort(), [...ROUTES].sort());
-  for (const route of ROUTES) assert.equal(!!guestRoute(route), GUEST[route] === "julia", route);
+  for (const route of ROUTES) {
+    const [method, at] = route.split(" ");
+    const found = guestRoute(method, at.replace(/:\w+/g, "x"));
+    assert.equal(found?.runs, GUEST[route] === "closed" ? undefined : GUEST[route] === "julia", route);
+  }
 });
 
 /** A shared hub with one person; `asks` sends one of the routes as their page would. */
@@ -42,17 +46,81 @@ async function shared(t: TestContext, execute: boolean, home?: string) {
   return { asks, folder, user, signOut: () => (signedIn = false) };
 }
 
-test("without the permission to run code, no route of the desktop answers a guest", async (t) => {
+test("without the permission to run code, only the hub's own routes answer a guest", async (t) => {
   const { asks, signOut } = await shared(t, false);
-  for (const route of [...ROUTES, "GET /api/events", "GET /api/nothing"])
-    assert.equal((await asks(route)).status, 403, route);
+  for (const route of [...ROUTES, "GET /api/nothing"])
+    if (GUEST[route] !== "hub") assert.equal((await asks(route)).status, 403, route);
   signOut();
-  assert.equal((await asks("GET /api/runs")).status, 401);
+  assert.equal((await asks("GET /api/boards")).status, 401);
+});
+
+test("a guest who may only edit makes, renames and removes the hub's Boards, as the desktop does", async (t) => {
+  const { asks, folder } = await shared(t, false);
+  const events = await asks("GET /api/events");
+  const reader = (events.body as ReadableStream<Uint8Array>).getReader();
+  t.after(() => void reader.cancel());
+  const board = { name: "Plots", columns: 6, cards: [] };
+  const made = await (await asks("PUT /api/boards/plots", { board, rev: null, fresh: true })).json();
+  assert.equal(made.file, "plots");
+  const renamed = await (await asks("POST /api/boards/plots/rename", { name: "Runs" })).json();
+  assert.equal(renamed.file, "runs");
+  const listed = await (await asks("GET /api/boards")).json();
+  assert.deepEqual(
+    listed.boards.map((b: { file: string }) => b.file),
+    ["runs"],
+  );
+  // a change made on an older revision is refused, with the Board as it is now
+  const stale = await asks("PUT /api/boards/runs", { board: { ...board, name: "Runs" }, rev: "old" });
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).board.name, "Runs");
+  // a name that isn't a Board's file reaches nothing else of the hub
+  const outside = await asks(`PUT /api/boards/${encodeURIComponent("../../hub")}`, { board, rev: null });
+  assert.equal(outside.status, 400);
+  assert.equal((await asks("DELETE /api/boards/runs")).status, 200);
+  // the Boards' changes are told to them; nothing of the session is
+  let heard = "";
+  while (!heard.includes('"type":"boards"')) heard += new TextDecoder().decode((await reader.read()).value);
+  assert.doesNotMatch(heard, /"type":"(session|run|output|variables)"/);
+  assert.deepEqual(folder.read(".paperboat/hub.toml").split("\n")[1], 'name = "Test"');
+});
+
+test("a Board or a pinned card that links out of the hub shows a guest nothing", async (t) => {
+  const { asks, folder } = await shared(t, false);
+  const boards = path.join(folder.root, ".paperboat/julix/boards");
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "outside-"));
+  t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+  const board = { name: "Plots", columns: 6, cards: [] };
+  await asks("PUT /api/boards/plots", { board, rev: null, fresh: true });
+  await asks("GET /api/boards"); // which writes it
+  fs.renameSync(path.join(boards, "plots.toml"), path.join(outside, "plots.toml"));
+  fs.symlinkSync(path.join(outside, "plots.toml"), path.join(boards, "plots.toml"));
+  assert.deepEqual((await (await asks("GET /api/boards")).json()).boards, []);
+  assert.equal((await asks("PUT /api/boards/plots", { board, rev: "old" })).status, 404);
+  const pin = { kind: "figure", run: "r", n: 1, time: "t", mime: "image/png", picture: "c2VjcmV0" };
+  fs.writeFileSync(path.join(outside, "card.json"), JSON.stringify(pin));
+  fs.mkdirSync(path.join(boards, "plots"));
+  fs.symlinkSync(path.join(outside, "card.json"), path.join(boards, "plots/card.json"));
+  assert.equal((await asks("GET /api/boards/plots/pins/card")).status, 404);
+});
+
+test("a results file a guest names is one the hub shows: nothing under .paperboat/, by name or by a link", async (t) => {
+  const { asks, folder } = await shared(t, false);
+  const results = async (file: string) =>
+    (await asks(`GET /api/boards/results?path=${encodeURIComponent(file)}`)).status;
+  const trashed = path.join(folder.root, ".paperboat/trash/1/old.pbr");
+  fs.mkdirSync(path.dirname(trashed), { recursive: true });
+  fs.writeFileSync(trashed, "gone");
+  fs.writeFileSync(path.join(folder.root, "shown.pbr"), "shown");
+  fs.symlinkSync(trashed, path.join(folder.root, "link.pbr"));
+  assert.equal(await results("shown.pbr"), 200);
+  assert.equal(await results(".paperboat/trash/1/old.pbr"), 404);
+  assert.equal(await results("x/../.paperboat/trash/1/old.pbr"), 404);
+  assert.equal(await results("link.pbr"), 404);
 });
 
 test("with the permission, the session's routes answer and the host's stay closed", async (t) => {
   const { asks, signOut } = await shared(t, true);
-  for (const route of ROUTES) if (GUEST[route] !== "julia") assert.equal((await asks(route)).status, 403, route);
+  for (const route of ROUTES) if (GUEST[route] === "closed") assert.equal((await asks(route)).status, 403, route);
   assert.deepEqual(await (await asks("GET /api/runs")).json(), []);
   assert.deepEqual(await (await asks("GET /api/variables")).json(), []);
   assert.deepEqual(await (await asks("GET /api/debug")).json(), { paused: null });

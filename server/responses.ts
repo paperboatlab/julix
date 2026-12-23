@@ -8,6 +8,7 @@ import { say, type MessageId } from "../shared/messages.ts";
 import { ControlError } from "./control.ts";
 import { FolderError } from "./folder.ts";
 import { PackageError } from "./packages.ts";
+import { ANSWERED, Reply } from "./routes/context.ts";
 import { settings } from "./store.ts";
 
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -31,6 +32,13 @@ export const refusal = (s: { id: MessageId; title: string }) => ({ error: s.titl
 export function send(res: http.ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
+}
+
+/** A route's result as the response: its JSON (200 unless a `Reply` says otherwise), or nothing when the route has
+ *  answered itself. */
+export function respond(res: http.ServerResponse, out: unknown) {
+  if (out === ANSWERED) return;
+  return out instanceof Reply ? send(res, out.status, out.body) : send(res, 200, out);
 }
 
 /** What a route threw, as its answer. */

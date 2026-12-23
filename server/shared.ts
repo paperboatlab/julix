@@ -7,15 +7,14 @@ import type { AddressInfo } from "node:net";
 import { WebSocketServer, type WebSocket } from "ws";
 import { socketChannel, WebSocketEndpoint, type LiveRoute } from "@paperboatlab/collab/session";
 import { TextPresenceRelay } from "@paperboatlab/collab/presence";
-import { BOARDS, isBoard } from "../shared/live.ts";
 import type { Scope } from "@paperboatlab/collab/core";
-import { failed, file, json, send } from "./responses.ts";
-import { destination, inPackages, LIMIT, liveDocument, OTHERS, packageDirs } from "./liveDocument.ts";
+import { failed, file, json, respond, send } from "./responses.ts";
+import { inPackages, LIMIT, liveDocument, OTHERS, packageDirs } from "./liveDocument.ts";
 import { type Live, openFiles } from "./openFiles.ts";
 import { JuliaSession } from "./session.ts";
-import { guestRoute, TOLD } from "./sharedRoutes.ts";
+import { boardsOf } from "./boards.ts";
+import { guestRoute, HUB, TOLD } from "./sharedRoutes.ts";
 import { exampleFiles, sharedExamples } from "./sharedExamples.ts";
-import { ANSWERED } from "./routes/context.ts";
 import { say } from "../shared/messages.ts";
 import type { Control } from "./control.ts";
 import { type Folder, FolderError, identity, nodeOf } from "./folder.ts";
@@ -40,15 +39,30 @@ type Client = {
 };
 type Fields = Record<string, unknown>;
 
-/** A hub as its pages list it: its tree, the files of it Julix edits live, and its Boards. */
-export type Listing = { tree: Entry[]; live: string[]; boards: string[] };
+/** A hub as its pages list it: its tree and the files of it Julix edits live. */
+export type Listing = { tree: Entry[]; live: string[] };
+
+/** Whether a path a guest names is, or leads to, something hidden in the hub, `.paperboat/` above all: nobody reads
+ *  there by hand. A path outside the hub, or a link that leaves it, is refused by the folder itself. */
+function hidden(folder: Folder, file: string) {
+  let at = folder.resolve(file);
+  try {
+    at = fs.realpathSync(at);
+  } catch {
+    /* nothing there: told by the route */
+  }
+  return path
+    .relative(folder.root, at)
+    .split(path.sep)
+    .some((part) => part.startsWith("."));
+}
 
 /** What a shared hub holds, for its pages and the other apps'. Read in turns with the typing, one walk at a time
  *  however many ask, and whether a file is text is remembered for as long as its size and time of change stand. */
 export function lister(folder: Folder) {
   const texts = new Map<string, { size?: number; mtime?: number; text: boolean }>();
   let walking: Promise<Listing> | undefined,
-    last: Listing = { tree: [], live: [], boards: [] },
+    last: Listing = { tree: [], live: [] },
     at = 0;
   // What a rename left behind is found by the renames of open files, else by which file each name has had and the name
   // each file has now (a save gives a file another identity: an open file tells its own as it is let go).
@@ -79,7 +93,7 @@ export function lister(folder: Folder) {
       () => true,
       () => false,
     );
-  /** The files that may be edited by their names and places (`destination`'s rules; a walk follows no link). */
+  /** The files that may be edited by their names and places (server/liveDocument.ts's rules; a walk follows no link). */
   async function named(entries: Entry[], packages: string[]): Promise<Entry[]> {
     const found = entries.map(async (e) => {
       // an example's folder is read-only whole: asked once for it, not for each of its files
@@ -118,23 +132,7 @@ export function lister(folder: Folder) {
         if (e.kind === "dir") return [{ ...e, children: listed(e.children ?? []) }];
         return e.path.endsWith(".jl") && !opens.has(e.path) ? [] : [e];
       });
-    let boards: string[] = [];
-    try {
-      boards = fs
-        .readdirSync(path.join(folder.root, BOARDS))
-        .map((name) => BOARDS + name)
-        .filter((board) => {
-          try {
-            return !!destination(folder, board);
-          } catch {
-            return false;
-          }
-        })
-        .sort();
-    } catch {
-      /* no Board yet */
-    }
-    return { tree: listed(all), live: may.map((e) => e.path).filter((p) => opens.has(p)), boards };
+    return { tree: listed(all), live: may.map((e) => e.path).filter((p) => opens.has(p)) };
   }
   function list() {
     walking ??= walk()
@@ -191,12 +189,20 @@ export function serveShared(
 ) {
   if (folder.readOnly) throw new Error("Read-only workspace");
   const clients = new Map<string, Client>();
-  // the pages that hear the session, as a desktop window does: those of people who may run code
-  const consoles = new Map<http.ServerResponse, () => Access | undefined>();
+  // the pages that hear events, as a desktop window does: of the hub's own changes everybody, of the session those
+  // who may run code (`ran`: they could when the page began to listen)
+  const consoles = new Map<http.ServerResponse, { who: () => Access | undefined; ran: boolean }>();
   const tell = (e: ServerEvent) => {
     const data = `data: ${JSON.stringify(e)}\n\n`;
-    for (const [res, who] of consoles) if (who()) res.write(data);
+    for (const [res, { who }] of consoles) {
+      const user = who();
+      if (user && (HUB.has(e.type) || user.execute)) res.write(data);
+    }
   };
+  // the hub's Boards, kept as the desktop keeps them
+  const boards = boardsOf(folder);
+  boards.onWrite = (file, name, error) => tell({ type: "board-write", file, name, error });
+  const watched = boards.watch(folder.root, (changed) => tell({ type: "boards", changed }));
   // the hub's one Julia session, for the people who may run code; its figures and run records go to the share's own
   // folder (by its real path, as a figure is served only by that)
   const kernel = control
@@ -292,20 +298,25 @@ export function serveShared(
     const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
     return req.headers.host === host && req.headers.origin === `http://${host}`;
   };
-  /** A request of the hub's Julia session, as the desktop's page makes them: only with the host's permission to run
-   *  code, asked again once the body is in and as a run's turn comes. */
-  async function julia(req: http.IncomingMessage, res: http.ServerResponse, url: URL, access: Access) {
+  /** One of the desktop's requests, as its page makes them: the hub's own for everybody in it, the session's only with
+   *  the host's permission to run code, asked again once the body is in and as a run's turn comes. */
+  async function desktop(req: http.IncomingMessage, res: http.ServerResponse, url: URL, access: Access) {
     const who = () => {
       const user = authorize(req);
-      return user?.session === access.session && user.execute ? user : undefined;
+      return user?.session === access.session ? user : undefined;
     };
-    if (!kernel || !who()) return send(res, 403, {});
+    const may = (runs: boolean) => {
+      const user = who();
+      return !runs || (kernel && user?.execute) ? user : undefined;
+    };
     if (req.method === "GET" && url.pathname === "/api/events") {
       if (access.actor && url.searchParams.get("actor") !== access.actor) return send(res, 403, {});
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
       res.write(": connected\n\n");
-      consoles.set(res, who);
+      const ran = !!may(true);
+      consoles.set(res, { who, ran });
       res.on("close", () => consoles.delete(res));
+      if (!ran || !kernel) return;
       // warmed as the desktop's is when its folder opens: where it may start by itself, else by the first run
       kernel.start();
       const { state, error, waits, step, once } = kernel;
@@ -313,29 +324,37 @@ export function serveShared(
       res.write(`data: ${JSON.stringify(now)}\n\n`);
       return;
     }
-    const route = guestRoute(`${req.method} ${url.pathname}`);
-    if (!route) return send(res, 403, {});
+    const found = guestRoute(req.method ?? "", url.pathname);
+    if (!found || !may(found.runs)) return send(res, 403, {});
     try {
       const body = req.method === "GET" ? {} : await json(req);
-      const user = who();
+      const user = may(found.runs);
       if (!user) return send(res, 403, {});
       const need = (value: unknown, key: string) => {
         if (typeof value === "string") return value;
         throw new FolderError(say("julix.msg.bad-request", { why: `missing ${key}` }));
       };
-      const out = await route({
+      const out = await found.handler({
         body,
         url,
         res,
         folder,
-        session: kernel,
+        boards,
+        params: found.params,
+        // none of the hub's own routes reads the session, which a share without paperboatd doesn't have
+        session: kernel as JuliaSession,
         emit: tell,
-        q: (key) => need(url.searchParams.get(key), key),
+        q: (key) => {
+          const value = need(url.searchParams.get(key), key);
+          if (key === "path" && hidden(folder, value))
+            throw new FolderError(say("julix.msg.file-not-found", { path: value }), 404);
+          return value;
+        },
         str: (key) => need(body[key], key),
-        permit: () => !!who(),
+        permit: () => !!may(true),
         by: { by: user.name, actor: access.actor },
       });
-      if (out !== ANSWERED) send(res, 200, out);
+      respond(res, out);
     } catch (e) {
       failed(res, e);
     }
@@ -347,7 +366,7 @@ export function serveShared(
       if (req.headers.host !== host || (req.method !== "GET" && !local(req))) return send(res, 403, {});
       const access = authorize(req);
       if (!access) return send(res, 401, {});
-      if (url.pathname.startsWith("/api/")) return await julia(req, res, url, access);
+      if (url.pathname.startsWith("/api/")) return await desktop(req, res, url, access);
       if (req.method === "GET" && url.pathname === "/access") {
         const execute = !!kernel && !!access.execute;
         return send(res, 200, { name: access.name, actor: access.actor, execute, ...(await hub.list()) });
@@ -432,7 +451,7 @@ export function serveShared(
       endpoint.onPresence((body) => {
         const who = c.who(),
           { doc, path } = c;
-        if (c.socket !== ws || !doc || !path || isBoard(path) || !who || body.path !== path) return;
+        if (c.socket !== ws || !doc || !path || !who || body.path !== path) return;
         relay.receive(
           doc.order,
           { actor: who.session, document: doc.id, window: c.id, workspace: folder.root },
@@ -460,7 +479,10 @@ export function serveShared(
         close(c);
       } else if (c.doc) active.add(c.doc);
     }
-    for (const [res, who] of consoles) if (!who()) res.end();
+    for (const [res, { who, ran }] of consoles) {
+      const user = who();
+      if (!user || (ran && !user.execute)) res.end();
+    }
     files.sweep(active);
   }, 1000);
   server.on("close", () => {
@@ -474,6 +496,8 @@ export function serveShared(
     close: () => {
       for (const c of clients.values()) close(c);
       for (const res of consoles.keys()) res.end();
+      watched.close();
+      boards.close();
       kernel?.close();
       server.close();
     },

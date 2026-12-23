@@ -160,37 +160,27 @@ test("Undo after acknowledgement restores LF and new joins agree after removing 
   await a.locator(".cm-line").nth(2).waitFor();
 });
 
-for (const name of [file, board])
-  for (const held of [false, true])
-    test(`two ${held ? "held" : "offline"} edits stay downloadable through revocation of ${name}`, {
-      skip,
-    }, async (t) => {
-      const w = await windows();
-      t.after(() => w.close());
-      const a = await w.open("Rae", 1);
-      await a.locator(".cm-content").focus();
-      if (name === board) {
-        await chooseFile(a, board);
-        await a.getByLabel("Variable name").waitFor();
-      }
-      const disk = w.folder.read(name);
-      if (held) fs.chmodSync(w.folder.resolve(name), 0o444);
-      else {
-        await a.context().setOffline(true);
-        await a.getByText("Disconnected").waitFor();
-      }
-      const verify = await twoEdits(a, name === file ? start : undefined, held);
-      w.sessions.clear();
-      if (!held) await a.context().setOffline(false);
-      await a.getByText(/Access ended/).waitFor({ timeout: 15000 });
-      assert.equal(await a.locator(".cm-content").count(), 0);
-      assert.equal(
-        await a.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true }))),
-        false,
-      );
-      await verify();
-      assert.equal(w.folder.read(name), disk);
-    });
+for (const held of [false, true])
+  test(`two ${held ? "held" : "offline"} edits stay downloadable through revocation`, { skip }, async (t) => {
+    const w = await windows();
+    t.after(() => w.close());
+    const a = await w.open("Rae", 1);
+    await a.locator(".cm-content").focus();
+    const disk = w.folder.read(file);
+    if (held) fs.chmodSync(w.folder.resolve(file), 0o444);
+    else {
+      await a.context().setOffline(true);
+      await a.getByText("Disconnected").waitFor();
+    }
+    const verify = await twoEdits(a, start, held);
+    w.sessions.clear();
+    if (!held) await a.context().setOffline(false);
+    await a.getByText(/Access ended/).waitFor({ timeout: 15000 });
+    assert.equal(await a.locator(".cm-content").count(), 0);
+    assert.equal(await a.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true }))), false);
+    await verify();
+    assert.equal(w.folder.read(file), disk);
+  });
 
 test("an initially identical recovery snapshot stays separate from the live download", { skip }, async (t) => {
   const w = await windows();
@@ -432,7 +422,7 @@ async function chooseFile(page: import("playwright-core").Page, name: string) {
   }
   await page.locator(".filesp").getByText(name, { exact: true }).first().click();
 }
-test("two signed-in windows type, undo locally, reconnect, edit a Board and reopen", { skip }, async (t) => {
+test("two signed-in windows type, undo locally, reconnect, change the hub's Boards and reopen", { skip }, async (t) => {
   const w = await windows();
   t.after(() => w.close());
   assert.equal((await fetch(`${w.url}access`)).status, 401);
@@ -475,25 +465,23 @@ test("two signed-in windows type, undo locally, reconnect, edit a Board and reop
   await wait();
   assert.deepEqual(await text(a), await text(b));
   assert.equal(w.folder.read(file), `${start.replace("x", "peerx")}betaoffline`);
+  // one makes a Board and the other renames it: both see it, and its file is the hub's
   for (const p of [a, b]) await chooseFile(p, board);
-  await a.getByLabel("Variable name").fill("speed");
-  await Promise.all([a.getByText("Add variable").click(), b.getByText("Add figure").click()]);
-  await b.getByText("speed").first().waitFor();
-  await wait();
-  const cards = () => readBoard(parseToml(w.folder.read(board))).cards;
-  assert.equal(cards().length, 2);
-  assert.equal(await a.getByRole("button", { name: "Undo", exact: true }).count(), 0);
-  await a.getByRole("menubar").getByRole("menuitem", { name: "Edit", exact: true }).click();
-  await a.getByRole("menuitem", { name: /Undo Board change/ }).click();
-  await wait();
-  assert.deepEqual(
-    cards().map((c) => c.kind),
-    ["figure"],
-  );
+  await a.getByRole("button", { name: "More on this Board" }).click();
+  await a.getByRole("menuitem", { name: "New board" }).click();
+  await b.getByRole("tab", { name: /Board 2/ }).click();
+  await b.getByRole("button", { name: "More on this Board" }).click();
+  await b.getByRole("menuitem", { name: "Rename…" }).click();
+  await b.getByRole("textbox", { name: "The Board's name" }).fill("Runs");
+  await b.keyboard.press("Enter");
+  await a.getByRole("tab", { name: /Runs/ }).waitFor();
+  await b.getByRole("tab", { name: /Runs/, selected: true }).waitFor();
+  const made = () => readBoard(parseToml(w.folder.read(".paperboat/julix/boards/runs.toml"))).name;
+  assert.equal(made(), "Runs");
   await a.reload();
-  await a.locator(".board-layer-board").waitFor();
-  assert.equal(new URL(a.url()).searchParams.get("open"), board);
-  assert.equal(await a.locator("header .board-key").getAttribute("aria-pressed"), "true");
+  await a.locator(".cm-content").waitFor();
+  await chooseFile(a, board);
+  await a.getByRole("tab", { name: /Runs/ }).waitFor();
   await chooseFile(a, file);
   await until(a, "offline");
   assert.deepEqual(await text(a), ["peerx = 1", "y = 2", "z = 3betaoffline"]);
@@ -575,36 +563,6 @@ test("a replacement during Save survives a delayed failure, retry and reopen", {
   await a.reload();
   await a.locator(".cm-line").filter({ hasText: "nextfresh" }).waitFor();
   assert.equal(w.folder.read(file), `next${replacement}`);
-});
-
-test("an older Board operation stops with a downloadable draft and a refresh prompt", { skip }, async (t) => {
-  const w = await windows();
-  t.after(() => w.close());
-  const a = await w.open("Rae", 1);
-  const original = w.folder.read(board);
-  let legacy = 0;
-  await a.routeWebSocket("**/socket?*", (ws) => {
-    const server = ws.connectToServer();
-    ws.onMessage((value) => {
-      if (typeof value === "string" && value.includes('"wireVersion":2')) {
-        legacy++;
-        server.send(value.replace('"wireVersion":2', '"wireVersion":1'));
-      } else server.send(value);
-    });
-  });
-  const socket = a.waitForEvent("websocket");
-  await chooseFile(a, board);
-  await socket;
-  await a.getByLabel("Variable name").fill("speed");
-  await a.getByText("Add variable").click();
-  await a.getByText(/refresh Julix/).waitFor();
-  assert.equal(legacy, 1);
-  assert.equal(w.folder.read(board), original);
-  const getting = a.waitForEvent("download");
-  await a.getByText("Download copy").click();
-  const copy = await getting;
-  assert.ok(fs.readFileSync(await copy.path(), "utf8").includes("speed"));
-  await copy.delete();
 });
 
 test("joining a held edit cannot claim Saved and a replacement wins after retry", { skip }, async (t) => {
@@ -749,77 +707,6 @@ test("peer anchors follow both views across wrapping, scroll, expiry, switches a
   assert.equal(w.folder.read(file), script);
 });
 
-for (const confirmFirst of [false, true])
-  test(`queued Board recoveries survive revocation, first confirmed ${confirmFirst}`, {
-    skip,
-    timeout: 30000,
-  }, async (t) => {
-    const w = await windows();
-    t.after(() => w.close());
-    w.folder.write(
-      board,
-      writeBoard({
-        name: "Plots",
-        columns: 6,
-        cards: ["X", "Y"].map((name) => ({ kind: "variable", name, id: name, size: "M" })),
-      }),
-    );
-    const [a, b] = await Promise.all([w.open("Rae", 1), w.open("Sam", 2)]);
-    await a.getByText("saved", { exact: true }).waitFor();
-    await b.getByText("saved", { exact: true }).waitFor();
-    // Deliver both peer removes before this window's layout edits can reach the host.
-    await a.routeWebSocket("**/socket?*", (ws) => {
-      const host = ws.connectToServer();
-
-      ws.onMessage((m) => {
-        if (typeof m !== "string" || !m.includes("steps")) host.send(m);
-      });
-    });
-    const held: import("playwright-core").Route[] = [];
-    await a.route("**/keep", (route) => {
-      held.push(route);
-    });
-    for (const p of [a, b]) await chooseFile(p, board);
-    await a.getByRole("button", { name: "Arrange" }).click();
-    for (const name of ["X", "Y"]) {
-      await a
-        .getByRole("radiogroup", { name: `Size of ${name}` })
-        .getByRole("radio", { name: "L", exact: true })
-        .click();
-      await b.locator(".board-cell").first().focus();
-      await b.keyboard.press("Delete");
-      await a.getByRole("radiogroup", { name: `Size of ${name}` }).waitFor({ state: "detached" });
-    }
-
-    await a.getByText("Download recovery 2").waitFor();
-    assert.equal(held.length, 1);
-    const check = async (label: string, expected: string[]) => {
-      const snapshot = await download(a, label);
-      const { boardAdapter, toBoard } = await import("../shared/live.ts");
-      assert.deepEqual(
-        toBoard(boardAdapter.read(snapshot.toString())).cards.map((c) => `${c.name}:${c.size}`),
-        expected,
-      );
-    };
-    await check("Download recovery 1", ["X:L", "Y:M"]);
-    await check("Download recovery 2", ["Y:L"]);
-    await check("Download copy", []);
-    if (confirmFirst) {
-      const queued = a.waitForRequest("**/keep");
-      await held[0].fulfill({ response: await held[0].fetch() });
-      await queued;
-      await a.getByText("Download recovery 2").waitFor({ state: "detached" });
-      await check("Download recovery 1", ["Y:L"]);
-      assert.equal(held.length, 2);
-    }
-    await held.at(-1)!.fulfill({ status: 403, json: {} });
-    await a.getByText(/Access ended/).waitFor();
-    if (!confirmFirst) await check("Download recovery 1", ["X:L", "Y:M"]);
-    await check(`Download recovery ${confirmFirst ? 1 : 2}`, ["Y:L"]);
-    await check("Download copy", []);
-    assert.equal(readBoard(parseToml(w.folder.read(board))).cards.length, 0);
-  });
-
 test("shared Edit keys stay local and use the same editor and save command", { skip }, async (t) => {
   const w = await windows();
   t.after(() => w.close());
@@ -877,7 +764,14 @@ test("Files, tabs and Board keys open the hub's files, never a hidden one, with 
   await tree.getByRole("treeitem", { name: /src/ }).first().click();
   await tree.getByText("third.jl", { exact: true }).click();
   await a.locator(".cm-line").filter({ hasText: "z = 4" }).waitFor();
-  assert.equal(await a.getByText(/secret|toml/).count(), 0);
+  // the Board's own note, in its layer, says where its file is kept
+  assert.equal(
+    await a
+      .locator(".filesp, .ed")
+      .getByText(/secret|toml/)
+      .count(),
+    0,
+  );
   const tabs = a.getByRole("tablist", { name: "Open scripts" });
   await tabs.getByText(file, { exact: true }).click();
   await a.locator(".cm-line").filter({ hasText: "x = 1" }).waitFor();
@@ -887,7 +781,7 @@ test("Files, tabs and Board keys open the hub's files, never a hidden one, with 
   await a.getByText("saved", { exact: true }).waitFor();
   assert.equal(w.folder.read(file), start.replace("x", "#x"));
   await a.keyboard.press("Alt+b");
-  await a.getByLabel("Variable name").waitFor();
+  await a.locator(".board-layer-board").waitFor();
   await a.keyboard.press("Alt+b");
   await a.locator(".cm-line").filter({ hasText: "#x = 1" }).waitFor();
   assert.equal(await a.evaluate(() => localStorage.getItem("julix.tabs")), JSON.stringify([".hidden/secret.jl"]));
@@ -967,9 +861,9 @@ test("a guest who may only edit is told why once: Edit only in the dock, one lin
   assert.ok(await line.isDisabled());
   assert.equal(await line.getAttribute("placeholder"), "");
   // the dock: the word, with the sentence under it
-  assert.equal((await page.locator(".notch-peek").innerText()).trim(), "Edit only");
+  assert.equal((await page.locator(".cons .notch-peek").innerText()).trim(), "Edit only");
   await page.keyboard.press("Control+.");
-  const kernel = page.locator(".notch[data-open] .rn-rt");
+  const kernel = page.locator(".cons .notch[data-open] .rn-rt");
   assert.equal((await kernel.innerText()).trim(), "Edit only");
   await kernel.hover();
   assert.equal(await page.locator(".bar-tip").innerText(), `Edit only. ${why}`);
