@@ -1163,7 +1163,7 @@ test("shared Run cell executes just its saved cell and keeps the ordinary editor
   );
   assert.equal(await a.locator(".ed").getByRole("button", { name: /Run/ }).count(), 0);
   await a.locator(".cm-line").filter({ hasText: "one.txt" }).click();
-  await a.locator(".cons .notch-peek").hover();
+  await a.keyboard.press("Control+."); // not by hover: a press that comes with the pointer's arrival does nothing
   await cell.click();
   async function result(file: string) {
     for (let i = 0; !fs.existsSync(w.here(file)); i++) {
@@ -1186,10 +1186,11 @@ test("shared Run cell executes just its saved cell and keeps the ordinary editor
   assert.equal(fs.existsSync(w.here("one.txt")), false);
   fs.unlinkSync(w.here("two.txt"));
 
-  // The collapsed Run key opens the ordinary notch; its play key runs the whole file, matching F5.
+  // Ctrl . opens the ordinary notch; its play key runs the whole file, matching F5.
   const notch = a.locator(".notch");
   if ((await notch.getAttribute("data-open")) !== null) await a.keyboard.press("Escape");
-  await a.locator(".notch:not([data-open]) .notch-peek").click();
+  await a.locator(".notch:not([data-open]) .notch-peek").waitFor();
+  await a.keyboard.press("Control+.");
   const controls = notch.locator(".notch-full");
   await controls.getByRole("button", { name: /^Run\b(?! cell)/ }).click();
   await result("one.txt");
