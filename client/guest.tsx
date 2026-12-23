@@ -3,6 +3,7 @@ import { editorView } from "./useDocument.ts";
 import { addRecent, parseRecent, recentFor, recentMenu, useSharedHub } from "@paperboatlab/ui/workspace";
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AskDialog, Key, type Ask, type Command } from "@paperboatlab/ui";
+import type { HubData } from "@paperboatlab/ui/hub";
 import { addToHub } from "./api.ts";
 import { guestBoard } from "./board/guestBoard.tsx";
 import { isBoard } from "../shared/live.ts";
@@ -21,6 +22,15 @@ export type Listing = { tree: Entry[]; live: string[]; boards: string[] };
 export type Access = Listing & { actor?: string; name: string };
 /** The files of this hub opened in this browser, the newest first: Open recent, and what an address without a name opens. */
 const RECENT = () => `julix.recent:${location.pathname}`;
+/** Text of a live file the hub hasn't saved, or a draft of it still in this page. */
+const unsent = (c: Connection) =>
+  c.recovery.size > 0 || (c.session.status().joined && c.session.status().head !== "saved");
+/** What the hub holds, for the page's own hub window: the overview route of the Paperboat that shares it. */
+async function hubData(): Promise<HubData> {
+  const r = await fetch("../api/launcher/overview");
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+  return r.json();
+}
 function readRecent() {
   try {
     return parseRecent(JSON.parse(localStorage.getItem(RECENT()) ?? "null"));
@@ -135,7 +145,7 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     if (!connection) return;
     const c = connection;
     function unload(e: BeforeUnloadEvent) {
-      if (c.recovery.size || (c.session.status().joined && c.session.status().head !== "saved")) {
+      if (unsent(c)) {
         e.preventDefault();
         e.returnValue = true;
       }
@@ -404,6 +414,17 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
       {failed || (trashed ? "Moved to the trash" : "This file is no longer there")}
     </FileStrip>
   );
+  // Before the Launcher takes this window to another hub: text the hub hasn't saved is asked about first.
+  const leave = (go: () => void) => {
+    if (!active || !unsent(active)) return go();
+    setAsking({
+      title: "Leave with unsaved text?",
+      note: "The hub has not saved what you typed yet.",
+      ok: "Leave",
+      danger: true,
+      run: go,
+    });
+  };
   // Signing out leaves the page; with unsent work it stays instead, so a local download is still there.
   const signOut = async () => {
     const action = "../auth/sign-out";
@@ -474,6 +495,8 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     close,
     save,
     signOut: actor ? signOut : undefined,
+    hubData: actor ? hubData : undefined,
+    leave,
     toggle,
     board,
     onBoard,
@@ -566,7 +589,7 @@ function useQueue(connection: Connection | undefined, runtime: RuntimeView, path
         ? "Open a shared script to run or create a scalar."
         : !session.presenceBase || session.status().head !== "saved" || session.status().away
           ? "Save and reconnect to run."
-          : "Shared Console creates numeric scalars only. Run executes the saved script.";
+          : "Shared REPL creates numeric scalars only. Run executes the saved script.";
   const ready =
     allowed &&
     !!runtime.runs &&

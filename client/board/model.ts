@@ -187,12 +187,13 @@ export function lastUsed(boards: readonly BoardFile[], last: string | null | und
 export const lastKey = (root: string) => `julix.board:${root}`;
 
 /** What a figure or plot card shows: figure `figure` of its script's latest run that made figures (of its own run,
- *  for a card that keeps one: a Console figure), or why there is none. `figures` is the server's list, the newest run
+ *  for a card that keeps one: a REPL figure), or why there is none. `figures` is the server's list, the newest run
  *  first. */
 export function figureOf(c: BoardCard, figures: readonly Figure[]): { figure: Figure } | { why: string } {
   if (c.run) {
     const figure = figures.find((f) => f.run === c.run && f.n === c.figure);
-    return figure ? { figure } : { why: `Figure ${c.figure} of that run of ${c.script} is cleared` };
+    const of = c.script === CONSOLE ? "the REPL" : c.script;
+    return figure ? { figure } : { why: `Figure ${c.figure} of that run of ${of} is cleared` };
   }
   const mine = figures.filter((f) => f.source === c.script);
   if (!mine.length) return { why: `No figures from ${c.script} now: run it (F5), and the card fills again` };
@@ -240,8 +241,11 @@ export function cardFor(b: Board, d: Dragged): BoardCard | undefined {
   return b.cards.find((c) => c.kind === "variable" && c.name === d.name && !c.pinned);
 }
 
-/** The source of a run made in the Console (server/runRoutes.ts). */
+/** The source of a run made in the REPL (server/runRoutes.ts). */
 export const CONSOLE = "console";
+
+/** A run's source as a person reads it: its script's name, or REPL for a line typed there. */
+export const sourceName = (source: string) => (source === CONSOLE ? "REPL" : source.slice(source.lastIndexOf("/") + 1));
 
 /** A card id no card of the Board has: c1, c2, … */
 export function freshId(b: Board): string {

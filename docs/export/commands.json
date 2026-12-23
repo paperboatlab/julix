@@ -208,7 +208,7 @@
     },
     {
       "id": "view.console",
-      "label": "Console",
+      "label": "REPL",
       "menu": [
         "View"
       ],

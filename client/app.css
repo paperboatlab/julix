@@ -69,11 +69,6 @@ body {
   display: inline-flex;
   flex: none;
 }
-.runwhat {
-  font: 400 var(--size-2xs) var(--font-mono);
-  color: var(--text-muted);
-  margin-left: 2px;
-}
 .ws {
   min-height: 0;
   display: flex;
@@ -206,10 +201,14 @@ body {
   text-overflow: ellipsis;
 }
 
-/* the console: the bottom panel; hidden, it keeps its head */
+/* the console: the bottom panel, its strip at its foot (the kit's Panel `foot`), reaching the bay's edge a gutter past
+   where it ended, so it starts where it did; the screen meets the strip; hidden, the strip alone */
 .cons {
-  height: 220px;
-} /* the kit's bottom Panel slides it to its head when hidden */
+  height: calc(220px + var(--gutter));
+} /* the kit's bottom Panel slides it to its strip when hidden */
+.cons-name {
+  font: 600 var(--size-sm) var(--font-display);
+}
 .cbody {
   flex: 1;
   min-height: 0;
@@ -220,6 +219,9 @@ body {
   background: var(--surface-screen);
   color: var(--text-on-screen);
   font: var(--size-xs) / 1.55 var(--font-mono);
+}
+.cons .cbody {
+  margin-bottom: 0;
 }
 .clines {
   flex: 1;
@@ -818,28 +820,18 @@ button.drow.on {
 .gmenu .menu {
   border-radius: var(--radius-md);
 } /* the breakpoint gutter's menu: a file menu without its head */
-/* the run notch (RunNotch.tsx, on the kit's Notch, #95): the runner and a debug run's keys in the bay's bottom edge.
-   The console's screen keeps clear of it open (the kit's --notch-rise, less the gutter it rises through): the line
-   being typed is never under it */
-.cons .cbody {
-  margin-bottom: max(8px, calc(var(--notch-rise, 40px) - var(--gutter)));
-}
+/* the run notch (RunNotch.tsx, on the kit's Notch, #95): the runner and a debug run's keys in the bay's bottom edge,
+   in the strip at the console's foot */
 .run-notch {
   display: contents;
 }
-.run-notch .runwhat {
-  margin-left: 6px;
-}
-/* the runtime: the kit's NotchChip, round, with its dot */
+/* the kernel's status: the kit's NotchChip, round, with its dot */
 .notch-chip.rn-rt {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 26px;
   border-radius: var(--radius-round);
-}
-.rn-rt i {
-  font-style: normal;
 }
 .rn-dot {
   width: 6px;
@@ -869,16 +861,16 @@ button.drow.on {
 .rn-err {
   max-width: 300px;
 }
-/* a narrow room (a 960 px window; the kit's Notch `drops`, RunNotch.tsx DROPS: as few go as let it fit): the runtime and
-   the last run go first, then the keys' words */
-:where(.notch-content[data-drop~="wide"]) .run-notch .rn-wide {
-  display: none;
-}
+/* a narrow room (a 960 px window; the kit's Notch `drops`, RunNotch.tsx DROPS: as few go as let it fit): the keys'
+   words go first, then the kernel's */
 :where(.notch-content[data-drop~="words"]) :is(.run-notch .rn-word, .rn-at i) {
   display: none;
 }
 :where(.notch-content[data-drop~="words"]) .rn-err {
   max-width: 120px;
+}
+:where(.notch-content[data-drop~="state"]) .run-notch .rn-state {
+  display: none;
 }
 /* narrowest (960 px at 125 %: a room of about 136 px): the line and its time go, and the keys are the kit's small ones,
    close together, so every key stays in view (the kit's notch is one row: what doesn't fit would scroll out of sight) */

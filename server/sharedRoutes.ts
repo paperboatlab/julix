@@ -72,7 +72,6 @@ export const GUEST: Record<string, "julia" | "closed"> = {
   "POST /api/workspace": "closed",
   "POST /api/open": "closed",
   "GET /api/hubs": "closed",
-  "POST /api/hubs/new": "closed",
   "GET /api/recent": "closed",
   "POST /api/recent": "closed",
   "POST /api/recent/clear": "closed",

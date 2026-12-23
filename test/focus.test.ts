@@ -1,4 +1,4 @@
-// End to end in a browser: focus mode (paperboat-ui#67). Ctrl Shift F in the script collapses Files, Figure, Console
+// End to end in a browser: focus mode (paperboat-ui#67). Ctrl Shift F in the script collapses Files, Figure, REPL
 // and Workspace (the rail and the bar stay), View › Focus mode is checked, and the key never reaches the script (no
 // newline, no run: Julix's own Ctrl Enter and Shift Enter run code); the same key opens the panels again exactly as
 // they were, every one at the same place and size. Needs the built page (npm run build) and a Chrome or Chromium: set
@@ -29,7 +29,7 @@ const boxes = (page: Page) =>
     }),
   ) as Promise<Box[]>;
 
-test("Ctrl Shift F: Files, Figure, Console and Workspace collapse, and come back as they were", {
+test("Ctrl Shift F: Files, Figure, REPL and Workspace collapse, and come back as they were", {
   skip,
   timeout: 120_000,
 }, async () => {
@@ -72,7 +72,7 @@ test("Ctrl Shift F: Files, Figure, Console and Workspace collapse, and come back
     const on = await boxes(page);
     for (const n of ["Files", "Figure", "Workspace"])
       assert.ok(/\bhidden\b/.test(at(on, n).cls) && at(on, n).w <= 40, `${n} collapsed to its slim bar`);
-    assert.ok(/\bhidden\b/.test(at(on, "Console").cls), "the Console collapsed to its head");
+    assert.ok(/\bhidden\b/.test(at(on, "REPL").cls), "the REPL collapsed to its strip");
     assert.ok(at(on, "Script").w > at(before, "Script").w + 300, "the script takes the room");
     assert.equal(await page.locator(".cm-content").innerText(), text, "no newline in the script");
     assert.deepEqual(runs, [], "nothing ran");
@@ -194,7 +194,7 @@ async function waitFor(ok: () => boolean, ms = 5000) {
     if (Date.now() > end) throw new Error("timed out");
 }
 
-test("Ctrl Shift F with the focus on the Console's Hide key: it goes to the script, and comes back (#323)", {
+test("Ctrl Shift F with the focus on the REPL's Hide key: it goes to the script, and comes back (#323)", {
   skip,
   timeout: 120_000,
 }, async () => {
@@ -207,7 +207,7 @@ test("Ctrl Shift F with the focus on the Console's Hide key: it goes to the scri
     const page = await app.page({ viewport: { width: 1400, height: 860 } });
     await page.getByRole("treeitem", { name: /a\.jl/ }).dblclick();
     await page.locator(".cm-content").waitFor();
-    await page.getByRole("button", { name: "Hide Console" }).focus();
+    await page.getByRole("button", { name: "Hide REPL" }).focus();
     const focused = () =>
       page.evaluate(() => {
         const e = document.activeElement;
@@ -218,7 +218,7 @@ test("Ctrl Shift F with the focus on the Console's Hide key: it goes to the scri
     assert.equal(await focused(), "the script");
     await page.keyboard.press("ControlOrMeta+Shift+KeyF");
     await page.waitForTimeout(900);
-    assert.equal(await focused(), "Hide Console");
+    assert.equal(await focused(), "Hide REPL");
   } finally {
     await app.close();
   }
