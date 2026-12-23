@@ -174,9 +174,11 @@ for (const kept of [false, true])
         assert.equal((await onBoard(page)) ? "board" : "work", i % 2 === 0 ? "work" : "board");
         await toBoard(i % 2 === 0);
       }
-      // Interrupt works from the view on show
-      await (await theDock(page)).locator(".notch-peek").hover();
-      await (await theDock(page)).getByRole("button", { name: /^Interrupt/ }).click();
+      // Interrupt works from the view on show (opened by its shortcut: a press that comes with the pointer's arrival
+      // does nothing)
+      const shown = await theDock(page);
+      if ((await shown.getAttribute("data-open")) === null) await page.keyboard.press("Control+.");
+      await shown.getByRole("button", { name: /^Interrupt/ }).click();
       assert.deepEqual(sent, ["interrupt"]);
 
       // and the run ends while the other view shows: the dock on show has the run's end, with Run again

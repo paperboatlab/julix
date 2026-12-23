@@ -65,6 +65,17 @@ test("with the permission, the session's routes answer and the host's stay close
   assert.equal((await asks("GET /api/runs")).status, 401);
 });
 
+test("a guest who may run code reads a flow run's recorded series, as at the desktop", async (t) => {
+  const asked: unknown[][] = [];
+  t.mock.method(JuliaSession.prototype, "values", async (...args: unknown[]) => {
+    asked.push(args);
+    return null;
+  });
+  const { asks } = await shared(t, true);
+  assert.equal((await asks("GET /api/values?name=out&recorded=w_meas")).status, 200);
+  assert.deepEqual(asked, [["out", false, "w_meas"]]);
+});
+
 test("a guest's start adds no package to the hub's project", async (t) => {
   const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "guest-start-")), { hub: true });
   t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
