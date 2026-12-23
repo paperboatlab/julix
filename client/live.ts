@@ -1,5 +1,6 @@
 import { SessionSocket, type Ask, type LiveOptions } from "@paperboatlab/collab/session";
 import { FileTextSession } from "@paperboatlab/collab/client";
+import type { connectNote } from "./noteLive.ts";
 
 export function connect(path: string, revoked: () => void, actor?: string) {
   let closed = false;
@@ -173,4 +174,5 @@ export function connect(path: string, revoked: () => void, actor?: string) {
     },
   };
 }
-export type Connection = ReturnType<typeof connect>;
+/** A shared page's live file: a script here, a note through Malachite (noteLive.ts). */
+export type Connection = ReturnType<typeof connect> | ReturnType<typeof connectNote>;

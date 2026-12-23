@@ -40,8 +40,10 @@ type Client = {
 };
 type Fields = Record<string, unknown>;
 
-/** A hub as its pages list it: its tree and the files of it Julix edits live. */
-export type Listing = { tree: Entry[]; live: string[] };
+/** A hub as its pages list it: its tree, the files of it Julix edits live, and its notes (Malachite's: edited through
+ *  it, client/noteLive.ts). */
+export type Listing = { tree: Entry[]; live: string[]; notes: string[] };
+const NOTE = /\.md$/i;
 
 /** Whether a path a guest names is, or leads to, something hidden in the hub, `.paperboat/` above all: nobody reads
  *  there by hand. A path outside the hub, or a link that leaves it, is refused by the folder itself. */
@@ -63,7 +65,7 @@ function hidden(folder: Folder, file: string) {
 export function lister(folder: Folder) {
   const texts = new Map<string, { size?: number; mtime?: number; text: boolean }>();
   let walking: Promise<Listing> | undefined,
-    last: Listing = { tree: [], live: [] },
+    last: Listing = { tree: [], live: [], notes: [] },
     at = 0;
   // What a rename left behind is found by the renames of open files, else by which file each name has had and the name
   // each file has now (a save gives a file another identity: an open file tells its own as it is let go).
@@ -101,7 +103,10 @@ export function lister(folder: Folder) {
       if (e.kind === "dir")
         return folder.isLocked(e.path) || (await nestedHub(e.path)) ? [] : named(e.children ?? [], packages);
       const may =
-        !OTHERS.test(e.path) && !e.path.includes("\\") && (e.size ?? 0) <= LIMIT && !inPackages(e.path, packages);
+        (!OTHERS.test(e.path) || NOTE.test(e.path)) &&
+        !e.path.includes("\\") &&
+        (e.size ?? 0) <= LIMIT &&
+        !inPackages(e.path, packages);
       return may ? [e] : [];
     });
     return (await Promise.all(found)).flat();
@@ -133,7 +138,8 @@ export function lister(folder: Folder) {
         if (e.kind === "dir") return [{ ...e, children: listed(e.children ?? []) }];
         return e.path.endsWith(".jl") && !opens.has(e.path) ? [] : [e];
       });
-    return { tree: listed(all), live: may.map((e) => e.path).filter((p) => opens.has(p)) };
+    const text = may.map((e) => e.path).filter((p) => opens.has(p));
+    return { tree: listed(all), live: text.filter((p) => !NOTE.test(p)), notes: text.filter((p) => NOTE.test(p)) };
   }
   function list() {
     walking ??= walk()
@@ -377,6 +383,17 @@ export function serveShared(
         // `tab`: the files a page has open behind the one it shows, to follow them too
         const found = await hub.list();
         return send(res, 200, { ...found, moved: hub.moved(url.searchParams.getAll("tab")) });
+      }
+      // Malachite writes a note, and each write gives its file a new identity: the page tells of it here, so that a
+      // move of the note afterwards is still found
+      if (req.method === "GET" && url.pathname === "/note") {
+        const note = url.searchParams.get("path") ?? "";
+        try {
+          if (NOTE.test(note) && !hidden(folder, note)) hub.saw(note, nodeOf(folder.resolve(note)));
+        } catch (e) {
+          return failed(res, e, (text) => unplaced(folder.root, text));
+        }
+        return send(res, 200, {});
       }
       // the installed examples, and one's files to copy into the hub
       if (req.method === "GET" && url.pathname === "/examples") {

@@ -147,7 +147,7 @@ async function fixture(t: TestContext, execute: boolean) {
         const files =
           (execute && path.includes("/julix/api/")) ||
           /\/julix\/api\/(events$|boards(\/|$))/.test(path) ||
-          /\/malachite\/api\/(trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path) ||
+          /\/malachite\/api\/(note|trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path) ||
           path === `${new URL(base).pathname}/api/launcher/overview`;
         if (!files && (path !== new URL(well).pathname || r.method() !== "GET")) desktop.push(path);
       }
@@ -1102,8 +1102,11 @@ test("one hub opens notes, flows and scripts with the ordinary switcher", option
   await a.keyboard.press("ControlOrMeta+k");
   await box.getByRole("combobox").fill("Guide.md");
   await box.getByText("Guide.md", { exact: true }).click();
-  await a.waitForURL(`${w.base}/malachite/?open=Guide.md`);
+  // a note opens here as on the desktop (Settings › Other files), and Malachite is a switch away
+  await a.waitForURL(`${w.url}?open=Guide.md`);
+  await a.locator(".cm-line").filter({ hasText: "# Guide" }).waitFor();
   for (const [label, app] of [
+    ["Malachite", "malachite"],
     ["Simplicial", "simplicial"],
     ["Julix", "julix"],
   ]) {
@@ -1519,3 +1522,113 @@ test("anybody who may edit copies an installed example into a folder of the hub"
   await a.getByText("demo is there already").waitFor();
   assert.equal(fs.readFileSync(w.here("demo/main.jl"), "utf8"), "gain = 3\n");
 });
+
+test("a note is typed in at once in Julix and in Malachite, followed, trashed and brought back", options, async (t) => {
+  const w = await fixture(t, false);
+  fs.writeFileSync(w.here("Guide.md"), "# Guide\n\nfirst\n\nsecond\n\nthird\n");
+  fs.writeFileSync(w.here("Closed.md"), "---\nsealed: 2026-12-20\n---\n\nkept as it is\n");
+  const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae"), w.signIn("Ada")]);
+  for (const p of [a, b]) {
+    await p.locator(".filesp").getByText("Guide.md", { exact: true }).click();
+    await p.locator(".cm-line").filter({ hasText: "third" }).waitFor();
+  }
+  // Malachite's own window of it
+  const m = await a.context().newPage();
+  await m.goto(`${w.base}/malachite/?open=Guide.md`);
+  const para = (words: string) => m.locator(".ProseMirror p").filter({ hasText: words });
+  await para("third").waitFor();
+  const type = async (p: Page, line: string, key: "Home" | "End", words: string) => {
+    await p.locator(".cm-line").filter({ hasText: line }).click();
+    await p.keyboard.press(key);
+    await p.keyboard.type(words, { delay: 60 });
+  };
+  await para("third").click();
+  await m.keyboard.press("End");
+  // two people in one line and a third below, all at once
+  await Promise.all([
+    type(a, "first", "End", " by Rae"),
+    type(b, "first", "Home", "Ada: "),
+    m.keyboard.type(" and Malachite", { delay: 60 }),
+  ]);
+  const whole = "# Guide\n\nAda: first by Rae\n\nsecond\n\nthird and Malachite\n";
+  const disk = (name: string) => (fs.existsSync(w.here(name)) ? fs.readFileSync(w.here(name), "utf8") : "");
+  for (let i = 0; disk("Guide.md") !== whole && i < 100; i++) await delay(100);
+  assert.equal(disk("Guide.md"), whole);
+  for (const p of [a, b]) {
+    for (const line of ["Ada: first by Rae", "third and Malachite"])
+      await p.locator(".cm-line").getByText(line, { exact: true }).waitFor();
+    await saved(p);
+  }
+  await para("Ada: first by Rae").waitFor();
+
+  // renamed under them: both follow, and what is typed next goes to the new name only
+  const post = (route: string, body: object) =>
+    a.evaluate(
+      async ({ route, body }) => {
+        const headers = { "content-type": "application/json" };
+        return (await fetch(route, { method: "POST", headers, body: JSON.stringify(body) })).status;
+      },
+      { route, body },
+    );
+  assert.equal(await post("../malachite/api/move", { from: "Guide.md", to: "Notes.md" }), 200);
+  for (const p of [a, b]) await p.getByText("Guide.md is now Notes.md").waitFor();
+  await type(b, "second", "End", " after");
+  for (let i = 0; !disk("Notes.md").includes("second after") && i < 100; i++) await delay(100);
+  assert.ok(disk("Notes.md").includes("second after"));
+  assert.ok(!fs.existsSync(w.here("Guide.md")));
+  await a.locator(".cm-line").getByText("second after", { exact: true }).waitFor();
+
+  assert.equal(await post("../malachite/api/trash", { path: "Notes.md" }), 200);
+  for (const p of [a, b]) await p.getByText("Moved to the trash", { exact: true }).waitFor();
+  await a.getByRole("button", { name: "Restore", exact: true }).click();
+  await b.getByText("Moved to the trash", { exact: true }).waitFor({ state: "hidden" });
+  await type(a, "third", "End", " again");
+  for (let i = 0; !disk("Notes.md").includes("Malachite again") && i < 100; i++) await delay(100);
+  assert.ok(disk("Notes.md").includes("Malachite again"));
+
+  // a sealed note is only read
+  const closed = disk("Closed.md");
+  await a.locator(".filesp").getByText("Closed.md", { exact: true }).click();
+  await a.getByText("Sealed: read only").waitFor();
+  await a.locator(".cm-line").filter({ hasText: "kept as it is" }).click();
+  await a.keyboard.type("x");
+  await delay(1000);
+  assert.equal(disk("Closed.md"), closed);
+});
+
+test(
+  "in a note too, another's words that come in between a touch and the editor hearing of it leave the caret there",
+  options,
+  async (t) => {
+    const w = await fixture(t, false);
+    fs.writeFileSync(w.here("Guide.md"), "one\ntwo\nthree\n");
+    const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae"), w.signIn("Ada")]);
+    for (const p of [a, b]) {
+      await p.locator(".filesp").getByText("Guide.md", { exact: true }).click();
+      await p.locator(".cm-line").filter({ hasText: "three" }).waitFor();
+    }
+    await a.locator(".cm-line").filter({ hasText: "three" }).click();
+    await a.keyboard.press("End");
+    // a touch moves the caret at once and the editor reads it later: here the note's new text is taken first
+    await a.evaluate(() => {
+      const json = Response.prototype.json;
+      Response.prototype.json = async function () {
+        const value = await json.call(this);
+        if (String(value?.text).includes("peer ")) {
+          Response.prototype.json = json;
+          const second = document.querySelectorAll(".cm-line")[1];
+          getSelection()!.collapse(document.createTreeWalker(second, NodeFilter.SHOW_TEXT).nextNode()!, 1);
+        }
+        return value;
+      };
+    });
+    // before the old caret, on its line: the editor has to move that caret, and writes it on the page
+    await b.locator(".cm-line").filter({ hasText: "three" }).click();
+    await b.keyboard.press("Home");
+    await b.keyboard.insertText("peer ");
+    await a.locator(".cm-line").filter({ hasText: "peer " }).waitFor();
+    await a.keyboard.insertText("!");
+    await a.locator(".cm-line").filter({ hasText: "!" }).waitFor();
+    assert.deepEqual((await a.locator(".cm-line").allTextContents()).slice(0, 3), ["one", "t!wo", "peer three"]);
+  },
+);
