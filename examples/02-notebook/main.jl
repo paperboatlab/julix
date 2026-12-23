@@ -62,7 +62,7 @@ for τ in (5.0, 20.0)
     display(Line(t, response(K̂, τ), "τ = $τ s"))
 end
 
-## A slow loop you can interrupt (Stop in the bar, or Ctrl C in the console)
+## A slow loop you can interrupt (Stop on the run dock, or Ctrl C in the REPL)
 total = 0.0
 for k in 1:5
     global total += k^2
