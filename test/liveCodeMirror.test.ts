@@ -47,6 +47,8 @@ test("script steps use the connector's decoder even with an identical second sta
       const document = "sample.jl";
       const file = path.join(workspace, document);
       fs.writeFileSync(file, initialScript);
+      fs.mkdirSync(path.join(workspace, ".paperboat"));
+      fs.writeFileSync(path.join(workspace, ".paperboat", "hub.toml"), 'id = "h_copies"\n');
       const open = () =>
         liveDocument(
           new Folder(workspace, { hub: true }),

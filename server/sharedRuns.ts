@@ -2,14 +2,17 @@ import { createHash } from "node:crypto";
 import { isNum, type Num } from "../shared/numbers.ts";
 import { isSeriesEdit } from "../shared/series.ts";
 import fs from "node:fs";
+import path from "node:path";
 import type { Control } from "./control.ts";
 import type { Folder } from "./folder.ts";
 import { JuliaSession } from "./session.ts";
 import { cellAt } from "../shared/cells.ts";
-import { isBoard } from "../shared/live.ts";
-import type { liveDocument } from "./liveDocument.ts";
+import { destination, type liveDocument } from "./liveDocument.ts";
 import type { Access } from "./shared.ts";
-import type { Run, Values, Output } from "../shared/types.ts";
+import type { Run, ServerEvent, Values, Output } from "../shared/types.ts";
+
+/** The session's events a guest's page is told: not paperboatd's own, nor what the computer's packages do. */
+const TOLD = new Set<ServerEvent["type"]>(["run", "output", "clc", "variables", "debug", "session", "figures"]);
 
 type Ticket = { variable?: string; actor: string; request: string; version: number; run: Run; cancelled: boolean };
 
@@ -63,19 +66,27 @@ export function sharedOutputs(outputs: Output[]): Output[] {
 
 // The host explicitly grants access to the whole Julia workspace separately from editing.
 // One runtime and replay ledger per mounted folder. Never evict a nonce and then run it again.
-export function sharedRuns(folder: Folder, control: Control, notify: () => void) {
+export function sharedRuns(
+  folder: Folder,
+  control: Control,
+  notify: () => void,
+  home?: string,
+  tell?: (e: ServerEvent) => void,
+) {
   let generation = crypto.randomUUID();
   const runtime = new JuliaSession(
     folder,
     control,
     (event) => {
+      if (TOLD.has(event.type)) tell?.(event);
       if (event.type === "variables") generation = crypto.randomUUID();
       // An idle run enters execute on the next microtask. Publish its actual
       // state at the end of the turn so it never flashes a false queue entry.
       if (event.type === "run" && event.run.state === "queued") setImmediate(notify);
       else if (event.type === "run" || event.type === "variables" || event.type === "session") queueMicrotask(notify);
     },
-    { installedOnly: true },
+    // figures and run records go to the share's own folder; its real path, as a figure is served only by that
+    { guest: true, eager: true, kept: home && path.join(fs.realpathSync(home), "julix") },
   );
   const orders = new Map<string, Ticket>();
   const receipts = new Map<string, string>();
@@ -94,11 +105,21 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
     return run.state;
   }
   let stopped = false;
+  /** Whether `path` is a file of the hub that may be edited: a script, any other text, or a Board. */
+  const editable = (path: string) => {
+    try {
+      destination(folder, path);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  /** Whether `path` is a script of the hub that may run: any that may be edited. */
+  const script = (path: string) => path.endsWith(".jl") && editable(path);
   function list(user: Access) {
     let completed = 0;
     const runs = [...orders.values()]
       .reverse()
-      .filter((t) => user.files.includes(t.run.source))
       .filter((t) => t.run.state === "queued" || t.run.state === "running" || ++completed <= 20)
       .reverse()
       .map((t) => ({
@@ -134,7 +155,7 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
     const user = who(),
       path = doc.head().path,
       request = b.request;
-    if (!user?.execute || !user.files.includes(path) || isBoard(path)) return 403;
+    if (!user?.execute || !script(path)) return 403;
     if (typeof request !== "string" || !/^[a-f0-9-]{36}$/.test(request)) return 400;
     const actor = user.session,
       key = JSON.stringify([actor, request]),
@@ -183,13 +204,7 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
     }
     const permit = () => {
       const current = who();
-      return (
-        !stopped &&
-        !orders.get(key)?.cancelled &&
-        current?.session === actor &&
-        !!current.execute &&
-        current.files.includes(path)
-      );
+      return !stopped && !orders.get(key)?.cancelled && current?.session === actor && !!current.execute;
     };
     const run = runtime.run(
       segment ? (kind === "cell" ? "cell" : "line") : add ? "console" : "file",
@@ -214,7 +229,8 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
     const actor = who()?.session;
     const permit = () => {
       const u = who();
-      return !stopped && !!u?.execute && u.session === actor && u.files.includes(path);
+      // (the variables are the session's: a window reads and changes them with a Board or any file open)
+      return !stopped && !!u?.execute && u.session === actor && editable(path);
     };
     if (!permit()) return { status: 403 };
     const { name, request, stamp, patch, value } = b;
@@ -264,7 +280,7 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
   }
   function cancel(user: Access, id: unknown) {
     const ticket = [...orders.values()].find((t) => t.run.id === id && t.actor === user.session);
-    if (!user.execute || !ticket || !user.files.includes(ticket.run.source)) return 403;
+    if (!user.execute || !ticket) return 403;
     if (ticket.run.state === "done" || ticket.run.state === "failed") return 409;
     if (ticket.cancelled || requested.has(ticket.run)) return 200;
     if (ticket.run.state === "queued") ticket.cancelled = true;
@@ -275,13 +291,15 @@ export function sharedRuns(folder: Folder, control: Control, notify: () => void)
   }
   function figure(user: Access, run: string, n: number) {
     const t = [...orders.values()].find((t) => t.run.id === run);
-    if (!user.execute || !t || !user.files.includes(t.run.source)) return;
+    if (!user.execute || !t) return;
     if (!t.run.outputs.some((o) => o.type === "figure" && o.n === n)) return;
     const file = runtime.figures.file(run, n);
     if (fs.realpathSync(file) !== file) return;
     return file;
   }
   return {
+    /** The hub's one session, for the desktop's routes (server/sharedRoutes.ts). */
+    session: runtime,
     start: (asked = false) => runtime.start(asked),
     figure,
     values,

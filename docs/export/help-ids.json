@@ -36,7 +36,7 @@
     {
       "id": "julix.panel.console",
       "kind": "panel",
-      "title": "Console"
+      "title": "REPL"
     },
     {
       "id": "julix.panel.workspace",
@@ -122,16 +122,6 @@
       "id": "julix.dialog.typed-path",
       "kind": "dialog",
       "title": "Type a path"
-    },
-    {
-      "id": "julix.dialog.connect-hub",
-      "kind": "dialog",
-      "title": "Connect to a hub"
-    },
-    {
-      "id": "julix.dialog.new-hub",
-      "kind": "dialog",
-      "title": "New hub"
     },
     {
       "id": "julix.dialog.app-switcher",
@@ -424,6 +414,11 @@
       "title": "No figure yet"
     },
     {
+      "id": "julix.msg.file-renamed",
+      "kind": "message",
+      "title": "{from} is now {to}"
+    },
+    {
       "id": "julix.msg.hub-unknown",
       "kind": "message",
       "title": "no such hub"
@@ -437,16 +432,6 @@
       "id": "julix.msg.hub-unreadable",
       "kind": "message",
       "title": "can't read {name}'s settings ({why})"
-    },
-    {
-      "id": "julix.msg.hub-name",
-      "kind": "message",
-      "title": "a hub's name has no / \\ or quotes"
-    },
-    {
-      "id": "julix.msg.hub-opens-in-malachite",
-      "kind": "message",
-      "title": "{hub} opens in Malachite"
     },
     {
       "id": "julix.msg.app-not-installed",

@@ -412,7 +412,7 @@ test(
 test("a shared hub's own window waits like any other, and the share stays on its hub", { skip, timeout: 120_000 }, () =>
   withWindows(1, "y = 2\n", async (app, [page], { A, B }) => {
     const guest = { actor: "current", name: "Rae", color: 1, session: crypto.randomUUID() };
-    const mount = await mountShared(A, { files: ["run.jl"], execute: false }, () => guest);
+    const mount = await mountShared(A, { execute: false }, () => guest);
     try {
       await type(page, "# owner");
       await open(app, B);

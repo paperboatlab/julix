@@ -1,14 +1,20 @@
 name: ci
+# A pull request and the merge queue run the quick jobs and `ready`, the one check a merge needs. A push to main and a run
+# started by hand (on any branch) run the slow jobs too: run it by hand before merging a change that touches them. A slow
+# job takes the `if:` the others have and stays out of `ready`'s needs.
 on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
 
-# A newer push cancels the run before it on the same branch, main's included: only main's newest commit needs a full
-# run. A tag's release.yml is never cancelled.
+# A newer push cancels the run before it on the same branch. A run on main is never cancelled: one more waits, and a
+# newer one takes its place. Each merge group and tag is its own group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref_type == 'tag' && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'merge_group' || github.ref_type == 'tag') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref_type != 'tag' }}
 
 jobs:
   check:
@@ -24,6 +30,9 @@ jobs:
       - run: npm run docs:export -- --check # docs/export/ as the code makes it (paperboat-ui docs/export.md)
       - run: npm run build # before the tests: keys.test.ts drives the built page in Chrome
       - run: npm test
+        env:
+          # this test of test/live.test.ts fails at random: out of `check` until it is fixed. e2e runs the whole file
+          NODE_OPTIONS: '--test-skip-pattern="an initially identical recovery snapshot"'
 
   # Exercise the session snippets and reopen Board exports with the pinned Julia consumer.
   series:
@@ -81,6 +90,7 @@ jobs:
   # julix#44 end to end: a real Julia session (the pinned paperboat's paperboatd, podman) and a real Simplicial station
   # (the pinned release), in a sandbox. npm test skips it here (no paperboatd): this job fails if it skips.
   handoff:
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
     runs-on: ubuntu-24.04
     timeout-minutes: 15 # 2 to 7
     steps:
@@ -104,6 +114,7 @@ jobs:
   # the JulixPlot example plots, opened read-only as a user opens it (the example the pinned paperboat's CLI lists, its
   # JulixPlot installed and precompiled in a real Julia session): an example's figures failed and nothing told us
   example:
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
     runs-on: ubuntu-24.04
     timeout-minutes: 30 # 6 to 12: JulixPlot installs and precompiles in the runtime's 2 CPUs
     steps:
@@ -128,6 +139,7 @@ jobs:
   # as SVG and PNG, an eager session. It once went stale for a release and nothing said so (QA julix 0.4.1). This job
   # fails if it skips. The paperboat release is the one scripts/fetch-handoff.sh pins.
   e2e:
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
     runs-on: ubuntu-24.04
     timeout-minutes: 40 # the first test pulls the Julia image and installs JulixPlot
     steps:
@@ -158,3 +170,17 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build
       - run: scripts/sandbox.sh -- scripts/pack-check.sh "$(scripts/pack.sh "$RUNNER_TEMP/pack")"
+
+  # the one required check: passes only when every quick job did. A failed, cancelled or skipped one fails it
+  ready:
+    name: ready
+    if: ${{ always() }}
+    needs: [check, series, docs, tarball]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null

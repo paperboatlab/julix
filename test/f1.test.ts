@@ -51,7 +51,7 @@ test("F1: the docs' page of the focused panel or dialog; in the script's text, H
     const f1Row = page.locator(".key-row", { has: page.locator("kbd", { hasText: /^F1$/ }) });
     assert.match(
       await f1Row.innerText(),
-      /In the script or the console line: Julia's docs\.[\s\S]*On a panel or dialog: its page in the Interface reference/,
+      /In the script or the REPL line: Julia's docs\.[\s\S]*On a panel or dialog: its page in the Interface reference/,
     );
     await page.keyboard.press("Escape");
     await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" });
@@ -71,7 +71,7 @@ test("F1: the docs' page of the focused panel or dialog; in the script's text, H
     assert.deepEqual(await opened(), []);
     await page.keyboard.press("Escape");
     await page.getByRole("dialog", { name: "Help" }).waitFor({ state: "detached" });
-    // so does the console line, as the script's text (the PM, julix#175): Help, not the Console's page
+    // so does the console line, as the script's text (the PM, julix#175): Help, not the REPL's page
     await page.getByRole("textbox", { name: "Julia expression" }).focus();
     await page.keyboard.press("F1");
     await page.getByRole("dialog", { name: "Help" }).waitFor();

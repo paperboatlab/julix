@@ -8,6 +8,7 @@ import { api } from "./api.ts";
 import { say } from "../shared/messages.ts";
 
 import { PACKAGES } from "./commands.ts";
+import { sourceName } from "./board/model.ts";
 export { PACKAGES };
 
 export function JuliaRuntimes({
@@ -69,7 +70,7 @@ export function JuliaRuntimes({
                 lang: "julia",
                 busy: !!s.running,
                 now: s.running
-                  ? `${baseName(s.running.source)}${s.running.kind === "console" ? "" : `, line ${s.running.line}`}`
+                  ? `${sourceName(s.running.source)}${s.running.kind === "console" ? "" : `, line ${s.running.line}`}`
                   : undefined,
                 onInterrupt: () => act(api.interrupt),
                 onRestart: () => act(api.restart),

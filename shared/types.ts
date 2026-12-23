@@ -41,7 +41,6 @@ export type HubInfo = {
   notHub?: boolean;
   problem?: string;
   conflicts?: number;
-  holds?: string;
 };
 
 /** What a run is: a whole file, a cell, a line, or an expression typed in the console. */
@@ -67,6 +66,8 @@ export type Run = {
   outputs: Output[];
   runtime?: { name: string; version: string; backend: string };
   debug?: boolean;
+  /** In a shared hub: who started it. */
+  by?: string;
 };
 
 /** A variable of the session, as the Workspace panel lists it. */
