@@ -182,41 +182,46 @@ for (const held of [false, true])
     assert.equal(w.folder.read(file), disk);
   });
 
-test("an initially identical recovery snapshot stays separate from the live download", { skip }, async (t) => {
-  const w = await windows();
-  t.after(() => w.close());
-  const a = await w.open("Rae", 1);
-  await a.locator(".cm-content").focus();
-  await a.context().setOffline(true);
-  await a.getByText("Disconnected").waitFor();
-  await a.keyboard.insertText("first");
-  const original = Buffer.from(start.replace("x", "firstx"));
-  w.folder.write(file, "replacement");
-  let reject!: () => void;
-  const held = new Promise<void>((resolve) => {
-    reject = resolve;
+// julix#365: the host lets a document go about a second after its last window leaves, and then answers with a new session
+for (const gone of [false, true])
+  test(`an initially identical recovery snapshot stays separate from the live download${gone ? ", the document let go meanwhile" : ""}`, {
+    skip,
+  }, async (t) => {
+    const w = await windows();
+    t.after(() => w.close());
+    const a = await w.open("Rae", 1);
+    await a.locator(".cm-content").focus();
+    await a.context().setOffline(true);
+    await a.getByText("Disconnected").waitFor();
+    if (gone) await a.waitForTimeout(2500);
+    await a.keyboard.insertText("first");
+    const original = Buffer.from(start.replace("x", "firstx"));
+    w.folder.write(file, "replacement");
+    let reject!: () => void;
+    const held = new Promise<void>((resolve) => {
+      reject = resolve;
+    });
+    await a.route("**/keep", async (route) => {
+      await held;
+      await route.fulfill({ status: 403, json: {} });
+    });
+    const keeping = a.waitForRequest("**/keep");
+    await a.context().setOffline(false);
+    assert.deepEqual(Buffer.from((await keeping).postDataJSON().text), original);
+    const snapshot = "Download recovery 1";
+    assert.deepEqual(await download(a, snapshot), original);
+    assert.deepEqual(await download(a), original);
+    await a.locator(".cm-content").focus();
+    await a.keyboard.insertText("second");
+    const current = Buffer.from(start.replace("x", "firstsecondx"));
+    assert.deepEqual(await download(a), current);
+    assert.deepEqual(await download(a, snapshot), original);
+    reject();
+    await a.getByText(/Access ended/).waitFor();
+    assert.deepEqual(await download(a), current);
+    assert.deepEqual(await download(a, snapshot), original);
+    assert.equal(w.folder.read(file), "replacement");
   });
-  await a.route("**/keep", async (route) => {
-    await held;
-    await route.fulfill({ status: 403, json: {} });
-  });
-  const keeping = a.waitForRequest("**/keep");
-  await a.context().setOffline(false);
-  assert.deepEqual(Buffer.from((await keeping).postDataJSON().text), original);
-  const snapshot = "Download recovery 1";
-  assert.deepEqual(await download(a, snapshot), original);
-  assert.deepEqual(await download(a), original);
-  await a.locator(".cm-content").focus();
-  await a.keyboard.insertText("second");
-  const current = Buffer.from(start.replace("x", "firstsecondx"));
-  assert.deepEqual(await download(a), current);
-  assert.deepEqual(await download(a, snapshot), original);
-  reject();
-  await a.getByText(/Access ended/).waitFor();
-  assert.deepEqual(await download(a), current);
-  assert.deepEqual(await download(a, snapshot), original);
-  assert.equal(w.folder.read(file), "replacement");
-});
 
 test("a missing stream registration can rejoin without losing a draft", { skip }, async (t) => {
   const w = await windows();
