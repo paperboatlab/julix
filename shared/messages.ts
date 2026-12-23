@@ -550,6 +550,15 @@ export const MESSAGES = msg([
     fix: "Open the hub in Malachite to find it again, or connect to another.",
   },
   {
+    id: "julix.msg.not-a-hub",
+    level: "error",
+    from: "server",
+    title: "{name} isn't a hub",
+    params: { name: "the folder" },
+    meaning: "The hub's folder is there, but it has no .paperboat/hub.toml.",
+    fix: "Open it with Open folder…, or connect to another hub.",
+  },
+  {
     id: "julix.msg.hub-unreadable",
     level: "error",
     from: "server",

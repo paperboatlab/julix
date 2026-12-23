@@ -7,7 +7,7 @@ import { writeWhole } from "@paperboatlab/ui/write-server";
 import { say } from "../../shared/messages.ts";
 import { paperboatVersion } from "../control.ts";
 import { exampleLocked, FolderError, textAt } from "../folder.ts";
-import { cliFailed, workspaceApps, paperboat } from "../hubs.ts";
+import { cliFailed, hubAt, workspaceApps, paperboat } from "../hubs.ts";
 import { juliaState } from "../peek.ts";
 import { absolute, documents, throughLink } from "../paths.ts";
 import { forget, readConfigFile, recent, remember, settings } from "../store.ts";
@@ -42,7 +42,10 @@ export const workspaceRoutes: Routes<Ctx> = {
     if (body.kind !== "hub") return workIn(null);
     const h = (await userHubs()).find((x) => x.id === str("id"));
     if (!h) throw new FolderError(say("julix.msg.hub-unknown"), 404);
-    if (h.missing) throw new FolderError(say("julix.msg.hub-missing", { name: h.name, path: h.shown }), 410);
+    // `missing` alone: the folder is gone. With `notHub` or `problem` it is there, and is read for itself
+    if (h.missing && !h.notHub && !h.problem)
+      throw new FolderError(say("julix.msg.hub-missing", { name: h.name, path: h.shown }), 410);
+    if (h.notHub && !hubAt(h.path, h.name)) throw new FolderError(say("julix.msg.not-a-hub", { name: h.name }), 410);
     return workIn(h.path, h);
   },
   // a file by its whole path (the shell's, or typed)

@@ -157,6 +157,41 @@ test("a folder made a hub while Julix is open is a hub from the next page load, 
   }
 });
 
+test("a hub the list marks as no hub, or as unreadable, is not called missing when opened by its id", {
+  skip: HOW.empty.skip,
+}, async () => {
+  const tmp = tempDir("julix-marked-");
+  const plain = path.join(tmp, "plain"),
+    lab = path.join(tmp, "lab");
+  put(plain, "pendulum.jl", "x = 1\n");
+  makeHub(lab);
+  spoil(lab, "empty");
+  // as `paperboat hub list --json` gives them: `missing` with why, when the folder is there
+  const marked = [
+    { id: "h_plain", name: "Plain", path: plain, missing: true, notHub: true },
+    { id: "h_furuta", name: "Furuta Lab", path: lab, missing: true, problem: "the file is empty" },
+    { id: "h_gone", name: "Gone", path: path.join(tmp, "gone"), missing: true },
+  ];
+  const bin = fakeCli(
+    path.join(tmp, "paperboat"),
+    `#!/bin/sh\ncase "$1 $2" in\n  "hub list") echo '${JSON.stringify(marked)}' ;;\n  *) echo '[]' ;;\nesac\n`,
+  );
+  const { call, close } = await startServer(null, { tmp, home: path.join(tmp, "pbhome"), bin });
+  const open = async (id: string) => (await call("POST", "/api/workspace", { kind: "hub", id })).json;
+  try {
+    const said = await open("h_plain");
+    assert.deepEqual([said.id, said.error], ["julix.msg.not-a-hub", "Plain isn't a hub"]);
+    assert.equal((await open("h_furuta")).id, "julix.msg.hub-unreadable");
+    assert.equal((await open("h_gone")).id, "julix.msg.hub-missing");
+    assert.equal((await call("GET", "/api/workspace")).json.workspace, null, "nothing opened");
+    nothingPlain(lab);
+    assert.equal(fs.existsSync(path.join(plain, ".julix")), false);
+  } finally {
+    await close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 for (const how of NOW)
   test(`Open in Julix on a window that moved on, hub.toml ${how}: it stays where it is and the person is told`, {
     skip: HOW[how].skip,
