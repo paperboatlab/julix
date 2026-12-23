@@ -29,7 +29,7 @@ An interrupted run stops with an `InterruptException`, the run controls say wher
 
 ## If it doesn't work
 
-- **The run does not stop:** Julia that does not answer within a few seconds is restarted, and the variables are lost.
+- **The run does not stop:** Julia that does not answer within 3 seconds is restarted, and the variables are lost.
 
 ## See also
 

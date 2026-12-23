@@ -1,22 +1,37 @@
 # Look at a figure
 
-Find a figure your code drew, and move around in it.
+Use this to find a figure your code drew, and move around in it.
 
-1. Run code that draws one: the **Figure** panel opens on the last figure of the run.
-2. In a JulixPlot figure with 2D axes: drag to pan, scroll to zoom, {kbd}`Ctrl` drag to zoom to a box, click to pin a reading, double-click to go back. With 3D axes: drag to orbit and scroll to zoom.
-3. Click **Reset view** in the panel's head to go back to the view the script drew.
+## Steps
 
-![A JulixPlot figure in the Figure panel: the step response and its fit, the residual, and the cost surface on 3D axes.](../shots/julix-look-at-a-figure-julixplot-light.webp)
+1. Run code that draws one. The **Figure** panel opens on the last figure of the run.
+2. In a JulixPlot figure with 2D axes, drag to pan, scroll to zoom, or {kbd}`Ctrl` drag to zoom to a box.
+3. In a figure with 3D axes, drag to orbit and scroll to zoom.
+4. Press **Reset view** to go back to the view the script drew.
+
+## What you see when it worked
+
+The head names the figure and its script, such as **Figure 2** and `main.jl`. The view follows your mouse.
+
+> [!note] Screenshot placeholder: julix-look-at-a-figure-julixplot
+> **Shows:** the Figure panel with a JulixPlot figure with 2D and 3D axes.
+> **State:** the 03 JulixPlot example run.
+> **Label:** 1 the head with figure and script, 2 Reset view, 3 Save the figure…, 4 Clear figure.
+> **Crop:** the Figure panel. Light and dark.
 
 ## Variations
 
-- **A figure from an earlier run:** the **Workspace**'s **Figures** tab lists every run that drew figures, the newest first, with its script, its time and how many; click a figure to show it. {kbd}`Ctrl K` lists them too.
-- **From the script or the console:** **→ figure** at the end of a line, or in the **Console**, shows the figure that line or run drew.
-- **Close a run's figures:** the **×** on the run's line in the **Figures** tab.
-- **More room:** drag the edge between the script and the **Figure** panel. {kbd}`Ctrl Alt F` hides or shows the panel.
-- **An image figure** (SVG or PNG from Plots.jl, CairoMakie or your own type) shows as it came, without panning.
+- **A figure from an earlier run:** the **Workspace**'s **Figures** tab lists runs that drew figures, newest first. Click a figure. {kbd}`Ctrl K` lists them too.
+- **From a line or the REPL:** **→ figure** shows the figure that line drew.
+- **More room:** drag the edge between the script and the **Figure** panel.
+- **A picture** (SVG or PNG from Plots.jl, CairoMakie or your own type) shows as it came, without panning.
 
-## Related
+## If it doesn't work
 
-- [Save a figure](save-a-figure.md)
-- [Figures](../concepts/figures.md)
+- **No Figure panel:** it appears once there is a figure. {kbd}`Ctrl Alt F` shows it.
+
+## See also
+
+- [Save a figure](../share/save-a-figure.md)
+- [Delete figures](../organise/delete-figures.md)
+- [Figures](../../concepts/figures.md)
