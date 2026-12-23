@@ -1,6 +1,6 @@
 # Simulate a station and keep the results
 
-In this tutorial you run a station from a script, design a check of its model, and save the run.
+In this tutorial you run a station from a script, look at its linear model, and save the run.
 
 ## What you need
 

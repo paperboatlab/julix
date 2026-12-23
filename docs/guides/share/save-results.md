@@ -36,7 +36,6 @@ Use this to keep numbers, with their units and what made them, in a `.pbr` file 
 
 ## If it doesn't work
 
-- **The folder does not exist:** make it with `mkpath("runs")`.
 - **A `.pbr` opens nothing in the editor:** it is not text. One saved from a Board opens again as a Board: see [the message](../../reference/messages.md#julix.msg.results-file).
 
 ## See also
