@@ -107,7 +107,7 @@ export function TopBar({
           </Key>
         )}
         <PanelsKey
-          panels={PANELS.filter((p) => !guest?.blocked || p.id === "l").map((p) => ({
+          panels={PANELS.filter((p) => !guest?.blocked || (p.id !== "f" && p.id !== "r")).map((p) => ({
             id: p.id,
             label: p.name,
             keys: p.keys,
