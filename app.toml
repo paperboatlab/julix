@@ -11,5 +11,5 @@ opens = ["jl", "mx"]
 views = ["pbr"]
 uses = ["julia-package"]
 # JulixPlot comes with Julix: app install and app update install this version of it, app uninstall takes it away
-packages = { julixplot = "0.2.2" }
+packages = { julixplot = "0.2.3" }
 needs = ["node"]
