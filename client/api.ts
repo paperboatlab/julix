@@ -94,23 +94,42 @@ function work<T>(method: string, url: string, body?: unknown): Promise<T> {
 }
 /** Where a file of a shared hub is read as it is (Download). */
 export const rawFile = (p: string) => `${inHub}/api/raw?path=${q(p)}`;
-/** A new file of a shared hub, with a number where its name is taken, as Julix numbers one (`Folder.create`). */
-export async function addToHub(p: string, data: Blob | string): Promise<{ path: string; expect?: Stamp }> {
+/** Every path the shared hub's tree lists. */
+async function listed() {
   const { tree } = await send<{ tree: Entry[] }>("GET", "tree");
-  const taken = new Set<string>();
+  const paths = new Set<string>();
   const walk = (entries: Entry[]) => {
     for (const e of entries) {
-      taken.add(e.path);
+      paths.add(e.path);
       walk(e.children ?? []);
     }
   };
   walk(tree);
+  return paths;
+}
+const upload = (p: string, data: Blob | string) =>
+  send<{ path: string; expect?: Stamp }>("POST", `${inHub}/api/upload?path=${q(p)}`, undefined, data);
+/** A new file of a shared hub, with a number where its name is taken, as Julix numbers one (`Folder.create`). */
+export async function addToHub(p: string, data: Blob | string): Promise<{ path: string; expect?: Stamp }> {
+  const taken = await listed();
   const dot = p.lastIndexOf("."),
     at = dot > p.lastIndexOf("/") + 1 ? dot : p.length;
   let free = p;
   for (let n = 2; taken.has(free); n++) free = `${p.slice(0, at)}-${n}${p.slice(at)}`;
   // what is made there meanwhile is never written over: the upload numbers its own then
-  return send("POST", `${inHub}/api/upload?path=${q(free)}`, undefined, data);
+  return upload(free, data);
+}
+/** An installed example's files in `to`, a folder of the shared hub that isn't there yet. The script it opens with. */
+export async function exampleToHub(id: string, to: string): Promise<string | undefined> {
+  const files = await send<{ path: string; data: string }[]>("GET", `examples?id=${q(id)}`);
+  if ((await listed()).has(to)) throw new Error(`${to} is there already`);
+  let script: string | undefined;
+  for (const f of files) {
+    const bytes = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0));
+    const { path } = await upload(`${to}/${f.path}`, new Blob([bytes]));
+    if (f.path.endsWith(".jl") && (!script || f.path === "main.jl")) script = path;
+  }
+  return script;
 }
 /** A refusal's status as undo in Files reads it (paperboat-ui#205): in the way, gone, not in the trash, not allowed. */
 const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 410: "trash-gone", 403: "refused" };
@@ -180,8 +199,9 @@ export const api = {
   packPackage: (folder: string, to: string) => call<{ file?: string }>("POST", "/api/make/pack", { folder, to }),
   /** Show in Packages: the Launcher on its Packages page. */
   showPackages: () => call("POST", "/api/launcher", { page: "packages" }),
-  /** The examples for Ctrl K (`paperboat example list`); [] without Paperboat. */
-  examples: () => call<Example[]>("GET", "/api/examples"),
+  /** The examples for Ctrl K (`paperboat example list`); [] without Paperboat. A shared hub's are the host's
+   *  installed ones. */
+  examples: () => (guestMode ? send<Example[]>("GET", "examples") : call<Example[]>("GET", "/api/examples")),
   /** Open example: the CLI opens it where it is, in a new window with the example banner; its Copy goes to `to`, else this folder. */
   openExample: (id: string, to?: string | null) =>
     call("POST", "/api/examples/open", to === undefined ? { id } : { id, to }),
