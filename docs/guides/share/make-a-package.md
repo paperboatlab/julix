@@ -1,4 +1,4 @@
-# Make a package from your scripts
+# Make a package
 
 Use this to turn `.jl` files into a Julia package that you can load with `using`.
 
@@ -13,11 +13,13 @@ Use this to turn `.jl` files into a Julia package that you can load with `using`
 
 A notification says the package was made and installed, with **Show in Packages** and **Save as .pbpkg…**.
 
-> [!note] Screenshot placeholder: julix-make-a-package-dialog
-> **Shows:** the Make a package dialog with two scripts chosen.
-> **State:** two `.jl` files with functions chosen in Files.
-> **Label:** 1 files and what each becomes, 2 Name, 3 Licence, 4 Where, 5 Install it for me now.
-> **Crop:** the dialog. Light and dark.
+> [!note] Picture: julix-make-a-package-dialog
+> **Shows:** the dialog **Make a package** for two scripts.
+> **State:** the folder `tank` with the files `response.jl` and `fit.jl` of this page; both chosen in Files with Ctrl click; the menu's **Make a package from these…** chosen; the name `tank-models` typed.
+> **Labels:** 1 the files and what each becomes, 2 Name, 3 Licence, 4 where the package goes, 5 Install it for me now.
+> **Crop:** the dialog.
+> **Alt:** The dialog Make a package with two scripts, a name and a licence.
+> **Caption:** **Make a package** for two scripts: 1 says what each file becomes.
 
 ## Variations
 

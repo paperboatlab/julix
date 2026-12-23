@@ -15,11 +15,13 @@ Use this to stop code that runs too long, or to throw away everything the sessio
 
 An interrupted run stops with an `InterruptException`, the run controls say where it stopped, and the variables stay. A restarted session has no variables.
 
-> [!note] Screenshot placeholder: julix-stop-or-restart-controls
-> **Shows:** the run controls open while a run goes, with Interrupt.
-> **State:** a script with a loop that sleeps, running.
-> **Label:** 1 Interrupt, 2 Restart the Julia session, 3 the status dot and word.
-> **Crop:** the bottom of the Script panel. Light and dark.
+> [!note] Picture: julix-stop-or-restart-controls
+> **Shows:** the run controls while a run goes on.
+> **State:** the script of this page, `slow.jl`, in the folder `tank`, running for about ten seconds; the run controls opened with Ctrl .
+> **Labels:** 1 Interrupt, 2 the time the run has taken, 3 Restart the Julia session, 4 the word that says what Julia is doing.
+> **Crop:** the last lines of the script, the run controls and the first lines of the REPL.
+> **Alt:** The run controls with Interrupt, a running time and the word Running.
+> **Caption:** The run controls during a run: 1 interrupts it, 2 counts its time, 3 restarts Julia, 4 says that it runs.
 
 ## Variations
 

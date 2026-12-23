@@ -1,4 +1,4 @@
-# Rename, move and undo in Files
+# Manage files
 
 Use this to tidy the folder, and take a step back when you need to.
 
@@ -12,11 +12,13 @@ Use this to tidy the folder, and take a step back when you need to.
 
 A notification says what was done, with **Undo**. A script open in a tab follows its rename, and what you typed in it is saved first.
 
-> [!note] Screenshot placeholder: julix-manage-files-menu
-> **Shows:** the Files panel with a script's menu open.
-> **State:** a folder with scripts and a subfolder; a `.jl` right-clicked.
-> **Label:** 1 New script, 2 New folder, 3 ⋯ with Collapse all, 4 the row's menu.
-> **Crop:** the Files panel and menu. Light and dark.
+> [!note] Picture: julix-manage-files-menu
+> **Shows:** Files with the menu of a script open.
+> **State:** the folder `tank` with `tank.jl`, `pump.jl`, `signal.jl`, `level.csv` and a folder `data`; right click on `pump.jl`.
+> **Labels:** 1 New script, 2 New folder, 3 the ⋯ menu, 4 the menu of the file.
+> **Crop:** the Files panel and the menu.
+> **Alt:** The Files panel with the menu of the script pump.jl.
+> **Caption:** Files. 1 and 2 make a script and a folder, 3 holds undo, redo and the trash, 4 is the menu of a file.
 
 ## Variations
 

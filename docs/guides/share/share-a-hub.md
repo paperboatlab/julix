@@ -1,4 +1,4 @@
-# Work on a shared hub
+# Work in a shared hub
 
 Use this when others should edit your hub's scripts, and maybe run them, in a browser.
 
@@ -16,11 +16,13 @@ Sharing a hub is done with Paperboat: [Share a hub](pb:paperboat/guides/hubs/sha
 
 Everyone edits the same scripts, and others' cursors show. People who may run code share one Julia session.
 
-> [!note] Screenshot placeholder: julix-share-a-hub-guest
-> **Shows:** Julix in a browser on a shared hub, with another person's cursor and the people in the bar.
-> **State:** two browsers signed in to a shared hub with one script open in both.
-> **Label:** 1 the people in the hub, 2 another person's cursor, 3 the status word.
-> **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: julix-share-a-hub-guest
+> **Shows:** a script that two people have open in a shared hub.
+> **State:** the example hub **Furuta Lab** shared with `--run-code`; Mei signed in from a second browser and `tank/tank.jl` open in both; the picture is taken in Mei's browser after the host ran the script, with the host's cursor in the second cell.
+> **Labels:** 1 the people in the hub, 2 the cursor of the other person, 3 who ran the script.
+> **Crop:** the bar, the script and the REPL.
+> **Alt:** Julix in a browser with a second person's cursor in the script.
+> **Caption:** A script in a shared hub: 1 the people who are in it, 2 the other person's cursor, 3 who started the run.
 
 ## Variations
 

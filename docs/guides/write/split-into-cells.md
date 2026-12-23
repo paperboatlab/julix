@@ -12,11 +12,13 @@ Use this to cut a long script into pieces that you run one at a time.
 
 A thin rule appears above the line. The cell the cursor is in is tinted, and the foot of the editor says which it is, for example *cell 2 of 5*.
 
-> [!note] Screenshot placeholder: julix-split-into-cells-rules
-> **Shows:** the editor with several cells.
-> **State:** `main.jl` of the 02 Notebook example; the cursor in the third cell.
-> **Label:** 1 a cell line starting with `##`, 2 the tinted cell, 3 the foot saying which cell.
-> **Crop:** the Script panel. Light and dark.
+> [!note] Picture: julix-split-into-cells-rules
+> **Shows:** a script with three cells, the second one tinted because the cursor is in it.
+> **State:** `tank.jl` from the page *Getting started with Julix*, run once with F5; the cursor in the cell *Fit a first-order model*.
+> **Labels:** 1 the rule above the title of a cell, 2 the tinted cell, 3 the place in the foot of the editor.
+> **Crop:** the Script panel.
+> **Alt:** A script with three cells, the second one tinted.
+> **Caption:** A rule marks the start of each cell (1). The tinted cell is the one the cursor is in (2), and the foot says which it is (3).
 
 ## Variations
 

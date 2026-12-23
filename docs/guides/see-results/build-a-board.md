@@ -13,11 +13,13 @@ Use this to put the figures and variables that matter side by side, in place of 
 
 The card shows on the Board. You go back to the script, and a notification says it was added, with **Show** and **Undo**.
 
-> [!note] Screenshot placeholder: julix-build-a-board-cards
-> **Shows:** a Board with a figure card, a scalar card and a vector table card.
-> **State:** the 02 Notebook example run; the figure, `K̂` and `h` dragged to the Board.
-> **Label:** 1 the Board key, 2 a figure card, 3 a variable card, 4 Arrange, 5 the Board's ⋯ menu.
-> **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: julix-build-a-board-cards
+> **Shows:** a Board with a figure, two numbers and the values of a vector.
+> **State:** `tank.jl` from the page *Getting started with Julix*, run; the figure, `K`, `τ` and `h` dragged to the Board, the figure large at the left and the other cards beside it.
+> **Labels:** 1 the Board key, 2 the card of a figure, 3 the card of a variable, 4 Arrange, 5 the ⋯ menu of the Board.
+> **Crop:** the Board with the right end of the bar above it.
+> **Alt:** A Board with a figure, two numbers and a table of values.
+> **Caption:** A Board with results of one script. Cards follow the script: run it again and they change.
 
 ## Variations
 

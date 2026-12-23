@@ -15,11 +15,13 @@ Use this to change the text of a script.
 
 An unsaved script has a dot on its tab, which goes once it is saved. The foot of the editor shows the line, the column and the cell.
 
-> [!note] Screenshot placeholder: julix-edit-a-script-completion
-> **Shows:** the editor with a completion list open.
-> **State:** a script of the 02 Notebook example, copied to a folder, after a run; the caret after the first letters of `response`.
-> **Label:** 1 completion list, 2 the foot with line, column and cell.
-> **Crop:** the Script panel. Light and dark.
+> [!note] Picture: julix-edit-a-script-completion
+> **Shows:** the editor with the list of completions open.
+> **State:** `tank.jl` from the page *Getting started with Julix*, run once; below its last line `res` typed, the list open with `response` first.
+> **Labels:** 1 the list, 2 the kind of a name and what it is.
+> **Crop:** the lower part of the script with the list, and the foot of the editor.
+> **Alt:** A list of names that start with res below the cursor, the function response first.
+> **Caption:** Completions come from the session as well as from Julia: `response` is the function this script defined.
 
 ## Variations
 
@@ -31,7 +33,7 @@ An unsaved script has a dot on its tab, which goes once it is saved. The foot of
 
 ## If it doesn't work
 
-- **Nothing can be typed:** the folder is an example. See [Examples](../../concepts/examples.md).
+- **Nothing can be typed:** the folder is an example. See [[guides/organise/open-an-example|Open an example]].
 - **The tab says the file is not text:** Julix opens only UTF-8 text.
 - **There are no completions from your variables:** Julia has not started. Run something first.
 

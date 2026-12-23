@@ -51,11 +51,13 @@ Run the cell. `run.pbr` appears in **Files**, with the outputs, the settings, th
 
 A run you can compare with Simplicial's: with a number for the input, the results have the same bits.
 
-> [!note] Screenshot placeholder: julix-simulate-and-save-result
-> **Shows:** the script, the outputs plotted and the matrices in Variables.
-> **State:** all cells run with a station that has at least one input.
-> **Label:** 1 the script, 2 the output plot, 3 `A` open as a table, 4 `run.pbr` in Files.
-> **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: julix-simulate-and-save-result
+> **Shows:** the script, the figure of the run and the variables.
+> **State:** the script `run.jl` of this page in the folder `cart-pole`, all cells run; the row of the matrix `A` open in **Variables**; `run.pbr` in Files.
+> **Labels:** 1 the results file, 2 the figure with one plot for each output, 3 the matrix A.
+> **Crop:** the whole window.
+> **Alt:** Julix with the outputs of a cart-pole in a figure and the matrix A in the Workspace.
+> **Caption:** The end of this tutorial: the run as a figure (2), its linear model (3) and the results file (1).
 
 ## See also
 

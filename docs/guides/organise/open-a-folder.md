@@ -11,11 +11,13 @@ Use this to choose where Julix works: a folder on this computer, or a hub.
 
 The window switches to the folder without a restart: **Files** lists it and its name is in the bar. Its Julia session belongs to it. Unsaved typing is asked about first.
 
-> [!note] Screenshot placeholder: julix-open-a-folder-start
-> **Shows:** the Start page with Open folder…, Open file…, New script and the recent list.
-> **State:** Julix with no folder open, after a few folders were used.
-> **Label:** 1 Open folder…, 2 Open file…, 3 New script, 4 recent list.
-> **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: julix-open-a-folder-start
+> **Shows:** the Start page.
+> **State:** Julix with no folder open, after the folders `tank`, `cart-pole` and `plots` and the hub **Furuta Lab** were used.
+> **Labels:** 1 Open folder…, 2 Open file…, 3 New script, 4 the recent list.
+> **Crop:** the content of the Start page, without the empty space around it.
+> **Alt:** The Start page with keys to open a folder or a file and to make a script, and the list of recent places.
+> **Caption:** The Start page. 4 lists what you had open last.
 
 ## Variations
 

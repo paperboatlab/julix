@@ -1,4 +1,4 @@
-# Formats
+# File formats
 
 The files Julix reads and writes.
 

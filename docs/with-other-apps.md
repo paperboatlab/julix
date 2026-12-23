@@ -1,4 +1,4 @@
-# With other apps
+# Work with other apps
 
 What Julix takes from the other Paperboat apps and gives to them. Each app's own side is in its docs.
 

@@ -1,4 +1,4 @@
-# Take and annotate a screenshot
+# Take a screenshot
 
 Use this to capture the Julix window, mark it and copy it or save it in the folder.
 

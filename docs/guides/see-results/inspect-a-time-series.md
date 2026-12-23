@@ -23,11 +23,13 @@ s = Series(0:0.1:10, sin.(0:0.1:10); name = "u", unit = "V")
 
 The graph follows the change, and the variable in the session holds the new value.
 
-> [!note] Screenshot placeholder: julix-inspect-a-time-series-graph
-> **Shows:** a series open in Variables with Name, Unit, Between samples and the Graph tab.
-> **State:** the script above run; `s` open.
-> **Label:** 1 Name and Unit, 2 Between samples, 3 the tabs Graph, Samples, Time, 4 the graph.
-> **Crop:** the Workspace panel. Light and dark.
+> [!note] Picture: julix-inspect-a-time-series-graph
+> **Shows:** a series open in the Variables tab, on its graph.
+> **State:** the script of this page in the folder `tank`, run; the row `raw` open.
+> **Labels:** 1 Name and Unit, 2 Between samples, 3 the tabs Graph, Samples and Time, 4 the graph.
+> **Crop:** the Workspace panel.
+> **Alt:** A time series in the Workspace with its name, its unit and its graph.
+> **Caption:** A series open in **Variables**. You can change its name, its unit and its samples here.
 
 ## Variations
 

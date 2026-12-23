@@ -13,11 +13,13 @@ Use this to stop a script at a line and look at its variables there.
 
 A dot marks a breakpoint and an arrow the line the run waits at. The **Workspace** shows its **Debug** tab with the **Call stack**, the frame's **Locals**, **Watch** and every breakpoint. The run controls show the step keys.
 
-> [!note] Screenshot placeholder: julix-debug-a-script-paused
-> **Shows:** a debug run paused at a breakpoint.
-> **State:** the 02 Notebook example copied to a folder; a breakpoint on the line in `gauss_newton` that computes `r`; paused there.
-> **Label:** 1 breakpoint and arrow, 2 step keys in the run controls, 3 Call stack, 4 Locals, 5 Watch.
-> **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: julix-debug-a-script-paused
+> **Shows:** a run that waits at a breakpoint.
+> **State:** the script `mean_level.jl` of this page in the folder `tank`; a breakpoint on the line `total += level`; started with Ctrl F5 and continued to the third stop; `total / n` added under **Watch**. Files and the Figure panel are closed.
+> **Labels:** 1 the breakpoint and the arrow at the line that runs next, 2 the keys that step, in the run controls, 3 Call stack, 4 Locals, 5 Watch, 6 Breakpoints.
+> **Crop:** the script with the run controls, and the Workspace beside it.
+> **Alt:** A script stopped at a breakpoint, with the values of its variables in the Debug tab.
+> **Caption:** A run waits at a breakpoint (1). The run controls step on (2), and the **Debug** tab shows where the run is and what the variables hold (3 to 6).
 
 ## Variations
 

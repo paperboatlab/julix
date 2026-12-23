@@ -1,4 +1,4 @@
-# simulate with a flow file
+# simulate (flow)
 
 Run a flow (`.psf`) on a station.
 

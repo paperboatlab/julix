@@ -21,12 +21,6 @@ The figure goes from the **Figure** panel and the **Figures** tab. A notificatio
 - **A figure on a Board:** deleting it asks first, names the Board, and takes its card off too. **Undo** puts both back.
 - **Clear figure** never asks and leaves Board cards in place. A live card says its figure is cleared until the script runs again.
 
-> [!note] Screenshot placeholder: julix-delete-figures-ask
-> **Shows:** the question that asks before deleting a figure that is on a Board.
-> **State:** a figure dragged to a Board, then its × pressed in the Figures tab.
-> **Label:** 1 the Board named, 2 Cancel, 3 Delete.
-> **Crop:** the dialog. Light and dark.
-
 ## If it doesn't work
 
 - **Clear figure is greyed:** no figure shows in the panel.

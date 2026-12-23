@@ -1,4 +1,4 @@
-# simulate
+# simulate (station)
 
 Run a station's system by itself, with inputs given in Julia.
 

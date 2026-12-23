@@ -1,4 +1,4 @@
-# Arrange a Board and keep runs to compare
+# Arrange a Board and compare runs
 
 Use this to set the size and place of cards, and to keep an old run beside a new one.
 
@@ -14,11 +14,13 @@ Use this to set the size and place of cards, and to keep an old run beside a new
 
 The pinned card keeps its run, and says when that run was. The other cards follow the latest run.
 
-> [!note] Screenshot placeholder: julix-arrange-a-board-compare
-> **Shows:** a Board in Arrange with a pinned figure beside the live one.
-> **State:** the 02 Notebook example run, its figure added and pinned, a time constant changed, run again and added.
-> **Label:** 1 Arrange, 2 the size choices, 3 a pinned card with its date, 4 the live card.
-> **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: julix-arrange-a-board-compare
+> **Shows:** a Board while you arrange it, with a pinned figure beside the live one.
+> **State:** `tank.jl` from the page *Getting started with Julix*, run; its figure on the Board and pinned; `K, τ = argmin(…)` in the script followed by a line `τ = 10.0`, run again, and the new figure added beside the pinned one; **Arrange** on.
+> **Labels:** 1 Arrange, 2 the sizes of a card, 3 the pinned card with its date, 4 the live card.
+> **Crop:** the Board.
+> **Alt:** Two figures side by side on a Board, the left one pinned.
+> **Caption:** Two tries side by side. The pinned card (3) keeps the first one; the live card (4) follows the script.
 
 ## Variations
 

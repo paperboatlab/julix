@@ -13,11 +13,21 @@ Use this to find a figure your code drew, and move around in it.
 
 The head names the figure and its script, such as **Figure 2** and `main.jl`. The view follows your mouse.
 
-> [!note] Screenshot placeholder: julix-look-at-a-figure-julixplot
-> **Shows:** the Figure panel with a JulixPlot figure with 2D and 3D axes.
-> **State:** the 03 JulixPlot example run.
-> **Label:** 1 the head with figure and script, 2 Reset view, 3 Save the figure…, 4 Clear figure.
-> **Crop:** the Figure panel. Light and dark.
+> [!note] Picture: julix-look-at-a-figure-julixplot
+> **Shows:** the Figure panel with a figure that has a flat plot and a 3D surface.
+> **State:** the script of this page in the folder `tank`, run; the surface turned a little with the mouse.
+> **Labels:** 1 the figure's number and its script, 2 Reset view, 3 Save the figure…, 4 Clear figure.
+> **Crop:** the Figure panel.
+> **Alt:** The Figure panel with a line plot above a 3D surface.
+> **Caption:** The Figure panel. 2 brings the first view back, 3 saves the figure, 4 empties the panel.
+
+> [!note] Picture: julix-look-at-a-figure-list
+> **Shows:** the Figures tab with the figures of several runs.
+> **State:** `tank.jl` from the page *Getting started with Julix*, run three times (F5, then its last cell with Ctrl Enter, then a second script `pump.jl` that draws two figures); the tab **Figures**, the pointer on a row of the older run so that its × shows.
+> **Labels:** 1 a run with its time, 2 a figure of it, 3 the × that deletes it.
+> **Crop:** the Workspace panel.
+> **Alt:** The Figures tab with a list of runs and the figures each one drew.
+> **Caption:** The figures of every run, newest first. A click shows a figure again.
 
 ## Variations
 

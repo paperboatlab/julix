@@ -13,11 +13,21 @@ Use this to see what a variable holds, and to change its numbers in the session.
 
 The row opens with its value, **Open…** and **Copy value**. A vector or a matrix shows as a table of its values by index, with its size and element type, such as *3 × 4 Float64*. The editor changes the session at once, and the next run sees the new value.
 
-> [!note] Screenshot placeholder: julix-inspect-a-variable-table
-> **Shows:** the Variables tab with a vector row open to its table of values.
-> **State:** the 02 Notebook example run; the vector `h` opened.
-> **Label:** 1 Filter variables, 2 the open row's size and type, 3 the values table, 4 Open…, 5 Copy value.
-> **Crop:** the Workspace panel. Light and dark.
+> [!note] Picture: julix-inspect-a-variable-table
+> **Shows:** the Variables tab with the row of a vector open to its values.
+> **State:** `tank.jl` from the page *Getting started with Julix*, run; the row `h` open.
+> **Labels:** 1 Filter variables, 2 the size and type, 3 the values, 4 Open…, 5 Copy value.
+> **Crop:** the Workspace panel.
+> **Alt:** The list of variables with the vector h open to a table of its values.
+> **Caption:** The vector `h` open in **Variables**: 2 its size, 3 its values, 4 opens them in an editor of their own.
+
+> [!note] Picture: julix-inspect-a-variable-editor
+> **Shows:** the editor of a matrix, over the window.
+> **State:** in the folder `tank`, the matrix `A = [0 1; -2 -3]` made in the REPL; its row double-clicked in **Variables**; one value being changed.
+> **Labels:** 1 the name with its size, 2 the tag *edits the session*, 3 the value you change.
+> **Crop:** the editor.
+> **Alt:** A 2 by 2 matrix in an editor with one of its values being changed.
+> **Caption:** A matrix in the editor. The tag (2) says that a change goes to the session.
 
 ## Variations
 

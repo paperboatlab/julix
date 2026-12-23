@@ -12,11 +12,13 @@ Use this to ask the session something without changing a script.
 
 The expression appears after `julia>`, with its value below. What it defines stays in the session for the next run.
 
-> [!note] Screenshot placeholder: julix-use-the-repl-entry
-> **Shows:** the REPL with two entries and the input line.
-> **State:** after a run of the 02 Notebook example, the expression `K̂ / τ̂` entered.
-> **Label:** 1 an entry after `julia>`, 2 the input line, 3 the REPL key in the strip.
-> **Crop:** the REPL panel. Light and dark.
+> [!note] Picture: julix-use-the-repl-entry
+> **Shows:** the REPL with a run, two expressions and their answers, and the input line.
+> **State:** `tank.jl` from the page *Getting started with Julix*, run with F5; then `5 + τ * log(10)` and `maximum(h)` entered.
+> **Labels:** 1 the entry of a run, 2 an expression and its answer, 3 the input line.
+> **Crop:** the REPL panel.
+> **Alt:** The REPL with the output of a run and two expressions with their answers.
+> **Caption:** The REPL: 1 what a run printed, 2 an expression and its answer, 3 the line where you type.
 
 ## Variations
 

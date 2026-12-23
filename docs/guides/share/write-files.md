@@ -1,4 +1,4 @@
-# Write results into your folder
+# Read and write files from a script
 
 Use this to have a script save a figure, a table or any file.
 

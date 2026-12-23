@@ -1,24 +1,34 @@
-# Write
+# Write scripts
 
-A script in Julix is a plain `.jl` file, split into cells that you run one at a time. These pages say how to make one, edit it and cut it into cells.
+Make scripts, split them into cells, and edit them with completion and search.
 
-**Tasks**
+A Julix script is a plain `.jl` file. Lines that start with `##` divide it into *cells*, so you can load your data once and then run only the part you are working on. To Julia those lines are comments: the same file runs from a terminal, on another computer, or inside a package. The editor knows the running session as well as the language, so it completes the names of your own variables, and it writes the Greek letters and symbols that Julia code often uses.
+
+> [!note] Picture: julix-write-script
+> **Shows:** the Files panel and the script beside it, with values at the right end of the lines that made them.
+> **State:** the folder `tank` with `tank.jl` from the page *Getting started with Julix*, `level.csv` and `signal.jl` from the page *Clean a measured signal*; `tank.jl` open and run with F5; the cursor in the second cell.
+> **Crop:** the Files and Script panels, side by side.
+> **Alt:** The files of a folder, and a script in three cells with a value at the end of each line.
+> **Caption:** A script after a run. Each line that made a value shows it at its right end.
+
+## Topics
+
+### Scripts and cells
 
 ```toctree
-[[guides/write/new-script|Make a new script: in the folder, a subfolder or a new place]]
-[[guides/write/edit-a-script|Edit a script: completion, find and replace, comments and editor keys]]
-[[guides/write/split-into-cells|Split a script into cells: run one piece at a time]]
+[[guides/write/new-script]]
+[[guides/write/edit-a-script]]
+[[guides/write/split-into-cells]]
 ```
 
-**Concepts**
+## Examples
 
-- [Cells and runs](../../concepts/cells-and-runs.md): what a cell is and what a run keeps.
+| Example | What it shows |
+| --- | --- |
+| [[getting-started\|Getting started with Julix]] | A script in three cells: data, a fit, a figure |
+| [[tutorials/compare-on-a-board\|Fit a step response and compare two tries]] | Cells you run again and again while you try values |
 
-**Reference**
+## Related information
 
-- [Shortcuts](../../reference/shortcuts.md): every key.
-- [Formats](../../reference/formats.md): what a script file may hold.
-
-## See also
-
-- [Run](../run/index.md)
+- [[concepts/cells-and-runs|Cells and runs]]: what a cell is, and what a run keeps
+- [[guides/run/index|Run scripts]]: the next step

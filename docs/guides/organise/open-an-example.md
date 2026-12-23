@@ -13,11 +13,13 @@ Use this to run one of Julix's examples, and copy it to change it.
 
 The example opens where it is, in a new window, with a line at the top that says it is read-only. The copy opens in its own window and is yours.
 
-> [!note] Screenshot placeholder: julix-open-an-example-banner
-> **Shows:** an example open, with the read-only line at the top.
-> **State:** 02 Notebook opened from Ctrl K, run.
-> **Label:** 1 the read-only line, 2 its copy button.
-> **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: julix-open-an-example-banner
+> **Shows:** an example open in place, with the line that says it is read-only.
+> **State:** the example 02 Notebook opened from Ctrl K, and run.
+> **Labels:** 1 the line, 2 its key that copies the example.
+> **Crop:** the Script panel with the line above it.
+> **Alt:** The script of an example below a line that says it is read-only.
+> **Caption:** An example runs where it is. The key at the end of the line makes a copy you can change.
 
 ## Variations
 
@@ -34,5 +36,5 @@ The example opens where it is, in a new window, with a line at the top that says
 
 ## See also
 
-- [Examples](../../concepts/examples.md)
+- [[tutorials/index|Tutorials and examples]]
 - [Getting started](../../getting-started.md)

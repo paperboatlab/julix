@@ -6,11 +6,13 @@ help: ["julix.page.start#start", "julix.panel.files#files", "julix.panel.script#
 
 Every part of the Julix window in the order you see it, then every dialog. Press {kbd}`F1` with the focus in a panel or dialog to open its section here.
 
-> [!note] Screenshot placeholder: julix-interface-window
-> **Shows:** the whole window with all panels.
-> **State:** the 02 Notebook example copied to a folder and run.
-> **Label:** 1 menu bar, 2 folder or hub name, 3 runtimes key, 4 notifications, 5 Board key, 6 panels key, 7 Files, 8 Script, 9 run controls, 10 Figure, 11 REPL, 12 Workspace.
-> **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: julix-interface-window
+> **Shows:** the whole window with every panel open, in a hub.
+> **State:** the example hub **Furuta Lab** open; a folder `tank` in it with `tank.jl` from the page *Getting started with Julix*, run with F5; the run controls open; a Board exists.
+> **Labels:** 1 the menus, 2 the name of the folder or hub, 3 the runtimes key, 4 the notifications, 5 the Board key, 6 the panels key, 7 Files, 8 the script, 9 the run controls, 10 the Figure panel, 11 the REPL, 12 the Workspace.
+> **Crop:** the whole window.
+> **Alt:** The Julix window with its parts numbered.
+> **Caption:** The parts of the window. The sections below describe each of them.
 
 ## F1
 
@@ -38,6 +40,11 @@ The bar is the same in every Paperboat app: [the bar](pb:paperboat/reference/int
 
 The window with no folder open: **Open folder…**, **Open file…**, **New script**, **Connect to a hub…** (with Malachite), and recent folders, hubs and files. Drop a folder or a file on it to open it. See [the Start page](pb:paperboat/reference/interface#start).
 
+> [!note] Picture: julix-open-a-folder-start
+> **Shows:** the same picture as on the page *Open a folder or a hub*; use the same files.
+> **Alt:** The Start page with keys to open a folder or a file and to make a script, and the list of recent places.
+> **Caption:** The Start page.
+
 ## Files
 
 The folder's files as a tree, with their count.
@@ -49,6 +56,11 @@ The folder's files as a tree, with their count.
 - **The foot**: the folder's path, or *history kept* in a hub.
 
 In an example the tree only opens files and copies paths; **⋯** has **Collapse all**. See [Manage files](../guides/organise/manage-files.md).
+
+> [!note] Picture: julix-manage-files-menu
+> **Shows:** the same picture as on the page *Manage files*; use the same files.
+> **Alt:** The Files panel with the menu of the script pump.jl.
+> **Caption:** Files with the menu of a file.
 
 ## Script
 
@@ -62,6 +74,11 @@ Each script keeps its own undo, cursor and scroll. What you type is saved once y
 
 Another app's file, opened as a preview, shows **Open in** its app above it. Images and files that are not UTF-8 text are not edited. See [Edit a script](../guides/write/edit-a-script.md) and [preview tabs](pb:paperboat/reference/interface#preview-tabs).
 
+> [!note] Picture: julix-split-into-cells-rules
+> **Shows:** the same picture as on the page *Split a script into cells*; use the same files.
+> **Alt:** A script with three cells, the second one tinted.
+> **Caption:** The Script panel.
+
 ## Figure
 
 The figure shown, beside the script. Its head names the figure and its script.
@@ -73,6 +90,11 @@ The figure shown, beside the script. Its head names the figure and its script.
 
 The panel appears once there is a figure. Drag its edge to resize; {kbd}`Ctrl Alt F` hides it.
 
+> [!note] Picture: julix-look-at-a-figure-julixplot
+> **Shows:** the same picture as on the page *Look at a figure*; use the same files.
+> **Alt:** The Figure panel with a line plot above a 3D surface.
+> **Caption:** The Figure panel.
+
 ## Board
 
 The Board used last, in place of the script, the Figure panel and the REPL.
@@ -82,6 +104,11 @@ The Board used last, in place of the script, the Figure panel and the REPL.
 - **Empty**: says where the Board's file will be.
 
 {kbd}`Alt B` again goes back. See [Boards](../concepts/boards.md).
+
+> [!note] Picture: julix-build-a-board-cards
+> **Shows:** the same picture as on the page *Build a Board of results*; use the same files.
+> **Alt:** A Board with a figure, two numbers and a table of values.
+> **Caption:** A Board.
 
 ## Run controls
 
@@ -94,6 +121,11 @@ The notch at the bottom edge of the script, and in the REPL's strip. At rest it 
 
 In a debug run: **Continue** or **Pause**, **Step over**, **Step in**, **Step out**, **Stop debugging**, and the line and function. See [Run a script](../guides/run/run-code.md).
 
+> [!note] Picture: julix-run-controls
+> **Shows:** the same picture as on the page *Run scripts*; use the same files.
+> **Alt:** The run controls between a script and the REPL, which shows what the script printed.
+> **Caption:** The run controls, open.
+
 ## REPL
 
 The bottom panel: what runs printed, returned, drew and threw, with a line for Julia.
@@ -104,6 +136,11 @@ The bottom panel: what runs printed, returned, drew and threw, with a line for J
 
 {kbd}`Ctrl J` hides or shows it.
 
+> [!note] Picture: julix-use-the-repl-entry
+> **Shows:** the same picture as on the page *Try an expression in the REPL*; use the same files.
+> **Alt:** The REPL with the output of a run and two expressions with their answers.
+> **Caption:** The REPL.
+
 ## Workspace
 
 The session, at the right. Three tabs:
@@ -113,6 +150,14 @@ The session, at the right. Three tabs:
 - **Figures**: each run's figures, newest first, with the script and time; **×** deletes.
 
 Drag a variable or a figure onto a Board. {kbd}`Ctrl Alt B` hides or shows the panel. See [Look at a variable](../guides/see-results/inspect-a-variable.md).
+
+> [!note] Picture: julix-interface-workspace
+> **Shows:** the three tabs of the Workspace side by side: Variables, Debug, Figures.
+> **State:** Variables and Figures: `tank.jl` from the page *Getting started with Julix*, run twice. Debug: the script `mean_level.jl` of the page *Debug a script*, waiting at its breakpoint. Three pictures of the same panel, put side by side with a small gap.
+> **Labels:** 1 Variables, 2 Debug, 3 Figures.
+> **Crop:** the Workspace panel, three times.
+> **Alt:** The Workspace on each of its three tabs.
+> **Caption:** The Workspace: 1 the variables of the session, 2 the debugger, 3 the figures of every run.
 
 ## Search (Ctrl K)
 

@@ -1,4 +1,4 @@
-# Clean up a measured signal and save it
+# Clean a measured signal
 
 In this tutorial you make a noisy signal as a time series, cut and resample it, and save it with its unit.
 
@@ -62,11 +62,12 @@ r["level"]
 
 A cleaned signal with its name and unit in a file that every Paperboat app reads.
 
-> [!note] Screenshot placeholder: julix-measured-signal-result
-> **Shows:** the script, the figure of the resampled signal and the series `slow` open in Variables.
-> **State:** all cells run.
-> **Label:** 1 the cells, 2 the figure, 3 the series graph.
-> **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: julix-measured-signal-result
+> **Shows:** the figure of the raw and the cleaned signal, and the cleaned series open in the Workspace.
+> **State:** the script `signal.jl` of this page, all cells run; the row `slow` open in **Variables** on its **Graph** tab.
+> **Crop:** the Figure panel and the Workspace, side by side.
+> **Alt:** A noisy signal and its cleaned version in one figure, and the graph of the cleaned series beside it.
+> **Caption:** The result: the measured level, and the same signal cleaned and put on an even time grid.
 
 ## See also
 

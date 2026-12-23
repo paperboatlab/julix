@@ -18,12 +18,6 @@ Use this to run a station that Simplicial packaged, from a Julia script, with in
 
 The **Figure** panel shows one axis per output. In the **Workspace**, `r` is a run with its outputs, shown as a graph.
 
-> [!note] Screenshot placeholder: julix-simulate-a-station-result
-> **Shows:** a script that loads and simulates a station, with the plot of its outputs.
-> **State:** a folder with a station `.pst` and the script of the steps above, run.
-> **Label:** 1 `Station(...)`, 2 the figure with one axis per output, 3 `r` in Variables.
-> **Crop:** whole window 1440x900. Light and dark.
-
 ## Variations
 
 - **A signal input:** `u = (t = [0, 1, 2], u = [0, 1, 1])`.

@@ -1,4 +1,4 @@
-# Arrange the panels
+# Arrange the window
 
 Use this to show the panels you need and give the script room.
 
@@ -11,11 +11,13 @@ Use this to show the panels you need and give the script room.
 
 The panel shows or hides. A hidden side panel keeps a slim bar with its name; click it to show the panel.
 
-> [!note] Screenshot placeholder: julix-arrange-the-window-panels
-> **Shows:** the window with some panels hidden as slim bars and the View menu open.
-> **State:** 02 Notebook run; Files hidden.
-> **Label:** 1 the View menu, 2 the panels key, 3 a slim bar, 4 the edge to drag.
-> **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: julix-arrange-the-window-panels
+> **Shows:** the window with two panels closed to slim bars, and the View menu open.
+> **State:** `tank.jl` from the page *Getting started with Julix*, run; Files and the Workspace closed; the View menu open.
+> **Labels:** 1 the View menu, 2 the panels key, 3 a closed panel, 4 the edge between two panels, which you drag.
+> **Crop:** the whole window.
+> **Alt:** Julix with the View menu open and two panels closed to slim bars.
+> **Caption:** Files and the Workspace are closed to slim bars (3), so the script and the figure have the room.
 
 ## Variations
 

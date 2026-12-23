@@ -12,11 +12,13 @@ Use this to start a new `.jl` file in the folder you work in.
 
 The script opens in a tab. Its first line names the run keys, and it has a first cell, `## First cell`. It is saved as you pause typing.
 
-> [!note] Screenshot placeholder: julix-new-script-first-cell
-> **Shows:** the Julix window just after a new script `fit.jl` was made, with its template text in the editor.
-> **State:** an open folder with a few scripts; `fit.jl` selected in Files and open in a tab.
-> **Label:** 1 New script key in Files, 2 the new tab, 3 the first cell line `## First cell`.
-> **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: julix-new-script-first-cell
+> **Shows:** a script just made, with the text every new script starts with.
+> **State:** the folder `tank` open, with `tank.jl` and a subfolder `data`; Ctrl N pressed, `pump.jl` typed, **Create** clicked; `pump.jl` is open in a tab and selected in Files.
+> **Labels:** 1 the New script key in Files, 2 the tab of the new script, 3 the line that starts its first cell.
+> **Crop:** the Files and Script panels, side by side, down to a few lines below the script's text.
+> **Alt:** Files with the new script pump.jl selected, and its first lines in the editor.
+> **Caption:** A new script. 1 makes one, 2 is its tab, and 3 is the line that opens its first cell.
 
 ## Variations
 

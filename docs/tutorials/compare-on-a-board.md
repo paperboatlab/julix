@@ -1,4 +1,4 @@
-# Fit a model and compare two tries on a Board
+# Fit a step response and compare two tries
 
 In this tutorial you stop a fit inside its loop, then keep two fits side by side on a Board. It takes about twenty minutes.
 
@@ -32,11 +32,13 @@ Press {kbd}`Alt B` to go back. Change `steps = 10` to `steps = 0` in `gauss_newt
 
 The pinned cards show the refined fit (`K̂` about 4.97, `rms` about 0.0362) and the live cards the grid's (`K̂` 5.0, `rms` about 0.0386). Use **Arrange** to set them side by side.
 
-> [!note] Screenshot placeholder: julix-compare-on-a-board-result
-> **Shows:** a Board with pinned cards on one row and live cards on the next.
-> **State:** after step 5.
-> **Label:** 1 the pinned cards, 2 the live cards, 3 Arrange.
-> **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: julix-compare-on-a-board-result
+> **Shows:** the Board this tutorial ends with: two tries of a fit, each with its figure, its time constant and its error.
+> **State:** the script `fit.jl` of this page, after the last section.
+> **Labels:** 1 the pinned cards of the first try, 2 the live cards of the second.
+> **Crop:** the Board.
+> **Alt:** A Board with two rows of cards: a figure, a time constant and an error for each try.
+> **Caption:** The finished Board: the first try pinned (1), the second one live (2).
 
 ## See also
 

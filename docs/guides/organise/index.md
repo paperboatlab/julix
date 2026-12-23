@@ -1,27 +1,34 @@
-# Organise
+# Organise your work
 
-Julix works in one folder or hub at a time, and its window holds panels you can show and hide. These pages say how to open folders and examples, manage files, tidy figures and arrange the window.
+Open folders, hubs and examples, manage files, and arrange the window.
 
-**Tasks**
+Julix works in one place at a time. That is a *folder* on your computer, or a *hub*: a folder that Paperboat knows by name, keeps the history of, and can share with other people. A script finds its data in it and leaves its results there, so one folder for each piece of work keeps things simple. Each folder has its own Julia session. The panels around the script show and hide with a key, so you can give the room to the script, the figure or the values, whichever you are working on.
+
+> [!note] Picture: julix-organise-files
+> **Shows:** the left end of the bar with the hub's name, and Files below it.
+> **State:** the example hub **Furuta Lab** open in Julix, two of its folders open in Files, one script selected.
+> **Crop:** the bar's left end and the Files panel.
+> **Alt:** The Files panel of the hub Furuta Lab with scripts, notes and data in folders.
+> **Caption:** A hub open in Julix. Scripts, notes, flows and data lie side by side.
+
+## Topics
+
+### Folders and files
 
 ```toctree
-[[guides/organise/open-a-folder|Open a folder or a hub]]
-[[guides/organise/open-an-example|Open an example and copy it]]
-[[guides/organise/manage-files|Rename, move, undo and restore files]]
-[[guides/organise/delete-figures|Delete or clear figures]]
-[[guides/organise/arrange-the-window|Arrange the panels]]
+[[guides/organise/open-a-folder]]
+[[guides/organise/open-an-example]]
+[[guides/organise/manage-files]]
 ```
 
-**Concepts**
+### The window
 
-- [Examples](../../concepts/examples.md): why an example is read-only.
-- [The folder and its session](../../concepts/folder-and-session.md): one folder, one Julia.
+```toctree
+[[guides/organise/arrange-the-window]]
+```
 
-**Reference**
+## Related information
 
-- [Interface](../../reference/interface.md): every panel and dialog.
-- [Shortcuts](../../reference/shortcuts.md): the panel keys.
-
-## See also
-
-- [Share](../share/index.md)
+- [[concepts/folder-and-session|The folder and its session]]: why each folder has its own Julia
+- [[reference/shortcuts|Keyboard shortcuts]]: the keys that show and hide panels
+- [Organise your work](pb:paperboat/guides/organise/index) in the Paperboat guide: what is the same in every app

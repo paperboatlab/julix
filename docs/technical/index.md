@@ -48,4 +48,4 @@ The site's default docs come from the `release` branch: the latest release tag, 
 
 ## See also
 
-- [Home](../index.md)
+- [[index|Julix overview]]

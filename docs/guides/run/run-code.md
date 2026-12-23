@@ -14,11 +14,13 @@ Use this to send code to the folder's Julia session.
 
 The lines that run are outlined, with a spinner at the first. The **REPL** shows what the run printed and its last value. A line that assigned a value shows it at its right end. When the run ends, the run controls say how long it took.
 
-> [!note] Screenshot placeholder: julix-run-code-after-run
-> **Shows:** the window after a run of `main.jl`, with values at the line ends, the REPL output and the open run controls.
-> **State:** the 02 Notebook example copied to a folder, run with F5.
-> **Label:** 1 a value at a line's end, 2 the REPL entry `run main.jl`, 3 the run controls with the run's time.
-> **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: julix-run-code-after-run
+> **Shows:** a script after a run: values at the ends of its lines and the output below.
+> **State:** `tank.jl` from the page *Getting started with Julix*, run with F5; the run controls closed, so that their key in the strip shows the time of the run.
+> **Labels:** 1 the value a line made, 2 the entry of the run in the REPL, 3 the time the run took.
+> **Crop:** the Script and REPL panels.
+> **Alt:** A script with values at the right end of its lines, and its output in the REPL.
+> **Caption:** After a run each line that made a value shows it (1). The REPL has the output (2), and the strip between them the time (3).
 
 ## Variations
 
