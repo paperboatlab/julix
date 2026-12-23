@@ -11,7 +11,7 @@ set -euo pipefail
 PAPERBOAT_GATEWAY=${PAPERBOAT_GATEWAY:-9cfcd67dacc0c6f138e8b16154fcff9096512953}  # paperboat#785
 # newer than fetch-handoff.sh's: with its CLI a shared hub's Simplicial page has no hub control
 PAPERBOAT_VERSION=${PAPERBOAT_VERSION:-v0.12.1}
-MALACHITE_VERSION=${MALACHITE_VERSION:-v0.14.1}
+MALACHITE_VERSION=${MALACHITE_VERSION:-v0.15.3}
 SIMPLICIAL_VERSION=${SIMPLICIAL_VERSION:-v0.12.2}  # newer than fetch-handoff.sh's: the share needs its hub sign-in
 [ $# -eq 1 ] || { sed -n 2p "$0" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd -P)
