@@ -12,10 +12,11 @@ An example is the same for everyone and an update replaces it. Running it in pla
 
 ## What it means in practice
 
-- **Nothing changes in it:** no typing, new files, rename, trash or save. In Vim or Helix keys, motions, search and copy still work; edit keys say the file is read-only.
+- **Nothing changes in it:** no typing, new files, rename, trash or save. With Vim or Helix keys, motions, visual mode, search, copy and scrolling still work; a key that would change the text does nothing and says *Read-only: save a copy to edit*.
 - **Running writes nothing into it:** it runs in a copy in Julia's temporary folder, and its figures are kept outside. Code that writes into the example by its full path fails.
 - **Figures still save**, to your Documents folder by default.
-- **It is not remembered** in the recent list.
+- **Save as…** saves a copy of a script somewhere else.
+- **It is not remembered** in the recent list, and an example hub is not listed with your hubs.
 
 ## See also
 

@@ -34,7 +34,7 @@ Press {kbd}`Ctrl K`, type `example`, and choose **Open example: 02 Notebook**. T
 
 ## 4. Copy it into your folder
 
-Press **Copy to…** on the line at the top and choose a folder of yours, such as `~/work`. The copy, `02-notebook`, opens in its own window.
+Press **Copy to a folder…** on the line at the top and choose a folder of yours, such as `~/work`. The copy, `02-notebook`, opens in its own window.
 
 ## 5. Run the script
 

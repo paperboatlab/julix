@@ -18,7 +18,7 @@ Julix ── runs, one at a time ──▶ │ (Paperboat's Julia        │
 
 ## Why it works this way
 
-- **You do not install Julia yourself.** Paperboat keeps it, with the packages you added. The session has no network. The folder you opened is the place it writes.
+- **You do not install Julia yourself.** Paperboat keeps it, with the packages you added. The container has no network and a read-only system; the folder you opened is the one place it writes.
 - **One session per folder** keeps what one run defines for the next: load data once, then fit and draw as often as you like.
 - **The folder is the project**, so a folder you copy or share carries what it needs.
 

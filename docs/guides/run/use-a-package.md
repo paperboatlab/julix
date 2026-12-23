@@ -10,7 +10,7 @@ Use this to add a package and load it in your scripts.
 
 ## What you see when it worked
 
-A notification in Julix says the package is ready. `using` finds it in the open session, with no restart. A package installed for you is there in every folder.
+A notification in Julix says the package is ready. `using` finds it in the open session, with no restart, and the editor's and REPL's completions know it. A package installed for you is there in every folder.
 
 ## Variations
 
@@ -18,7 +18,7 @@ A notification in Julix says the package is ready. `using` finds it in the open 
 - **An update** takes effect after a restart, because Julia keeps the version it loaded. The notification offers **Restart session**.
 - **A removed package** stays loaded in a session that used it, until a restart.
 - **A folder with a** `Manifest.toml` gets the packages it lists before its first session, at the versions it records.
-- **JulixPlot**, Julix's plotting package, comes with Julix.
+- **JulixPlot**, Julix's plotting package, comes with Julix. If it is missing before a folder's first session, Julix installs the `julixplot` package for you when your package indexes have it; otherwise it adds JulixPlot to the folder's project. A folder whose `Manifest.toml` pins a JulixPlot version keeps it.
 
 Julix has no package manager of its own: {menu}`Kernel > Julia packages…` is greyed and says where packages are managed. {menu}`Kernel > Manage runtimes…` opens the Launcher's **Runtimes**.
 

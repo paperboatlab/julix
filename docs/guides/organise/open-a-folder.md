@@ -9,7 +9,7 @@ Use this to choose where Julix works: a folder on this computer, or a hub.
 
 ## What you see when it worked
 
-**Files** lists the folder and its name is in the bar. Its Julia session belongs to it.
+The window switches to the folder without a restart: **Files** lists it and its name is in the bar. Its Julia session belongs to it. Unsaved typing is asked about first.
 
 > [!note] Screenshot placeholder: julix-open-a-folder-start
 > **Shows:** the Start page with Open folder…, Open file…, New script and the recent list.

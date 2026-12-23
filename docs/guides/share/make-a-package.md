@@ -22,6 +22,7 @@ A notification says the package was made and installed, with **Show in Packages*
 ## Variations
 
 - **What it makes:** a package whose module name capitalises each part, so `my-tools` is `MyTools`. It includes your files in their names' order and exports their top-level functions. Name them so that a file that uses another's function comes after it.
+- {kbd}`Ctrl K` has the command too.
 - **In a hub** it goes into the hub's `packages/<name>`; otherwise into a folder you choose.
 - Files are copied, not moved. Folders are left out: choose the files in them.
 
@@ -30,7 +31,7 @@ The dialog is the same in every app: [Make a package](pb:paperboat/guides/packag
 ## If it doesn't work
 
 - **The menu entry is greyed:** no files are chosen.
-- **The install is refused:** every package your files `using` must be installed. The notification names what is missing.
+- **The install is refused:** every package your files `using` must be installed. The notification names what is missing. The package stays where it was made, marked as not installed.
 
 ## See also
 

@@ -21,14 +21,14 @@ The expression appears after `julia>`, with its value below. What it defines sta
 ## Variations
 
 - **History:** {kbd}`Up` and {kbd}`Down` go through what you typed, the last 200 lines.
-- **Completion:** {kbd}`Tab` completes a name. It also turns a LaTeX name into its symbol: `\pi` then {kbd}`Tab` gives `π`.
+- **Completion:** {kbd}`Tab` completes a name. With several matches, what they share goes in and the rest are listed under the line. It also turns a LaTeX name into its symbol: `\pi` then {kbd}`Tab` gives `π`.
 - **Interrupt:** {kbd}`Ctrl C` on the line stops what is running, when nothing is selected.
 - **Figures:** a figure the expression shows opens in the **Figure** panel. **→ figure** in the REPL shows it again.
 - **Clear:** `clc()` clears the REPL.
 
 ## If it doesn't work
 
-- {kbd}`Tab` does not complete your names: Julia has not started. Run something first.
+- {kbd}`Tab` says *completions need the session: run something first*: Julia has not started. Run something, or wait.
 
 ## See also
 

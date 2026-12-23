@@ -23,6 +23,7 @@ An interrupted run stops with an `InterruptException`, the run controls say wher
 
 ## Variations
 
+- The **runtimes** key in the bar restarts the session too.
 - {kbd}`Ctrl C` in the **REPL**, or {menu}`Kernel > Interrupt`, also interrupts.
 - **From a script:** `clear()` on a line of its own empties the session and the run goes on. See [clear, clc](../../reference/functions/clear-clc.md).
 - **After a package update**, the notification offers **Restart session**, so the new version loads.

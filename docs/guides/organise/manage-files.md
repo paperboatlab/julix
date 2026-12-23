@@ -10,7 +10,7 @@ Use this to tidy the folder, and take a step back when you need to.
 
 ## What you see when it worked
 
-A notification says what was done, with **Undo**. A script open in a tab follows its rename.
+A notification says what was done, with **Undo**. A script open in a tab follows its rename, and what you typed in it is saved first.
 
 > [!note] Screenshot placeholder: julix-manage-files-menu
 > **Shows:** the Files panel with a script's menu open.
@@ -21,10 +21,12 @@ A notification says what was done, with **Undo**. A script open in a tab follows
 ## Variations
 
 - **Choose several:** {kbd}`Ctrl` click, {kbd}`Shift` click, {kbd}`Shift Up`, {kbd}`Shift Down`, {kbd}`Space`, {kbd}`Ctrl A`. {kbd}`Escape` lets them go.
-- **Redo:** {kbd}`Ctrl Shift Z` in **Files**.
+- **Redo:** {kbd}`Ctrl Shift Z` in **Files**. {menu}`Edit > Undo` names the step while **Files** has the focus; in the script it is the script's own undo.
+- **Other actions** in a row's menu: **Duplicate**, **Copy path**, **Reveal in file manager**.
+- **Deep folders:** folders start closed but the open script's, and the ones you open are kept for this folder or hub. A band over the tree names the folders above; click one to go up. A script you open another way is shown in the tree, and a renamed folder stays open.
 - **Close every folder:** **Collapse all** in **⋯**.
 - **Go up:** {kbd}`Left` or {kbd}`Backspace` goes to the folder above.
-- **Restore from the trash:** choose **Trash** in **⋯**, then **Restore**. A folder keeps things 30 days; a hub as long as it says.
+- **Restore from the trash:** choose **Trash** in **⋯**, then **Restore**. A folder keeps things 30 days, in `.julix/trash/`; a hub's trash is its own, shared with Malachite.
 - **Many files:** a drag of a folder with more than 100 files asks first.
 
 Undo, the trash and choosing several are the same in every app: [Files](pb:paperboat/reference/interface#files).

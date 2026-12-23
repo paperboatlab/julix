@@ -5,7 +5,7 @@ Use this to find a figure your code drew, and move around in it.
 ## Steps
 
 1. Run code that draws one. The **Figure** panel opens on the last figure of the run.
-2. In a JulixPlot figure with 2D axes, drag to pan, scroll to zoom, or {kbd}`Ctrl` drag to zoom to a box.
+2. In a JulixPlot figure with 2D axes, drag to pan, scroll to zoom, {kbd}`Ctrl` drag to zoom to a box, click to pin a reading, or double-click to go back.
 3. In a figure with 3D axes, drag to orbit and scroll to zoom.
 4. Press **Reset view** to go back to the view the script drew.
 
@@ -23,6 +23,7 @@ The head names the figure and its script, such as **Figure 2** and `main.jl`. Th
 
 - **A figure from an earlier run:** the **Workspace**'s **Figures** tab lists runs that drew figures, newest first. Click a figure. {kbd}`Ctrl K` lists them too.
 - **From a line or the REPL:** **→ figure** shows the figure that line drew.
+- **Delete a run's figures:** the **×** on the run's line in the **Figures** tab.
 - **More room:** drag the edge between the script and the **Figure** panel.
 - **A picture** (SVG or PNG from Plots.jl, CairoMakie or your own type) shows as it came, without panning.
 

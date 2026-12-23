@@ -4,11 +4,11 @@ The files Julix reads and writes.
 
 ## Scripts
 
-A `.jl` file: plain Julia, UTF-8. A line that starts with `##` and a space, or is `##`, opens a cell, and the text after it is the cell's title. Julix opens other text files too, and `.mx` files. A web page shows its source with **Open in browser** above it. Images are not edited.
+A `.jl` file: plain Julia, UTF-8. A line that starts with `##` and a space, or is `##`, opens a cell, and the text after it is the cell's title. Julix opens other text files too, and `.mx` files. A web page shows its source with **Open in browser** above it, which shows the page from the folder, so its links and images work. Images are not edited.
 
 ## Project files
 
-`Project.toml` and `Manifest.toml` in the folder's top make the folder a Julia project. Julix reads them before the folder's first session.
+`Project.toml` and `Manifest.toml` in the folder's top make the folder a Julia project. Julix reads them before the folder's first session, and may add JulixPlot to `Project.toml`.
 
 ## Figures
 
@@ -64,7 +64,7 @@ A pinned card's copy is `boards/<name>/<card id>.json`. A file in the folder tha
 | Item | Holds |
 | --- | --- |
 | `boards/` | Boards and their pinned copies. |
-| `figures/<run>/` | Each run's figures and `run.json`. |
+| `figures/<run>/` | Each run's figures, `<n>.svg`, `<n>.png`, or `<n>.json` with a preview `<n>.thumb.png` for JulixPlot, and `run.json`, the run's record. |
 | `trash/` | What went to the trash, kept 30 days (a plain folder). |
 
 A hub's trash is `.paperboat/trash/`. An example's figures and Boards are kept in a temporary folder.

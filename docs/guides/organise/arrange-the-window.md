@@ -20,8 +20,8 @@ The panel shows or hides. A hidden side panel keeps a slim bar with its name; cl
 ## Variations
 
 - **The same from the bar:** the **View** menu and the panels key at the top right.
-- **Focus mode:** {kbd}`Ctrl Shift F` folds every side panel, the figure and the REPL. The same key brings them back.
-- **A narrow window:** side panels fold to slim bars so the script keeps room. A folded panel opened again lies over the script until you click in it.
+- **Focus mode:** {kbd}`Ctrl Shift F`, or {menu}`View > Focus mode`, folds **Files**, the **Figure**, the **REPL** and the **Workspace**. The same key brings them back as they were, sizes included; opening each by hand ends it too. It works in the script with Standard, Vim and Helix keys, and {kbd}`Escape` does not leave it.
+- **A narrow window:** the script keeps at least 320 px. The side panels fold to slim bars, the **Figure** kept longest, then **Files**, then the **Workspace**; a panel you open counts as last opened and is kept first. A folded panel opened again takes its place if it fits, folding the others, and otherwise lies over the script; a click in the script or {kbd}`Escape` folds it again. Widen the window and the panels come back.
 - **Show Files and focus it:** {kbd}`Ctrl Shift E`.
 
 Julix remembers which panels show in this browser.

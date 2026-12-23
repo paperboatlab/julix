@@ -48,15 +48,17 @@ The folder's files as a tree, with their count.
 - **Choosing several**: {kbd}`Ctrl` click, {kbd}`Shift` click, {kbd}`Shift Up`, {kbd}`Shift Down`, {kbd}`Space`, {kbd}`Ctrl A`; {kbd}`Escape` lets go.
 - **The foot**: the folder's path, or *history kept by Malachite* in a hub.
 
-In an example the tree only opens files and copies paths. See [Manage files](../guides/organise/manage-files.md).
+In an example the tree only opens files and copies paths; **⋯** has **Collapse all**. See [Manage files](../guides/organise/manage-files.md).
 
 ## Script
 
 The open scripts and the editor.
 
 - **Tabs**: one for each open script. A preview tab has its name in italics and the next one replaces it; typing, a run, a double click, **Pin** or **Keep open** keeps it. Up to twelve kept tabs stay open. A running script's tab has a spinner and an unsaved one a dot. A tab's menu has **Close**, **Close others**, **Close to the right**, **Close saved**, **Close all**, **Pin**, **Keep open**, **Reveal in Files** and the file's menu.
-- **The editor**: Julia with colours, completion and checks. A rule marks each `##` line and the cell at the cursor is tinted. The lines a run takes are outlined. After a run a line that assigned shows its value at its end. Breakpoints are left of the line numbers.
+- **The editor**: Julia with colours, completion and checks. A rule marks each `##` line and the cell at the cursor is tinted. The lines a run takes are outlined. After a run a line that assigned shows its value at its end, and **→ figure** shows the figure it drew. Breakpoints are left of the line numbers.
 - **The foot**: line, column and cell, and the run keys.
+
+Each script keeps its own undo, cursor and scroll. What you type is saved once you pause. A change made to the file outside Julix comes in as a step that {kbd}`Ctrl Z` takes back.
 
 Another app's file, opened as a preview, shows **Open in** its app above it. Images and files that are not UTF-8 text are not edited. See [Edit a script](../guides/write/edit-a-script.md) and [preview tabs](pb:paperboat/reference/interface#preview-tabs).
 
@@ -83,7 +85,7 @@ The Board used last, in place of the script, the Figure panel and the REPL.
 
 ## Run controls
 
-The notch at the bottom edge of the script, and in the REPL's strip. At rest it shows **Run** or the last run's time, or an error's line. A dot and one word say the state: **Idle**, **Running**, **Starting**, **Stopped** or **Edit only**. It opens when you point at it, when a script run starts, or with {kbd}`Ctrl .`:
+The notch at the bottom edge of the script, and in the REPL's strip. At rest it shows **Run**, a run's time while it goes, *starting* or *precompiling* while Julia starts, the last run's time, where a stopped run stopped, or an error's line. A dot and one word say the state: **Idle**, **Running**, **Starting**, **Stopped** or **Edit only**. It opens when you point at it, when a script run starts, or with {kbd}`Ctrl .`:
 
 - **Run** ({kbd}`F5`) and **Run cell** ({kbd}`Ctrl Enter`);
 - **Interrupt** and **Restart the Julia session**;
@@ -96,7 +98,7 @@ In a debug run: **Continue** or **Pause**, **Step over**, **Step in**, **Step ou
 
 The bottom panel: what runs printed, returned, drew and threw, with a line for Julia.
 
-- **The strip**: **REPL** (a click focuses the line), the run controls and the expand key.
+- **The strip**: **REPL** (a click focuses the line; its tooltip counts the runs), the run controls and the expand key.
 - **Entries**: `run main.jl`, `run main.jl, cell at line 15`, or the expression after `julia>`. Errors are red with the trace in your files. **→ figure** shows a figure.
 - **The line**: {kbd}`Enter` runs, {kbd}`Up` and {kbd}`Down` recall, {kbd}`Tab` completes, {kbd}`Ctrl C` interrupts, {kbd}`F1` opens Julia's docs.
 
@@ -154,7 +156,7 @@ A drag of a folder with more than 100 files asks first. **Move** moves it, and u
 
 ## Trash
 
-**⋯** in **Files**, **Trash**: what went to the trash, newest first. **Restore** puts it back. **Delete forever** and **Empty trash** ask first. See [the trash](pb:paperboat/reference/interface#trash).
+**⋯** in **Files**, **Trash**: what went to the trash, newest first, with where it was, when and which app. **Restore** puts it back, as *name (restored)* when the name is taken. A folder keeps things 30 days; a hub as long as it says. **Delete forever** and **Empty trash** ask first. See [the trash](pb:paperboat/reference/interface#trash).
 
 ## Save changes?
 

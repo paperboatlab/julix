@@ -11,7 +11,7 @@ Use this to stop a script at a line and look at its variables there.
 
 ## What you see when it worked
 
-An arrow marks the line the run waits at. The **Workspace** shows its **Debug** tab with the **Call stack**, the frame's **Locals**, **Watch** and every breakpoint. The run controls show the step keys.
+A dot marks a breakpoint and an arrow the line the run waits at. The **Workspace** shows its **Debug** tab with the **Call stack**, the frame's **Locals**, **Watch** and every breakpoint. The run controls show the step keys.
 
 > [!note] Screenshot placeholder: julix-debug-a-script-paused
 > **Shows:** a debug run paused at a breakpoint.
@@ -21,8 +21,9 @@ An arrow marks the line the run waits at. The **Workspace** shows its **Debug** 
 
 ## Variations
 
-- **A condition:** right-click the breakpoint and choose **Add condition…**, or type in the breakpoint's **condition** field in the **Debug** tab. The condition is Julia code read where the run stops; it stops when it is true.
-- **Turn one off** without removing it: **Disable breakpoint** in its menu, or clear its box in the **Debug** tab.
+- **Start from the Debug tab:** **Start debugging** there runs the open script.
+- **A condition** (a ring round the dot): right-click the breakpoint and choose **Add condition…**, or type in the breakpoint's **condition** field in the **Debug** tab. The condition is Julia code read where the run stops; it stops when it is true.
+- **Turn one off** without removing it: **Disable breakpoint** in its menu, or clear its box in the **Debug** tab. A hollow dot marks it.
 - **Pause a running debug run:** {kbd}`F6`, or **Pause** in the run controls.
 - **Watch:** add an expression in the **Debug** tab. It is read in the frame each time the run stops.
 - **Another frame:** click it in the **Call stack** for its locals. Double-click it to go to its line.
