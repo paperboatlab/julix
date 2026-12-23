@@ -29,7 +29,7 @@ Julix ── runs, one at a time ──▶ │ (Paperboat's Julia        │
 - **A script runs in its own folder.** Relative paths, `@__DIR__` and `include` are its file's. The REPL runs in the folder's top.
 - **What a script writes lands in your folder, as you.**
 - **Packages belong to Paperboat.** See [Use a Julia package](../guides/run/use-a-package.md).
-- **Without a container engine**, Julia runs as the engine Paperboat has on your computer; see [Troubleshooting](../troubleshooting.md).
+- **Without podman or docker**, Paperboat runs a Julia installed on your computer, if there is one.
 - **Julix keeps its own files** in `.julix/` (in a hub, `.paperboat/julix/`). See [Formats](../reference/formats.md).
 
 ## See also
