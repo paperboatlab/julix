@@ -2,15 +2,77 @@
 
 The files Julix reads and writes.
 
-- **`.jl`, a Julia script**: Plain Julia, UTF-8. A line that starts with `##` and a space, or `##` alone, opens a cell; the text after it is the cell's title. Julix opens other text files in the editor too; an image it doesn't edit. A web page, `.html` or `.htm`, shows its source with a bar above it; **Open in browser** (from 0.4.1) shows the page itself in your browser, served from the folder, so its links and images work.
-- **`Project.toml` and `Manifest.toml`**: Julia's own project files, in the folder's top: the folder is the Julia project. Julix reads them before the folder's first session, and may add JulixPlot to `Project.toml` (see [Use a Julia package](../guides/use-a-package.md)).
-- **Figures you save**: `.svg` or `.png`, from the **Figure** panel's **Save**, named `<script>-figure-<n>` by default.
-- **`.julix/`** (or **`.paperboat/julix/`** in a hub): What Julix keeps in a folder, which you can delete:
+## Scripts
 
-  - `boards/`: each Board (`<name>.toml`) and its pinned cards' copies (`<name>/<card>.json`);
-  - `figures/<run>/`: each run's figures, `<n>.svg`, `<n>.png`, or `<n>.json` for a JulixPlot figure with its preview `<n>.thumb.png`, and `run.json`, the run's record;
-  - `trash/`: what went to the trash, kept 30 days.
+A `.jl` file: plain Julia, UTF-8. A line that starts with `##` and a space, or is `##`, opens a cell, and the text after it is the cell's title. Julix opens other text files too, and `.mx` files. A web page shows its source with **Open in browser** above it. Images are not edited.
 
-  In a hub, Julix keeps its files in `.paperboat/julix/`, and the trash is the hub's, in `.paperboat/trash/`. An example's figures are kept outside it, in a temporary folder.
-- **`.pbpkg`**: A package in one file, from **Save as .pbpkg…** after **Make a package from these…**: [the .pbpkg format](pb:paperboat/technical/packages#making-a-package-package-new-and-package-pack).
-- **`settings.json` and `recent.json`**: Every app's settings and recent list, in Paperboat's folder: [settings.json and recent.json](pb:paperboat/reference/formats#settings-json).
+## Project files
+
+`Project.toml` and `Manifest.toml` in the folder's top make the folder a Julia project. Julix reads them before the folder's first session.
+
+## Figures
+
+Saved figures are `.svg` or `.png`, named `<script>-figure-<n>` by default.
+
+## Results files
+
+A `.pbr` is a zip of plain text with a manifest, tables, events, parameters and a log, or the same files in a folder. Julix saves one from a Board and JulixBase reads and writes them. See [save_results](functions/save-results.md). One saved from a Board opens again as a Board.
+
+## Board files
+
+Each Board is `.julix/boards/<name>.toml` (in a hub, `.paperboat/julix/boards/`), where `<name>` is the Board's name in lower case with `-`.
+
+| Key | Values | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | text, up to 200 characters | required | The Board's name. |
+| `columns` | 1 to 24 | 6 | Columns of the grid. |
+| `[[card]]` | tables | none | The cards, in order. |
+
+Each card:
+
+| Key | Values | Meaning |
+| --- | --- | --- |
+| `id` | text, unique | Required. |
+| `kind` | `variable`, `figure`, `plot` | Required. |
+| `name` | text | The variable, for a variable card. |
+| `script`, `figure` | path, number from 1 | The script and figure number, for figure and plot cards. |
+| `plot` | number from 1 | The plot, for a plot card. |
+| `run` | run id | For a REPL figure. |
+| `show` | `number`, `table`, `plot` | How it shows. |
+| `size` | `S`, `M`, `L`, `XL` | Default `M`. |
+| `at` | `[column, row]` | A kept place. |
+| `span` | `[columns, rows]` | Its own size. |
+| `pinned` | a time | The run it keeps. |
+
+```toml
+name = "Compare"
+columns = 6
+
+[[card]]
+id = "c1"
+kind = "variable"
+name = "rms"
+size = "S"
+```
+
+A pinned card's copy is `boards/<name>/<card id>.json`. A file in the folder that is not a Board is left as it is, and said so.
+
+## What Julix keeps in a folder
+
+`.julix/` (in a hub, `.paperboat/julix/`), which you can delete:
+
+| Item | Holds |
+| --- | --- |
+| `boards/` | Boards and their pinned copies. |
+| `figures/<run>/` | Each run's figures and `run.json`. |
+| `trash/` | What went to the trash, kept 30 days (a plain folder). |
+
+A hub's trash is `.paperboat/trash/`. An example's figures and Boards are kept in a temporary folder.
+
+## Packages and settings
+
+A `.pbpkg` is a package in one file, from **Save as .pbpkg…**: [packages](pb:paperboat/technical/packages). `settings.json` and `recent.json` are shared by every app: [files the apps share](pb:paperboat/reference/formats#settings-json).
+
+## See also
+
+- [Messages](messages.md)
