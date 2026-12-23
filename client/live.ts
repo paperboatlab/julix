@@ -1,7 +1,7 @@
 import type { Canvas, CanvasEdit } from "@paperboatlab/collab/canvas";
 import { type Theirs, DocumentSession, SessionSocket, type Ask, type LiveOptions } from "@paperboatlab/collab/session";
-import { FormattedSession as ScriptSession } from "./scriptHistory.ts";
-import { script, boardAdapter, boardText, isBoard } from "../shared/live.ts";
+import { FileTextSession } from "@paperboatlab/collab/client";
+import { boardAdapter, boardText, isBoard } from "../shared/live.ts";
 import type { connectNote } from "./noteLive.ts";
 
 export function connect(path: string, revoked: () => void, actor?: string) {
@@ -102,7 +102,7 @@ export function connect(path: string, revoked: () => void, actor?: string) {
   if (isBoard(path)) options.refusal = (r) => (r.status === 404 || r.status === 422 ? "off" : undefined);
   const session = isBoard(path)
     ? new BoardSession({ ...options, text: boardText({ name: "Board", columns: 6, cards: [] }) }, boardAdapter)
-    : new ScriptSession(options, script);
+    : new FileTextSession(options);
   const message = (e: MessageEvent) => {
     const event = JSON.parse(e.data);
     if (event.type === "revoked") return revoked();

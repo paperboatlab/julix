@@ -44,6 +44,8 @@ export class NoteSession {
   private stopped = false;
   private heard = new Set<() => void>();
   private watched = new Set<() => void>();
+  /** The view the others' changes go in (`followView`). */
+  view?: () => EditorView | null;
 
   readonly path: string;
   /** `at`: the note's path now; `missing`: nothing is there; `found`: it was read; `written`: a write was made. */
@@ -158,6 +160,9 @@ export class NoteSession {
     this.eol = raw.includes("\r\n") ? "\r\n" : "\n";
     this.held = raw;
     if (!first && theirs.eq(this.saved)) return;
+    // the view tells first of a caret or a letter it hasn't told of yet, as for a script
+    const view = this.view?.() as (EditorView & { observer: { forceFlush(): void } }) | null | undefined;
+    view?.observer.forceFlush();
     const delta = first ? null : incoming(this.saved.toString(), this.doc.toString(), theirs.toString());
     this.saved = theirs;
     if (delta?.empty) return;

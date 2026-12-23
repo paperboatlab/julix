@@ -227,10 +227,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   const runtimes = page.locator("header.bar .runtimes-key");
   assert.equal(await runtimes.count(), 1);
   await runtimes.getByRole("button", { name: "Runtimes" }).click();
-  await page
-    .getByRole("dialog", { name: "Runtimes" })
-    .getByText("Edit only. Running Julia needs host permission.")
-    .waitFor();
+  await page.getByRole("dialog", { name: "Runtimes" }).getByText("Running Julia needs host permission.").waitFor();
   await page.keyboard.press("Escape");
   for (const mount of ["malachite", "simplicial"])
     assert.equal((await page.request.get(`${w.base}/${mount}/`)).status(), 200);
@@ -248,10 +245,7 @@ test("the gateway grants editing separately, with one sign-in for all three apps
   // the REPL's line is off, no Workspace, and the sentence once on the page
   assert.ok(await page.getByLabel("Julia expression").isDisabled());
   assert.equal(await page.getByRole("tab", { name: /Variables/ }).count(), 0);
-  assert.equal(
-    await page.getByText("Edit only. Running Julia needs host permission.").filter({ visible: true }).count(),
-    1,
-  );
+  assert.equal(await page.getByText("Running Julia needs host permission.").filter({ visible: true }).count(), 1);
   assert.equal(
     await page
       .locator(".filesp")

@@ -8,7 +8,7 @@ import { ChangeSet } from "@codemirror/state";
 import { Folder } from "../server/folder.ts";
 import { destination, liveDocument } from "../server/liveDocument.ts";
 import { lister, serveShared } from "../server/shared.ts";
-import { script } from "../shared/live.ts";
+import { fileText } from "@paperboatlab/collab/text";
 import { tempDir } from "./helpers.ts";
 import { caller, listening, portOf } from "./server.ts";
 
@@ -79,7 +79,7 @@ test("a change made outside joins the live text as a step: what is being typed s
   const scope = { workspace: folder.root, window: "one", actor: "first", document: "main.jl" };
   // someone types on the first line; the step reaches the file
   const base = doc.order.position;
-  const typed = ChangeSet.of({ from: 5, insert: "0" }, script.read(start).editor.doc.length);
+  const typed = ChangeSet.of({ from: 5, insert: "0" }, fileText.read(start).editor.doc.length);
   assert.equal(doc.handle(scope, "steps", { ...base, steps: [typed.toJSON()] }).status, 200);
   // another app saves the file it had read, its own line changed
   const theirs = folder.read("main.jl").replace("gain = 2", "gain = 2.5  # tuned\r\nk2 = 7");
