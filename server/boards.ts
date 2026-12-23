@@ -33,7 +33,7 @@ import { say } from "../shared/messages.ts";
 import { parseToml, TomlError, writeBoard } from "./boardToml.ts";
 import type { Figures } from "./figures.ts";
 import { type Folder, FolderError } from "./folder.ts";
-import { within } from "./paths.ts";
+import { unplaced, within } from "./paths.ts";
 
 /** How long a write waits for the rest of a burst of changes. */
 export const GATHER_MS = 150;
@@ -85,26 +85,26 @@ export class Boards {
   private readonly retry: number;
   private readonly scratch: boolean;
   private readonly within: string | undefined;
-  private readonly closed: boolean;
+  private readonly closed: string | undefined;
   /** Told when a Board's write fails (`error`: why; it is kept and tried again) and when it is written after that
    *  (`error` null). */
   onWrite: ((file: string, name: string, error: string | null) => void) | undefined;
 
   /** `dir`: the folder's `boards` (`.julix/boards`, in a hub `.paperboat/julix/boards`). `gather`: how long a write waits; `retry`: how long a failed one waits first
    *  (a test shortens them). `scratch`: the Boards are kept in a scratch folder (a read-only example's). `within`: the
-   *  folder every change stays in (the server always gives it). `closed`: a shared hub's, where nothing outside that
-   *  folder is read either. */
+   *  folder every change stays in (the server always gives it). `closed`: a shared hub's, the place in the hub that is
+   *  said for `dir`; nothing outside `within` is read either, and what goes wrong is said without where the hub is. */
   constructor(
     dir: string,
     gather = GATHER_MS,
-    o: { retry?: number; scratch?: boolean; within?: string; closed?: boolean } = {},
+    o: { retry?: number; scratch?: boolean; within?: string; closed?: string } = {},
   ) {
     this.dir = dir;
     this.gather = gather;
     this.retry = o.retry ?? RETRY_MS;
     this.scratch = !!o.scratch;
     this.within = o.within;
-    this.closed = !!o.closed;
+    this.closed = o.closed;
   }
 
   /** The Board the server holds for `file` now: what waits to be written, else its file's (null: none). A 409 when the
@@ -143,7 +143,7 @@ export class Boards {
    *  written goes first; a Board that can't be written now is listed as the server holds it, and in `failing`. */
   list(): BoardList {
     this.flush();
-    const out: BoardList = { boards: [], bad: [], dir: this.dir, scratch: this.scratch };
+    const out: BoardList = { boards: [], bad: [], dir: this.closed ?? this.dir, scratch: this.scratch };
     let names: string[] = [];
     try {
       names = fs
@@ -165,11 +165,16 @@ export class Boards {
         const board = this.pending.get(file) ?? parse(fs.readFileSync(path.join(this.dir, file + EXT), "utf8"));
         out.boards.push({ file, board, rev: revOf(board) });
       } catch (e) {
-        out.bad.push({ file, error: why(e) } satisfies BoardProblem);
+        out.bad.push({ file, error: this.said(why(e)) } satisfies BoardProblem);
       }
     }
     if (this.failing.size) out.failing = [...this.failing].map(([file, error]) => ({ file, error }));
     return out;
+  }
+
+  /** What went wrong, as it may be told. */
+  private said(why: string) {
+    return this.closed && this.within ? unplaced(this.within, why) : why;
   }
 
   /** Whether `p` is a file where it may be saved: no link, at it or above it, leads out of the folder. */
@@ -229,7 +234,7 @@ export class Boards {
         this.write(file, board);
         if (this.failing.delete(file)) this.onWrite?.(file, board.name, null);
       } catch (e) {
-        const error = (e as Error).message;
+        const error = this.said((e as Error).message);
         this.pending.set(file, board);
         if (this.failing.get(file) !== error) {
           console.error(`julix: Board ${file}: ${error}`);
@@ -445,9 +450,11 @@ export class Boards {
 }
 
 /** A folder's Boards: in `boards` of its Julix folder (`Folder.data`), which is a scratch folder when it is an example's. */
-export const boardsOf = (folder: Folder, gather?: number, closed?: boolean) =>
-  new Boards(path.join(folder.data, "boards"), gather, {
-    closed,
+export const boardsOf = (folder: Folder, gather?: number, shared?: boolean) => {
+  const dir = path.join(folder.data, "boards");
+  return new Boards(dir, gather, {
+    closed: shared ? path.relative(folder.root, dir).replaceAll("\\", "/") : undefined,
     scratch: path.relative(folder.root, folder.data).startsWith(".."),
     within: folder.dataRoot,
   });
+};

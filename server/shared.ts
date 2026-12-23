@@ -13,6 +13,7 @@ import { inPackages, LIMIT, liveDocument, OTHERS, packageDirs } from "./liveDocu
 import { type Live, openFiles } from "./openFiles.ts";
 import { JuliaSession } from "./session.ts";
 import { boardsOf } from "./boards.ts";
+import { unplaced } from "./paths.ts";
 import { guestRoute, HUB, TOLD } from "./sharedRoutes.ts";
 import { exampleFiles, sharedExamples } from "./sharedExamples.ts";
 import { say } from "../shared/messages.ts";
@@ -196,7 +197,8 @@ export function serveShared(
     const data = `data: ${JSON.stringify(e)}\n\n`;
     for (const [res, { who }] of consoles) {
       const user = who();
-      if (user && (HUB.has(e.type) || user.execute)) res.write(data);
+      // one ended and not closed yet takes no more: a Board's last write may fail as the share closes
+      if (!res.writableEnded && user && (HUB.has(e.type) || user.execute)) res.write(data);
     }
   };
   // the hub's Boards, kept as the desktop keeps them
@@ -356,7 +358,7 @@ export function serveShared(
       });
       respond(res, out);
     } catch (e) {
-      failed(res, e);
+      failed(res, e, (text) => unplaced(folder.root, text));
     }
   }
   const server = http.createServer(async (req, res) => {

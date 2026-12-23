@@ -42,15 +42,18 @@ export function respond(res: http.ServerResponse, out: unknown) {
 }
 
 /** What a route threw, as its answer. */
-export function failed(res: http.ServerResponse, e: unknown) {
-  if (e instanceof FolderError) return send(res, e.status, { error: e.message, id: e.id });
+export function failed(res: http.ServerResponse, e: unknown, told = (text: string) => text) {
+  if (e instanceof FolderError) return send(res, e.status, { error: told(e.message), id: e.id });
   // a save the kit refused or the disk didn't take, in the kit's words: a read-only file, a full disk
   if (e instanceof WriteError)
-    return send(res, e.status, { error: e.message, id: say("julix.msg.file-not-written", { error: e.message }).id });
-  if (e instanceof ControlError) return send(res, 503, { error: e.message, id: e.id });
-  if (e instanceof PackageError) return send(res, 422, { error: e.message, id: e.id });
+    return send(res, e.status, {
+      error: told(e.message),
+      id: say("julix.msg.file-not-written", { error: e.message }).id,
+    });
+  if (e instanceof ControlError) return send(res, 503, { error: told(e.message), id: e.id });
+  if (e instanceof PackageError) return send(res, 422, { error: told(e.message), id: e.id });
   console.error(e);
-  return send(res, 500, { error: String((e as Error).message ?? e) });
+  return send(res, 500, { error: told(String((e as Error).message ?? e)) });
 }
 
 /** A request's JSON body: an object ({} when empty); too large or not JSON is a refusal. */

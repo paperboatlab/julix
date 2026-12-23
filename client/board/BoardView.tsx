@@ -113,7 +113,7 @@ export const BoardView = memo(function BoardView({
   const cards = useMemo(() => kitCards(board), [board]);
   // where this Board's file is, said when it isn't in the folder opened (a read-only example's scratch folder)
   const where = tilde(`${boards.where.dir ?? ""}/${file}.toml`, home);
-  const inHub = boards.where.dir?.replace(/\\/g, "/").endsWith("/.paperboat/julix/boards") ?? false;
+  const inHub = /(^|\/)\.paperboat\/julix\/boards$/.test(boards.where.dir?.replace(/\\/g, "/") ?? "");
   const layout = useMemo(() => layoutOf(board), [board]);
   const vars = useMemo(() => new Map(variables.map((v) => [v.name, v])), [variables]);
   const pins = usePins(file, board.cards, fail);

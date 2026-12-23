@@ -49,3 +49,11 @@ export function absolute(p: string): string {
   if (!path.isAbsolute(t)) throw new FolderError(say("julix.msg.whole-path"));
   return path.resolve(t);
 }
+
+/** `text` without where `root` is on this computer, and every other whole path it quotes cut to its name (Node names
+ *  the file it failed on): what a guest of a shared hub is told. */
+export function unplaced(root: string, text: string): string {
+  let out = text;
+  for (const at of new Set([real(root), root])) out = out.replaceAll(at + path.sep, "").replaceAll(at, ".");
+  return out.replace(/'((?:\/|[A-Za-z]:\\)[^']*)'/g, (_, whole: string) => `'${path.basename(whole)}'`);
+}

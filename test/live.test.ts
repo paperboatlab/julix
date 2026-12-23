@@ -476,6 +476,8 @@ test("two signed-in windows type, undo locally, reconnect, change the hub's Boar
   await b.keyboard.press("Enter");
   await a.getByRole("tab", { name: /Runs/ }).waitFor();
   await b.getByRole("tab", { name: /Runs/, selected: true }).waitFor();
+  // an empty Board says where it is kept in the hub, not on the host's computer
+  await a.getByText(/Its cards are kept in the folder, in \.paperboat\/julix\/boards\/(plots|runs)\.toml\./).waitFor();
   const made = () => readBoard(parseToml(w.folder.read(".paperboat/julix/boards/runs.toml"))).name;
   assert.equal(made(), "Runs");
   await a.reload();

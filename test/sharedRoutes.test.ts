@@ -103,6 +103,47 @@ test("a Board or a pinned card that links out of the hub shows a guest nothing",
   assert.equal((await asks("GET /api/boards/plots/pins/card")).status, 404);
 });
 
+test("nothing the Boards answer or tell a guest holds where the hub is, also when a write fails", {
+  skip: process.getuid?.() === 0 && "root writes anywhere",
+}, async (t) => {
+  const { asks, folder } = await shared(t, false);
+  const events = await asks("GET /api/events");
+  const reader = (events.body as ReadableStream<Uint8Array>).getReader();
+  t.after(() => void reader.cancel());
+  let said = "";
+  const ask = async (route: string, body?: object) => {
+    const answer = await asks(route, body);
+    const text = await answer.text();
+    said += `${route} ${answer.status} ${text}\n`;
+    return { status: answer.status, text };
+  };
+  const board = { name: "Plots", columns: 6, cards: [] };
+  const pin = { kind: "figure", run: "r", n: 1, time: "t", mime: "image/png", picture: "c2VjcmV0" };
+  await ask("PUT /api/boards/plots", { board, rev: null, fresh: true });
+  const listed = JSON.parse((await ask("GET /api/boards")).text); // which writes it
+  assert.equal(listed.dir, ".paperboat/julix/boards");
+  const boards = path.join(folder.root, ".paperboat/julix/boards");
+  // nothing can be written: a waiting change, a rename, a pinned card, a removal
+  fs.chmodSync(boards, 0o555);
+  try {
+    await ask("PUT /api/boards/other", { board, rev: null, fresh: true });
+    await ask("GET /api/boards");
+    await ask("POST /api/boards/plots/rename", { name: "Runs" });
+    await ask("PUT /api/boards/plots/pins/c1", { pin });
+    await ask("DELETE /api/boards/plots");
+    // and a file that can't be read
+    fs.chmodSync(path.join(boards, "plots.toml"), 0o000);
+    await ask("GET /api/boards");
+    await ask("GET /api/boards/plots/pins/c1");
+    await ask("POST /api/boards/plots/rename", { name: "Runs" });
+  } finally {
+    fs.chmodSync(boards, 0o755); // for the hub to be removed
+  }
+  while (!said.includes('"type":"board-write"')) said += new TextDecoder().decode((await reader.read()).value);
+  assert.match(said, /EACCES|read-only|permission/);
+  for (const at of [folder.root, fs.realpathSync(folder.root), os.homedir()]) assert.ok(!said.includes(at), said);
+});
+
 test("a results file a guest names is one the hub shows: nothing under .paperboat/, by name or by a link", async (t) => {
   const { asks, folder } = await shared(t, false);
   const results = async (file: string) =>
