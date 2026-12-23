@@ -55,7 +55,6 @@ export function guestBoard(
   }
   return {
     shown: { file, board },
-    windowId: guest.connection.id,
     change,
     canUndo: session.state.history.length > 0,
     undo: () => apply(undo(session.state)),
@@ -67,7 +66,7 @@ export function guestBoard(
 }
 function BoardTools({ files, apply }: { files: string[]; apply: (op: CanvasEdit | null) => void }) {
   const [name, setName] = useState("");
-  const scripts = files.filter((f) => !isBoard(f));
+  const scripts = files.filter((f) => f.endsWith(".jl"));
   const [source, setSource] = useState(scripts[0]);
   const [figure, setFigure] = useState(1);
   function add(variable: boolean) {

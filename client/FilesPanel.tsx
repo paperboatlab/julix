@@ -116,7 +116,7 @@ export function FilesPanel({
         {ws.kind === "hub" ? (
           <>
             <HubMark size={14} />
-            <code>history kept by Malachite</code>
+            <code>history kept</code>
           </>
         ) : (
           <>

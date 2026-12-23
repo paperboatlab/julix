@@ -47,7 +47,8 @@ export function SettingsDialog({
   home?: string;
   julia?: Run["runtime"];
   commands: Command[];
-  onSwitchHub: () => void;
+  /** The Hubs window; undefined where no Launcher can draw it. */
+  onSwitchHub?: () => void;
   onCloseHub: () => void;
 }) {
   return (
@@ -89,9 +90,11 @@ export function SettingsDialog({
                     <SettingsSection title="The hub">
                       <SettingRow label="Name" hint="Julix keeps its scripts, data and figures here">
                         <span className="well">{ws.name}</span>
-                        <Key size="sm" onClick={onSwitchHub}>
-                          Switch hub…
-                        </Key>
+                        {onSwitchHub && (
+                          <Key size="sm" onClick={onSwitchHub}>
+                            Switch hub…
+                          </Key>
+                        )}
                       </SettingRow>
                       <SettingRow
                         label="Folder"

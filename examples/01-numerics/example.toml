@@ -1,0 +1,15 @@
+# What `paperboat example check` runs: run the script with Julia in the folder's own
+# environment (Julix has no headless run) and compare what it writes with golden.json.
+kind = "julix"
+app = "julix"
+name = "01 Numerics"
+description = "Scripts and cells: linear algebra and a damped pendulum, standard library only"
+
+[[check]]
+requires = ["julia"]
+build = [["julia", "--project=.", "--startup-file=no", "-e", "import Pkg; Pkg.instantiate()"]]
+run = ["julia", "--project=.", "--startup-file=no", "main.jl"]
+output = "toml"
+file = "out/results.toml"
+golden = "golden.json"
+atol = 1e-9

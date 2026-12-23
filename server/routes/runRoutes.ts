@@ -5,7 +5,7 @@ import { isNum, type Num } from "../../shared/numbers.ts";
 import { isSeriesEdit } from "../../shared/series.ts";
 import type { Kind } from "../../shared/types.ts";
 import { FolderError } from "../folder.ts";
-import type { FolderCtx, Routes } from "./context.ts";
+import type { Routes, SessionCtx } from "./context.ts";
 
 const RUN_KINDS = new Set<Kind>(["file", "cell", "line", "console"]);
 const DEBUG = new Set(["continue", "over", "into", "out", "pause", "stop", "breakpoints", "locals", "eval"]);
@@ -20,8 +20,8 @@ const breakpoints = (v: unknown) =>
       condition: typeof b.condition === "string" ? b.condition : "",
     }));
 
-export const runRoutes: Routes<FolderCtx> = {
-  "POST /api/run": async ({ body, str, folder, session }) => {
+export const runRoutes: Routes<SessionCtx> = {
+  "POST /api/run": async ({ body, str, folder, session, permit, by }) => {
     const kind = str("kind") as Kind;
     if (!RUN_KINDS.has(kind))
       throw new FolderError(say("julix.msg.bad-request", { why: "kind is file, cell, line or console" }));
@@ -31,7 +31,7 @@ export const runRoutes: Routes<FolderCtx> = {
     // a debug run: the file's breakpoints go with it (lines, and conditions: Julia code read where it stops)
     const debug =
       body.debug === true && kind !== "console" ? { breakpoints: breakpoints(body.breakpoints) } : undefined;
-    return session.run(kind, source, code, Number(body.line ?? 1) || 1, debug);
+    return session.run(kind, source, code, Number(body.line ?? 1) || 1, debug, permit, by);
   },
   "GET /api/debug": async ({ session }) => ({ paused: session.paused ?? null }),
   "POST /api/debug": async ({ body, str, session }) => {
@@ -60,20 +60,21 @@ export const runRoutes: Routes<FolderCtx> = {
       throw new FolderError(say("julix.msg.bad-request", { why: "op is lint or complete" }));
     return { result: await session.ask(op, body.args && typeof body.args === "object" ? body.args : {}) };
   },
-  "GET /api/values": async ({ q, url, session }) => await session.values(q("name"), url.searchParams.has("full")),
-  "PUT /api/series": async ({ body, str, session }) => {
+  "GET /api/values": async ({ q, url, session }) =>
+    await session.values(q("name"), url.searchParams.has("full"), url.searchParams.get("recorded") ?? undefined),
+  "PUT /api/series": async ({ body, str, session, permit }) => {
     if (!isSeriesEdit(body.patch)) throw new FolderError(say("julix.msg.bad-request", { why: "Invalid series edit" }));
-    await session.editSeries(str("name"), body.patch);
+    await session.editSeries(str("name"), body.patch, permit);
     return {};
   },
   // the variable editor: the same name, new numbers, each a JSON number or its text where JSON has none ("NaN", "Inf",
   // "-Inf", an integer's digits past 2^53); null, from an older page, is NaN
-  "PUT /api/values": async ({ body, str, session }) => {
+  "PUT /api/values": async ({ body, str, session, permit }) => {
     const v = body.value;
     const ok = (x: unknown) => isNum(x);
     if (!(ok(v) || (Array.isArray(v) && v.every((r) => ok(r) || (Array.isArray(r) && r.every(ok))))))
       throw new FolderError(say("julix.msg.bad-request", { why: "value is a number, a list or a list of rows" }));
-    await session.setValues(str("name"), v as Num | Num[] | Num[][]);
+    await session.setValues(str("name"), v as Num | Num[] | Num[][], permit);
     return {};
   },
   "GET /api/help": async ({ url, session }) => await session.helpItems(url.searchParams.get("q") ?? ""),

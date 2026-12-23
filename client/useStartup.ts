@@ -2,7 +2,7 @@
 // belong to it), the tree, the figures, the runs so far; and a deep link (?open=) that opens a file.
 import { type Example, readStored, type useToasts, writeStored } from "@paperboatlab/ui";
 import { type RefObject, useCallback, useEffect, useRef } from "react";
-import { api, guestMode, listen, type Paused } from "./api.ts";
+import { api, guestMode, hearSession, listen, type Paused } from "./api.ts";
 import { brief } from "../shared/messages.ts";
 import { docsUrl, setDocsVersion, toast } from "./help.ts";
 import { usePage } from "./state/page.tsx";
@@ -62,10 +62,10 @@ export function useFirstLoad(o: {
   const { dispatch } = usePage();
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it
   useEffect(() => {
+    api.examples().then(setExamples, () => {});
     if (guestMode) return;
     readHubs();
     readRecent();
-    api.examples().then(setExamples, () => {});
     // the answer and the events come on two connections: a session event heard while it was on its way is the newer,
     // and useServerEvents has shown it, so what the answer says of the session is left out
     let heard = false;
@@ -103,6 +103,27 @@ export function useFirstLoad(o: {
       readRun(dispatch, stopped);
     }, fail);
   }, [reload, reloadFigures, readHubs, readRecent, fail, stopped, notStarted, show, open]);
+}
+
+/** A shared hub's page of somebody who may run code: it hears the hub's session from here on, as a desktop window
+ *  does, and reads what that holds already. */
+export function useSharedSession(o: {
+  may: boolean;
+  /** This sign-in. */
+  actor?: string;
+  reloadFigures: () => unknown;
+  stopped: (p: Paused | null) => void;
+}) {
+  const { may, actor, reloadFigures, stopped } = o;
+  const { dispatch } = usePage();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `dispatch` is stable
+  useEffect(() => {
+    if (!may) return;
+    const stop = hearSession(actor);
+    reloadFigures();
+    readRun(dispatch, stopped);
+    return stop;
+  }, [may, actor, reloadFigures, stopped]);
 }
 
 /** A deep link opens a file (the Launcher and other apps use it). */

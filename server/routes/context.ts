@@ -2,7 +2,7 @@
 // `serve` (server/main.ts) checks Host and Origin, reads the body, finds the handler and turns what it returns or
 // throws into the response.
 import type http from "node:http";
-import type { HubInfo, ServerEvent, Workspace } from "../../shared/types.ts";
+import type { HubInfo, Run, ServerEvent, Workspace } from "../../shared/types.ts";
 import type { Control } from "../control.ts";
 import type { Boards } from "../boards.ts";
 import type { Examples } from "../examples.ts";
@@ -11,6 +11,9 @@ import type { JuliaSession } from "../session.ts";
 
 /** A route's request, and the server's state it may read or change. */
 export type Ctx = {
+  /** A shared hub's guest: whether they may still run code, asked again as a run's turn comes; and who they are. */
+  permit?: () => boolean;
+  by?: Pick<Run, "by" | "actor">;
   /** The JSON body ({} for a GET). */
   // biome-ignore lint/suspicious/noExplicitAny: the page's JSON, checked by each route as it reads it
   body: any;
@@ -64,6 +67,12 @@ export type FolderCtx = Omit<Ctx, "folder" | "session" | "boards" | "workspace">
   boards: Boards;
   ws: Workspace;
 };
+
+/** What a route of the Julia session needs: a shared hub has this much for its guests too (server/sharedRoutes.ts). */
+export type SessionCtx = Pick<
+  FolderCtx,
+  "body" | "url" | "q" | "str" | "res" | "emit" | "folder" | "session" | "permit" | "by"
+>;
 
 /** An answer other than 200 OK with JSON. */
 export class Reply {

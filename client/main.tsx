@@ -25,7 +25,7 @@ void loadSettings(settingsIO).then(async (settings) => {
       const response = await fetch("access");
       if (!response.ok) throw new Error();
       access = await response.json();
-      if (!access || !Array.isArray(access.files)) throw new Error();
+      if (!access || !Array.isArray(access.live)) throw new Error();
     } catch {
       page.render(<p>Shared workspace unavailable. Sign in again to reopen Julix.</p>);
       return;

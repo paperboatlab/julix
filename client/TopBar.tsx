@@ -16,12 +16,13 @@ import type { Ref } from "react";
 import type { HubInfo, Workspace } from "./api.ts";
 import { BOARD_KEYS, GROUP_TITLES, MENUS, PANELS } from "./commands.ts";
 import { kitHub } from "./entries.ts";
-import { JuliaRuntimes } from "./JuliaRuntimes.tsx";
+import { JuliaRuntimes, type SharedKeys } from "./JuliaRuntimes.tsx";
 import { LAYOUT } from "./panelLayout.ts";
 import { usePage } from "./state/page.tsx";
 
 export function TopBar({
   guest,
+  julia,
   barRef,
   running,
   commands,
@@ -31,12 +32,9 @@ export function TopBar({
   hubs,
   opening,
   onOpenFolder,
-  onConnect,
   onCloseWorkspace,
-  onSwitchHub,
-  onNewHub,
+  onLeave,
   onFiles,
-  onOpenInMalachite,
   notes,
   shown,
   onToggle,
@@ -44,6 +42,8 @@ export function TopBar({
 }: {
   /** The kit's useBarFit: icons only in a window too narrow for the keys. */
   guest?: import("./guest.tsx").Guest;
+  /** A shared hub's page: its Julia session's keys, for the runtimes card. */
+  julia?: SharedKeys;
   barRef: Ref<HTMLElement>;
   running: boolean;
   commands: Command[];
@@ -54,17 +54,15 @@ export function TopBar({
   hubs: HubInfo[];
   opening: Opening | null;
   onOpenFolder: () => void;
-  onConnect: () => void;
   onCloseWorkspace: () => void;
-  onSwitchHub: (id: string) => void;
-  onNewHub: () => void;
+  /** The unsaved-work question, then `go`: the Launcher asks it before it takes the window to another hub. */
+  onLeave: (go: () => void) => void;
   onFiles: () => void;
-  onOpenInMalachite: (() => void) | undefined;
   notes: ReturnType<typeof useToasts>;
   /** Whether a panel shows, and show or hide one. */
   shown: (id: string) => boolean;
   onToggle: (id: string, hide?: boolean) => void;
-  /** The Board key: the Board used last in place of the script, the Figure pane and the Console; again, back. */
+  /** The Board key: the Board used last in place of the script, the Figure pane and the REPL; again, back. */
   board?: { on: boolean; onToggle: () => void };
 }) {
   const { state: session, peekVersion } = usePage().state.session;
@@ -83,20 +81,17 @@ export function TopBar({
           hubs={hubs.map(kitHub)}
           opening={opening}
           onOpenFolder={onOpenFolder}
-          onConnect={onConnect}
-          onClose={onCloseWorkspace}
-          onSwitchHub={onSwitchHub}
-          onNewHub={onNewHub}
-          onUseFolder={onOpenFolder}
-          onHubFiles={guest ? onFiles : undefined}
+          onClose={guest ? undefined : onCloseWorkspace}
           onFiles={onFiles}
-          onOpenInMalachite={onOpenInMalachite}
+          onLeave={onLeave}
+          onSignOut={guest?.signOut}
+          hubData={guest?.hubData}
         />
       )}
       {guest?.tools}
       <span className="bend">
         {guest?.hub && <HubPeople hub={guest.hub} open={guest.open} />}
-        <JuliaRuntimes guest={guest} running={running} starting={session === "starting"} version={peekVersion} />
+        <JuliaRuntimes shared={julia} running={running} starting={session === "starting"} version={peekVersion} />
         <Notifications {...notes} />
         {board && (
           <Key
@@ -112,7 +107,12 @@ export function TopBar({
           </Key>
         )}
         <PanelsKey
-          panels={PANELS.map((p) => ({ id: p.id, label: p.name, keys: p.keys, shown: shown(p.id) }))}
+          panels={PANELS.filter((p) => !guest?.blocked || (p.id !== "f" && p.id !== "r")).map((p) => ({
+            id: p.id,
+            label: p.name,
+            keys: p.keys,
+            shown: shown(p.id),
+          }))}
           layout={LAYOUT}
           onToggle={onToggle}
         />

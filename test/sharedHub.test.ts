@@ -1,0 +1,172 @@
+// What someone in a shared hub edits in Julix: its text files, never another app's, a hidden one, the hub's packages or
+// anything through a link; and a change made outside meanwhile joins what they are typing (server/liveDocument.ts).
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test, type TestContext } from "node:test";
+import { ChangeSet } from "@codemirror/state";
+import { Folder } from "../server/folder.ts";
+import { destination, liveDocument } from "../server/liveDocument.ts";
+import { lister, serveShared } from "../server/shared.ts";
+import { fileText } from "@paperboatlab/collab/text";
+import { tempDir } from "./helpers.ts";
+import { caller, listening, portOf } from "./server.ts";
+
+/** The hub "Furuta Lab" holding `files`. */
+function hub(t: TestContext, files: Record<string, string>) {
+  const folder = new Folder(tempDir("julix-hub-"), { hub: true });
+  t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
+  for (const [name, text] of Object.entries({ ".paperboat/hub.toml": 'id = "h_furuta"\n', ...files }))
+    folder.create(name, text);
+  return folder;
+}
+
+const EDITED = ["main.jl", "sim/pendulum.jl", "notes.txt", "data.csv", "Project.toml"];
+const NOT_EDITED = [
+  "log.md", // Malachite's
+  "flow.psf", // Simplicial's
+  ".env",
+  ".git/config",
+  ".paperboat/hub.toml",
+  "sim/.cache/x.jl",
+  "packages/mytools/src/mytools.jl", // installed on the host's computer
+  "Lib/Gains/gains.jl",
+  "other/a.jl", // a hub of its own
+];
+
+test("every text file of the hub is edited here, never another app's, a hidden one or a package's", async (t) => {
+  const folder = hub(t, {
+    ".paperboat/hub.toml": 'id = "h_furuta"\nname = "Furuta Lab"\n\n[packages]\ngains = { path = "lib/gains" }\n',
+    "other/.paperboat/hub.toml": 'id = "h_other"\n',
+    ...Object.fromEntries([...EDITED, ...NOT_EDITED.filter((f) => f !== ".paperboat/hub.toml")].map((f) => [f, "a\n"])),
+  });
+  for (const file of EDITED) assert.equal(destination(folder, file), path.join(folder.root, file), file);
+  for (const file of NOT_EDITED) assert.throws(() => destination(folder, file), file);
+  // nothing through a link, wherever it leads; no other place by any spelling
+  const out = tempDir("julix-out-");
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(out, "secret.jl"), "s = 1\n");
+  fs.symlinkSync(path.join(out, "secret.jl"), path.join(folder.root, "out.jl"));
+  fs.symlinkSync(out, path.join(folder.root, "away"));
+  fs.symlinkSync(path.join(folder.root, "main.jl"), path.join(folder.root, "alias.jl"));
+  for (const file of ["out.jl", "away/secret.jl", "alias.jl", "../secret.jl", path.join(out, "secret.jl"), "sim//x"])
+    assert.throws(() => destination(folder, file), file);
+  // the listing a page gets: the same files, and no binary one
+  folder.create("plot.png", "\u0000\u0001");
+  const shared = serveShared(folder, () => ({ session: "s", name: "Rae", color: 1 }));
+  t.after(() => shared.close());
+  await listening(shared.server);
+  const call = caller(`http://127.0.0.1:${portOf(shared.server)}`);
+  const { json } = await call("GET", "/access");
+  assert.deepEqual([...json.live].sort(), [...EDITED].sort());
+  assert.deepEqual((await call("GET", "/tree")).json.live, json.live);
+  assert.ok(!JSON.stringify(json.tree).includes(".paperboat"));
+  // nor a script nobody here may open; a package's other files are there to be read in their app
+  for (const file of ["packages/mytools/src/mytools.jl", "Lib/Gains/gains.jl", "other/a.jl", "alias.jl", "away"])
+    assert.ok(!JSON.stringify(json.tree).includes(`"${file}"`), file);
+});
+
+test("a change made outside joins the live text as a step: what is being typed stays", (t) => {
+  const start = "\ufeffk = 1\r\ngain = 2\r\nt = 0:0.01:5\r\n";
+  const folder = hub(t, { "main.jl": start });
+  const events: Record<string, unknown>[] = [];
+  const doc = liveDocument(
+    folder,
+    "main.jl",
+    () => true,
+    (e) => events.push(e),
+  );
+  const scope = { workspace: folder.root, window: "one", actor: "first", document: "main.jl" };
+  // someone types on the first line; the step reaches the file
+  const base = doc.order.position;
+  const typed = ChangeSet.of({ from: 5, insert: "0" }, fileText.read(start).editor.doc.length);
+  assert.equal(doc.handle(scope, "steps", { ...base, steps: [typed.toJSON()] }).status, 200);
+  // another app saves the file it had read, its own line changed
+  const theirs = folder.read("main.jl").replace("gain = 2", "gain = 2.5  # tuned\r\nk2 = 7");
+  events.length = 0;
+  fs.writeFileSync(path.join(folder.root, "main.jl"), theirs);
+  doc.refresh();
+  assert.deepEqual(
+    events.map((e) => e.type),
+    ["live-steps", "live-saved"],
+    "a step to everyone, not a restart",
+  );
+  assert.equal(doc.content(), theirs);
+  assert.equal(doc.head().epoch, base.epoch);
+  assert.equal(doc.head().saved, true);
+  assert.equal(fs.existsSync(path.join(folder.data, "recovery")), false, "nothing was displaced");
+  // a step made before that save is told what it missed, and isn't lost
+  const late = doc.handle(scope, "steps", { ...base, version: 1, steps: [typed.toJSON()] });
+  assert.equal(late.status, 409);
+  assert.equal(((late.body?.steps ?? []) as unknown[]).length, 1);
+});
+
+test("endings and a last line that change outside still arrive whole", (t) => {
+  for (const [before, after] of [
+    ["a\nb\nc\n", "a\r\nb\r\nc\r\n"],
+    ["a\nb", "a\nb\n"],
+    ["a\nb\n", "a\nb"],
+    ["", "a\n"],
+    ["one\ntwo\nthree\n", "three\none\n"],
+  ]) {
+    const folder = hub(t, { "main.jl": before });
+    const events: Record<string, unknown>[] = [];
+    const doc = liveDocument(
+      folder,
+      "main.jl",
+      () => true,
+      (e) => events.push(e),
+    );
+    fs.writeFileSync(path.join(folder.root, "main.jl"), after);
+    doc.refresh();
+    assert.equal(doc.content(), after, JSON.stringify([before, after]));
+    assert.equal(events[0]?.type, "live-steps", JSON.stringify([before, after]));
+  }
+});
+
+test("a text that keeps no line of the file is another one: the pages start again from it", (t) => {
+  for (const after of ["", "using Plots\nplot(sin)\n"]) {
+    const folder = hub(t, { "main.jl": "k = 1\ngain = 2\n" });
+    const events: Record<string, unknown>[] = [];
+    const doc = liveDocument(
+      folder,
+      "main.jl",
+      () => true,
+      (e) => events.push(e),
+    );
+    const { epoch } = doc.head();
+    fs.writeFileSync(path.join(folder.root, "main.jl"), after);
+    doc.refresh();
+    assert.equal(doc.content(), after);
+    assert.deepEqual(
+      events.map((e) => e.type),
+      ["live-resync"],
+    );
+    assert.equal(doc.head().epoch, epoch + 1);
+  }
+});
+
+test("while the hub's own file can't be read, its packages stay closed: by the last list read, else all of it", async (t) => {
+  const own = ".paperboat/hub.toml";
+  const toml = 'id = "h_furuta"\n\n[packages]\ngains = { path = "lib/gains" }\nplant = { path = "linked" }\n';
+  const files = { "main.jl": "k = 1\n", "lib/gains/gains.jl": "g = 1\n", "code/plant/plant.jl": "p = 1\n" };
+  const folder = hub(t, { [own]: toml, ...files });
+  fs.symlinkSync(path.join(folder.root, "code/plant"), path.join(folder.root, "linked"));
+  const closed = ["lib/gains/gains.jl", "code/plant/plant.jl"]; // the second as where the named link leads
+  const rules = () => {
+    assert.ok(destination(folder, "main.jl"));
+    for (const file of closed) assert.throws(() => destination(folder, file), /packages/, file);
+  };
+  rules();
+  const at = path.join(folder.root, own);
+  for (const lose of [() => fs.writeFileSync(at, ""), () => fs.rmSync(at), () => fs.mkdirSync(at)]) {
+    lose();
+    rules();
+  }
+  assert.deepEqual((await lister(folder).list()).live, ["main.jl"]);
+  // a hub whose file was never read: nothing is edited, so nothing is offered
+  const unread = hub(t, { ...files });
+  fs.writeFileSync(path.join(unread.root, own), "");
+  for (const file of ["main.jl", ...closed]) assert.throws(() => destination(unread, file), /can't be read/, file);
+  assert.deepEqual((await lister(unread).list()).live, []);
+});

@@ -4,15 +4,12 @@ import path from "node:path";
 import os from "node:os";
 import { test } from "node:test";
 import { ChangeSet } from "@codemirror/state";
-import { execFileSync } from "node:child_process";
-import { Control } from "../server/control.ts";
 import { Folder } from "../server/folder.ts";
 import { liveDocument } from "../server/liveDocument.ts";
 import { serveShared, type Access } from "../server/shared.ts";
 import { parseToml, writeBoard } from "../server/boardToml.ts";
 import { readBoard } from "../shared/boards.ts";
 import { download, twoEdits } from "./draftCopy.ts";
-import { drop, row, figureCard, workspace } from "./boardPage.ts";
 import { launch, skip } from "./browser.ts";
 import { listening, portOf } from "./server.ts";
 
@@ -21,12 +18,59 @@ const file = "script.jl",
 const start = "\ufeffx = 1\r\ny = 2\nz = 3";
 function fixture() {
   const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "live-")), { hub: true });
+  folder.create(".paperboat/hub.toml", 'id = "h_live"\n');
   folder.create(file, start);
   folder.create("other.jl", "a = 3\n");
   folder.create("src/third.jl", "z = 4\n");
   folder.create(board, writeBoard({ name: "Plots", columns: 6, cards: [] }));
   return folder;
 }
+
+test("another's words that come in between a touch and the editor hearing of it leave the caret there", {
+  skip,
+}, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  // `window.touch` runs as the others' words are read, before the page takes them
+  const a = await w.open("Rae", 1, async (page) => {
+      await page.addInitScript(() => {
+        const data = Object.getOwnPropertyDescriptor(MessageEvent.prototype, "data")!;
+        Object.defineProperty(MessageEvent.prototype, "data", {
+          ...data,
+          get() {
+            const value = data.get!.call(this);
+            const page = window as { touch?: () => void };
+            if (page.touch && String(value).includes("live-steps")) {
+              const touch = page.touch;
+              page.touch = undefined;
+              touch();
+            }
+            return value;
+          },
+        });
+      });
+    }),
+    b = await w.open("Sam", 2);
+  await b.locator(".cm-content").waitFor();
+  await a.locator(".cm-content").focus();
+  await a.keyboard.press("ControlOrMeta+End");
+  // a touch moves the caret at once and the editor reads it later: here the words come first
+  await a.evaluate(() => {
+    (window as { touch?: () => void }).touch = () => {
+      const second = document.querySelectorAll(".cm-line")[1];
+      getSelection()!.collapse(document.createTreeWalker(second, NodeFilter.SHOW_TEXT).nextNode()!, 1);
+    };
+  });
+  // on the line of the old caret, before it: the editor has to move that caret, and writes it on the page
+  await b.locator(".cm-content").focus();
+  await b.keyboard.press("ControlOrMeta+End");
+  await b.keyboard.press("Home");
+  await b.keyboard.insertText("peer ");
+  await a.locator(".cm-line").filter({ hasText: "peer " }).waitFor();
+  await a.keyboard.insertText("!");
+  await a.locator(".cm-line").filter({ hasText: "!" }).waitFor();
+  assert.deepEqual(await a.locator(".cm-line").allTextContents(), ["x = 1", "y! = 2", "peer z = 3"]);
+});
 
 test("a peer replacement maps Undo in the deleted text's coordinates", { skip }, async (t) => {
   const w = await windows();
@@ -343,11 +387,11 @@ test("a failed write is held, retried and recovered before replacement", (t) => 
   assert.ok(!fs.existsSync(folder.resolve(file)));
 });
 
-async function windows(real = false) {
+async function windows() {
   const browser = await launch();
   const folder = fixture();
   const sessions = new Map<string, Access>();
-  const shared = serveShared(folder, (req) => sessions.get(req.headers.cookie ?? ""), real ? new Control() : undefined);
+  const shared = serveShared(folder, (req) => sessions.get(req.headers.cookie ?? ""));
   await listening(shared.server);
   const url = `http://127.0.0.1:${portOf(shared.server)}/`;
   async function open(name: string, color: number, before?: (page: import("playwright-core").Page) => Promise<void>) {
@@ -355,9 +399,8 @@ async function windows(real = false) {
     sessions.set(`session=${value}`, {
       name,
       color,
-      execute: real,
+      execute: false,
       session: crypto.randomUUID(),
-      files: [file, "other.jl", "src/third.jl", board],
     });
     const ctx = await browser.newContext({ viewport: { width: color === 1 ? 950 : 1250, height: 540 } });
     await ctx.addCookies([{ name: "session", value, url, httpOnly: true }]);
@@ -365,7 +408,7 @@ async function windows(real = false) {
     page.setDefaultTimeout(7500);
     page.on("pageerror", (e) => console.error(e.message));
     await before?.(page);
-    await page.goto(url);
+    await page.goto(`${url}?open=${file}`);
     return page;
   }
   return {
@@ -590,94 +633,6 @@ test("joining a held edit cannot claim Saved and a replacement wins after retry"
   assert.equal(w.folder.read(file), "pnewfile = 2\r\n");
 });
 
-test("real shared Julia queue pins code, checks grants, and survives a lost reply", {
-  skip: skip || !process.env.JULIX_LIVE_RUNTIME,
-  timeout: 240000,
-}, async (t) => {
-  execFileSync("scripts/sandbox.sh", ["--check"]);
-  const w = await windows(true);
-  t.after(() => w.close());
-  const [a, b] = await Promise.all([w.open("Rae", 1), w.open("Sam", 2)]);
-  const edit = async (p: typeof a, code: string) => {
-    await p.locator(".cm-content").focus();
-    await p.keyboard.press("ControlOrMeta+a");
-    await p.keyboard.insertText(code);
-    await p
-      .locator("header [role=status]")
-      .filter({ hasText: /^saved$/ })
-      .waitFor();
-  };
-  const run = async (p: typeof a) => p.keyboard.press("F5");
-  await edit(a, 'write("started.txt","start")\nsleep(4)\nx = 40\nopen("once.txt","a") do io\n print(io, "1")\nend');
-  assert.equal(await b.locator(".crun pre").count(), 0);
-  let original: Record<string, unknown> = {};
-  await a.route(
-    "**/run",
-    async (route) => {
-      original = route.request().postDataJSON();
-      await route.fetch();
-      await route.abort();
-    },
-    { times: 1 },
-  );
-  await run(a);
-  await a.getByText(/Reply unavailable/).waitFor();
-  const post = (body: Record<string, unknown>) =>
-    a.evaluate(async (data) => (await fetch("run", { method: "POST", body: JSON.stringify(data) })).status, body);
-  assert.equal(await post(original), 200);
-  assert.equal(await post({ ...original, request: crypto.randomUUID(), session: "other" }), 409);
-  await a.reload();
-  await a.getByText(/v1 · (queued|running)/).waitFor();
-  await edit(b, "x = x + 2");
-  await run(b);
-  await a.getByText(/v2 · queued/).waitFor();
-  await edit(a, "bad = 1");
-  await run(a);
-  await a.getByText(/v3 · queued/).waitFor();
-  await a
-    .locator(".crun")
-    .filter({ hasText: /v3 · queued/ })
-    .getByText("Cancel", { exact: true })
-    .click();
-  await b.getByText(/v3 · cancelled/).waitFor();
-  await edit(a, "denied = 1");
-  await run(a);
-  await b.getByText(/v4 · queued/).waitFor();
-  const rae = [...w.sessions.values()].find((s) => s.name === "Rae");
-  assert.ok(rae);
-  await b.getByText(/v1 · running/).waitFor({ timeout: 180000 });
-  while (!fs.existsSync(w.folder.resolve("started.txt"))) await b.waitForTimeout(50);
-  rae.execute = false;
-  await b.getByText(/v4 · failed/).waitFor({ timeout: 180000 });
-  await b.getByTitle("x = 42", { exact: true }).waitFor();
-  assert.equal(w.folder.read("once.txt"), "1");
-  assert.equal(await b.locator(".var-row-head").count(), 1);
-  await edit(b, 'error("expected failure")');
-  await run(b);
-  await b.getByText(/v5 · failed/).waitFor();
-  await edit(b, "@assert x == 42\ny = 7");
-  await run(b);
-  await b.getByText(/v6 · done/).waitFor();
-  await b.getByTitle("y = 7", { exact: true }).waitFor();
-  assert.equal(await b.locator(".var-row-head").count(), 2);
-  await edit(
-    b,
-    `struct Pic end
-Base.show(io::IO, ::MIME"image/svg+xml", ::Pic) = print(io, "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'/>")
-Pic()`,
-  );
-  await run(b);
-  await b.getByText(/v7 · done/).waitFor();
-  await drop(b, row(b, "y"));
-  await workspace(b)
-    .getByRole("tab", { name: /Figures/ })
-    .click();
-  await drop(b, figureCard(b, 1), 2);
-  await chooseFile(b, board);
-  await b.waitForFunction(() => document.querySelector<HTMLImageElement>(".board-figure img")?.naturalWidth === 40);
-  await b.locator(".board-scalar output").filter({ hasText: /^7$/ }).first().waitFor();
-});
-
 test("peer anchors follow both views across wrapping, scroll, expiry, switches and sign-out", { skip }, async (t) => {
   const w = await windows();
   t.after(() => w.close());
@@ -748,12 +703,12 @@ test("peer anchors follow both views across wrapping, scroll, expiry, switches a
       ["pointer", pos],
       ["caret", caret],
     ] as const) {
-      const target = to.locator(mark === "pointer" ? ".peer-pointer" : `.pb-peer-${mark}`);
+      const target = to.locator(mark === "pointer" ? ".peer-pointer" : `.pb-text-peer-${mark}`);
       await target.waitFor();
       await to.waitForFunction(
         ({ mark, x, y, bottom }) => {
           const r = document
-            .querySelector(mark === "pointer" ? ".peer-pointer" : `.pb-peer-${mark}`)
+            .querySelector(mark === "pointer" ? ".peer-pointer" : `.pb-text-peer-${mark}`)
             ?.getBoundingClientRect();
           if (mark === "pointer") return !!r && Math.abs(r.left + r.width / 2 - x) < 3 && Math.abs(r.top - bottom) < 2;
           return !!r && Math.abs(r.left - x) < 3 && Math.abs(r.top + r.height / 2 - y) < 4;
@@ -762,37 +717,37 @@ test("peer anchors follow both views across wrapping, scroll, expiry, switches a
       );
       assert.equal(await target.getAttribute("data-name"), name);
     }
-    await to.locator(".pb-peer-selection").first().waitFor();
-    return to.locator(".pb-peer-caret").evaluate((el) => getComputedStyle(el).color);
+    await to.locator(".pb-text-peer-selection").first().waitFor();
+    return to.locator(".pb-text-peer-caret").evaluate((el) => getComputedStyle(el).color);
   }
   const color = await point(a, b, "Rae");
   assert.notEqual(await point(b, a, "Sam"), color);
   assert.equal(w.folder.read(file), script);
   const before = sockets;
   await disconnect();
-  await b.locator(".pb-peer-caret").waitFor({ state: "detached" });
-  await b.locator(".pb-peer-caret").waitFor();
+  await b.locator(".pb-text-peer-caret").waitFor({ state: "detached" });
+  await b.locator(".pb-text-peer-caret").waitFor();
   assert.ok(sockets > before);
   quiet = true;
-  await b.locator(".pb-peer-caret").waitFor({ state: "detached", timeout: 10000 });
+  await b.locator(".pb-text-peer-caret").waitFor({ state: "detached", timeout: 10000 });
   quiet = false;
   await a.keyboard.press("ArrowRight");
-  await b.locator(".pb-peer-caret").waitFor();
+  await b.locator(".pb-text-peer-caret").waitFor();
   await chooseFile(a, "other.jl");
   await a.locator(".cm-line").filter({ hasText: "a = 3" }).waitFor();
-  await b.locator(".pb-peer-caret").waitFor({ state: "detached" });
+  await b.locator(".pb-text-peer-caret").waitFor({ state: "detached" });
   await a.locator(".cm-content").focus();
   assert.equal(await a.locator(".peer-pointer").count(), 0);
   await chooseFile(a, file);
   await a.locator(".cm-line").filter({ hasText: "abcd" }).waitFor();
   await a.locator(".cm-content").focus();
-  await b.locator(".pb-peer-caret").waitFor();
+  await b.locator(".pb-text-peer-caret").waitFor();
   await a.reload();
   await a.locator(".cm-content").focus();
-  await b.locator(".pb-peer-caret").waitFor();
+  await b.locator(".pb-text-peer-caret").waitFor();
   for (const [k, s] of w.sessions) if (s.name === "Rae") w.sessions.delete(k);
   await a.getByText(/Access ended/).waitFor();
-  await b.locator(".pb-peer-caret").waitFor({ state: "detached" });
+  await b.locator(".pb-text-peer-caret").waitFor({ state: "detached" });
   assert.equal(w.folder.read(file), script);
 });
 
@@ -909,14 +864,14 @@ test("shared Edit keys stay local and use the same editor and save command", { s
   assert.equal(w.folder.read(file).length, start.length + "vimhelixi".length);
 });
 
-test("Files, tabs and Board keys use only granted paths and checked saves", { skip }, async (t) => {
+test("Files, tabs and Board keys open the hub's files, never a hidden one, with checked saves", { skip }, async (t) => {
   const w = await windows();
   t.after(() => w.close());
-  w.folder.create("src/hidden.jl", "secret");
+  w.folder.create(".hidden/secret.jl", "secret");
   const a = await w.open("Rae", 1, async (page) => {
     await page.addInitScript(() => {
-      localStorage.setItem("julix.tabs", JSON.stringify(["src/hidden.jl"]));
-      localStorage.setItem("julix.current", JSON.stringify("src/hidden.jl"));
+      localStorage.setItem("julix.tabs", JSON.stringify([".hidden/secret.jl"]));
+      localStorage.setItem("julix.current", JSON.stringify(".hidden/secret.jl"));
     });
   });
   const tree = a.locator(".filesp");
@@ -924,7 +879,7 @@ test("Files, tabs and Board keys use only granted paths and checked saves", { sk
   await tree.getByRole("treeitem", { name: /src/ }).first().click();
   await tree.getByText("third.jl", { exact: true }).click();
   await a.locator(".cm-line").filter({ hasText: "z = 4" }).waitFor();
-  assert.equal(await a.getByText(/hidden.jl|toml/).count(), 0);
+  assert.equal(await a.getByText(/secret|toml/).count(), 0);
   const tabs = a.getByRole("tablist", { name: "Open scripts" });
   await tabs.getByText(file, { exact: true }).click();
   await a.locator(".cm-line").filter({ hasText: "x = 1" }).waitFor();
@@ -937,5 +892,94 @@ test("Files, tabs and Board keys use only granted paths and checked saves", { sk
   await a.getByLabel("Variable name").waitFor();
   await a.keyboard.press("Alt+b");
   await a.locator(".cm-line").filter({ hasText: "#x = 1" }).waitFor();
-  assert.equal(await a.evaluate(() => localStorage.getItem("julix.tabs")), JSON.stringify(["src/hidden.jl"]));
+  assert.equal(await a.evaluate(() => localStorage.getItem("julix.tabs")), JSON.stringify([".hidden/secret.jl"]));
+});
+
+test("a tab follows its file's new name, with the caret and what was typed", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const a = await w.open("Rae", 1),
+    b = await w.open("Sam", 2);
+  const saved = async (p: typeof a) => p.getByText("saved", { exact: true }).waitFor();
+  await b.locator(".cm-content").waitFor();
+  await a.locator(".cm-content").focus();
+  await a.keyboard.press("ControlOrMeta+End");
+  await a.keyboard.insertText(" # one");
+  await saved(a);
+  fs.renameSync(w.folder.resolve(file), w.folder.resolve("model.jl"));
+  for (const page of [a, b]) {
+    await page.getByText(`${file} is now model.jl`).waitFor();
+    await page.waitForURL(/\?open=model\.jl$/);
+    await page.getByRole("tab", { selected: true }).getByText("model.jl", { exact: true }).waitFor();
+  }
+  // the editor still has the keys, at the same place
+  assert.ok(await a.evaluate(() => document.activeElement?.classList.contains("cm-content")));
+  await a.keyboard.insertText(" two");
+  await b.locator(".cm-line").filter({ hasText: "# one two" }).waitFor();
+  await saved(a);
+  assert.equal(w.folder.read("model.jl"), `${start} # one two`);
+  // a tab behind the one shown, chosen after its file got another name again
+  await chooseFile(b, "other.jl");
+  await b.locator(".cm-line").filter({ hasText: "a = 3" }).waitFor();
+  await saved(b);
+  fs.renameSync(w.folder.resolve("model.jl"), w.folder.resolve("swing.jl"));
+  await a.getByText("model.jl is now swing.jl").waitFor();
+  await b.getByRole("tab").filter({ hasText: "model.jl" }).click();
+  await b.getByRole("tab", { selected: true }).getByText("swing.jl", { exact: true }).waitFor();
+  await b.locator(".cm-line").filter({ hasText: "# one two" }).waitFor();
+  await saved(b);
+});
+
+test("a file deleted for good says so above its text, and the top bar stays as it was", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const page = await w.open("Rae", 1);
+  await page.getByText("saved", { exact: true }).waitFor();
+  fs.rmSync(w.folder.resolve(file));
+  const strip = page.locator(".ed [role=status]").filter({ hasText: "This file is no longer there" });
+  await strip.waitFor();
+  for (const name of ["Save as…", "Download copy"]) await strip.getByRole("button", { name }).waitFor();
+  assert.equal(await strip.getByRole("button", { name: "Restore" }).count(), 0);
+  assert.equal(
+    await page
+      .locator("header")
+      .getByRole("button", { name: /Download|Save as|Retry save/ })
+      .count(),
+    0,
+  );
+  assert.equal(await page.locator("header [role=status]").count(), 0);
+  const [copy] = await Promise.all([
+    page.waitForEvent("download"),
+    strip.getByRole("button", { name: "Download copy" }).click(),
+  ]);
+  assert.equal(fs.readFileSync(await copy.path(), "utf8"), start);
+});
+
+test("a guest who may only edit is told why once: Edit only in the dock, one line on the screen", {
+  skip,
+}, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const page = await w.open("Rae", 1);
+  await page.locator(".cm-content").waitFor();
+  const why = "Running Julia needs host permission.";
+  await page.locator(".cons .clines").getByText(why).waitFor();
+  assert.equal(await page.evaluate((s) => document.body.innerText.split(s).length - 1, why), 1, "said once");
+  const line = page.getByLabel("Julia expression");
+  assert.ok(await line.isDisabled());
+  assert.equal(await line.getAttribute("placeholder"), "");
+  // the dock: the word, with the sentence under it
+  assert.equal((await page.locator(".notch-peek").innerText()).trim(), "Edit only");
+  await page.keyboard.press("Control+.");
+  const kernel = page.locator(".notch[data-open] .rn-rt");
+  assert.equal((await kernel.innerText()).trim(), "Edit only");
+  await kernel.hover();
+  assert.equal(await page.locator(".bar-tip").innerText(), `Edit only. ${why}`);
+  // the Panels key lists the panels this page has: no Figure, no Workspace
+  await page.getByRole("button", { name: "Panels: show or hide" }).click();
+  const listed = page.getByRole("dialog", { name: "Panels" }).getByRole("group").getByRole("button");
+  assert.deepEqual(
+    (await listed.allInnerTexts()).map((words) => words.split("\n")[0].trim()),
+    ["Files", "REPL"],
+  );
 });

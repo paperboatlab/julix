@@ -473,7 +473,6 @@ export const BoardView = memo(function BoardView({
         face={(p, c) =>
           c.card.kind === "variable" ? (
             <VariableFace
-              windowId={shared?.windowId}
               card={c.card}
               variable={vars.get(c.card.name ?? "")}
               pin={pins.of(c.card)}

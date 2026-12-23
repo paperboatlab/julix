@@ -28,14 +28,11 @@ test("JulixPlot is added when the folder's project doesn't list it", () => {
   fs.rmSync(d, { recursive: true });
 });
 
-test("JulixPlot comes from its repository, or a local checkout; the log says what's there", () => {
+test("a JulixPlot checkout is developed from the folder's own copy; the log says what's there", () => {
+  assert.match(recipe(), /Pkg.develop\(path=joinpath\(ENV\["PAPERBOAT_PROJECT"\], ".julix", "JulixPlot.jl"\)\)/);
+  assert.doesNotMatch(recipe(), /github\.com/); // no copy from its repository: app.toml pins the package
   assert.match(
-    recipe(),
-    /PackageSpec\(url="https:\/\/github.com\/paperboatlab\/JulixPlot.jl", rev="a22fcae8e7b80c55b43f6ed95dc492278ac3243a"\)/,
-  ); // v0.2.2, as the julixplot package pins
-  assert.match(recipe(true), /Pkg.develop\(path=joinpath\(ENV\["PAPERBOAT_PROJECT"\], ".julix", "JulixPlot.jl"\)\)/);
-  assert.match(
-    recipe(true, true),
+    recipe(true),
     /Pkg.develop\(path=joinpath\(ENV\["PAPERBOAT_PROJECT"\], ".paperboat", "julix", "JulixPlot.jl"\)\)/,
   );
   assert.deepEqual(parse("noise\nPKG Plots 1.40.0\nPKG JulixPlot 0.2.0\nJULIX-DONE\n"), {
@@ -180,13 +177,13 @@ test("JulixPlot from the julixplot package: installed through paperboat when the
 // QA of julix#151, B2: an install that fails raises an error in the Launcher, once per folder, for a miss Julix expects
 test("indexes without julixplot: no install is attempted, so the Launcher shows no error (julix#151 B2)", async () => {
   await withPaperboat([], async (said) => {
-    assert.equal(await installJulixPlotPackage(), false, "the project gets JulixPlot as before");
+    assert.equal(await installJulixPlotPackage(), false, "the session goes on without it");
     assert.deepEqual(said(), ["package search julixplot --json"]);
   });
 });
 
 // QA of julix#151, B1: a julixplot package whose JulixPlot add-on was skipped (a paperboat before pb#260) brought nothing
-test("a julixplot package without its JulixPlot add-on isn't JulixPlot: the project gets it (julix#151 B1)", async () => {
+test("a julixplot package without its JulixPlot add-on isn't JulixPlot (julix#151 B1)", async () => {
   await withPaperboat(["index", "have"], async (said) => {
     assert.equal(await userHasJulixPlot(), false, "the package by name, its add-on skipped");
     assert.equal(await installJulixPlotPackage(), false, "a paperboat that would skip the add-on: not installed");

@@ -1,14 +1,20 @@
 name: ci
+# A pull request and the merge queue run the quick jobs and `ready`, the one check a merge needs. A push to main and a run
+# started by hand (on any branch) run the slow jobs too: run it by hand before merging a change that touches them. A slow
+# job takes the `if:` the others have and stays out of `ready`'s needs.
 on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
 
-# A newer push cancels the run before it on the same branch, main's included: only main's newest commit needs a full
-# run. A tag's release.yml is never cancelled.
+# A newer push cancels the run before it on the same branch. A run on main is never cancelled: one more waits, and a
+# newer one takes its place. Each merge group and tag is its own group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref_type == 'tag' && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'merge_group' || github.ref_type == 'tag') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref_type != 'tag' }}
 
 jobs:
   check:
@@ -24,6 +30,9 @@ jobs:
       - run: npm run docs:export -- --check # docs/export/ as the code makes it (paperboat-ui docs/export.md)
       - run: npm run build # before the tests: keys.test.ts drives the built page in Chrome
       - run: npm test
+        env:
+          # this test of test/live.test.ts fails at random: out of `check` until it is fixed. e2e runs the whole file
+          NODE_OPTIONS: '--test-skip-pattern="an initially identical recovery snapshot"'
 
   # Exercise the session snippets and reopen Board exports with the pinned Julia consumer.
   series:
@@ -43,6 +52,22 @@ jobs:
         env:
           JULIX_SERIES_PROJECT: ${{ github.workspace }}/test/series
           JULIA_DEPOT_PATH: "${{ runner.temp }}/series:"
+
+  # Julix's own examples (examples/<name>/example.toml), each in its own environment, as a released paperboat checks them
+  examples:
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40 # the cart-pole one downloads CasADi's binaries
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with: { version: "1.11" }
+      - name: paperboat example check
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download v0.12.1 -R paperboatlab/paperboat -p 'paperboat-cli_*_amd64.deb' -D "$RUNNER_TEMP/pb"
+          dpkg-deb -x "$RUNNER_TEMP"/pb/paperboat-cli_*_amd64.deb "$RUNNER_TEMP/pb/root"
+          "$RUNNER_TEMP/pb/root/usr/bin/paperboat" example check --strict examples/*
 
   # the docs hub (docs/, a Malachite hub) as the site and the release export it, with the Malachite release pinned here:
   # --check is the docs' warnings-as-errors (a link or picture to nothing, a help id of docs/export/ no page documents),
@@ -66,6 +91,7 @@ jobs:
   # julix#44 end to end: a real Julia session (the pinned paperboat's paperboatd, podman) and a real Simplicial station
   # (the pinned release), in a sandbox. npm test skips it here (no paperboatd): this job fails if it skips.
   handoff:
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
     runs-on: ubuntu-24.04
     timeout-minutes: 15 # 2 to 7
     steps:
@@ -76,6 +102,8 @@ jobs:
       - run: npm ci && npm run build
       - run: scripts/fetch-handoff.sh "$RUNNER_TEMP/deps"
         env: { GH_TOKEN: "${{ github.token }}" }
+      # what Paperboat knows of Julix: every problem app.toml has, said by the pinned release
+      - run: scripts/sandbox.sh -- "$RUNNER_TEMP/deps/pb/usr/bin/paperboat" app check .
       - run: |
           set -o pipefail  # bash -e alone would pass a failing test through tee
           scripts/sandbox.sh -- node --test test/handoff.test.ts | tee "$RUNNER_TEMP/handoff.log"
@@ -87,6 +115,7 @@ jobs:
   # the JulixPlot example plots, opened read-only as a user opens it (the example the pinned paperboat's CLI lists, its
   # JulixPlot installed and precompiled in a real Julia session): an example's figures failed and nothing told us
   example:
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
     runs-on: ubuntu-24.04
     timeout-minutes: 30 # 6 to 12: JulixPlot installs and precompiles in the runtime's 2 CPUs
     steps:
@@ -111,6 +140,7 @@ jobs:
   # as SVG and PNG, an eager session. It once went stale for a release and nothing said so (QA julix 0.4.1). This job
   # fails if it skips. The paperboat release is the one scripts/fetch-handoff.sh pins.
   e2e:
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
     runs-on: ubuntu-24.04
     timeout-minutes: 40 # the first test pulls the Julia image and installs JulixPlot
     steps:
@@ -130,6 +160,35 @@ jobs:
           PAPERBOATD: ${{ runner.temp }}/deps/pb/usr/bin/paperboatd
           PAPERBOAT_BIN: ${{ runner.temp }}/deps/pb/usr/bin/paperboat
 
+  # test/gateway.test.ts, Julix in a shared hub, which npm test skips here (no Paperboat gateway): the gateway
+  # (paperboat's apps/share) with this checkout's Julix, Malachite and Simplicial as the hub's apps, and a real Julia
+  # session for what the guests run, in a sandbox. scripts/fetch-gateway.sh pins them. This job fails if a test skips
+  # or none ran.
+  gateway:
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: julia-actions/setup-julia@v2
+        with: { version: "1.11" } # the Julia of the runtime's image, whose packages' precompiled caches it then reads
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm2cpio cpio podman
+      - run: npm ci && npm run build
+      - run: scripts/fetch-gateway.sh "$RUNNER_TEMP/gateway"
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: |
+          set -o pipefail  # bash -e alone would pass a failing test through tee
+          scripts/sandbox.sh -- node --test --test-reporter=tap test/gateway.test.ts | tee "$RUNNER_TEMP/gateway.log"
+          if grep -q '# SKIP' "$RUNNER_TEMP/gateway.log"; then echo "gateway.test.ts skipped" >&2; exit 1; fi
+          grep -q '^# pass [1-9]' "$RUNNER_TEMP/gateway.log" || { echo "gateway.test.ts: no test ran" >&2; exit 1; }
+        env:
+          JULIX_SHARE_GATEWAY: ${{ runner.temp }}/gateway/paperboat/apps/share/dist/main.mjs
+          JULIX_SHARE_PACKAGES: ${{ runner.temp }}/gateway/julia
+          PAPERBOATD: ${{ runner.temp }}/gateway/pb/usr/bin/paperboatd
+          PAPERBOAT_BIN: ${{ runner.temp }}/gateway/pb/usr/bin/paperboat # as paperboat share hands it to the gateway
+
   # the release tarball, packed as a tag packs it and started from it alone (no checkout or node_modules above it): a
   # server import the tarball doesn't ship fails a pull request, not a tag (Malachite v0.2.0 didn't start: malachite#257)
   tarball:
@@ -141,3 +200,17 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build
       - run: scripts/sandbox.sh -- scripts/pack-check.sh "$(scripts/pack.sh "$RUNNER_TEMP/pack")"
+
+  # the one required check: passes only when every quick job did. A failed, cancelled or skipped one fails it
+  ready:
+    name: ready
+    if: ${{ always() }}
+    needs: [check, series, docs, tarball]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null

@@ -1,9 +1,9 @@
 import type { Canvas, CanvasEdit } from "@paperboatlab/collab/canvas";
 import { type Theirs, DocumentSession, SessionSocket, type Ask, type LiveOptions } from "@paperboatlab/collab/session";
-import { FormattedSession as ScriptSession } from "./scriptHistory.ts";
-import { script, boardAdapter, boardText, isBoard } from "../shared/live.ts";
+import { FileTextSession } from "@paperboatlab/collab/client";
+import { boardAdapter, boardText, isBoard } from "../shared/live.ts";
 
-export function connect<T>(path: string, revoked: () => void, runtime?: (event: T) => void, actor?: string) {
+export function connect(path: string, revoked: () => void, actor?: string) {
   let closed = false;
   const query = new URLSearchParams();
   if (actor) query.set("actor", actor);
@@ -17,6 +17,18 @@ export function connect<T>(path: string, revoked: () => void, runtime?: (event: 
   const listeners = new Set<() => void>();
   function refresh() {
     for (const listener of listeners) listener();
+  }
+  // Where the file is now, the trash entry that has it, or that it is nowhere: anybody may rename, move, trash or
+  // delete it. The session goes on calling it by the name it joined with.
+  let at = path,
+    trash: string | undefined,
+    lost = false;
+  function file(to = path, entry?: string, gone = false) {
+    if (to === at && entry === trash && gone === lost) return;
+    at = to;
+    trash = entry;
+    lost = gone;
+    refresh();
   }
   // Recovery writes are serial. Capture a displaced Board before the connector
   // queues it, including a second loss while the first write is still in flight.
@@ -50,6 +62,9 @@ export function connect<T>(path: string, revoked: () => void, runtime?: (event: 
     });
     if (!closed && (response.status === 401 || response.status === 403)) revoked();
     const answer = await response.json();
+    if (route === "join" && answer?.trash) file(at, answer.trash);
+    else if (route === "join" && answer?.lost) file(at, undefined, true);
+    else if (route === "join" && response.ok) file(answer?.at);
     if (!closed && response.status === 409 && answer?.missingWindow) {
       disconnect();
       reconnect();
@@ -86,11 +101,11 @@ export function connect<T>(path: string, revoked: () => void, runtime?: (event: 
   if (isBoard(path)) options.refusal = (r) => (r.status === 404 || r.status === 422 ? "off" : undefined);
   const session = isBoard(path)
     ? new BoardSession({ ...options, text: boardText({ name: "Board", columns: 6, cards: [] }) }, boardAdapter)
-    : new ScriptSession(options, script);
+    : new FileTextSession(options);
   const message = (e: MessageEvent) => {
     const event = JSON.parse(e.data);
     if (event.type === "revoked") return revoked();
-    if (event.type === "runtime") return runtime?.(event);
+    if (event.type === "file") return file(event.at, event.trash, event.lost);
     session.event(event);
   };
   function listen() {
@@ -124,6 +139,20 @@ export function connect<T>(path: string, revoked: () => void, runtime?: (event: 
     socket,
     id,
     recovery,
+    /** The file's path now. */
+    get at() {
+      return at;
+    },
+    /** This page moved it: it needn't wait to be told. */
+    follow: (to: string) => file(to),
+    /** The trash entry that has the file, while it is in the trash. */
+    get trashed() {
+      return trash;
+    },
+    /** The file is neither in the hub nor in its trash. */
+    get lost() {
+      return lost;
+    },
     // A snapshot can appear or be confirmed without changing the live status.
     subscribe(listener: () => void) {
       listeners.add(listener);

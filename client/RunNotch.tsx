@@ -1,8 +1,9 @@
 // The run notch (#95): Julix's runner in the middle bay's bottom edge, on the kit's Notch and NotchKey as Simplicial's
 // run player is. At rest the session as its key visual (notchState.ts `peekOf`). Open (hover, focus or its key, Kernel ›
-// Run controls or Ctrl ., a script's run starting, a debug run pausing): Run the script, Run cell, Interrupt, Restart,
-// the runtime and the last run; a debug run's keys while one goes (Continue, Step over, in, out, Stop and the line it
-// waits at; Pause while it runs on). Nothing sits on that edge to avoid.
+// Run controls or Ctrl ., a script's run starting, a debug run pausing): Run, Run cell, Interrupt, Restart and the
+// kernel's status, a dot and one word, the rest in its tooltip (notchState.ts `kernelOf`); a debug run's keys while one
+// goes (Continue, Step over, in, out, Stop and the line it waits at; Pause while it runs on). Under the script it stands
+// in the console's strip, between REPL and the expand key, which it keeps clear of.
 import {
   DEBUG_KEYS,
   describe,
@@ -15,33 +16,52 @@ import {
   useTicker,
   type NotchHandle,
 } from "@paperboatlab/ui";
+import { extOf } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
 import type { ReactNode, Ref } from "react";
 import type { DebugCommand, Paused, Run } from "./api.ts";
 import type { Waits } from "../shared/types.ts";
-import { waitsShort } from "./waits.ts";
 import { HELP } from "./help.ts";
-import { errorLine, errorText, lastRun, peekOf, seconds, stopped, type Session } from "./notchState.ts";
+import {
+  errorLine,
+  errorText,
+  kernelOf,
+  lastRun,
+  noRun,
+  peekOf,
+  seconds,
+  stopped,
+  type Session,
+} from "./notchState.ts";
 
 export type RunNotchProps = {
-  guest?: import("./guest.tsx").Guest;
+  /** Why this person of a shared hub may not run code: said on the keys that would. */
+  blocked?: string;
+  /** In a shared hub: the session is everybody's. */
+  shared?: boolean;
   session: Session;
   /** What a starting session is doing ("Precompiling JulixPlot", Pkg's latest line). */
   detail?: string;
-  /** Julia waits for a first run here: said where "starting" stands. */
+  /** Julia waits for a first run here: said in the kernel's tooltip. */
   waits?: Waits;
   runs: Run[];
   paused: Paused | null;
   debugging: boolean;
   /** The open script, when it is one that runs. */
   script: string | null;
+  /** The file in front, a script or not, and whether it is text: why Run is off says which. */
+  front: string | null;
+  notText: boolean;
   /** The runtime the session runs ("julia 1.11.9"). */
   runtime?: string;
+  /** Why the last start failed, while the session stays stopped. */
+  error?: string;
   onRun: () => void;
   onCell: () => void;
   onInterrupt: () => void;
   onRestart: () => void;
-  onRuntimes: () => void;
+  /** Manage runtimes; none in a shared hub, where they are the host's. */
+  onRuntimes?: () => void;
   onDebug: (c: DebugCommand) => void;
   /** Shows a line of a script (where an error came from). */
   onLine: (path: string, line: number) => void;
@@ -52,9 +72,11 @@ export type RunNotchProps = {
   onOpenChange?: (open: boolean) => void;
 };
 
-/** What a narrow room drops, in turn (the kit's Notch `drops`): the runtime and the last run, then the keys' words, then
- *  the line and its time, with the keys the kit's small ones, close together, so every key stays in view. */
-const DROPS = ["wide", "words", "tight"];
+/** What a narrow room drops, in turn (the kit's Notch `drops`): the keys' words, the kernel's, then the line and its
+ *  time, with the keys the kit's small ones, close together, so every key stays in view. */
+const DROPS = ["words", "state", "tight"];
+/** The ends of the console's strip (the kit's Panel `foot`): the dock stands between them, never on them. */
+const ENDS = [".pb-foot-start", ".pb-foot-end"];
 
 const Time = ({ ms }: { ms: number }) => {
   const [t, u] = seconds(ms);
@@ -75,16 +97,28 @@ export function RunNotch(p: RunNotchProps) {
   // cover the line being typed)
   const lead = p.runs.findLast((r) => r.kind !== "console" && r.state !== "queued")?.id;
   const openOn = p.paused ? `${p.paused.run}:${p.paused.line}:${p.paused.frames.length}` : lead;
-  const sep = <NotchSep />,
-    wideSep = <NotchSep className="rn-wide" />; // rn-wide: gone with what follows it in a narrow room
-  const runtime = p.guest ? (
-    <span className="rn-wide">{p.guest.runtime.runs ? "Shared Julia" : "Edit only"}</span>
-  ) : (
-    <NotchChip className="rn-rt rn-wide" title="The Julia session's runtime: Manage runtimes…" onClick={p.onRuntimes}>
-      <span className={`rn-dot${p.session === "starting" ? " busy" : p.session === "stopped" ? " off" : ""}`} />
-      {p.runtime ?? "julia"}
-      {p.session === "starting" && <i> · {p.detail ?? "starting"}</i>}
-      {p.session === "stopped" && p.waits && <i> · {waitsShort(p.waits)}</i>}
+  const sep = <NotchSep />;
+  const { word, lines } = kernelOf({
+    session: p.session,
+    detail: p.detail,
+    error: p.error,
+    waits: p.waits,
+    runs: p.runs,
+    runtime: p.runtime,
+    guest: p.shared ? { runs: !p.blocked } : undefined,
+  });
+  const dot = word === "Starting" || word === "Running" ? " busy" : word === "Idle" ? "" : " off";
+  // the kernel's status only; its tooltip (the kit's, from the keyboard too) says the rest
+  const kernel = (
+    <NotchChip
+      className="rn-rt"
+      data-tip={lines.join("\n")}
+      aria-label={`Julia: ${word}`}
+      aria-description={lines.join(", ")}
+      onClick={p.onRuntimes}
+    >
+      <span className={`rn-dot${dot}`} />
+      <span className="rn-state">{word}</span>
     </NotchChip>
   );
   let keys: ReactNode;
@@ -141,71 +175,60 @@ export function RunNotch(p: RunNotchProps) {
         )}
       </>
     );
-  } else if (going && !p.guest) {
+  } else if (going) {
     keys = (
       <>
-        <Key kind="primary" icon="debug-stop" title="Interrupt (Ctrl C in the console)" onClick={p.onInterrupt}>
+        <Key kind="primary" icon="debug-stop" title="Interrupt (Ctrl C in the REPL)" onClick={p.onInterrupt}>
           <span className="rn-word">Interrupt</span>
         </Key>
         <NotchTime className="rn-time">
           <Time ms={now - Date.parse(going.started ?? "")} />
-          <i className="rn-wide"> · {going.kind === "console" ? "console" : baseName(going.source)}</i>
         </NotchTime>
         {sep}
         <Key kind="quiet" round icon="debug-restart" label="Restart the Julia session" onClick={p.onRestart} />
-        {wideSep}
-        {runtime}
+        {sep}
+        {kernel}
       </>
     );
   } else {
     const failed = last?.state === "failed" && !stopped(last),
-      line = failed && !p.guest ? errorLine(last) : undefined;
+      line = failed ? errorLine(last) : undefined;
+    // why the Run keys are off, when they are: a shared hub's person who may not run code, else what is in front
+    const off =
+      p.blocked ?? (p.script ? undefined : noRun(p.front, p.front !== null && extOf(p.front) === "jl", p.notText));
     keys = (
       <>
         <Key
           kind="primary"
           icon="play"
-          label={p.guest ? "Run" : undefined}
-          disabled={p.guest ? !p.guest.ready : !p.script}
+          disabled={!!off}
           title={
-            p.guest?.reason ??
-            (p.script
-              ? `Run ${baseName(p.script)} (F5)${p.session === "starting" ? ": it waits for Julia" : ""}`
-              : "Open a .jl script to run it")
+            off ??
+            `Run ${p.script ? baseName(p.script) : "the script"} (F5)${p.session === "starting" ? ": it waits for Julia" : ""}`
           }
           onClick={p.onRun}
         >
           <span className="rn-word">Run</span>
-          {p.script && <span className="runwhat rn-word">{baseName(p.script)}</span>}
         </Key>
         <Key
           kind="quiet"
           icon="play"
-          disabled={!p.script || (p.guest && !p.guest.ready)}
-          title={`Run the selection, or the cell at the cursor (${describe("Ctrl Enter")})`}
+          disabled={!!off}
+          title={off ?? `Run the selection, or the cell at the cursor (${describe("Ctrl Enter")})`}
           onClick={p.onCell}
         >
           <span className="rn-word">Run cell</span>
         </Key>
         {sep}
-        {p.guest ? (
-          <Key
-            kind="quiet"
-            round
-            icon="debug-stop"
-            disabled={!p.guest.interrupt}
-            label="Cancel my run"
-            onClick={p.guest.interrupt}
-          />
-        ) : (
-          <Key kind="quiet" round icon="debug-pause" label="Interrupt (nothing is running)" disabled />
+        {!p.blocked && (
+          <>
+            <Key kind="quiet" round icon="debug-pause" label="Interrupt (nothing is running)" disabled />
+            <Key kind="quiet" round icon="debug-restart" label="Restart the Julia session" onClick={p.onRestart} />
+          </>
         )}
-        {!p.guest && (
-          <Key kind="quiet" round icon="debug-restart" label="Restart the Julia session" onClick={p.onRestart} />
-        )}
-        {failed ? sep : wideSep}
-        {runtime}
-        {failed ? (
+        {sep}
+        {kernel}
+        {failed && (
           <NotchError
             className="rn-err"
             title={errorText(last)}
@@ -215,13 +238,6 @@ export function RunNotch(p: RunNotchProps) {
             {line ? `line ${line}: ` : ""}
             {errorText(last)}
           </NotchError>
-        ) : (
-          last && (
-            <NotchTime className="rn-time rn-wide">
-              {stopped(last) ? "stopped at " : "last run "}
-              <Time ms={last.ms ?? 0} />
-            </NotchTime>
-          )
         )}
       </>
     );
@@ -236,8 +252,9 @@ export function RunNotch(p: RunNotchProps) {
       open={p.open}
       onOpenChange={p.onOpenChange}
       openOn={openOn}
-      peek={p.guest && !p.guest.runtime.runs ? { text: "Edit only" } : peek}
+      peek={p.blocked ? { text: "Edit only" } : peek}
       drops={DROPS}
+      avoid={ENDS}
     >
       <span className="run-notch">{keys}</span>
     </Notch>
