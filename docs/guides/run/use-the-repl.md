@@ -1,20 +1,36 @@
-# Try an expression in the console
+# Try an expression in the REPL
 
-Ask the session something without changing a script.
+Use this to ask the session something without changing a script.
 
-1. Click the line at the bottom of the **Console**, after `julia>`. {kbd}`Ctrl J` shows the **Console** when it is hidden.
-2. Type an expression, such as `K̂ / τ̂`, and press {kbd}`Enter`.
+## Steps
 
-The expression runs in the folder's session, with every variable your scripts made, and the **Console** shows its value. What it defines is in the session for the next run.
+1. Click the line at the bottom of the **REPL**. {kbd}`Ctrl J` shows the **REPL** when it is hidden.
+2. Type an expression, such as `sum(1:10)`.
+3. Press {kbd}`Enter`.
+
+## What you see when it worked
+
+The expression appears after `julia>`, with its value below. What it defines stays in the session for the next run.
+
+> [!note] Screenshot placeholder: julix-use-the-repl-entry
+> **Shows:** the REPL with two entries and the input line.
+> **State:** after a run of the 02 Notebook example, the expression `K̂ / τ̂` entered.
+> **Label:** 1 an entry after `julia>`, 2 the input line, 3 the REPL key in the strip.
+> **Crop:** the REPL panel. Light and dark.
 
 ## Variations
 
-- {kbd}`Up` and {kbd}`Down` go through what you typed before (the last 200 lines).
-- {kbd}`Tab` completes the name before the cursor and turns a LaTeX name into its symbol: `\pi` then {kbd}`Tab` gives `π`. With several matches, what they all start with goes in, and the rest are listed under the line.
-- {kbd}`Ctrl C` on the line stops what is running, when nothing is selected.
-- A figure the expression shows opens in the **Figure** panel; **→ figure** in the **Console** shows it again.
-- `clc()` clears the **Console**.
+- **History:** {kbd}`Up` and {kbd}`Down` go through what you typed, the last 200 lines.
+- **Completion:** {kbd}`Tab` completes a name. It also turns a LaTeX name into its symbol: `\pi` then {kbd}`Tab` gives `π`.
+- **Interrupt:** {kbd}`Ctrl C` on the line stops what is running, when nothing is selected.
+- **Figures:** a figure the expression shows opens in the **Figure** panel. **→ figure** in the REPL shows it again.
+- **Clear:** `clc()` clears the REPL.
 
 ## If it doesn't work
 
-- {kbd}`Tab` shows *completions need the session: run something first*: Julia hasn't started yet. Wait for it, or run something.
+- {kbd}`Tab` does not complete your names: Julia has not started. Run something first.
+
+## See also
+
+- [Run a script, a cell or a line](run-code.md)
+- [Look at and change a variable](../see-results/inspect-a-variable.md)

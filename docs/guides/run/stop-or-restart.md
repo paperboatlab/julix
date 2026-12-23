@@ -1,24 +1,36 @@
-# Stop a run or start Julia afresh
+# Stop a run or restart Julia
 
-Stop code that runs too long, or throw away everything the session holds.
+Use this to stop code that runs too long, or to throw away everything the session holds.
 
 ## Stop a run
 
-1. Point at the run controls at the bottom of the script (or press {kbd}`Ctrl .`).
-2. Click **Interrupt**.
+1. Point at the run controls at the bottom of the script, or press {kbd}`Ctrl .`.
+2. Press **Interrupt**.
 
-The run stops with an `InterruptException`, and the run controls say where it stopped. The variables stay. Julia that doesn't answer within 3 seconds is restarted.
+## Restart
 
-{kbd}`Ctrl C` in the **Console**, and {menu}`Kernel > Interrupt`, do the same.
+1. Press **Restart the Julia session** in the run controls, or choose {menu}`Kernel > Restart the Julia session`.
 
-## Start afresh
+## What you see when it worked
 
-1. Click **Restart the Julia session** in the run controls, or choose {menu}`Kernel > Restart the Julia session`.
+An interrupted run stops with an `InterruptException`, the run controls say where it stopped, and the variables stay. A restarted session has no variables.
 
-The session stops and a new one starts, with no variables. The runtimes key in the bar restarts it too.
+> [!note] Screenshot placeholder: julix-stop-or-restart-controls
+> **Shows:** the run controls open while a run goes, with Interrupt.
+> **State:** a script with a loop that sleeps, running.
+> **Label:** 1 Interrupt, 2 Restart the Julia session, 3 the status dot and word.
+> **Crop:** the bottom of the Script panel. Light and dark.
 
 ## Variations
 
-- **From a script:** `clear()` on a line of its own, at the start of the line, empties the session in the middle of a run: no variables are left, Julia keeps running, and the rest of the run goes on. `clear(:x)`, which would drop some names only, isn't there. A debug run doesn't stop at `clear()`.
-- `clc()` on a line of its own clears the **Console**, earlier runs' output included.
-- **After a package update:** the notification's **Restart session** restarts it so the new version loads.
+- {kbd}`Ctrl C` in the **REPL**, or {menu}`Kernel > Interrupt`, also interrupts.
+- **From a script:** `clear()` on a line of its own empties the session and the run goes on. See [clear, clc](../../reference/functions/clear-clc.md).
+- **After a package update**, the notification offers **Restart session**, so the new version loads.
+
+## If it doesn't work
+
+- **The run does not stop:** Julia that does not answer within a few seconds is restarted, and the variables are lost.
+
+## See also
+
+- [The folder and its session](../../concepts/folder-and-session.md)

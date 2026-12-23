@@ -1,26 +1,40 @@
 # Debug a script
 
-Stop a script at a line and look at its variables there.
+Use this to stop a script at a line and look at its variables there.
 
-1. Click just left of a line number, or put the cursor on the line and press {kbd}`F9`. A dot marks the breakpoint.
-2. Press {kbd}`Ctrl F5`, or choose {menu}`Kernel > Debug` with the script's name.
-3. When the run stops at the breakpoint, an arrow beside the line number marks it, the **Workspace** shows its **Debug** tab and the run controls show the step keys.
-4. Step with the keys: {kbd}`F10` steps over, {kbd}`F11` into, {kbd}`Shift F11` out, {kbd}`F5` continues to the next breakpoint, {kbd}`Shift F5` stops.
+## Steps
 
-The **Debug** tab shows the **Call stack**, each frame with its line; click a frame for its **Locals**, double-click it to go to its line. **Watch** reads the expressions you add there in the frame, each time the run stops.
+1. Click beside a line number, or put the cursor on the line and press {kbd}`F9`.
+2. Press {kbd}`Ctrl F5`, or choose {menu}`Kernel > Start debugging`.
+3. When the run stops, press {kbd}`F10` to step over, {kbd}`F11` to step into, or {kbd}`Shift F11` to step out.
+4. Press {kbd}`F5` to continue, or {kbd}`Shift F5` to stop.
 
-![A debug run paused at a breakpoint in gauss\_newton: an arrow at line 27 of the script, the step keys in the run controls, and the Debug tab with the call stack and the frame's locals.](../shots/julix-debug-a-script-paused-light.webp)
+## What you see when it worked
+
+An arrow marks the line the run waits at. The **Workspace** shows its **Debug** tab with the **Call stack**, the frame's **Locals**, **Watch** and every breakpoint. The run controls show the step keys.
+
+> [!note] Screenshot placeholder: julix-debug-a-script-paused
+> **Shows:** a debug run paused at a breakpoint.
+> **State:** the 02 Notebook example copied to a folder; a breakpoint on the line in `gauss_newton` that computes `r`; paused there.
+> **Label:** 1 breakpoint and arrow, 2 step keys in the run controls, 3 Call stack, 4 Locals, 5 Watch.
+> **Crop:** whole window 1440x900. Light and dark.
 
 ## Variations
 
-- **A condition:** right-click the breakpoint's dot and choose **Add condition…**, or type in its **condition** field in the **Debug** tab. The condition is Julia code, read in the frame each time the line comes; the run stops when it is true. A ring around the dot marks it.
-- **Turn one off** without losing it: **Disable breakpoint** in its menu, or its box in the **Debug** tab. A hollow dot marks it.
+- **A condition:** right-click the breakpoint and choose **Add condition…**, or type in the breakpoint's **condition** field in the **Debug** tab. The condition is Julia code read where the run stops; it stops when it is true.
+- **Turn one off** without removing it: **Disable breakpoint** in its menu, or clear its box in the **Debug** tab.
 - **Pause a running debug run:** {kbd}`F6`, or **Pause** in the run controls.
-- **Change breakpoints while it runs:** the run takes them at once.
-- **Start from the Debug tab:** **Start debugging** there runs the open script.
+- **Watch:** add an expression in the **Debug** tab. It is read in the frame each time the run stops.
+- **Another frame:** click it in the **Call stack** for its locals. Double-click it to go to its line.
+- **Changed breakpoints** are taken at once by the run that is going.
 
-Breakpoints and watch expressions are kept in this browser, per file, until you remove them.
+Breakpoints and watch expressions are kept in this browser until you remove them.
 
 ## If it doesn't work
 
-- **Start debugging is off:** a debug run is already going, or the open file isn't a `.jl` script.
+- **Start debugging is off:** a debug run is already going, or the open file is not a `.jl` script.
+
+## See also
+
+- [Interface: Workspace](../../reference/interface.md#workspace)
+- [Shortcuts](../../reference/shortcuts.md)
