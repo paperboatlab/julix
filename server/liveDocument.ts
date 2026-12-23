@@ -6,7 +6,8 @@ import { type LiveRoute, type Answer, type Adapter, STEPS } from "@paperboatlab/
 import { writeNew, writeWhole } from "@paperboatlab/ui/write-server";
 import { type Folder, hashOf, nodeOf } from "./folder.ts";
 import { readBoard, isBoardFile } from "../shared/boards.ts";
-import { BOARDS, boardAdapter, boardText, isBoard, script, type Script, toBoard } from "../shared/live.ts";
+import { fileText, type FileText } from "@paperboatlab/collab/text";
+import { BOARDS, boardAdapter, boardText, isBoard, toBoard } from "../shared/live.ts";
 import { parseToml, writeBoard } from "./boardToml.ts";
 
 type Fields = Record<string, unknown>;
@@ -91,11 +92,11 @@ export function destination(folder: Folder, file: string, packages?: string[]) {
 /** What turns the live text `from` into `to`, as a step the others can apply: whole lines that differ, each less what
  *  its two forms share at its ends, so a caret stays where it was. None when `to` keeps not one line of `from`: that
  *  is another text, so pages start again from it and keep what they had not sent. */
-function between(from: Script, to: Script) {
-  const said = (s: Script) => s.editor.doc.toString().split("\n");
+function between(from: FileText, to: FileText) {
+  const said = (s: FileText) => s.editor.doc.toString().split("\n");
   const had = new Set(said(from).filter((line) => line.trim()));
   if (had.size && !said(to).some((line) => had.has(line))) return;
-  const lines = ({ editor, endings, eol }: Script) =>
+  const lines = ({ editor, endings, eol }: FileText) =>
     editor.doc
       .toString()
       .split("\n")
@@ -125,7 +126,7 @@ function between(from: Script, to: Script) {
     }
     grown += now.length - was.length;
   }
-  return script.decode({ delta: ChangeSet.of(changes, old.length).toJSON(), breaks });
+  return fileText.decode({ delta: ChangeSet.of(changes, old.length).toJSON(), breaks });
 }
 
 export function liveDocument(
@@ -332,14 +333,14 @@ export function liveDocument(
         () => 0,
       )
     : open(
-        script,
-        script.read,
-        script.write,
+        fileText,
+        fileText.read,
+        fileText.write,
         (s) => s.editor.doc.length,
         (state, stored) =>
           state.bom === stored.bom &&
           state.editor.doc.eq(stored.editor.doc) &&
-          script.write(stored) === script.write(state),
+          fileText.write(stored) === fileText.write(state),
         between,
       );
 }

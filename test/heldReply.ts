@@ -4,7 +4,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { ChangeSet } from "@codemirror/state";
 import { DocumentSession, type Answer } from "@paperboatlab/collab/session";
-import { script } from "../shared/live.ts";
+import { fileText } from "@paperboatlab/collab/text";
 
 type Fields = Record<string, unknown>;
 
@@ -61,7 +61,7 @@ export async function heldReply(url: string, cookies: string[], root: string, fi
       draft = start.replace("=", "==");
     const base = await peer.request("join");
     assert.equal(base.status, 200);
-    const original = script.read(start).editor.doc;
+    const original = fileText.read(start).editor.doc;
     if (!oldSuccess) fs.chmodSync(target, 0o444);
     const accepted = await peer.request("steps", {
       ...base.body,
@@ -91,7 +91,7 @@ export async function heldReply(url: string, cookies: string[], root: string, fi
           return result;
         },
       },
-      script,
+      fileText,
     );
     client.start();
     await until(() => client.status().joined && client.status().head === (oldSuccess ? "saved" : "not saved"));

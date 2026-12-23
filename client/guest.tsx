@@ -18,7 +18,7 @@ import { initialGuestPath, openable } from "./guestInput.ts";
 export type Listing = { tree: Entry[]; live: string[]; boards: string[] };
 /** Who this page is in the hub; `execute`: the host lets them run code. */
 export type Access = Listing & { actor?: string; name: string; execute: boolean };
-const EDIT_ONLY = "Edit only. Running Julia needs host permission.";
+const NEEDS_PERMISSION = "Running Julia needs host permission.";
 /** The files of this hub opened in this browser, the newest first: Open recent, and what an address without a name opens. */
 const RECENT = () => `julix.recent:${location.pathname}`;
 /** Text of a live file the hub hasn't saved, or a draft of it still in this page. */
@@ -445,7 +445,7 @@ export function useGuest(access: Access | undefined) {
     missingBoard,
     drag: access.execute && !!board && files.some((f) => f.endsWith(".jl")),
     /** Why this person may not run code; undefined where they may. */
-    blocked: access.execute ? undefined : EDIT_ONLY,
+    blocked: access.execute ? undefined : NEEDS_PERMISSION,
     me: actor,
     /** Somebody else is in the hub now: a restart takes their variables too. */
     others: !!hub?.visible.some((p) => p.id !== actor && p.state !== "lost"),
