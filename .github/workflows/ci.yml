@@ -169,6 +169,7 @@ jobs:
           JULIX_SHARE_GATEWAY: ${{ runner.temp }}/gateway/paperboat/apps/share/dist/main.mjs
           JULIX_SHARE_PACKAGES: ${{ runner.temp }}/gateway/julia
           PAPERBOATD: ${{ runner.temp }}/gateway/pb/usr/bin/paperboatd
+          PAPERBOAT_BIN: ${{ runner.temp }}/gateway/pb/usr/bin/paperboat # as paperboat share hands it to the gateway
 
   # the release tarball, packed as a tag packs it and started from it alone (no checkout or node_modules above it): a
   # server import the tarball doesn't ship fails a pull request, not a tag (Malachite v0.2.0 didn't start: malachite#257)
