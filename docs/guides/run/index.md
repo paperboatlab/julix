@@ -5,12 +5,12 @@ Run a script, a cell or a single expression, stop it, step through it, and use p
 Every folder has one *session*: a running Julia that keeps your variables from one run to the next, until you restart it. Runs go one after another. Start with {kbd}`F5` for the whole script and {kbd}`Ctrl Enter` for one cell, and try single expressions in the REPL, the panel below the script. When a result is wrong, the debugger stops where you tell it and shows the values there. Julia's own packages come from its package manager. The JulixBase package adds [[concepts/time-series|time series]] and lets a script run a [station](pb:simplicial/index), a model compiled to C++, and the flows that control it.
 
 > [!note] Picture: julix-run-controls
-> **Shows:** the foot of the script with the run controls open, and the REPL below them with the output of the last run.
+> **Shows:** the REPL with the output of the last run, and the run controls open in the strip below it.
 > **State:** `tank.jl` from the page *Getting started with Julix*, run with F5, nothing running now; the run controls opened with Ctrl .
 > **Labels:** 1 Run, 2 Run cell, 3 Restart the Julia session, 4 what Julia is doing.
-> **Crop:** the last lines of the script, the run controls and the REPL.
-> **Alt:** The run controls between a script and the REPL, which shows what the script printed.
-> **Caption:** The run controls after a run: 1 runs the script, 2 the cell, 3 restarts Julia, and 4 says what Julia is doing.
+> **Crop:** the REPL panel with the strip below it.
+> **Alt:** The run controls below the REPL, which shows what the script printed.
+> **Caption:** The run controls after a run: **Run** for the script (1), **Run cell** (2), **Restart the Julia session** (3), and what Julia is doing (4).
 
 ## Topics
 
@@ -50,7 +50,7 @@ Every folder has one *session*: a running Julia that keeps your variables from o
 
 | Example | What it shows |
 | --- | --- |
-| [[tutorials/find-a-wrong-value\|Find a wrong value]] | A breakpoint, a condition and a watch on a script that gives a wrong result |
+| [[tutorials/find-a-wrong-value\|Find a wrong value]] | A breakpoint with a condition finds why a compass goes wrong at north |
 | [[tutorials/simulate-and-save\|Simulate a station and keep the results]] | From a station to a figure and a results file |
 
 ## Related information

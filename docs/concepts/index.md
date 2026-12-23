@@ -4,15 +4,9 @@ How Julix works, and why: cells and runs, the session, figures, Boards, time ser
 
 You can use Julix without reading these pages. They help when something surprises you: a variable that is still there after you deleted its line, a card that changed when you ran a script again, a series that has no value between two samples. Each page explains one idea with a small example, and says what follows from it for your work.
 
-```mermaid
-flowchart LR
-  S["Script<br>cells"] -- run --> J["Session<br>variables"]
-  R["REPL"] -- expression --> J
-  J --> W["Workspace"]
-  J --> F["Figures"]
-  W -- drag --> B["Board"]
-  F -- drag --> B
-```
+![[diagrams/index-1.diagram.svg]]
+
+*Scripts and the REPL work in one session. Its variables and figures show in the Workspace, and go on a Board when you drag them there.*
 
 ## Topics
 

@@ -28,13 +28,6 @@ Use this to keep numbers, with their units and what made them, in a `.pbr` file,
 
 `runs/step.pbr` appears in **Files**.
 
-> [!note] Picture: julix-save-results-file
-> **Shows:** a results file open in Julix.
-> **State:** the script `save.jl` of this page in the folder `tank`, run; `tank.pbr` clicked in Files; both signals shown.
-> **Crop:** the Script panel with the open file.
-> **Alt:** A results file with a plot of the measured and the fitted level.
-> **Caption:** The results file `tank.pbr`, opened from **Files**.
-
 ## Variations
 
 - **A station's run:** `save_results("run.pbr", r)` keeps its settings and station too.

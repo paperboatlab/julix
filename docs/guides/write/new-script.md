@@ -1,16 +1,14 @@
 # Make a new script
 
-Use this to start a new `.jl` file in the folder you work in.
+A script is a text file with Julia code, and its name ends in `.jl`. Make one for each piece of work. It lies in your folder beside the data it reads, and it can use the variables that the folder's other scripts have made.
 
-## Steps
+## Name the script
 
-1. Press {kbd}`Ctrl N`, or press the **New script** key at the top of **Files**.
-2. Type a name, such as `fit.jl`. `.jl` is added when you leave it out.
-3. Press {kbd}`Enter`.
+1. Press {kbd}`Ctrl N`, or the **New script** key at the top of **Files**.
+2. Type a name, for example `pump`. Julix adds the `.jl`.
+3. Press **Create**.
 
-## What you see when it worked
-
-The script opens in a tab. Its first line names the run keys, and it has a first cell, `## First cell`. It is saved as you pause typing.
+The script opens in its own tab. Its first line names the two most used keys, and its last line starts a [[guides/write/split-into-cells|cell]], a part of the script that you can run by itself.
 
 > [!note] Picture: julix-new-script-first-cell
 > **Shows:** a script just made, with the text every new script starts with.
@@ -18,20 +16,37 @@ The script opens in a tab. Its first line names the run keys, and it has a first
 > **Labels:** 1 the New script key in Files, 2 the tab of the new script, 3 the line that starts its first cell.
 > **Crop:** the Files and Script panels, side by side, down to a few lines below the script's text.
 > **Alt:** Files with the new script pump.jl selected, and its first lines in the editor.
-> **Caption:** A new script. 1 makes one, 2 is its tab, and 3 is the line that opens its first cell.
+> **Caption:** A new script. The key (1) makes one, it opens in a tab (2), and its last line starts the first cell (3).
 
-## Variations
+## Write and run it
 
-- **In a subfolder:** right-click the folder in **Files** and choose **New script here**.
-- **With no folder open:** **New script** on the Start page asks where to save it, then opens that folder.
-- **A new folder:** press **New folder** at the top of **Files**, or choose **New folder here** in a folder's menu.
+Give the cell a title of your own and write your code below it:
 
-## If it doesn't work
+```julia
+## The flow of a pump
+# Litres per minute at three speeds, in turns per minute
+speed = [1200, 1500, 1800]
+flow = 0.012 .* speed
+```
 
-- **New script is off:** the folder is an example. Copy it first: [Open an example](../organise/open-an-example.md).
-- **The name is taken:** the new script gets a free name, such as `fit-2.jl`. Nothing is overwritten.
+Press {kbd}`F5`. Julia runs the script, and each line that made a value shows it at its right end: `[14.4, 18.0, 21.6]` for the flow.
+
+You don't have to save. Julix writes the script to your folder as you pause, and before each run.
+
+## Choose where it goes
+
+A new script goes into the same folder as the script that is open. To put it somewhere else, right-click a folder in **Files** and choose **New script here**. **New folder**, beside **New script** at the top of **Files**, makes a folder first.
+
+With no folder open, **New script** on the Start page asks where to save the script. Julix then opens the folder it lies in.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| *No new script in …* | The folder is an example, which can't be changed. [[guides/organise/open-an-example\|Copy the example]] and work in the copy. |
+| The script is called `pump-2.jl` | The folder already had a `pump.jl`, and Julix never writes over a file. Press {kbd}`F2` in **Files** to give one of them another name. |
 
 ## See also
 
-- [Edit a script](edit-a-script.md)
-- [Split a script into cells](split-into-cells.md)
+- **Topics:** [[guides/write/edit-a-script|Edit a script]], [[guides/write/split-into-cells|Split a script into cells]], [[guides/organise/manage-files|Manage files]]
+- **Tutorials:** [[getting-started|Getting started with Julix]]

@@ -1,43 +1,75 @@
 # Run a script, a cell or a line
 
-Use this to send code to the folder's Julia session.
+Run the whole script for its full result, and only a cell or a line while you work on a part of it. Every run goes to the folder's [[concepts/folder-and-session|session]], a running Julia that keeps your variables until you restart it, so a cell can use what an earlier run made.
 
-## Steps
+## Choose what to run
 
-1. Open the script and put the cursor where you want to run.
-2. Press the key for what to run:
-   - {kbd}`F5` or {kbd}`Ctrl Shift Enter`: the whole script.
-   - {kbd}`Ctrl Enter`: the cell at the cursor, or the selection.
-   - {kbd}`Shift Enter`: the line, or the selection. The cursor moves to the next line.
+| Press | What runs |
+| --- | --- |
+| {kbd}`F5` or {kbd}`Ctrl Shift Enter` | The whole script, from top to bottom |
+| {kbd}`Ctrl Enter` | The [[guides/write/split-into-cells\|cell]] the cursor is in |
+| {kbd}`Shift Enter` | The selected lines. With nothing selected, the cursor's line; the cursor then goes to the next one |
 
-## What you see when it worked
+Julix saves the script first. The **Kernel** menu has the same commands, and so have the *run controls* in the strip below the REPL: point at them, or press {kbd}`Ctrl .`, to open them. To run a script that isn't open, right-click it in **Files** and choose **Run**.
 
-The lines that run are outlined, with a spinner at the first. The **REPL** shows what the run printed and its last value. A line that assigned a value shows it at its right end. When the run ends, the run controls say how long it took.
+## Read the result
+
+Make a script `level.jl` with two cells, and press {kbd}`F5`:
+
+```julia
+## The level over one minute
+t = 0:10:60
+h = 5 .* (1 .- exp.(-t ./ 14))
+println("After a minute: ", round(h[end]; digits = 2), " cm")
+
+## The time to half the level
+half = 14 * log(2)
+```
+
+The lines that run are outlined. The REPL, the panel below the script, then has a new entry: what ran, what the script printed, and the value of its last line.
+
+```text
+run level.jl
+After a minute: 4.93 cm
+9.704060527839234
+```
 
 > [!note] Picture: julix-run-code-after-run
 > **Shows:** a script after a run: values at the ends of its lines and the output below.
-> **State:** `tank.jl` from the page *Getting started with Julix*, run with F5; the run controls closed, so that their key in the strip shows the time of the run.
-> **Labels:** 1 the value a line made, 2 the entry of the run in the REPL, 3 the time the run took.
-> **Crop:** the Script and REPL panels.
+> **State:** the script `level.jl` of this page in the folder `tank`, run with F5; the run controls closed, so that they show the time of the run.
+> **Labels:** 1 the value a line made, 2 the entry of the run in the REPL, 3 the time the run took, in the strip below the REPL.
+> **Crop:** the Script and REPL panels, with the strip below them.
 > **Alt:** A script with values at the right end of its lines, and its output in the REPL.
-> **Caption:** After a run each line that made a value shows it (1). The REPL has the output (2), and the strip between them the time (3).
+> **Caption:** After a run each line that made a value shows it (1). The REPL has the output (2), and the strip below it the time the run took (3).
 
-## Variations
+In the script, each line that made a value shows it at its right end: its number for `half`, and the first four values, `[0.0, 2.55229, 3.80174, 4.4134, …]`, for `h`. Lines inside a loop or a function show nothing, because their variables end with it.
 
-- **The run controls:** point at the bottom edge of the script, or press {kbd}`Ctrl .`. They have **Run**, **Run cell**, **Interrupt** and **Restart the Julia session**.
-- **From Files:** right-click a `.jl` file and choose **Run**.
-- **From the menu:** {menu}`Kernel > Run the script` or {menu}`Kernel > Run cell`.
-- **While Julia starts:** the run waits, and the **REPL** says *waiting for Julia to start*.
-- **Several runs:** they queue and run one after another.
-- **Julia starts with your first run** in a folder that has not been run on this computer: see [The folder and its session](../../concepts/folder-and-session.md).
+To keep the last value out of the REPL, end the line with a semicolon: `half = 14 * log(2);`.
 
-## If it doesn't work
+## Run more than one thing
 
-- **The run failed:** the run controls show the error with its line. Click it to go to the line. The **REPL** shows the error and the trace in your files.
-- **Run is off:** the open file is not a `.jl` script.
-- **Julia didn't start:** the notification says why. Press **Retry** or {kbd}`F5`. See [Julia didn't start](../../reference/messages.md#julix.msg.julia-not-started).
+Runs go one after another. You can start the next one while the first still goes: it waits, and the REPL says *queued*. A run you start before Julia is ready waits in the same way.
+
+## Find the line of an error
+
+When a run fails, the run controls show the line and the error. With `ln(2)` in place of `log(2)` they say:
+
+```text
+line 7: UndefVarError: `ln` not defined in `Main.Session`
+```
+
+Click the text to go to the line. The REPL has the whole message, with what Julia suggests and the calls that led to the error. If the message doesn't tell you enough, [[guides/run/debug-a-script|stop the script before the line]] and look at its variables.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| **Run** is off | The open file isn't a `.jl` script. Point at the key to read which file is meant. |
+| *Julia didn't start* | The notification says why. Press **Retry** or {kbd}`F5`. [Julia didn't start](../../reference/messages.md#julix.msg.julia-not-started) lists the causes. |
+| A line shows no value | The line has changed since it ran, the run failed, or there is no room beside the code. Run it again, or give the script more room. |
+| The result isn't what the script says | A variable from an earlier run is still there. Run the whole script, or [[guides/run/stop-or-restart\|restart Julia]] first. |
 
 ## See also
 
-- [Cells and runs](../../concepts/cells-and-runs.md)
-- [Stop a run or restart Julia](stop-or-restart.md)
+- **Topics:** [[concepts/cells-and-runs|Cells and runs]], [[guides/run/use-the-repl|Try an expression in the REPL]], [[guides/run/stop-or-restart|Stop a run or restart Julia]]
+- **Reference:** [[reference/shortcuts|Keyboard shortcuts]]

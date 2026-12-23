@@ -110,7 +110,7 @@ A first-order tank reaches 90 % of its final level after `τ * log(10)` seconds.
 ```
 
 ```text
-37.696708320155256
+37.69670832051545
 ```
 
 The REPL works in the same session as the script. What you define there, a script can use, and the other way round.

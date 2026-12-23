@@ -6,22 +6,6 @@ A tutorial starts from an empty folder and ends with the result in its picture. 
 
 ## Tutorials
 
-> [!note] Picture: julix-tutorials-board
-> **Shows:** a Board with two tries of a fit: two figures side by side, and their numbers.
-> **State:** the end of the tutorial *Fit a step response and compare two tries*.
-> **Crop:** 16:10, the part of the Board with both figures.
-> **Place:** table *Tutorials*, row 1, column 1. Also in `index.md`, table *Featured examples*, column 1.
-> **Alt:** Two figures of a fitted step response side by side on a Board.
-> **Caption:** none, the table has the text.
-
-> [!note] Picture: julix-tutorials-debug
-> **Shows:** a script that waits at a breakpoint, with the values of its variables.
-> **State:** the tutorial *Find a wrong value*, waiting in the step where the wrong value appears.
-> **Crop:** 16:10, the waiting line in the script and the **Debug** tab beside it.
-> **Place:** table *Tutorials*, row 1, column 2. Also in `index.md`, table *Featured examples*, column 2.
-> **Alt:** A script stopped at a breakpoint beside the list of its local variables.
-> **Caption:** none, the table has the text.
-
 | **[[tutorials/compare-on-a-board\|Fit a step response and compare two tries]]** | **[[tutorials/find-a-wrong-value\|Find a wrong value]]** | **[[tutorials/measured-signal\|Clean a measured signal]]** |
 | --- | --- | --- |
 | Fit a model to a measurement, and keep two tries side by side on a Board. | Stop a script where a value goes wrong, and watch how it gets there. | Read a signal from a CSV file, take out what is wrong, and save it. |

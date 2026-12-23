@@ -1,25 +1,41 @@
 # Install JulixBase
 
-Use this before your scripts work with time series, stations or results files. JulixBase is Julix's library; it does not come with Julix.
+JulixBase is Julix's own library for Julia. It adds [[concepts/time-series|time series]] with units, runs [[concepts/stations-in-julia|stations]] and flows from a script, and reads and writes results files. It doesn't come with Julix: install it once, and the scripts of every folder can use it.
 
-## Steps
+1. In a terminal, run:
 
-1. In a terminal, run `paperboat package add julia https://github.com/paperboatlab/JulixBase.jl`.
-2. In a script, write `using JulixBase` and run it.
+   ```sh
+   paperboat package add julia https://github.com/paperboatlab/JulixBase.jl
+   ```
 
-## What you see when it worked
+2. In Julix, run these lines in a script or in the REPL:
 
-The run ends without an error, and `Series([1.0, 2.0]; dt = 0.1)` shows a series.
+   ```julia
+   using JulixBase
+   Series([0.0, 1.2, 1.9]; dt = 0.1, name = "speed", unit = "m/s")
+   ```
 
-## Variations
+The second line answers with a short description of the series, which says that JulixBase works:
 
-- **A fixed version:** add `@<commit>` or `@<tag>` to the address.
-- **With plots:** `using JulixBase, JulixPlot` gives [lines](../../reference/functions/lines.md) for series and runs.
+```text
+Series(speed: 3 samples, m/s, linear, 0–0.2 s)
+```
 
-## If it doesn't work
+To plot series and runs, load JulixPlot beside it: `using JulixBase, JulixPlot`. JulixPlot comes with Julix.
 
-- **The install fails:** it needs the network on your computer. See [Use a Julia package](use-a-package.md).
+## Tips
+
+- To stay on one version, add a tag or a commit of the repository to the address: `…/JulixBase.jl@<commit>`.
+- [[reference/functions/index|Functions]] lists everything JulixBase brings, with examples.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| The command stops while it downloads | It needs the network of your computer. Check the connection and run it again. |
+| *Package JulixBase not found in current path* | The command hasn't finished, or it failed. Run it again and read what it says. |
 
 ## See also
 
-- [Functions](../../reference/functions/index.md)
+- **Topics:** [[guides/run/use-a-package|Use a Julia package]], [[guides/run/simulate-a-station|Simulate a station]]
+- **Concepts:** [[concepts/time-series|Time series]]

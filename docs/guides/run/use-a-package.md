@@ -1,33 +1,55 @@
 # Use a Julia package
 
-Use this to add a package and load it in your scripts.
+Julia's packages bring what the language itself doesn't have: tables of data, solvers, optimisation, plots. Add a package once, and the scripts of every folder can load it with `using`.
 
-## Steps
+## Add a package
 
-1. Open {menu}`Runtimes > julia > Packages` in the Paperboat Launcher.
-2. Add the package. In a terminal: `paperboat package add julia <name>`.
-3. In a script, write `using <Name>` and run it.
+1. In the Paperboat Launcher, open **Runtimes**, choose **Julia** and open **Packages**.
+2. Search for the package, for example `Roots`, and press **Add**.
 
-## What you see when it worked
+In a terminal, one command does the same:
 
-A notification in Julix says the package is ready. `using` finds it in the open session, with no restart, and the editor's and REPL's completions know it. A package installed for you is there in every folder.
+```sh
+paperboat package add julia Roots
+```
 
-## Variations
+A notification in Julix says when the package is ready. The open session can use it at once, and the editor completes its names.
 
-- **From a repository:** `paperboat package add julia <url>`, with `@<tag>` or `@<commit>` to fix the version.
-- **An update** takes effect after a restart, because Julia keeps the version it loaded. The notification offers **Restart session**.
-- **A removed package** stays loaded in a session that used it, until a restart.
-- **A folder with a** `Manifest.toml` gets the packages it lists before its first session, at the versions it records.
-- **JulixPlot**, Julix's plotting package, comes with Julix. If it is missing before a folder's first session, Julix installs the `julixplot` package for you when your package indexes have it; otherwise it adds JulixPlot to the folder's project. A folder whose `Manifest.toml` pins a JulixPlot version keeps it.
+## Load it in a script
 
-Julix has no package manager of its own: {menu}`Kernel > Julia packages…` is greyed and says where packages are managed. {menu}`Kernel > Manage runtimes…` opens the Launcher's **Runtimes**.
+Write `using` and the package's name at the top of the script. Roots finds where a function is zero. Here it finds the time when a filling tank passes 4 cm:
 
-## If it doesn't work
+```julia
+using Roots
 
-- **Julia's package manager stopped:** see [the message](../../reference/messages.md#julix.msg.package-manager-stopped). The REPL has everything the package manager printed.
-- **`using` fails after a** `Pkg.add` **in a script:** the session has no network. Add packages with Paperboat.
+level(t) = 5 * (1 - exp(-t / 14))
+find_zero(t -> level(t) - 4, 20)
+```
+
+```text
+22.5321307740774
+```
+
+The 20 is the time where the search starts. The first `using` of a session takes a moment, because Julia loads the package then.
+
+JulixPlot, which draws the figures, comes with Julix. JulixBase, for time series, stations and results files, is [[guides/run/install-julixbase|installed from its repository]].
+
+## Use the versions a folder asks for
+
+A folder can bring its own list of packages: `Project.toml` names them, and `Manifest.toml` fixes every version. Both are Julia's own files. When a folder has them, Julix gets those versions before its first session, and `using` takes them before the ones you added for all folders. So a script you get from somebody else runs with the packages it was written for.
+
+## Update or remove a package
+
+Both are done in the same place of the Launcher. Julia keeps what it has loaded until it ends, so an update takes effect after a restart. The notification offers **Restart session**. See [Update and remove packages](pb:paperboat/guides/packages/update-remove).
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| *Package … not found in current path* | The package isn't installed. `Pkg.add` in a script can't install it either, because the session has no network. Add it in the Launcher or with `paperboat`. |
+| **Julia packages…** in the **Kernel** menu is grey | Julix has no package manager of its own. **Manage runtimes…**, beside it, opens the Launcher's **Runtimes**. |
+| *Julia's package manager stopped* | The packages in the folder's `Project.toml` don't go together, or there was no network. The REPL has all that Julia's package manager printed. See [the message](../../reference/messages.md#julix.msg.package-manager-stopped). |
 
 ## See also
 
-- [Add a package](pb:paperboat/guides/packages/runtime-package)
-- [Install JulixBase](install-julixbase.md)
+- **Topics:** [[guides/run/install-julixbase|Install JulixBase]], [[concepts/folder-and-session|The folder and its session]], [Add a Julia package](pb:paperboat/guides/packages/runtime-package)

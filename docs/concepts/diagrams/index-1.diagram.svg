@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 704 172" width="704" height="172">
+<style>
+.s{fill:#ffffff;stroke:#45524d;stroke-width:1.5}
+.label .s{fill:none;stroke:none}
+.w{fill:none;stroke:#5f6d68;stroke-width:1.5}
+.ah{fill:#5f6d68}
+text{fill:#1c2321;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-anchor:middle}
+.wl{font-size:12px;fill:#4d5a55}
+@media (prefers-color-scheme: dark){.s{fill:#1e2422;stroke:#a3b1ac}.w{stroke:#8e9c97}.ah{fill:#8e9c97}text{fill:#e4ebe8}.wl{fill:#a3b1ac}}
+</style>
+<metadata id="malachite-diagram">
+{"malachite-diagram":1,"shapes":[
+{"id":"A","kind":"box","x":0,"y":0,"w":120,"h":44,"text":"Script"},
+{"id":"R","kind":"box","x":0,"y":96,"w":120,"h":44,"text":"REPL"},
+{"id":"S","kind":"box","x":184,"y":48,"w":120,"h":44,"text":"Julia session"},
+{"id":"W","kind":"box","x":368,"y":0,"w":120,"h":44,"text":"Workspace"},
+{"id":"F","kind":"box","x":368,"y":96,"w":120,"h":44,"text":"Figures"},
+{"id":"B","kind":"box","x":552,"y":48,"w":120,"h":44,"text":"Board"}
+],"arrows":[
+{"from":"A","to":"S","text":""},
+{"from":"R","to":"S","text":""},
+{"from":"S","to":"W","text":""},
+{"from":"S","to":"F","text":""},
+{"from":"W","to":"B","text":""},
+{"from":"F","to":"B","text":""}
+]}
+</metadata>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 1 9 5 0 9z"/></marker></defs>
+<g><path class="w" d="M120 22H152V70H184" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M120 118H152V70H184" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M304 70H336V22H368" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M304 70H336V118H368" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M488 22H520V70H552" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M488 118H520V70H552" marker-end="url(#ah)"/></g>
+<g class="box"><rect class="s" x="0" y="0" width="120" height="44" rx="6"/><text y="26.5"><tspan x="60">Script</tspan></text></g>
+<g class="box"><rect class="s" x="0" y="96" width="120" height="44" rx="6"/><text y="122.5"><tspan x="60">REPL</tspan></text></g>
+<g class="box"><rect class="s" x="184" y="48" width="120" height="44" rx="6"/><text y="74.5"><tspan x="244">Julia session</tspan></text></g>
+<g class="box"><rect class="s" x="368" y="0" width="120" height="44" rx="6"/><text y="26.5"><tspan x="428">Workspace</tspan></text></g>
+<g class="box"><rect class="s" x="368" y="96" width="120" height="44" rx="6"/><text y="122.5"><tspan x="428">Figures</tspan></text></g>
+<g class="box"><rect class="s" x="552" y="48" width="120" height="44" rx="6"/><text y="74.5"><tspan x="612">Board</tspan></text></g>
+</svg>
