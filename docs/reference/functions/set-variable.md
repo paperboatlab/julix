@@ -45,4 +45,4 @@ The last line prints the file with the variable in it.
 ## See also
 
 - [linearize](linearize.md)
-- [With other apps](../../with-other-apps.md#simplicial)
+- [With other apps](../../with-other-apps.md)

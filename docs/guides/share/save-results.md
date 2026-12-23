@@ -1,44 +1,74 @@
-# Save results to a file
+# Save results
 
-Use this to keep numbers, with their units and what made them, in a `.pbr` file, Paperboat's results format.
+A results file, `.pbr`, keeps signals together with their times, names and units, and with what made them. Another script reads it back as it was, and a flow in Simplicial can play its signals. For bare numbers, a [[guides/share/write-files|CSV file]] is enough.
 
-## Before you start
+## Save series and read them back
 
-[Install JulixBase](../run/install-julixbase.md).
+The functions come from the package JulixBase: [[guides/run/install-julixbase|install it]] once. This script saves two [[concepts/time-series|time series]] in one file:
 
-## Steps
+```julia
+using JulixBase
 
-1. In a script, make the data:
+t = 0:0.1:10
+level = Series(t, 4.97 .* (1 .- exp.(-t ./ 1.42)); name = "level", unit = "cm")
+flow = Series(t, 0.8 .* (t .> 1); name = "flow", unit = "l/min", interpolation = :hold)
+save_results("tank.pbr", [level, flow]; title = "Tank level after a step")
+```
 
-   ```julia
-   using JulixBase
-   t = 0:0.01:1
-   x = 1 .- exp.(-5t)
-   ```
+`tank.pbr` appears in **Files**. Any other script in the folder loads it, and takes a series out by its name:
 
-2. Write the file:
+```julia
+r = load_results("tank.pbr")
+r["level"]
+```
 
-   ```julia
-   save_results("runs/step.pbr", (t = t, x = x); units = Dict("x" => "m"), title = "Step")
-   ```
+```text
+Series(level: 101 samples, cm, linear, 0–10 s)
+```
 
-3. Run the script.
+`keys(r)` lists the names in the file. When you save to the same name again, the file is replaced.
 
-## What you see when it worked
+## Save a table with its parameters
 
-`runs/step.pbr` appears in **Files**.
+Plain vectors work too. Give them names, with the times as `t`, and tell the units. What you computed them with goes into the file as parameters:
 
-## Variations
+```julia
+K, τ = 4.97, 1.42
+fit = K .* (1 .- exp.(-t ./ τ))
+save_results("fit.pbr", (t = t, level = fit);
+    units = Dict("level" => "cm"),
+    parameters = [(name = "K", value = K, unit = "cm"), (name = "tau", value = τ, unit = "s")])
+```
 
-- **A station's run:** `save_results("run.pbr", r)` keeps its settings and station too.
-- **A Board:** **Save board as…** in the Board's **⋯** writes its cards.
-- **Read it back:** `load_results("runs/step.pbr")`.
+A table of the package DataFrames can stand in the place of `(t = t, level = fit)`.
 
-## If it doesn't work
+## Save a simulation
 
-- **A `.pbr` opens nothing in the editor:** it is not text. One saved from a Board opens again as a Board: see [the message](../../reference/messages.md#julix.msg.results-file).
+The result of [[reference/functions/simulate|simulate]] saves in one line, `save_results("run.pbr", r)`. The file then has every output, the settings of the solver, the parameters of the model and the messages of the run. [[tutorials/simulate-and-save|Simulate a station and keep the results]] shows it from the start.
+
+## Save a Board
+
+No code is needed for the cards of a [[guides/see-results/build-a-board|Board]]. **Save board as…** in the Board's **⋯** menu writes the numbers behind all its cards to a results file, and **Export…** in a card's menu those of one card.
+
+## Use the file elsewhere
+
+| Where | What it does with the file |
+| --- | --- |
+| Julix | [[reference/functions/load-results\|load_results]] reads any results file. One that was saved from a Board opens as a Board again: click it in **Files**, and press **Open in Board**. |
+| [Simplicial](pb:simplicial/index) | The block **From series** plays a signal of the file in a flow. |
+| Python | `paperboat.results` reads and writes it: [Results in Python and C++](pb:paperboat/develop/results). |
+| A terminal | `paperboat pbr inspect tank.pbr` tells what is in it: [Work with results files](pb:paperboat/guides/terminal/check-results). |
+| Any other program | The file is a zip. Inside, each table is a CSV file. |
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| *tank.pbr is a results file* | You clicked the file in **Files**. It isn't text, so it doesn't open in the editor. Read it with `load_results`. |
+| *every Series in a multi-series vector must have a non-empty name* | The file keeps the series by name. Give each one a `name`. |
 
 ## See also
 
-- [save_results](../../reference/functions/save-results.md)
-- [load_results](../../reference/functions/load-results.md)
+- **Tutorials:** [[tutorials/measured-signal|Clean a measured signal]], [[tutorials/simulate-and-save|Simulate a station and keep the results]]
+- **Functions:** [[reference/functions/save-results|save_results]], [[reference/functions/load-results|load_results]], [[reference/functions/results-writer|ResultsWriter]]
+- **Reference:** [[reference/formats|File formats]]

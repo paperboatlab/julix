@@ -1,33 +1,53 @@
 # Work with other apps
 
-What Julix takes from the other Paperboat apps and gives to them. Each app's own side is in its docs.
+Your scripts, figures and results are ordinary files, and the other Paperboat apps open the same folder. A gain that you compute here can drive a flow in Simplicial, a script can take a model apart that was made in Articula, and a note in Malachite can hold the script together with its results.
 
-## Paperboat
+![[diagrams/with-other-apps-1.diagram.svg]]
 
-Paperboat installs and opens Julix, keeps the Julia runtime and its packages, and gives every app the same window, hubs and settings. A file another app opens (a `.mo`, `.psf`, `.pst` or `.md`) opens in that app from **Files**; your typing is saved first. {menu}`Settings > General` says whether it shows here first and whether this window becomes that app or a new one opens. {kbd}`Alt A` goes to the other apps on the same folder or hub, and {kbd}`Alt Left` goes back to the app this window came from. See [apps and sessions](pb:paperboat/develop/architecture#app-sessions).
+*What Julix takes from the other apps, and what it gives them.*
 
-## Malachite
+## Go to another app
 
-**Julix works in a hub.** With Malachite installed, {menu}`File > Connect to a hub…` opens one, so scripts sit beside the notes, data and results they belong to. Malachite records the scripts' history with the notes', and they share one trash, and the Hubs window opens the same hub in Malachite.
+{kbd}`Alt A` lists the other apps. The one you choose opens on the same folder or [hub](pb:paperboat/concepts/hubs), and {kbd}`Alt Left` takes you back. In **Files** you see the files of all apps: click a model or a flow, and Julix shows what it is, with a key that opens it in its own app. [Switch to another app](pb:paperboat/guides/organise/switch-app) has more on this.
 
-**A note runs a script.** A note that embeds a script shows it as a run card, which runs in the hub's own Julia session, not Julix's, from the script's folder, with its output and figures under the card: the card has what the script defines, not what Julix's session holds. A link to a `.jl` file opens it in Julix. See [run cells](pb:malachite/guides/run/run-cells).
+## Use a script's values in a flow
 
-## Simplicial
+Simplicial runs *flows*: blocks joined by wires, such as a controller around a machine. While Julix is open on the same computer, Simplicial also knows the variables of its session. This script computes the gains of a controller that holds a cart of 1.1 kg in its place, as fast as `ωn` says and with the damping `ζ`:
 
-**Julix's variables reach a running flow.** While Julix is open and a Simplicial station runs on this computer, the session's variables go to it after every run: finite numbers, `true` and `false`, short one-line text, and real vectors and matrices up to 4096 values (a vector as a column). A larger array goes as its size only, so share a slice. The names `t`, `pi` and `e` are not sent. In Simplicial they show in the variables list under **From Julix**, a block's setting can use one, and a variable the flow defines wins. They go when Julix closes or its session restarts. See [variables](pb:simplicial/guides/write/use-variables).
+```julia
+m = 1.1            # mass of the cart in kg
+ωn, ζ = 6.0, 0.7   # natural frequency in rad/s and damping
+kp = m * ωn^2
+kd = 2ζ * ωn * m
+```
 
-**Stations and flows from a script.** JulixBase runs a station's `.pst` and `.psf` files with the same bits as Simplicial: [Simulate a station](guides/run/simulate-a-station.md). `set_variable!` writes a gain into a flow file.
+```text
+9.239999999999998
+```
 
-## Articula
+After the run, `kp` and `kd` stand under **From Julix** in Simplicial's list of variables, and a block takes `kp` as one of its settings. For a faster cart, change `ωn`, run the script again, and start the flow again.
 
-**A linear model in, a gain out.** Articula exports a model's A, B, C and D at an operating point as a Julia file, by default `<model>-lin.jl` in the model folder's `out/`. `include` it in a script and design a controller. Write the gain `K` to a `.toml` file and Articula imports it into the model. See [export](pb:articula/guides/share/export-a-linear-model).
+Numbers, `true` and `false`, short texts, and vectors and matrices up to 4096 values get through. The names `t`, `pi` and `e` don't, because a flow has its own. When the flow has a variable of the same name, the flow's own counts. The values are gone when you close Julix or restart Julia. The other side is in [Use variables](pb:simplicial/guides/write/use-variables).
 
-A station Articula exports runs in Julia with [Station](reference/functions/station.md).
+## Run a station or a flow from a script
 
-## Results files and Cell
+A *station* is a file with a model that can be simulated, such as a motor or a cart with a pendulum. Simplicial makes stations, and Articula exports them from a model. The package JulixBase runs the same files in Julia, for example a hundred times with a hundred gains: [[guides/run/simulate-a-station|Simulate a station]] and [[guides/run/run-a-flow|Run a flow]]. `set_variable!` writes a gain into the flow's file, where it stays.
 
-A `.pbr` results file is the file the apps pass to each other: Julix writes one from a Board or with `save_results` and reads any with `load_results`. When files are linked between apps, open the linked file from its app.
+## Design a controller for a model from Articula
+
+Articula exports the linear form of a model as a Julia file with the matrices A, B, C and D. A script includes that file, computes the gain, and writes it to a small text file, which Articula brings back into the model. [Design a controller in Julix](pb:paperboat/workflows/controller-in-julix) goes through all of it with a motor.
+
+## Put a script into a note
+
+In a note in Malachite, the line `![[tank.jl]]` shows the script `tank.jl` as a card. The card has a key that runs the script, and the figures appear below it. It runs in a session that belongs to the notes, so it knows what the script defines and nothing of what you have in Julix's **Workspace**. A click on the script's name opens it in Julix. [Run a script from a note](pb:malachite/guides/run/run-a-script) shows it with an example.
+
+When the folder is a hub, Malachite also keeps the earlier versions of the scripts, together with those of the notes: [Go back to an earlier version](pb:paperboat/guides/hubs/history).
+
+## Pass signals on in a results file
+
+A results file, `.pbr`, holds signals with their times, names and units. Simplicial saves the signals of a run in one, and `load_results` reads it in a script. The other way, `save_results` writes one, and a flow plays its signals. [[guides/share/save-results|Save results]] shows both functions.
 
 ## See also
 
-- [Save results to a file](guides/share/save-results.md)
+- **Topics:** [[guides/share/save-results|Save results]], [[guides/run/simulate-a-station|Simulate a station]], [Work across apps](pb:paperboat/workflows/index)
+- **Concepts:** [[concepts/stations-in-julia|Stations in Julia]], [[concepts/time-series|Time series]]
