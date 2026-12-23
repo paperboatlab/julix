@@ -11,11 +11,11 @@ import {
   type ValueGridValue,
 } from "@paperboatlab/ui";
 import { Plot2D } from "@paperboatlab/ui/plot";
-import { type DragEvent, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, type Figure, type Variable } from "./api.ts";
+import { type DragEvent, Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { api, type Figure, type Values, type Variable } from "./api.ts";
 import { readVariable, type VariableAccess } from "./variableAccess.ts";
 import { SeriesInspector } from "./SeriesInspector.tsx";
-import { FIGURE } from "../shared/types.ts";
+import { FIGURE, type SeriesRow } from "../shared/types.ts";
 
 import type { FigureRef } from "./state/figures.ts";
 import { type Dragged, sourceName } from "./board/model.ts";
@@ -59,7 +59,12 @@ export function WorkspacePanel({
 }) {
   const [filter, setFilter] = useState("");
   const vars = useMemo(
-    () => variables.filter((v) => v.name.toLowerCase().includes(filter.toLowerCase())),
+    () =>
+      variables.filter((v) =>
+        [v.name, ...(v.recorded ?? []).map((r) => `${v.name}.${r.name}`)].some((n) =>
+          n.toLowerCase().includes(filter.toLowerCase()),
+        ),
+      ),
     [variables, filter],
   );
   const runs = useMemo(() => {
@@ -146,42 +151,66 @@ export function WorkspacePanel({
             )}
             {/* a row opens in place to its inspector; a double-click (or the inspector's Open key) opens the editor */}
             {vars.map((v) => (
-              // biome-ignore lint/a11y/noStaticElementInteractions: a double-click on a row's head is the mouse's shortcut; the keyboard has the inspector's Open key
-              <div
-                key={v.name}
-                title={
-                  guest
-                    ? `${v.name} = ${v.summary}`
-                    : `${v.name}::${v.type}\n${v.summary}\n\nDouble-click opens it${onDragOut ? "; drag it to a Board" : ""}`
-                }
-                onDoubleClick={(e) => (e.target as Element).closest(".var-row-head") && edit(v)}
-              >
-                <VariableRow
-                  name={v.name}
-                  type={
-                    v.series
-                      ? ["Series", v.series.size.join(" × "), v.series.unit].filter(Boolean).join(" · ")
-                      : `${short(v.type)}${v.size !== undefined && !/^\d/.test(v.summary) ? ` · ${v.size}` : ""}`
+              <Fragment key={v.name}>
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: a double-click on a row's head is the mouse's shortcut; the keyboard has the inspector's Open key */}
+                <div
+                  title={
+                    guest
+                      ? `${v.name} = ${v.summary}`
+                      : `${v.name}::${v.type}\n${v.summary}\n\nDouble-click opens it${onDragOut ? "; drag it to a Board" : ""}`
                   }
-                  value={v.series?.span ?? v.summary}
-                  open={sel === v.name}
-                  onOpen={() => {
-                    setSel(v.name);
-                    setOpenSeries(null);
-                  }}
-                  onDragStart={onDragOut && ((e) => onDragOut({ kind: "variable", name: v.name, type: v.type }, e))}
+                  onDoubleClick={(e) => (e.target as Element).closest(".var-row-head") && edit(v)}
                 >
-                  <Inspect
-                    windowId={guest?.connection?.id}
-                    key={openSeries === v.name ? "samples" : "inspect"}
-                    initialSamples={openSeries === v.name}
-                    onError={onError}
-                    v={v}
-                    onCopy={onCopy}
-                    onEdit={() => edit(v)}
-                  />
-                </VariableRow>
-              </div>
+                  <VariableRow
+                    name={v.name}
+                    type={
+                      v.series
+                        ? seriesType(v.series)
+                        : v.recorded
+                          ? // without its module's name, so the count fits the row
+                            `${short(v.type.replace(/^JulixBase\./, ""))} · ${v.recorded.length} series`
+                          : `${short(v.type)}${v.size !== undefined && !/^\d/.test(v.summary) ? ` · ${v.size}` : ""}`
+                    }
+                    value={v.series?.span ?? v.summary}
+                    open={sel === v.name}
+                    onOpen={() => {
+                      setSel(v.name);
+                      setOpenSeries(null);
+                    }}
+                    onDragStart={onDragOut && ((e) => onDragOut({ kind: "variable", name: v.name, type: v.type }, e))}
+                  >
+                    <Inspect
+                      windowId={guest?.connection?.id}
+                      key={openSeries === v.name ? "samples" : "inspect"}
+                      initialSamples={openSeries === v.name}
+                      onError={onError}
+                      v={v}
+                      onCopy={onCopy}
+                      onEdit={() => edit(v)}
+                    />
+                  </VariableRow>
+                </div>
+                {v.recorded && (
+                  // what the run recorded, listed under it (MATLAB's out.name)
+                  <div className="var-recorded">
+                    {v.recorded.map((r) => (
+                      <VariableRow
+                        key={r.name}
+                        name={r.name}
+                        type={seriesType(r)}
+                        value={r.span}
+                        open={sel === `${v.name}\n${r.name}`}
+                        onOpen={() => {
+                          setSel(`${v.name}\n${r.name}`);
+                          setOpenSeries(null);
+                        }}
+                      >
+                        <Recorded v={v} name={r.name} windowId={guest?.connection?.id} onError={onError} />
+                      </VariableRow>
+                    ))}
+                  </div>
+                )}
+              </Fragment>
             ))}
           </VariableList>
         </>
@@ -272,6 +301,37 @@ export function WorkspacePanel({
         />
       )}
     </>
+  );
+}
+
+const seriesType = (s: SeriesRow) => ["Series", s.size.join(" × "), s.unit].filter(Boolean).join(" · ");
+
+/** An open recorded series of a run `v`: the series inspector, read only. */
+function Recorded({
+  v,
+  name,
+  windowId,
+  onError,
+}: {
+  v: Variable;
+  name: string;
+  windowId?: string;
+  onError: (e: unknown) => void;
+}) {
+  const [vals, setVals] = useState<Values | null>(null);
+  useEffect(() => {
+    let live = true;
+    readVariable(v.name, windowId, name).then(
+      (r) => live && setVals(r.value),
+      () => live && setVals(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [v, name, windowId]);
+  if (vals?.kind !== "series" || !vals.meta) return null;
+  return (
+    <SeriesInspector name={`${v.name}.${name}`} s={vals} meta={vals.meta} initialSamples={false} onError={onError} />
   );
 }
 

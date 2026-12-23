@@ -1109,6 +1109,9 @@ button.drow.on {
   user-select: none;
 }
 
+.var-recorded {
+  margin-left: var(--space-4);
+}
 .series-fields {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);

@@ -233,36 +233,43 @@ export function sharedRuns(
       return !stopped && !!u?.execute && u.session === actor && editable(path);
     };
     if (!permit()) return { status: 403 };
-    const { name, request, stamp, patch, value } = b;
+    const { name, request, stamp, patch, value, recorded } = b;
     if (typeof name !== "string" || name === "ans" || !/^[\p{L}_][\p{L}\p{M}\p{N}_!]*$/u.test(name))
       return { status: 400 };
+    // what a flow run recorded is read, never edited
+    if (recorded !== undefined && (typeof recorded !== "string" || write)) return { status: 400 };
     const apply = () =>
       runtime
-        .withVariable<Reply>(name, permit, async (editor) => {
-          const snapshot = async () => {
-            const value = await editor.read();
-            return { value, stamp: hash([generation, name, value]) };
-          };
-          const current = await snapshot();
-          if (!write) return { status: 200, ...current };
-          if (!permit()) return { status: 403 };
-          if (!current.value || stamp !== current.stamp) return { status: 409 };
-          if (current.value.kind === "series") {
-            const s = current.value;
-            if (
-              !s.meta ||
-              !isSeriesEdit(patch) ||
-              value !== undefined ||
-              ("cells" in patch && patch.cells.some(([row, col]) => row > s.t.length || col > s.channels.length))
-            )
-              return { status: 400 };
-            await editor.series(patch);
-          } else {
-            if (patch !== undefined || !numeric(value)) return { status: 400 };
-            await editor.set(value);
-          }
-          return { status: 200, stamp: (await snapshot()).stamp };
-        })
+        .withVariable<Reply>(
+          name,
+          permit,
+          async (editor) => {
+            const snapshot = async () => {
+              const value = await editor.read();
+              return { value, stamp: hash([generation, name, recorded, value]) };
+            };
+            const current = await snapshot();
+            if (!write) return { status: 200, ...current };
+            if (!permit()) return { status: 403 };
+            if (!current.value || stamp !== current.stamp) return { status: 409 };
+            if (current.value.kind === "series") {
+              const s = current.value;
+              if (
+                !s.meta ||
+                !isSeriesEdit(patch) ||
+                value !== undefined ||
+                ("cells" in patch && patch.cells.some(([row, col]) => row > s.t.length || col > s.channels.length))
+              )
+                return { status: 400 };
+              await editor.series(patch);
+            } else {
+              if (patch !== undefined || !numeric(value)) return { status: 400 };
+              await editor.set(value);
+            }
+            return { status: 200, stamp: (await snapshot()).stamp };
+          },
+          recorded,
+        )
         .catch(() => ({ status: permit() ? 422 : 403 }));
     if (!write) return apply();
     if (typeof request !== "string" || !/^[a-f0-9-]{36}$/.test(request) || typeof stamp !== "string")
