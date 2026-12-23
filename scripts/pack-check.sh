@@ -22,6 +22,7 @@ trap stop EXIT
 tar -xzf "$tgz" -C "$here"
 app=$(echo "$here"/julix-*)
 bash scripts/check-codemirror.sh "$app"
+cmp -s app.toml "$app/app.toml" || { echo "pack-check.sh: the tarball's app.toml isn't the checkout's" >&2; exit 1; }
 v=$(node -p "require('$app/package.json').version")
 cd "$here"  # nothing of the checkout's on the way up
 mkdir "$here/work"

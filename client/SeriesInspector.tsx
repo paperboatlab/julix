@@ -29,6 +29,11 @@ function Field({ label, value, save }: { label: string; value: string; save: (ne
   );
 }
 const PAGE = 100;
+const BETWEEN: { value: SeriesMeta["interpolation"]; label: string }[] = [
+  { value: "linear", label: "Linear" },
+  { value: "hold", label: "Hold" },
+  { value: "none", label: "Samples only" },
+];
 
 function cellValue(x: number): Num {
   if (Object.is(x, -0)) return "-0.0";
@@ -44,7 +49,8 @@ export function SeriesInspector({
   initialSamples,
   onError,
 }: {
-  edit: (patch: SeriesEdit) => Promise<unknown>;
+  /** None for a series that is only read (a run's recorded one). */
+  edit?: (patch: SeriesEdit) => Promise<unknown>;
   name: string;
   s: SeriesValues;
   meta: SeriesMeta;
@@ -61,7 +67,7 @@ export function SeriesInspector({
   const snapshot = () => ({ grid: rows.map((r) => r.map(toNumber)), edit });
   const [editing, setEditing] = useState(() => (initialSamples ? snapshot() : null));
   const save = (patch: SeriesEdit) =>
-    (editing?.edit ?? edit)(patch).catch((e) => {
+    (editing?.edit ?? edit)?.(patch).catch((e) => {
       setEditing(null);
       setReset((n) => n + 1);
       onError(e);
@@ -88,26 +94,30 @@ export function SeriesInspector({
   };
   return (
     <div className="insp">
-      <div className="series-fields">
-        <Field key={`name-${meta.name}-${reset}`} label="Name" value={meta.name} save={(name) => save({ name })} />
-        <Field
-          key={`unit-${meta.unit}-${reset}`}
-          label="Unit"
-          value={meta.unit ?? ""}
-          save={(unit) => save({ unit })}
-        />
-      </div>
-      <Segmented
-        label="Between samples"
-        value={meta.interpolation}
-        onChange={(interpolation) => save({ interpolation })}
-        size="sm"
-        options={[
-          { value: "linear", label: "Linear" },
-          { value: "hold", label: "Hold" },
-          { value: "none", label: "Samples only" },
-        ]}
-      />
+      {edit ? (
+        <>
+          <div className="series-fields">
+            <Field key={`name-${meta.name}-${reset}`} label="Name" value={meta.name} save={(name) => save({ name })} />
+            <Field
+              key={`unit-${meta.unit}-${reset}`}
+              label="Unit"
+              value={meta.unit ?? ""}
+              save={(unit) => save({ unit })}
+            />
+          </div>
+          <Segmented
+            label="Between samples"
+            value={meta.interpolation}
+            onChange={(interpolation) => save({ interpolation })}
+            size="sm"
+            options={BETWEEN}
+          />
+        </>
+      ) : (
+        <small>
+          {[meta.unit, BETWEEN.find((b) => b.value === meta.interpolation)?.label].filter(Boolean).join(" · ")}
+        </small>
+      )}
       <Tabs
         label="Series"
         value={view}
@@ -150,9 +160,11 @@ export function SeriesInspector({
                 </Key>
               </>
             )}
-            <Key size="sm" disabled={!rows.length} onClick={() => setEditing(snapshot())}>
-              Open…
-            </Key>
+            {edit && (
+              <Key size="sm" disabled={!rows.length} onClick={() => setEditing(snapshot())}>
+                Open…
+              </Key>
+            )}
           </div>
           <div className="ivalues">
             <table className="values-table" aria-label="Samples">
@@ -175,21 +187,25 @@ export function SeriesInspector({
                     {row.map((x, j) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: columns are fixed sample positions
                       <td key={`${columns[j]}-${j}`}>
-                        <Field
-                          key={`${x}-${reset}`}
-                          label={`${columns[j]} row ${start + i + 1}`}
-                          value={String(x)}
-                          save={(text) => {
-                            const token = text.trim();
-                            const n = token === "missing" ? token : readNum(token);
-                            if (!token || (typeof n === "number" && Number.isNaN(n))) {
-                              setReset((r) => r + 1);
-                              onError(new Error("Enter a number or missing."));
-                              return;
-                            }
-                            save({ cells: [[start + i + 1, j, typeof n === "number" ? cellValue(n) : n]] });
-                          }}
-                        />
+                        {edit ? (
+                          <Field
+                            key={`${x}-${reset}`}
+                            label={`${columns[j]} row ${start + i + 1}`}
+                            value={String(x)}
+                            save={(text) => {
+                              const token = text.trim();
+                              const n = token === "missing" ? token : readNum(token);
+                              if (!token || (typeof n === "number" && Number.isNaN(n))) {
+                                setReset((r) => r + 1);
+                                onError(new Error("Enter a number or missing."));
+                                return;
+                              }
+                              save({ cells: [[start + i + 1, j, typeof n === "number" ? cellValue(n) : n]] });
+                            }}
+                          />
+                        ) : (
+                          String(x)
+                        )}
                       </td>
                     ))}
                   </tr>
