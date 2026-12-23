@@ -18,7 +18,7 @@ A notification says what was saved in the folder's `screenshots/`.
 - **Straight to the clipboard:** {menu}`View > Screenshot the window to the clipboard`.
 - **Again with the same marks:** {menu}`View > Retake the last screenshot`.
 
-The dialog, the annotate window and the files it writes are the same in every app: [Take and annotate a screenshot](pb:paperboat/user/screenshots).
+The dialog, the annotate window and the files it writes are the same in every app: [Take and annotate a screenshot](pb:paperboat/guides/organise/screenshot).
 
 ## If it doesn't work
 

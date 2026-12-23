@@ -1,6 +1,6 @@
 # Shortcuts
 
-Julix's own keys. {menu}`Help > Keyboard shortcuts`, or {kbd}`Ctrl /` outside the script, lists them in the app. Keys every app shares are in [Paperboat's docs](pb:paperboat/user/shortcuts).
+Julix's own keys. {menu}`Help > Keyboard shortcuts`, or {kbd}`Ctrl /` outside the script, lists them in the app. Keys every app shares are in [Paperboat's docs](pb:paperboat/reference/shortcuts).
 
 ```reference keys
 ```

@@ -25,7 +25,7 @@ A notification says the package was made and installed, with **Show in Packages*
 - **In a hub** it goes into the hub's `packages/<name>`; otherwise into a folder you choose.
 - Files are copied, not moved. Folders are left out: choose the files in them.
 
-The dialog is the same in every app: [Make a package](pb:paperboat/user/tasks#make-a-package-from-your-own-files).
+The dialog is the same in every app: [Make a package](pb:paperboat/guides/packages/make).
 
 ## If it doesn't work
 

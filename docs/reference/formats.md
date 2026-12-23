@@ -71,7 +71,7 @@ A hub's trash is `.paperboat/trash/`. An example's figures and Boards are kept i
 
 ## Packages and settings
 
-A `.pbpkg` is a package in one file, from **Save as .pbpkg…**: [packages](pb:paperboat/technical/packages). `settings.json` and `recent.json` are shared by every app: [files the apps share](pb:paperboat/reference/formats#settings-json).
+A `.pbpkg` is a package in one file, from **Save as .pbpkg…**: [packages](pb:paperboat/develop/packages). `settings.json` and `recent.json` are shared by every app: [files the apps share](pb:paperboat/reference/formats#settings-json).
 
 ## See also
 

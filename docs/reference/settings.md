@@ -1,6 +1,6 @@
 # Settings
 
-{menu}`File > Settings…` ({kbd}`Ctrl ,`) has the pages **General**, **Julix**, **Editor**, **Hub** (in a hub) and **Shortcuts**. A change applies at once. Settings every app shares are in [Paperboat's docs](pb:paperboat/user/settings).
+{menu}`File > Settings…` ({kbd}`Ctrl ,`) has the pages **General**, **Julix**, **Editor**, **Hub** (in a hub) and **Shortcuts**. A change applies at once. Settings every app shares are in [Paperboat's docs](pb:paperboat/reference/settings).
 
 ```reference settings
 ```

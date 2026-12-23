@@ -29,5 +29,5 @@ Julix has no package manager of its own: {menu}`Kernel > Julia packages…` is g
 
 ## See also
 
-- [Add a package](pb:paperboat/user/tasks#add-a-package)
+- [Add a package](pb:paperboat/guides/packages/runtime-package)
 - [Install JulixBase](install-julixbase.md)

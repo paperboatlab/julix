@@ -114,7 +114,7 @@ Drag a variable or a figure onto a Board. {kbd}`Ctrl Alt B` hides or shows the p
 
 ## Search (Ctrl K)
 
-{kbd}`Ctrl K` searches files, variables, figures and commands, in the scopes **All**, **Files**, **Variables**, **Figures**, **Commands** and **Help**. See [Commands](commands.md) and [command search](pb:paperboat/user/commands).
+{kbd}`Ctrl K` searches files, variables, figures and commands, in the scopes **All**, **Files**, **Variables**, **Figures**, **Commands** and **Help**. See [Commands](commands.md).
 
 ## Settings
 
