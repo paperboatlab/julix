@@ -3,6 +3,7 @@ dist/
 *.tmp
 .julix/
 **/.paperboat/julix/
+examples/*/out/
 
 # Agent instruction files stay local
 AGENTS.md

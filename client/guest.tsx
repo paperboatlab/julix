@@ -9,17 +9,16 @@ import { guestBoard } from "./board/guestBoard.tsx";
 import { isBoard } from "../shared/live.ts";
 import type { Doc } from "./useDraft.ts";
 import type { Entry, Workspace } from "./api.ts";
-import type { RuntimeView } from "./runtimeView.ts";
 import { connect, type Connection } from "./live.ts";
 import { usePage } from "./state/page.tsx";
-import { lastFigure } from "./state/figures.ts";
-import type { Run } from "../shared/types.ts";
 import { tabsReducer } from "./state/tabs.ts";
-import { initialGuestPath, openable, parseScalarInput } from "./guestInput.ts";
+import { initialGuestPath, openable } from "./guestInput.ts";
 
 /** The shared hub as the server lists it: its tree, the files of it Julix edits live, and its Boards. */
 export type Listing = { tree: Entry[]; live: string[]; boards: string[] };
-export type Access = Listing & { actor?: string; name: string };
+/** Who this page is in the hub; `execute`: the host lets them run code. */
+export type Access = Listing & { actor?: string; name: string; execute: boolean };
+const EDIT_ONLY = "Edit only. Running Julia needs host permission.";
 /** The files of this hub opened in this browser, the newest first: Open recent, and what an address without a name opens. */
 const RECENT = () => `julix.recent:${location.pathname}`;
 /** Text of a live file the hub hasn't saved, or a draft of it still in this page. */
@@ -44,7 +43,7 @@ const fallback: Workspace = { kind: "hub", root: "Shared files", name: "Shared f
 
 // One live document owns the visible editor. A tab or Board switch first
 // waits for the host to confirm leave, with local downloads still available.
-export function useGuest(access: Access | undefined, figureMade: (run: string) => void) {
+export function useGuest(access: Access | undefined) {
   const {
     state: { tabs },
     dispatch,
@@ -123,14 +122,13 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     () => (hubId && hub?.name ? { kind: "hub", root: hub.name, name: hub.name, hub: hubId } : fallback),
     [hubId, hub?.name],
   );
-  const [runtime, showRuntime] = useState<RuntimeView>({});
   const [, update] = useState(0);
   const leaving = useRef(false);
   useEffect(() => {
     const { path } = target;
     if (!access || !path || revoked) return;
     if (!isBoard(path)) dispatch({ type: "tabs/open", path, keep: true });
-    const c = connect<RuntimeView>(path, () => stop(true), showRuntime, access.actor);
+    const c = connect(path, () => stop(true), access.actor);
     set(c);
     const refresh = () => update((n) => n + 1);
     const off = c.subscribe(refresh);
@@ -154,61 +152,6 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     return () => window.removeEventListener("beforeunload", unload);
   }, [connection]);
 
-  const previousPlot = useRef<string | null | undefined>(undefined);
-  const onFigure = useEffectEvent(figureMade);
-  useEffect(() => {
-    if (!access) return;
-    const tickets = runtime.runs ?? [];
-    dispatch({ type: "session", state: runtime.session?.state ?? "stopped" });
-    dispatch({ type: "variables", variables: runtime.variables ?? [] });
-    const runs = tickets.map<Run>((r) => ({
-      id: r.id,
-      kind: r.kind ?? (r.variable ? "console" : "file"),
-      source: r.path,
-      code: "",
-      line: r.line ?? 1,
-      started: r.started,
-      ms: r.ms,
-      state:
-        r.state === "queued" || r.state === "running" || r.state === "done"
-          ? r.state
-          : r.state === "cancelling"
-            ? "running"
-            : "failed",
-      outputs: r.outputs,
-    }));
-    dispatch({ type: "runs", runs });
-    dispatch({
-      type: "figures/list",
-      list: tickets
-        .slice()
-        .reverse()
-        .flatMap((r) =>
-          r.outputs
-            .filter((f) => f.type === "figure")
-            .map((f) => ({
-              n: f.n,
-              mime: f.mime,
-              run: r.id,
-              source: r.path,
-              kind: r.kind ?? ("file" as const),
-              time: r.started ?? "",
-            })),
-        ),
-    });
-    // The first snapshot is history. Only a new completed plot should open
-    // the pane, even when a reconnect or variable edit resends every run.
-    if (runtime.runs) {
-      const latest = runs.map(lastFigure).findLast((figure) => figure !== null);
-      if (latest && previousPlot.current !== undefined && previousPlot.current !== latest.run) {
-        dispatch({ type: "figures/show", shown: latest });
-        onFigure(latest.run);
-      }
-      previousPlot.current = latest?.run ?? null;
-    }
-  }, [access, runtime, dispatch]);
-  // runs name the document as the server knows it
-  const queue = useQueue(connection, runtime, target.path);
   const [asking, setAsking] = useState<Ask | null>(null);
   const focusNext = useRef("");
   const joined = !!connection?.session.status().joined;
@@ -267,7 +210,6 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
   /** Shows `next` with no more questions: what was open has been left or is in a file. */
   function show(next: string | null) {
     set(undefined);
-    if (!next) showRuntime({});
     const url = new URL(location.href);
     if (next) url.searchParams.set("open", next);
     else url.searchParams.delete("open");
@@ -501,9 +443,12 @@ export function useGuest(access: Access | undefined, figureMade: (run: string) =
     board,
     onBoard,
     missingBoard,
-    drag: !!runtime.runs && !!board && files.some((f) => f.endsWith(".jl")),
-    runtime,
-    ...queue,
+    drag: access.execute && !!board && files.some((f) => f.endsWith(".jl")),
+    /** Why this person may not run code; undefined where they may. */
+    blocked: access.execute ? undefined : EDIT_ONLY,
+    me: actor,
+    /** Somebody else is in the hub now: a restart takes their variables too. */
+    others: !!hub?.visible.some((p) => p.id !== actor && p.state !== "lost"),
   };
   return { ...guest, canvas: guestBoard(guest, () => update((n) => n + 1)) };
 }
@@ -515,6 +460,12 @@ export function signOutCommands({ signOut }: Guest): Command[] {
   const run = () => void signOut();
   return [{ id: "file.signOut", label: "Sign out of shared hub", menu: "file", group: "session", run }];
 }
+/** The commands of the Julia session, as on the desktop for who may run code. */
+const SESSION = ["kernel.run", "kernel.cell", "kernel.debug", "kernel.controls", "kernel.interrupt", "kernel.restart"];
+/** What is the computer's: only the person who shares the hub. */
+const HOSTS = ["kernel.runtimes", "kernel.packages", "files.makePackage"];
+/** What a person who may not run code has no use of. The run controls and the REPL stay: they say why. */
+const RUNNING = [...SESSION.filter((id) => id !== "kernel.controls"), "view.workspace", "view.figure"];
 
 export function guestCommand(c: Command, guest: Guest): Command {
   if (c.id === "file.save") {
@@ -531,19 +482,14 @@ export function guestCommand(c: Command, guest: Guest): Command {
       why: "No Board change of yours to undo.",
       run: () => guest.canvas?.undo(),
     };
-  if (c.id === "kernel.run" || c.id === "kernel.cell") return { ...c, enabled: guest.ready, why: guest.reason };
-  if (c.id === "kernel.interrupt")
-    return {
-      ...c,
-      label: "Cancel my run",
-      enabled: !!guest.interrupt,
-      why: "No run of yours to cancel.",
-      run: () => guest.interrupt?.(),
-    };
   if (c.id === "hub.switch" && !guest.hub?.targets.length)
     return { ...c, enabled: false, why: "No other shared app available." };
   if (c.id === "view.board" && !guest.board) return { ...c, enabled: false, why: "No Board shared." };
+  if (guest.blocked && RUNNING.includes(c.id)) return { ...c, enabled: false, why: guest.blocked, run: () => {} };
+  if (HOSTS.includes(c.id))
+    return { ...c, enabled: false, why: "Only on the computer that shares this hub.", run: () => {} };
   if (
+    SESSION.includes(c.id) ||
     [
       "view.search",
       "hub.files",
@@ -559,7 +505,6 @@ export function guestCommand(c: Command, guest: Guest): Command {
       "view.console",
       "view.focus",
       "view.board",
-      "kernel.controls",
       "file.new",
       "file.recent",
     ].includes(c.id) ||
@@ -568,127 +513,6 @@ export function guestCommand(c: Command, guest: Guest): Command {
   )
     return c;
   return { ...c, enabled: false, why: "Available in desktop Julix.", run: () => {} };
-}
-function useQueue(connection: Connection | undefined, runtime: RuntimeView, path: string | null) {
-  const [message, setMessage] = useState("");
-  const [retry, setRetry] = useState<{
-    route: string;
-    body: object;
-    connection: Connection;
-    path: string;
-    requiresReady: boolean;
-  }>();
-
-  const session = connection?.session;
-  const allowed = !!connection && !!path?.endsWith(".jl") && session?.path === path;
-  const reason = !path?.endsWith(".jl")
-    ? "Choose a script before running Julia."
-    : !runtime.runs
-      ? "Edit only. Running Julia needs host permission."
-      : !session || isBoard(session.path)
-        ? "Open a shared script to run or create a scalar."
-        : !session.presenceBase || session.status().head !== "saved" || session.status().away
-          ? "Save and reconnect to run."
-          : "Shared REPL creates numeric scalars only. Run executes the saved script.";
-  const ready =
-    allowed &&
-    !!runtime.runs &&
-    !!session &&
-    !isBoard(session.path) &&
-    !!session.presenceBase &&
-    session.status().head === "saved" &&
-    !session.status().away;
-  const canRequest = allowed && !!runtime.runs && !session?.status().away;
-
-  useEffect(() => {
-    setRetry((current) =>
-      current && current.connection === connection && current.path === path ? current : undefined,
-    );
-    setMessage("");
-  }, [connection, path]);
-
-  async function send(route: string, body: object, requiresReady = route !== "cancel") {
-    if (!connection || !path || !canRequest || (requiresReady && !ready)) return;
-    const id = connection.id;
-    setMessage("");
-    setRetry(undefined);
-    try {
-      const r = await fetch(route, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...body, window: id }),
-        signal: AbortSignal.timeout(15000),
-      });
-      if (r.status >= 500) throw new Error("Missing receipt");
-      if (!r.ok)
-        setMessage(
-          r.status === 403 ? "Run permission unavailable." : "Request declined. Check the latest revision and queue.",
-        );
-    } catch {
-      setRetry({ route, body, connection, path, requiresReady });
-      setMessage("Reply unavailable. Retry the same request or check the queue.");
-    }
-  }
-  function create(name: string, value: number) {
-    if (!ready || !session) return;
-    const base = session.presenceBase;
-    if (!base || session.status().head !== "saved") return;
-    void send("variable", { ...base, request: crypto.randomUUID(), name, value });
-  }
-  function consoleInput(input: string) {
-    const scalar = parseScalarInput(input);
-    if (!scalar) {
-      setMessage("Use name = number to create a numeric scalar. Julia code needs host permission.");
-      return;
-    }
-    create(scalar.name, scalar.value);
-  }
-  function submit(segment?: { kind: "cell" | "line"; line: number; offset?: number; length?: number }) {
-    if (!ready || !session) return;
-    const base = session.presenceBase;
-    if (!base || session.status().head !== "saved") return;
-    void send(segment ? "segment" : "run", { ...segment, ...base, request: crypto.randomUUID() });
-  }
-
-  const notice = (
-    <>
-      {message && <span role="alert">{message}</span>}
-      {retry && retry.connection === connection && retry.path === path && (
-        <Key
-          disabled={
-            retry.connection !== connection || retry.path !== path || !canRequest || (retry.requiresReady && !ready)
-          }
-          onClick={() => {
-            if (retry.connection === connection && retry.path === path && canRequest && (!retry.requiresReady || ready))
-              void send(retry.route, retry.body, retry.requiresReady);
-          }}
-        >
-          Retry request
-        </Key>
-      )}
-    </>
-  );
-  const own = runtime.runs?.find((ticket) => ticket.mine && ticket.cancellable);
-  const cancel = (id: string) => void send("cancel", { id }, false);
-  return {
-    ready,
-    reason,
-    console: consoleInput,
-    notice,
-    run: (kind: "cell" | "line" | "file" = "file", code?: string, line = 1, offset?: number) => {
-      if (kind === "file") return submit();
-      if (!session || code === undefined) return;
-      if (
-        kind === "line" &&
-        (offset === undefined || editorText(session.text).slice(offset, offset + code.length) !== code)
-      )
-        return;
-      submit({ kind, line, offset, length: code.length });
-    },
-    cancel,
-    start: () => void send("start", {}, false),
-    interrupt: own ? () => cancel(own.id) : undefined,
-  };
 }
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text]));

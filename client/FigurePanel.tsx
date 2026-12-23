@@ -15,14 +15,12 @@ const FigurePane = lazy(() => import("./figure/Figure.tsx").then((m) => ({ defau
 type Fitted = ReturnType<ReturnType<typeof usePanelFit>["panel"]>;
 
 export function FigurePanel({
-  restricted,
   width,
   away,
   onSave,
   onClear,
   ...panel
 }: Fitted & {
-  restricted?: boolean;
   width: number;
   /** There is no figure to look at yet, or it was hidden: the pane is not there (no slim bar, no room). */
   away: boolean;
@@ -53,7 +51,6 @@ export function FigurePanel({
               </Key>
             )}
             <Key
-              disabled={restricted}
               round
               size="sm"
               kind="quiet"
@@ -62,7 +59,6 @@ export function FigurePanel({
               onClick={() => onSave(shownFig)}
             />
             <Key
-              disabled={restricted}
               round
               size="sm"
               kind="quiet"

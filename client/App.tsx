@@ -52,7 +52,7 @@ import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { type Access, guestCommand, signOutCommands, useGuest } from "./guest.tsx";
-import { api, guestMode, listenEngine, settingsIO, type Breakpoint, type Entry, type Workspace } from "./api.ts";
+import { api, guestMode, kept, listenEngine, settingsIO, type Breakpoint, type Entry, type Workspace } from "./api.ts";
 import { cells } from "../shared/cells.ts";
 import { DocumentDialogs } from "./DocumentDialogs.tsx";
 import { WindowDialogs } from "./WindowDialogs.tsx";
@@ -61,7 +61,7 @@ import { TopBar } from "./TopBar.tsx";
 import { useFiles } from "./useFiles.ts";
 import { useOpen, useStopped } from "./useOpen.ts";
 import { searchItems as searchItemsOf } from "./state/search.ts";
-import { readRun, useDeepLink, useFirstLoad, useNotStarted } from "./useStartup.ts";
+import { readRun, useDeepLink, useFirstLoad, useNotStarted, useSharedSession } from "./useStartup.ts";
 import { useRunKeys, useRuns } from "./useRuns.ts";
 import { inside, leaveExample, opened, useHubsAndRecent, useWorkspace } from "./useWorkspace.ts";
 import { type Closing, editorView, useDocument } from "./useDocument.ts";
@@ -71,6 +71,7 @@ import { FILES_W, ROW_FIXED, SCRIPT_MIN, WORKSPACE_W, isHidden } from "./panelLa
 import { FigurePanel } from "./FigurePanel.tsx";
 import { useFigureRemoval } from "./figure/useFigureRemoval.ts";
 import type { FigureRef } from "./state/figures.ts";
+import type { How } from "./state/tabs.ts";
 import { HELP, docsAt, toast } from "./help.ts";
 import { saveFigure } from "./figure/saveFigure.ts";
 import { ScriptPanel } from "./ScriptPanel.tsx";
@@ -123,7 +124,9 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     },
     [editor, set],
   );
-  const guest = useGuest(access, figureMade);
+  const guest = useGuest(access);
+  /** A shared hub's page of somebody who may not run code: no Console, Workspace or figures. */
+  const blocked = guest?.blocked;
   // what Julix works in: a folder, a hub, or nothing (the Start page); undefined till the server says
   const [info, setInfo] = useState<{
     workspace: Workspace | null;
@@ -168,14 +171,12 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const { list: figures, shown } = page.figures;
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("vars");
   // the debugger: breakpoints per file (kept in the browser), and where a debug run waits
-  const [breakpointsByFile, setBreakpointsByFile] = useState<Record<string, Breakpoint[]>>(() =>
-    guestMode
-      ? {}
-      : (readStored("julix.breakpoints", (v): v is Record<string, Breakpoint[]> => !!v && typeof v === "object") ?? {}),
+  const [breakpointsByFile, setBreakpointsByFile] = useState<Record<string, Breakpoint[]>>(
+    () =>
+      readStored(kept("julix.breakpoints"), (v): v is Record<string, Breakpoint[]> => !!v && typeof v === "object") ??
+      {},
   );
-  useEffect(() => {
-    if (!guestMode) writeStored("julix.breakpoints", breakpointsByFile);
-  }, [breakpointsByFile]);
+  useEffect(() => writeStored(kept("julix.breakpoints"), breakpointsByFile), [breakpointsByFile]);
   // Files and Workspace are sized by dragging their inner edge (the kit's Panel `onWidth`): the widths are kept in the
   // browser, held to the window, and the panel fit counts them
   const [filesW, setFilesW] = usePanelWidth("julix.files", FILES_W, { mainMin: SCRIPT_MIN });
@@ -199,7 +200,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const fit = usePanelFit({
     hidden,
     onHidden: (h) => setHidden(h as Record<PanelId, boolean>),
-    panels: figureOpen ? { r: workspaceW, l: filesW, f: figW } : { r: workspaceW, l: filesW },
+    panels: blocked ? { l: filesW } : figureOpen ? { r: workspaceW, l: filesW, f: figW } : { r: workspaceW, l: filesW },
     main: SCRIPT_MIN,
     fixed: ROW_FIXED,
   });
@@ -508,7 +509,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   }, []);
   const runDock = (on: boolean) => (
     <RunNotch
-      guest={guest}
       session={session}
       detail={detail}
       waits={waits}
@@ -519,18 +519,20 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       front={current}
       notText={notText}
       runtime={julia && `julia ${julia.version}`}
+      blocked={blocked}
+      shared={!!guest}
       error={notStartedWhy}
       onRun={() => run("file")}
       onCell={runCellAtCursor}
-      onInterrupt={() => {
-        api.interrupt().catch(fail);
-      }}
-      onRestart={() => {
-        api.restart().catch(fail);
-      }}
-      onRuntimes={() => {
-        api.manageRuntimes().catch(fail);
-      }}
+      onInterrupt={interrupt}
+      onRestart={restart}
+      onRuntimes={
+        guest
+          ? undefined
+          : () => {
+              api.manageRuntimes().catch(fail);
+            }
+      }
       onDebug={command}
       onLine={showLine}
       handle={on ? notch : undefined}
@@ -599,23 +601,33 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       );
   };
   const { open, keep } = useOpen(editor.previewTabs, openResults);
+  // a script shown for a run (where it failed or stopped): in a shared hub by its own way of showing one, and a Board
+  // shown there stays, as it does on the desktop
+  const showScript = useCallback(
+    (p: string, how?: How) => {
+      const g = guestNow.current;
+      if (!g) open(p, how);
+      else if (!g.onBoard) void g.open(p);
+    },
+    [open],
+  );
   // a script's line (the run notch's error): its file shown, the cursor on the line
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it
   const showLine = useCallback(
     (p: string, line: number) => {
-      open(p, "look");
+      showScript(p, "look");
       // shortcut: a file opened just now gets the cursor if it has loaded within 300 ms; else it shows from its start
       setTimeout(() => {
         const v = editorView();
-        if (!v || docRef.current?.path !== p || line > v.state.doc.lines) return;
+        if (!v || (guestNow.current ?? { doc: docRef.current }).doc?.path !== p || line > v.state.doc.lines) return;
         const at = v.state.doc.line(line).from;
         v.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
         v.focus();
       }, 300);
     },
-    [open],
+    [showScript],
   );
-  const stopped = useStopped({ open, currentRef, setWorkspaceTab, setHidden });
+  const stopped = useStopped({ open: showScript, currentRef, setWorkspaceTab, setHidden });
   const reload = useCallback(() => api.tree().then(setTree, fail), [fail]);
   const reloadFigures = useCallback(
     () =>
@@ -650,6 +662,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     stopped,
     fail,
   });
+  useSharedSession({ may: !!access?.execute && !guest?.ended, actor: access?.actor, reloadFigures, stopped });
 
   const {
     doc: localDoc,
@@ -848,23 +861,36 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
-  const { debugging, command, notch, run, setBreakpoints, toggleBreakpoint, bpItems, runConsole, runCellAtCursor } =
-    useRuns({
-      submit: guest?.run,
-      asking,
-      draftRef,
-      doc,
-      save,
-      keep,
-      textNow,
-      cursor,
-      breakpointsByFile,
-      setBreakpointsByFile,
-      setHidden,
-      setAsk,
-      show,
-      fail,
-    });
+  const {
+    debugging,
+    command,
+    interrupt,
+    restart,
+    notch,
+    run,
+    setBreakpoints,
+    toggleBreakpoint,
+    bpItems,
+    runConsole,
+    runCellAtCursor,
+  } = useRuns({
+    // a shared hub's page runs what it shows: what is typed there is saved first
+    before: guest ? () => (guest.blocked ? Promise.resolve(false) : guest.work.settle()) : undefined,
+    shared: guest ? { me: guest.me, others: guest.others } : undefined,
+    asking,
+    draftRef,
+    doc,
+    save,
+    keep,
+    textNow,
+    cursor,
+    breakpointsByFile,
+    setBreakpointsByFile,
+    setHidden,
+    setAsk,
+    show,
+    fail,
+  });
 
   const {
     revealed,
@@ -1008,12 +1034,8 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       cell: () => runCellAtCursor(),
       debug: () => run("file", undefined, 1, true),
       controls: () => notch.current?.toggle(),
-      interrupt: () => {
-        api.interrupt().catch(fail);
-      },
-      restart: () => {
-        api.restart().catch(fail);
-      },
+      interrupt,
+      restart,
       runtimes: () => {
         api.manageRuntimes().catch(fail);
       },
@@ -1085,6 +1107,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
         {!guest && <Morph app="julix" label="Julix" before={settle} />}
         <TopBar
           guest={guest}
+          julia={guest ? { blocked, interrupt, restart } : undefined}
           barRef={bar}
           running={running}
           commands={commands}
@@ -1187,17 +1210,19 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     />
                     {runDock(onBoard)}
                   </div>
-                  <Panel
-                    name="Workspace"
-                    side="right"
-                    hidden
-                    icon="a-variables"
-                    width={WORKSPACE_W}
-                    onHidden={() => {
-                      setOnBoard(false);
-                      toggle("r", false);
-                    }}
-                  />
+                  {!blocked && (
+                    <Panel
+                      name="Workspace"
+                      side="right"
+                      hidden
+                      icon="a-variables"
+                      width={WORKSPACE_W}
+                      onHidden={() => {
+                        setOnBoard(false);
+                        toggle("r", false);
+                      }}
+                    />
+                  )}
                 </div>
               ))
             }
@@ -1279,7 +1304,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     appTheme={appTheme}
                     run={{
                       cell: (c, l) => run("cell", c, l),
-                      line: (c, l, offset) => run("line", c, l, false, offset),
+                      line: (c, l) => run("line", c, l),
                       file: () => run("file"),
                       save:
                         guest?.save ?? (() => draftRef.current !== null && current && save(current, draftRef.current)),
@@ -1287,14 +1312,21 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                   />
 
                   <FigurePanel
-                    restricted={!!guest}
                     {...fit.panel("f")}
                     hidden={figureOpen && laid.f}
                     away={!figureOpen}
                     onHidden={(h) => (h ? closeFigure() : toggle("f", false))}
                     width={figureOpen ? figW : 0}
                     onSave={(f) =>
-                      saveFigure(f, { ws, documents: info?.documents, home, pickSave: pickSave.pick, show, fail })
+                      saveFigure(f, {
+                        ws,
+                        documents: info?.documents,
+                        home,
+                        pickSave: pickSave.pick,
+                        ask: setAsk,
+                        show,
+                        fail,
+                      })
                     }
                     onClear={removal.clear}
                   />
@@ -1304,7 +1336,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
               completion */}
                 <Console
                   dock={runDock(!onBoard)}
-                  guest={guest}
+                  blocked={blocked}
                   runs={runs}
                   running={running}
                   state={session}
@@ -1313,55 +1345,57 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                   log={startLog}
                   hidden={hidden.b}
                   onHidden={(h) => toggle("b", h)}
-                  onRun={guest ? guest.console : runConsole}
+                  onRun={runConsole}
+                  onInterrupt={interrupt}
                   onFigure={(run, n) => showFigure({ run, n })}
                 />
               </div>
 
-              <Panel
-                help={HELP.workspace}
-                name="Workspace"
-                count={julia ? `julia ${julia.version}` : session === "starting" ? "starting…" : ""}
-                side="right"
-                {...fit.panel("r")}
-                icon="a-variables"
-                width={workspaceW}
-                onWidth={setWorkspaceW}
-                mainMin={SCRIPT_MIN}
-                defaultWidth={WORKSPACE_W}
-              >
-                <WorkspacePanel
-                  guest={guest}
-                  tab={workspaceTab}
-                  onTab={setWorkspaceTab}
-                  variables={variables}
-                  figures={figures}
-                  shown={figureOpen ? shown : null}
-                  onCopy={copy}
-                  onError={fail}
-                  onDragOut={(!guest || guest.drag) && ws ? boardDrag.start : undefined}
-                  onShow={(f) => {
-                    // the card that is selected, clicked again: deselected, and the pane next to the script closes
-                    if (figureOpen && fit.shown("f") && shown?.run === f.run && shown.n === f.n) closeFigure();
-                    else showFigure(f);
-                  }}
-                  onRemove={removal.remove}
-                  paused={!!paused}
-                  debug={
-                    <Debug
-                      paused={paused}
-                      debugging={debugging}
-                      current={isJl ? current : null}
-                      breakpoints={breakpointsByFile}
-                      onStart={() => run("file", undefined, 1, true)}
-                      onCommand={command}
-                      onBreakpoints={setBreakpoints}
-                      onOpen={(p) => open(p, "look")}
-                      onError={fail}
-                    />
-                  }
-                />
-              </Panel>
+              {!blocked && (
+                <Panel
+                  help={HELP.workspace}
+                  name="Workspace"
+                  count={julia ? `julia ${julia.version}` : session === "starting" ? "starting…" : ""}
+                  side="right"
+                  {...fit.panel("r")}
+                  icon="a-variables"
+                  width={workspaceW}
+                  onWidth={setWorkspaceW}
+                  mainMin={SCRIPT_MIN}
+                  defaultWidth={WORKSPACE_W}
+                >
+                  <WorkspacePanel
+                    tab={workspaceTab}
+                    onTab={setWorkspaceTab}
+                    variables={variables}
+                    figures={figures}
+                    shown={figureOpen ? shown : null}
+                    onCopy={copy}
+                    onError={fail}
+                    onDragOut={(!guest || guest.drag) && ws ? boardDrag.start : undefined}
+                    onShow={(f) => {
+                      // the card that is selected, clicked again: deselected, and the pane next to the script closes
+                      if (figureOpen && fit.shown("f") && shown?.run === f.run && shown.n === f.n) closeFigure();
+                      else showFigure(f);
+                    }}
+                    onRemove={removal.remove}
+                    paused={!!paused}
+                    debug={
+                      <Debug
+                        paused={paused}
+                        debugging={debugging}
+                        current={isJl ? current : null}
+                        breakpoints={breakpointsByFile}
+                        onStart={() => run("file", undefined, 1, true)}
+                        onCommand={command}
+                        onBreakpoints={setBreakpoints}
+                        onOpen={(p) => showScript(p, "look")}
+                        onError={fail}
+                      />
+                    }
+                  />
+                </Panel>
+              )}
             </main>
           </BoardSwitch>
         )}

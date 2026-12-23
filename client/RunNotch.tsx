@@ -35,7 +35,10 @@ import {
 } from "./notchState.ts";
 
 export type RunNotchProps = {
-  guest?: import("./guest.tsx").Guest;
+  /** Why this person of a shared hub may not run code: said on the keys that would. */
+  blocked?: string;
+  /** In a shared hub: the session is everybody's. */
+  shared?: boolean;
   session: Session;
   /** What a starting session is doing ("Precompiling JulixPlot", Pkg's latest line). */
   detail?: string;
@@ -57,7 +60,8 @@ export type RunNotchProps = {
   onCell: () => void;
   onInterrupt: () => void;
   onRestart: () => void;
-  onRuntimes: () => void;
+  /** Manage runtimes; none in a shared hub, where they are the host's. */
+  onRuntimes?: () => void;
   onDebug: (c: DebugCommand) => void;
   /** Shows a line of a script (where an error came from). */
   onLine: (path: string, line: number) => void;
@@ -101,7 +105,7 @@ export function RunNotch(p: RunNotchProps) {
     waits: p.waits,
     runs: p.runs,
     runtime: p.runtime,
-    guest: p.guest && { runs: !!p.guest.runtime.runs },
+    guest: p.shared ? { runs: !p.blocked } : undefined,
   });
   const dot = word === "Starting" || word === "Running" ? " busy" : word === "Idle" ? "" : " off";
   // the kernel's status only; its tooltip (the kit's, from the keyboard too) says the rest
@@ -111,7 +115,7 @@ export function RunNotch(p: RunNotchProps) {
       data-tip={lines.join("\n")}
       aria-label={`Julia: ${word}`}
       aria-description={lines.join(", ")}
-      onClick={p.guest ? undefined : p.onRuntimes}
+      onClick={p.onRuntimes}
     >
       <span className={`rn-dot${dot}`} />
       <span className="rn-state">{word}</span>
@@ -171,7 +175,7 @@ export function RunNotch(p: RunNotchProps) {
         )}
       </>
     );
-  } else if (going && !p.guest) {
+  } else if (going) {
     keys = (
       <>
         <Key kind="primary" icon="debug-stop" title="Interrupt (Ctrl C in the REPL)" onClick={p.onInterrupt}>
@@ -188,15 +192,10 @@ export function RunNotch(p: RunNotchProps) {
     );
   } else {
     const failed = last?.state === "failed" && !stopped(last),
-      line = failed && !p.guest ? errorLine(last) : undefined;
-    // why the Run keys are off, when they are: a guest's own reason, else what is in front
-    const off = p.guest
-      ? p.guest.ready
-        ? undefined
-        : p.guest.reason
-      : p.script
-        ? undefined
-        : noRun(p.front, p.front !== null && extOf(p.front) === "jl", p.notText);
+      line = failed ? errorLine(last) : undefined;
+    // why the Run keys are off, when they are: a shared hub's person who may not run code, else what is in front
+    const off =
+      p.blocked ?? (p.script ? undefined : noRun(p.front, p.front !== null && extOf(p.front) === "jl", p.notText));
     keys = (
       <>
         <Key
@@ -221,20 +220,11 @@ export function RunNotch(p: RunNotchProps) {
           <span className="rn-word">Run cell</span>
         </Key>
         {sep}
-        {p.guest ? (
-          <Key
-            kind="quiet"
-            round
-            icon="debug-stop"
-            disabled={!p.guest.interrupt}
-            label="Cancel my run"
-            onClick={p.guest.interrupt}
-          />
-        ) : (
-          <Key kind="quiet" round icon="debug-pause" label="Interrupt (nothing is running)" disabled />
-        )}
-        {!p.guest && (
-          <Key kind="quiet" round icon="debug-restart" label="Restart the Julia session" onClick={p.onRestart} />
+        {!p.blocked && (
+          <>
+            <Key kind="quiet" round icon="debug-pause" label="Interrupt (nothing is running)" disabled />
+            <Key kind="quiet" round icon="debug-restart" label="Restart the Julia session" onClick={p.onRestart} />
+          </>
         )}
         {sep}
         {kernel}
@@ -262,7 +252,7 @@ export function RunNotch(p: RunNotchProps) {
       open={p.open}
       onOpenChange={p.onOpenChange}
       openOn={openOn}
-      peek={p.guest && !p.guest.runtime.runs ? { text: "Edit only" } : peek}
+      peek={p.blocked ? { text: "Edit only" } : peek}
       drops={DROPS}
       avoid={ENDS}
     >

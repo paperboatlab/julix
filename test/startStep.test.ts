@@ -100,9 +100,9 @@ async function daemon(tmp: string) {
   };
 }
 
-/** A `paperboat` with julixplot in its indexes (unless `indexed` is false): its install waits for the file `installed`
+/** A `paperboat` with julixplot in its indexes: its install waits for the file `installed`
  *  to be made. Each call is logged with whether Julix had subscribed to paperboatd by then. */
-function paperboat(tmp: string, subscribed: string, indexed = true) {
+function paperboat(tmp: string, subscribed: string) {
   const log = path.join(tmp, "calls"),
     go = path.join(tmp, "install-now"),
     have = path.join(tmp, "have");
@@ -113,7 +113,7 @@ function paperboat(tmp: string, subscribed: string, indexed = true) {
 [ -e '${subscribed}' ] && s=subscribed || s=not-subscribed
 echo "$s $*" >> '${log}'
 case "$*" in
-  "package search julixplot --json") ${indexed ? `echo '[{"name":"julixplot","addons":[{"kind":"julia-package","name":"JulixPlot"}]}]'` : "echo '[]'"} ;;
+  "package search julixplot --json") echo '[{"name":"julixplot","addons":[{"kind":"julia-package","name":"JulixPlot"}]}]' ;;
   "package install julixplot --dry-run --json") echo '{"addons":[{"name":"JulixPlot","state":"install"}]}' ;;
   "package install julixplot --json") while [ ! -e '${go}' ]; do sleep 0.05; done; : > '${have}'; echo '{}' ;;
   "addon list julia-package --json") [ -e '${have}' ] && echo '[{"name":"JulixPlot","owner":"julixplot","state":"installed"}]' || echo '[]' ;;
@@ -156,14 +156,30 @@ async function late(url: string) {
   return p.heard;
 }
 
-function setup(o: { indexed?: boolean } = {}) {
+/** `checkout`: Julix run with JULIXPLOT=<a checkout>, so the folder's own step adds it in an exec lease. */
+function setup(o: { checkout?: boolean } = {}) {
   const tmp = tempDir("julix-step-"),
     ws = path.join(tmp, "ws");
   fs.mkdirSync(ws);
+  let env: ServerOptions["env"];
+  if (o.checkout) {
+    const checkout = path.join(tmp, "checkout");
+    fs.mkdirSync(checkout);
+    fs.writeFileSync(path.join(checkout, "Project.toml"), 'name = "JulixPlot"\n');
+    env = { JULIXPLOT: checkout };
+  }
   return async (more: Partial<ServerOptions> = {}) => {
     const d = await daemon(tmp);
-    const cli = paperboat(tmp, d.subscribed, o.indexed);
-    const options: ServerOptions = { tmp, bin: cli.bin, daemon: d.sock, eager: true, startedBefore: true, ...more };
+    const cli = paperboat(tmp, d.subscribed);
+    const options: ServerOptions = {
+      tmp,
+      bin: cli.bin,
+      daemon: d.sock,
+      eager: true,
+      startedBefore: true,
+      env,
+      ...more,
+    };
     return { d, cli, ws, options };
   };
 }
@@ -195,7 +211,7 @@ test("subscribed before any paperboat command that can start the machine; a late
 });
 
 test("Adding JulixPlot, and Pkg's lines, are told to a page that connects then", async () => {
-  const { d, ws, options } = await setup({ indexed: false })();
+  const { d, ws, options } = await setup({ checkout: true })();
   const app = await startServer(ws, options);
   try {
     await until("Adding JulixPlot", async () => (await late(app.url))[0] === "Adding JulixPlot");
@@ -278,7 +294,7 @@ test("a package install that fails: the toast has the reason, the console all of
   skip,
   timeout: 90_000,
 }, async () => {
-  const { d, ws, options } = await setup({ indexed: false })();
+  const { d, ws, options } = await setup({ checkout: true })();
   d.stopped("ERROR: could not download the package\nStacktrace:\n [1] pkgerror(msg::String)\n   @ Pkg.Types");
   const a = await startApp(ws, options);
   try {
@@ -301,7 +317,7 @@ test("a /api/workspace answer that comes after the start has failed doesn't take
   skip,
   timeout: 90_000,
 }, async () => {
-  const { d, ws, options } = await setup({ indexed: false })();
+  const { d, ws, options } = await setup({ checkout: true })();
   const a = await startApp(ws, options);
   try {
     const page = await a.page({ go: false, viewport: { width: 1400, height: 860 } });

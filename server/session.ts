@@ -9,14 +9,14 @@ import path from "node:path";
 import { rememberStart, startsByItself } from "./autostart.ts";
 import type { Control, Lease } from "./control.ts";
 import { Figures, KEEP } from "./figures.ts";
-import type { Folder } from "./folder.ts";
+import { type Folder, FolderError } from "./folder.ts";
 import { SERIES_CHANNELS, channelLabel, validMeta, seriesWidth } from "../shared/series.ts";
 import { julia } from "./julia.ts";
 import { juliaState } from "./peek.ts";
 import { Runtime, RuntimeError } from "./runtime.ts";
 import {
-  addJulixPlot,
   depsVolumes,
+  developJulixPlot,
   hasJulixPlot,
   installJulixPlotPackage,
   instantiate,
@@ -404,13 +404,11 @@ export class JuliaSession {
       // subscribed before anything that can start a Mac's Podman machine (`paperboat package install`): paperboatd says
       // engine.starting once, to who listens. If it can't be reached, the start goes on, and fails where it did
       await this.control.connect().catch(() => {});
-      // the folder's packages before the first session (server/packages.ts): JulixPlot added when the project
-      // doesn't list it (never to an example's: it runs as it is, with the packages it lists), else what the
-      // Manifest records and the deps volume lacks instantiated (an example's too: into the deps volume, the
-      // project read-only)
-      // JulixPlot comes from the julixplot package, for the user and every folder (paperboat#260); a project gets it
-      // itself only on a paperboat or indexes without that package (or one that wouldn't bring JulixPlot: nothing is
-      // attempted then, julix#151's QA), or with a JulixPlot checkout to develop (JULIXPLOT=<path>)
+      // the folder's packages before the first session (server/packages.ts): what the Manifest records and the deps
+      // volume lacks is instantiated (an example's too: into the deps volume, the project read-only)
+      // JulixPlot comes from the julixplot package, for the user and every folder (paperboat#260; app.toml pins it);
+      // a project gets it itself only with a JulixPlot checkout to develop (JULIXPLOT=<path>; never an example's: it
+      // runs as it is, with the packages it lists)
       const root = this.folder.root,
         step = (detail: string, once?: true) => {
           if (mine === this.starts) {
@@ -420,10 +418,10 @@ export class JuliaSession {
           this.emit({ type: "session", state: "starting", detail, ...(once ? { once } : {}) });
         };
       const needs = !this.guest && !this.folder.readOnly && !hasJulixPlot(root);
-      let packaged = needs && !process.env.JULIXPLOT && (await userHasJulixPlot());
-      if (needs && !process.env.JULIXPLOT && !packaged) {
+      const checkout = needs ? process.env.JULIXPLOT : undefined;
+      if (needs && !checkout && !(await userHasJulixPlot())) {
         step("Installing JulixPlot", true);
-        packaged = await installJulixPlotPackage();
+        await installJulixPlotPackage();
       }
       // nobody asked for this start, or it is no longer the folder's: right before anything of the folder loads (an
       // install, a warm-up) it is looked at once more, and if it may no longer start by itself nothing of it loads
@@ -446,10 +444,10 @@ export class JuliaSession {
       // whether the depots were taken as holding the Manifest's packages (nothing installed): a warm-up whose
       // JulixPlot doesn't load then instantiates and starts again, once
       let trusted = false;
-      if (needs && !packaged) {
+      if (checkout) {
         step("Adding JulixPlot");
         await still();
-        await addJulixPlot(this.control, this.folder, step);
+        await developJulixPlot(this.control, this.folder, checkout, step);
       } else {
         const { own, shared } = await depsVolumes(this.control, root);
         const lacking = missing(root, own, shared);
@@ -579,7 +577,7 @@ export class JuliaSession {
     line = 1,
     debug?: { breakpoints: Breakpoint[] },
     permit?: () => boolean,
-    by?: string,
+    by?: Pick<Run, "by" | "actor">,
   ): Run {
     const run: Run = {
       // Shared mounts and the desktop can plot in the same folder and second.
@@ -591,9 +589,8 @@ export class JuliaSession {
       state: "queued",
       outputs: [],
       ...(debug ? { debug: true } : {}),
-      ...(by ? { by } : {}),
+      ...by,
     };
-    if (permit) this.sharedRuns.add(run);
     this.runs = [...this.runs.slice(-299), run];
     const out = new RunOutput(run, this.emit, this.figures);
     out.send();
@@ -679,23 +676,6 @@ export class JuliaSession {
     s.cell = cell || source;
   }
 
-  // This token exists only while Julia evaluates one user part. Refreshing
-  // variables, storing a figure and starting the next part are separate work.
-  private evaluation?: { run: Run; session: Session; signal?: Promise<unknown> };
-  private readonly sharedRuns = new WeakSet<Run>();
-  evaluating(run: Run) {
-    return this.evaluation?.run === run;
-  }
-  interruptEvaluation(run: Run) {
-    const active = this.evaluation;
-    if (!active || active.run !== run) return false;
-    const { lease, rt } = active.session;
-    active.signal ??= this.control.call("interrupt", { lease: lease.id }).catch(() => {
-      if (this.evaluation === active) return rt.request("interrupt").catch(() => {});
-    });
-    return true;
-  }
-
   /** A run's code: a debug run as one, any other in parts at its clear() and clc() (splitAt), each at its own lines.
    *  After `clear()` the session starts afresh; after `clc()` the console is cleared. The last part's value. */
   private async evalParts(
@@ -709,19 +689,8 @@ export class JuliaSession {
     let result: EvalResult | undefined;
     for (const part of parts) {
       guard();
-      if (part.code.trim()) {
-        this.evaluation = { run, session: s };
-        if (this.sharedRuns.has(run)) out.send();
-        try {
-          result = await this.evalPart(s, run, out, atLine(part.code, run.line + part.line - 1), debug);
-        } finally {
-          const active = this.evaluation;
-          this.evaluation = undefined;
-          // Never send a late fallback interrupt into the next evaluation.
-          if (active.signal) await active.signal;
-          if (this.sharedRuns.has(run)) out.send();
-        }
-      }
+      if (part.code.trim())
+        result = await this.evalPart(s, run, out, atLine(part.code, run.line + part.line - 1), debug);
       if (part.then) result = undefined; // its value is the last statement's: clear() and clc() have none
       if (part.then === "clear") {
         guard();
@@ -784,7 +753,7 @@ export class JuliaSession {
     } catch {
       return;
     }
-    const series = this.variables.filter((v) => /^(JulixBase\.)?Series\b/.test(v.type));
+    const series = this.variables.filter((v) => /^(JulixBase\.)?(Series|FlowRun)\b/.test(v.type));
     if (series.length) {
       const code = julia("series-info", { VARIABLES: series.map((v) => ref(v.name)).join(",") });
       let text = "";
@@ -794,7 +763,11 @@ export class JuliaSession {
         });
         for (const line of text.trim().split("\n")) {
           const [i, json] = line.split("\t");
-          if (series[Number(i) - 1]) series[Number(i) - 1].series = JSON.parse(json);
+          const v = series[Number(i) - 1];
+          if (!v) continue;
+          const row = JSON.parse(json);
+          if (row.recorded) v.recorded = row.recorded;
+          else v.series = row;
         }
       } catch {
         /* Older packages still have their summary. */
@@ -838,52 +811,38 @@ export class JuliaSession {
     return text;
   }
 
-  // Read, check, edit and refresh in one turn of the same queue as Run.
-  // Never start Julia to inspect a cell or carry a pending edit across a restart.
-  withVariable<T>(
-    name: string,
-    permit: () => boolean,
-    job: (editor: {
-      read: () => Promise<Values | null>;
-      set: (value: Num | Num[] | Num[][]) => Promise<void>;
-      series: (patch: SeriesEdit) => Promise<void>;
-    }) => Promise<T>,
-  ) {
-    const generation = this.generation;
-    const guard = () => {
-      if (!permit() || generation !== this.generation || !this.known(name)) throw new Error("Variable unavailable");
-    };
-    const now = (code: string, label: string) => this.quietNow(code, label, false, guard);
-    return this.queued(async () => {
-      guard();
-      return job({
-        read: () => this.values(name, false, now),
-        set: (value) => this.setValues(name, value, now),
-        series: (patch) => this.editSeries(name, patch, now),
-      });
-    });
+  /** A variable's change, in its turn of the queue. `permit`: a shared hub's, asked again then, as for a run. */
+  private write(code: string, label: string, permit?: () => boolean) {
+    return this.queued(() =>
+      this.quietNow(code, label, false, () => {
+        if (permit && !permit())
+          throw new FolderError(say("julix.msg.bad-request", { why: "the permission to run code was withdrawn" }), 403);
+      }),
+    );
   }
 
-  private known(name: string) {
-    return this.variables.some((v) => v.name === name);
+  private known(name: string, recorded?: string) {
+    const v = this.variables.find((v) => v.name === name);
+    return recorded === undefined ? !!v : !!v?.recorded?.some((r) => r.name === recorded);
   } // only a name the session listed
 
   /** A variable's numbers (the Workspace panel, a Board's card, the variable editor): a real scalar, vector (up to
    *  100 000) or matrix (up to 400 × 400), or one of JulixBase's time series (16 channels, all for pin and export); null
-   *  for anything else. */
-  async values(name: string, full = false, evaluate = this.quiet.bind(this)): Promise<Values | null> {
-    if (!this.known(name)) return null;
-    const text = await evaluate(
-      julia("values", { VARIABLE: ref(name), LIMIT: full ? "typemax(Int)" : SERIES_CHANNELS }),
+   *  for anything else. `recorded`: one of the series a flow run `name` recorded. */
+  async values(name: string, full = false, recorded?: string): Promise<Values | null> {
+    if (!this.known(name, recorded)) return null;
+    const variable = recorded === undefined ? ref(name) : `${ref(name)}[${jl(recorded)}]`;
+    const text = await this.quiet(
+      julia("values", { VARIABLE: variable, LIMIT: full ? "typemax(Int)" : SERIES_CHANNELS }),
       "workspace",
       false,
     ).catch(() => "");
     return parseValues(text);
   }
 
-  async editSeries(name: string, patch: SeriesEdit, evaluate = this.quiet.bind(this)) {
+  async editSeries(name: string, patch: SeriesEdit, permit?: () => boolean) {
     if (!this.known(name)) throw new Error(`${name} isn't a variable of the session`);
-    const result = await evaluate(seriesCode(name, patch), "edit series");
+    const result = await this.write(seriesCode(name, patch), "edit series", permit);
     if (result !== "ok") throw new Error("The series couldn't be updated");
     await this.refreshVariables();
   }
@@ -906,10 +865,10 @@ export class JuliaSession {
 
   /** The variable editor's change: the same name, the new numbers, its element type kept (Int8 stays Int8, Float32
    *  Float32; anything else Float64). */
-  async setValues(name: string, value: Num | Num[] | Num[][], evaluate = this.quiet.bind(this)): Promise<void> {
+  async setValues(name: string, value: Num | Num[] | Num[][], permit?: () => boolean): Promise<void> {
     if (!this.known(name)) throw new Error(`${name} isn't a variable of the session`);
     const code = valueCode(name, this.variables.find((v) => v.name === name)?.type ?? "", value);
-    await evaluate(code, "variable editor", false);
+    await this.write(code, "variable editor", permit);
     await this.refreshVariables();
   }
 

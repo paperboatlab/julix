@@ -24,7 +24,11 @@ async function daemon(sock: string) {
       for (const line of d.split("\n").filter(Boolean)) {
         const m = JSON.parse(line);
         if (m.op === "acquire") asked();
-        else c.write(`${JSON.stringify({ id: m.id, ok: true, result: {} })}\n`);
+        else {
+          // what a start asks before its lease: no runtimes listed, no volumes
+          const result = m.op === "runtimes.list" ? { runtimes: [] } : m.op === "volumes" ? [] : {};
+          c.write(`${JSON.stringify({ id: m.id, ok: true, result })}\n`);
+        }
       }
     });
   });

@@ -66,8 +66,9 @@ export type Run = {
   outputs: Output[];
   runtime?: { name: string; version: string; backend: string };
   debug?: boolean;
-  /** In a shared hub: who started it. */
+  /** In a shared hub: who started it, by name and by which sign-in. */
   by?: string;
+  actor?: string;
 };
 
 /** A variable of the session, as the Workspace panel lists it. */
@@ -76,8 +77,12 @@ export type Variable = {
   type: string;
   summary: string;
   size?: number;
-  series?: { size: number[]; unit: string | null; span: string };
+  series?: SeriesRow;
+  /** A flow run's: the series its To series blocks recorded, listed under it (`out.name`). */
+  recorded?: (SeriesRow & { name: string })[];
 };
+/** What a series' row says without its samples. */
+export type SeriesRow = { size: number[]; unit: string | null; span: string };
 
 /** A numeric variable's values, for the Workspace panel and a Board's card: a number (`value`; `text`: as Julia's `show`
  *  prints it, the form to show: 2^53 + 1, 1/3 as 1//3 for a Rational, 0x07, -0.0), a vector or a matrix (shown as

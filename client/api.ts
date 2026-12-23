@@ -81,6 +81,10 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   if (guestMode) throw new Error("This operation needs desktop Julix.");
   return send<T>(method, url, body);
 }
+// The hub's Julia session in a shared hub: the desktop's own routes, on the share, for who may run code there.
+function julia<T>(method: string, url: string, body?: unknown): Promise<T> {
+  return guestMode ? send<T>(method, url.slice(1), body) : call<T>(method, url, body);
+}
 const q = encodeURIComponent;
 // The files of a shared hub: Malachite does the file work there, by its own rules for what a guest may change. It
 // takes the same requests as Julix's own server, but for a new file (an upload) and a new folder.
@@ -223,43 +227,49 @@ export const api = {
   run: (
     kind: Kind,
     args: { path?: string; code?: string; line?: number; debug?: boolean; breakpoints?: Breakpoint[] },
-  ) => call<Run>("POST", "/api/run", { kind, ...args }),
-  paused: () => call<{ paused: Paused | null }>("GET", "/api/debug"),
-  debug: (command: DebugCommand) => call<{ running: boolean }>("POST", "/api/debug", { command }),
+  ) => julia<Run>("POST", "/api/run", { kind, ...args }),
+  paused: () => julia<{ paused: Paused | null }>("GET", "/api/debug"),
+  debug: (command: DebugCommand) => julia<{ running: boolean }>("POST", "/api/debug", { command }),
   setBreakpoints: (file: string, breakpoints: Breakpoint[]) =>
-    call("POST", "/api/debug", { command: "breakpoints", file, breakpoints }),
-  frameLocals: (frame: number) => call<{ locals: Variable[] }>("POST", "/api/debug", { command: "locals", frame }),
+    julia("POST", "/api/debug", { command: "breakpoints", file, breakpoints }),
+  frameLocals: (frame: number) => julia<{ locals: Variable[] }>("POST", "/api/debug", { command: "locals", frame }),
   evalIn: (frame: number, code: string) =>
-    call<{ type: string; summary: string }>("POST", "/api/debug", { command: "eval", frame, code }),
-  interrupt: () => call("POST", "/api/interrupt", {}),
-  restart: () => call("POST", "/api/restart", {}),
+    julia<{ type: string; summary: string }>("POST", "/api/debug", { command: "eval", frame, code }),
+  interrupt: () => julia("POST", "/api/interrupt", {}),
+  restart: () => julia("POST", "/api/restart", {}),
   /** Starts the folder's session (Retry, after one that didn't start); the server starts it as the folder opens. */
-  startSession: () => call("POST", "/api/session/start", {}),
-  variables: () => call<Variable[]>("GET", "/api/variables"),
-  runs: () => call<Run[]>("GET", "/api/runs"),
-  values: (name: string, full = false) =>
-    call<Values | null>("GET", `/api/values?name=${q(name)}${full ? "&full" : ""}`),
-  editSeries: (name: string, patch: SeriesEdit) => call("PUT", "/api/series", { name, patch }),
-  setValues: (name: string, value: Num | Num[] | Num[][]) => call("PUT", "/api/values", { name, value }),
+  startSession: () => julia("POST", "/api/session/start", {}),
+  variables: () => julia<Variable[]>("GET", "/api/variables"),
+  runs: () => julia<Run[]>("GET", "/api/runs"),
+  values: (name: string, full = false, recorded?: string) =>
+    julia<Values | null>(
+      "GET",
+      `/api/values?name=${q(name)}${full ? "&full" : ""}${recorded === undefined ? "" : `&recorded=${q(recorded)}`}`,
+    ),
+  editSeries: (name: string, patch: SeriesEdit) => julia("PUT", "/api/series", { name, patch }),
+  setValues: (name: string, value: Num | Num[] | Num[][]) => julia("PUT", "/api/values", { name, value }),
   helpItems: (query: string) =>
-    call<{ id: string; title: string; kind: string; summary: string }[]>("GET", `/api/help?q=${q(query)}`),
-  helpPage: (id: string) => call<{ html: string }>("GET", `/api/help/page?id=${q(id)}`),
+    julia<{ id: string; title: string; kind: string; summary: string }[]>("GET", `/api/help?q=${q(query)}`),
+  helpPage: (id: string) => julia<{ html: string }>("GET", `/api/help/page?id=${q(id)}`),
   /** Screenshot and annotate's Save: base64 files into the folder's screenshots/. */
   saveShots: (files: { path: string; data: string }[]) =>
     call<{ paths: string[] }>("POST", "/api/screenshots", { files }),
-  figures: () => call<Figure[]>("GET", "/api/figures"),
-  saveThumb: (run: string, n: number, png: string) => call("POST", "/api/figure/thumb", { run, n, png }),
+  figures: () => julia<Figure[]>("GET", "/api/figures"),
+  saveThumb: (run: string, n: number, png: string) => julia("POST", "/api/figure/thumb", { run, n, png }),
   /** What a figure saves as (SVG, PNG), and why not SVG when it can't. */
   figureFormats: (run: string, n: number) =>
-    call<{ formats: ("svg" | "png")[]; why?: string }>("GET", `/api/figure/formats?run=${q(run)}&n=${n}`),
+    julia<{ formats: ("svg" | "png")[]; why?: string }>("GET", `/api/figure/formats?run=${q(run)}&n=${n}`),
+  /** A figure's bytes as `format`, base64, for a shared hub's download (`png` as `saveFigure`'s). */
+  figureData: (run: string, n: number, format: "svg" | "png", png?: string) =>
+    julia<{ data: string }>("POST", "/api/figure/download", { run, n, format, ...(png ? { png } : {}) }),
   /** Writes a figure to a whole path (`png`: the page's drawing, for a JulixPlot figure the session no longer keeps). */
   saveFigure: (run: string, n: number, path: string, png?: string) =>
     call<{ path: string }>("POST", "/api/figure/save", { run, n, path, ...(png ? { png } : {}) }),
   /** Figure `n` of a run, or all of the run's (no `n`), taken away: the token that brings them back (none: there were none). */
   removeFigures: (run: string, n?: number) =>
-    call<{ token?: string }>("POST", "/api/figures/remove", { run, ...(n === undefined ? {} : { n }) }),
+    julia<{ token?: string }>("POST", "/api/figures/remove", { run, ...(n === undefined ? {} : { n }) }),
   /** What `removeFigures` took, back where it was. */
-  restoreFigures: (token: string) => call<{ restored: boolean }>("POST", "/api/figures/restore", { token }),
+  restoreFigures: (token: string) => julia<{ restored: boolean }>("POST", "/api/figures/restore", { token }),
   /** The folder's Boards (`.julix/boards/`, in a hub `.paperboat/julix/boards/`), and the files there that aren't Boards. */
   boards: () => call<BoardList>("GET", "/api/boards"),
   /** A Board kept in its file (a new file when there is none); the server writes a burst of these once. `rev`: the
@@ -292,9 +302,9 @@ export const api = {
   /** Makes Podman's virtual machine (a Mac's; paperboatd's machine.init), on the user's key in the engine's toast. */
   makeMachine: () => call("POST", "/api/machine"),
   figure: (f: { run: string; n: number }) =>
-    `${guestMode ? "" : "/api/"}figure?run=${q(f.run)}&n=${f.n}${placeQuery()}`,
+    `${guestMode ? "" : "/"}api/figure?run=${q(f.run)}&n=${f.n}${placeQuery()}`,
   thumb: (f: { run: string; n: number }) =>
-    `${guestMode ? "" : "/api/"}figure?run=${q(f.run)}&n=${f.n}&thumb${placeQuery()}`,
+    `${guestMode ? "" : "/"}api/figure?run=${q(f.run)}&n=${f.n}&thumb${placeQuery()}`,
 };
 
 /** Undo in Files' three operations, each checked on disk by the server. */
@@ -302,7 +312,13 @@ export const fileOps: FileOps = { move: api.move, trash: api.trash, restore: api
 
 /** Server-Sent Events: files, runs, variables, the session; one stream for the page (the kit's eventStream). */
 /** The server's events (shared/types.ts `ServerEvent`), as they come: what it returns stops listening. */
-export const events: ReturnType<typeof eventStream> = guestMode ? () => () => {} : eventStream("/events");
+const guestHears = new Set<(e: ServerEvent) => void>();
+export const events: ReturnType<typeof eventStream> = guestMode
+  ? (on) => {
+      guestHears.add(on);
+      return () => void guestHears.delete(on);
+    }
+  : eventStream("/events");
 // which folder or hub is open, heard before anything else of an event
 if (!guestMode) events((e: ServerEvent) => void (e.type === "folder" && heard(e.workspace)));
 /** What is said to every window, whatever folder or hub it is on. */
@@ -310,6 +326,15 @@ const EVERY = new Set<ServerEvent["type"]>(["folder", "settings", "runtime", "pa
 export const listen: (on: (e: ServerEvent) => void) => () => void = (on) =>
   // the rest is about the folder or hub that is open: a page on another takes none of it
   events((e: ServerEvent) => void ((EVERY.has(e.type) || !isAway()) && on(e)));
+/** A shared hub's page hears the hub's Julia session from here on, as a desktop window does (only where it may run
+ *  code): what it returns stops it. */
+export function hearSession(actor = "") {
+  return eventStream(`api/events?actor=${q(actor)}`)((e) => {
+    for (const on of guestHears) on(e);
+  });
+}
+/** A name for what this browser keeps, its own for each shared hub (they are all one origin to the browser). */
+export const kept = (key: string) => (guestMode ? `${key}:${location.pathname}` : key);
 
 // The engine's events heard before the engine's toasts listen. The settings open the stream before the app draws
 // (main.tsx), and a page that connects while Podman's machine starts is told so at once (julix#308): without this,
@@ -350,7 +375,7 @@ export const settingsIO: SettingsIO = guestMode
 
 export const session: Session = {
   request: async (op, args) => {
-    const r = await call<{ result: unknown }>("POST", "/api/session", { op, args });
+    const r = await julia<{ result: unknown }>("POST", "/api/session", { op, args });
     if (r.result === null) throw new Error("no Julia session yet");
     return r.result;
   },

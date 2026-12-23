@@ -199,6 +199,15 @@ const focused = (page: Page) =>
     return a.getAttribute("aria-label") ?? a.tagName;
   });
 const tip = (page: Page) => page.evaluate(() => document.querySelector(".bar-tip")?.textContent ?? null);
+/** Tab from REPL into the dock and Shift+Tab back: onto REPL by the keyboard. Tab opens the dock, which takes the focus
+ * on into itself a frame later: a Shift+Tab before that is undone. */
+async function tabOffAndBack(page: Page) {
+  await page.locator(".cons .cons-name").focus();
+  await page.keyboard.press("Tab");
+  await page.locator(".cons .notch-content :focus").waitFor();
+  await page.keyboard.press("Shift+Tab");
+  await page.waitForTimeout(200);
+}
 
 test("Tab goes REPL, the dock, the expand key; their tooltips open from the keyboard", {
   skip,
@@ -212,10 +221,7 @@ test("Tab goes REPL, the dock, the expand key; their tooltips open from the keyb
     await says(page, { type: "session", state: "running" });
     await page.locator(".cm-content").click();
     // onto REPL with the keyboard: the dock's Ctrl . and Esc put the focus back where it was, so focus it, then Tab
-    await name.focus();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Shift+Tab");
-    await page.waitForTimeout(200);
+    await tabOffAndBack(page);
     const seen: string[] = [await focused(page)];
     let kernelTip: string | null = null;
     for (let i = 0; i < 12 && seen.at(-1) !== "Hide REPL"; i++) {
@@ -233,10 +239,7 @@ test("Tab goes REPL, the dock, the expand key; their tooltips open from the keyb
     );
     assert.equal(kernelTip, "julia 1.11.9\nLast run 3.8 s\nManage runtimes…");
 
-    await name.focus();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Shift+Tab");
-    await page.waitForTimeout(200);
+    await tabOffAndBack(page);
     assert.equal(await tip(page), "1 run");
     await page.keyboard.press("Escape");
     assert.equal(await tip(page), null);

@@ -3,6 +3,10 @@
 // Malachite's). Every desktop route is listed here: test/sharedRoutes.test.ts fails while one isn't.
 import { figureRoutes } from "./routes/figureRoutes.ts";
 import { runRoutes } from "./routes/runRoutes.ts";
+import type { ServerEvent } from "../shared/types.ts";
+
+/** The session's events a guest's page is told: not paperboatd's own, nor what the computer's packages do. */
+export const TOLD = new Set<ServerEvent["type"]>(["run", "output", "clc", "variables", "debug", "session", "figures"]);
 
 export const GUEST: Record<string, "julia" | "closed"> = {
   // runs, the debugger, the Console, variables and Help
@@ -24,6 +28,7 @@ export const GUEST: Record<string, "julia" | "closed"> = {
   "GET /api/figures": "julia",
   "GET /api/figure": "julia",
   "GET /api/figure/formats": "julia",
+  "POST /api/figure/download": "julia",
   "POST /api/figure/thumb": "julia",
   "POST /api/figures/remove": "julia",
   "POST /api/figures/restore": "julia",
