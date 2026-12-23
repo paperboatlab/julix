@@ -300,9 +300,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const panelShown = (id: string) => (id === "f" ? figureOpen && fit.shown("f") : fit.shown(id));
   // Focus mode (Ctrl Shift F, View › Focus mode; paperboat-ui#67): Files, Figure, Console and Workspace collapse, the
   // script stays; the same key opens them again as they were (their sizes are kept while collapsed)
-  const [localBoard, setLocalBoard] = useState(false);
-  const onBoard = guest?.onBoard ?? localBoard;
-  const setOnBoard = guest?.toggle ?? setLocalBoard;
+  const [onBoard, setOnBoard] = useState(false);
   const [boardUndo, setBoardUndo] = useState<{ file: string; run: () => void }>();
   const boardUndoChanged = useCallback((file: string, enabled: boolean, undo: () => void) => {
     setBoardUndo((current) => (enabled ? { file, run: undo } : current?.file === file ? undefined : current));
@@ -323,7 +321,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   // Workspace panel slim bars at its sides. Both views stay laid out, one over the other (the kit's BoardSwitch): the
   // switch is a cross-fade on --glide and lays nothing out, and going back finds every panel as it was. The Board
   // shown is the one used last (kept per folder in the browser); the Board key (Alt B) shows it and goes back.
-  const boards = useBoards(guest ? null : (ws?.root ?? null), fail, show);
+  const boards = useBoards(ws?.root ?? null, fail, show);
   const boardsNow = useRef(boards);
   boardsNow.current = boards;
   // the one note a drop leaves is the kit's toast, shown by a fixed id: the next drop's replaces it, never stacks
@@ -333,15 +331,13 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     actions: { label: string; run: () => void; primary?: boolean }[];
   }) => show({ ...news, id: DROP_NOTE, state: "done" });
   const [viewing, setViewing] = useState<string | null>(null);
-  const shownBoard = guest
-    ? guest.canvas?.shown
-    : (boards.list.find((b) => b.file === viewing) ??
-      (boards.draft?.file === viewing ? boards.draft : undefined) ??
-      (boards.spare?.file === viewing ? boards.spare : undefined) ??
-      lastUsed(boards.list, boards.last) ??
-      boards.draft);
+  const shownBoard =
+    boards.list.find((b) => b.file === viewing) ??
+    (boards.draft?.file === viewing ? boards.draft : undefined) ??
+    (boards.spare?.file === viewing ? boards.spare : undefined) ??
+    lastUsed(boards.list, boards.last) ??
+    boards.draft;
   const toBoard = (on: boolean) => {
-    if (guest) return guest.toggle(on);
     if (on === onBoard || (on && !ws)) return;
     if (on) {
       const b = shownBoard ?? boards.open();
@@ -368,67 +364,30 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const viewingBefore = useRef<string | null>(null);
   const guestNow = useRef(guest);
   guestNow.current = guest;
-  // A shared drop leaves its Board only after the connector confirms the write.
-  // If it fails, keep the Board in view with Save and Download copy.
-  const [returnAfterDrop, back] = useState<string>();
-  const [takeBack, removeDrop] = useState<{ file: string; id: string }>();
-  useEffect(() => {
-    if (!guest) return;
-    if (returnAfterDrop) {
-      const status = guest.connection?.session.status();
-      if (guest.canvas?.shown.file !== returnAfterDrop || status?.away || status?.off || status?.head === "not saved")
-        back(undefined);
-      else if (status?.head === "saved") {
-        back(undefined);
-        guest.toggle(false);
-      }
-    }
-    if (takeBack && guest.canvas?.shown.file === takeBack.file) {
-      removeDrop(undefined);
-      guest.canvas.change(takeBack.file, (b) => withoutCard(b, takeBack.id));
-    }
-  }, [guest, returnAfterDrop, takeBack]);
   const boardDrag = useBoardDrag({
     onStart: () => {
-      if (guest) return;
       viewingBefore.current = viewing;
       setViewing((shownBoard ?? boards.open()).file);
     },
     onSwitch: () => setOnBoard(true),
-    onPeek: (file) => {
-      if (guest) {
-        if (file) void guest.open(file);
-        return;
-      }
-      setViewing(file ?? boards.makeSpare().file);
-    },
+    onPeek: (file) => setViewing(file ?? boards.makeSpare().file),
     onDrop: (item, file, at) => {
-      const to = guest
-        ? guest.canvas?.shown
-        : (boards.list.find((b) => b.file === file) ?? [boards.draft, boards.spare].find((b) => b?.file === file));
+      const to = boards.list.find((b) => b.file === file) ?? [boards.draft, boards.spare].find((b) => b?.file === file);
       if (!to || to.file !== file) return;
       // the Board's file now: renamed since the drop, it is in another
       const goShow = (id: string) => () => {
-        if (guestNow.current) {
-          void guestNow.current.open(file);
-          land(id);
-          return;
-        }
         const at = boardsNow.current.fileOf(file);
         setViewing(at);
         boardsNow.current.setLast(at);
         setOnBoard(true);
         land(id);
       };
-      if (!guest) {
-        boards.setLast(file);
-        setViewing(file);
-        setOnBoard(false);
-      }
+      boards.setLast(file);
+      setViewing(file);
+      setOnBoard(false);
       // what is on the Board already isn't added again: the note shows where it is
       const there = cardFor(to.board, item);
       if (there) {
-        if (guest) guest.toggle(false);
         dropNote({
           title: say("julix.msg.board-card-there", { card: draggedName(item), board: to.board.name }).title,
           actions: [{ label: "Show", run: goShow(there.id) }],
@@ -438,13 +397,11 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       const fresh = !boards.list.some((b) => b.file === file);
       // the card is made on the Board as it is when the change is made (again, when another page changed it meanwhile)
       let id = cardOf(item, to.board).id;
-      (guest?.canvas ?? boards).change(file, (b) => {
+      boards.change(file, (b) => {
         const card = cardOf(item, b);
-        if (guest) card.id = crypto.randomUUID();
         id = card.id;
         return withDropped(b, card, at);
       });
-      if (guest) back(file);
       setLanded(id);
       dropNote({
         title: say("julix.msg.board-card-added", { card: draggedName(item), board: to.board.name }).title,
@@ -456,12 +413,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
             primary: true,
             // only this card comes off; the Board this drop made goes too while nothing else is on it
             run: () => {
-              if (guestNow.current) {
-                void guestNow.current.open(file).then((ok) => {
-                  if (ok) removeDrop({ file, id });
-                });
-                return;
-              }
               const b = boardsNow.current;
               const at = b.fileOf(file);
               const now = b.list.find((x) => x.file === at)?.board;
@@ -477,7 +428,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
         setOnBoard(false);
         setViewing(viewingBefore.current);
       }
-      if (!guest) boards.dropSpare();
+      boards.dropSpare();
     },
   });
   const backTo = current ? baseName(current) : "the script";
@@ -601,13 +552,12 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       );
   };
   const { open, keep } = useOpen(editor.previewTabs, openResults);
-  // a script shown for a run (where it failed or stopped): in a shared hub by its own way of showing one, and a Board
-  // shown there stays, as it does on the desktop
+  // a script shown for a run (where it failed or stopped): in a shared hub by its own way of showing one
   const showScript = useCallback(
     (p: string, how?: How) => {
       const g = guestNow.current;
       if (!g) open(p, how);
-      else if (!g.onBoard) void g.open(p);
+      else void g.open(p);
     },
     [open],
   );
@@ -662,7 +612,13 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     stopped,
     fail,
   });
-  useSharedSession({ may: !!access?.execute && !guest?.ended, actor: access?.actor, reloadFigures, stopped });
+  useSharedSession({
+    on: !!access && !guest?.ended,
+    may: !!access?.execute,
+    actor: access?.actor,
+    reloadFigures,
+    stopped,
+  });
 
   const {
     doc: localDoc,
@@ -1061,21 +1017,19 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
         offerExample({ id: e.id, name: e.name, pkg: e.package, version: e.version ?? undefined, index: e.index }),
     },
   });
-  const commands = guest
-    ? [...registry.map((c) => guestCommand(c, guest)), ...signOutCommands(guest)]
-    : registry
-        .map((c) => {
-          if (!onBoard || c.id !== "edit.undo") return c;
-          const enabled = !!boardUndo && boardUndo.file === shownBoard?.file;
-          return {
-            ...c,
-            label: "Undo Board change",
-            enabled,
-            why: "No Board removal of yours to undo.",
-            run: () => boardUndo?.run(),
-          };
-        })
-        .concat(shot.commands);
+  const commands = (
+    guest ? [...registry.map((c) => guestCommand(c, guest)), ...signOutCommands(guest)] : registry.concat(shot.commands)
+  ).map((c) => {
+    if (!onBoard || c.id !== "edit.undo") return c;
+    const enabled = !!boardUndo && boardUndo.file === shownBoard?.file;
+    return {
+      ...c,
+      label: "Undo Board change",
+      enabled,
+      why: "No Board removal of yours to undo.",
+      run: () => boardUndo?.run(),
+    };
+  });
   useShortcuts(commands);
   const searchItems = searchItemsOf({
     files: files(tree.files),
@@ -1127,7 +1081,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           notes={notes}
           shown={panelShown}
           onToggle={panelToggle}
-          board={ws && (!guest || guest.board) ? { on: onBoard, onToggle: () => toBoard(!onBoard) } : undefined}
+          board={ws ? { on: onBoard, onToggle: () => toBoard(!onBoard) } : undefined}
         />
 
         {info && !ws && (
@@ -1169,8 +1123,8 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
             className="ws-switch"
             showBoard={onBoard}
             board={
-              guest?.missingBoard ||
-              ((onBoard || boards.list.length > 0 || boardDragging) && shownBoard && (
+              (onBoard || boards.list.length > 0 || boardDragging) &&
+              shownBoard && (
                 <div className="ws board-ws">
                   <Panel
                     name="Files"
@@ -1185,11 +1139,10 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                   />
                   <div className="mid bay" ref={tipsRef}>
                     <BoardView
-                      shared={guest?.canvas}
-                      onUndoChange={guest ? undefined : boardUndoChanged}
+                      onUndoChange={boardUndoChanged}
                       boards={boards}
                       shown={shownBoard}
-                      onShow={guest?.open ?? showBoard}
+                      onShow={showBoard}
                       figures={figures}
                       variables={variables}
                       show={show}
@@ -1227,7 +1180,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     />
                   )}
                 </div>
-              ))
+              )
             }
           >
             <main className="ws">
@@ -1375,7 +1328,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     shown={figureOpen ? shown : null}
                     onCopy={copy}
                     onError={fail}
-                    onDragOut={(!guest || guest.drag) && ws ? boardDrag.start : undefined}
+                    onDragOut={ws ? boardDrag.start : undefined}
                     onShow={(f) => {
                       // the card that is selected, clicked again: deselected, and the pane next to the script closes
                       if (figureOpen && fit.shown("f") && shown?.run === f.run && shown.n === f.n) closeFigure();

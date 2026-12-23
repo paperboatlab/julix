@@ -105,25 +105,29 @@ export function useFirstLoad(o: {
   }, [reload, reloadFigures, readHubs, readRecent, fail, stopped, notStarted, show, open]);
 }
 
-/** A shared hub's page of somebody who may run code: it hears the hub's session from here on, as a desktop window
- *  does, and reads what that holds already. */
+/** A shared hub's page hears the hub's events from here on, as a desktop window does; of somebody who may run code
+ *  those of the session too, and it reads what that holds already. */
 export function useSharedSession(o: {
+  /** A shared hub's page, signed in. */
+  on: boolean;
   may: boolean;
   /** This sign-in. */
   actor?: string;
   reloadFigures: () => unknown;
   stopped: (p: Paused | null) => void;
 }) {
-  const { may, actor, reloadFigures, stopped } = o;
+  const { on, may, actor, reloadFigures, stopped } = o;
   const { dispatch } = usePage();
   // biome-ignore lint/correctness/useExhaustiveDependencies: `dispatch` is stable
   useEffect(() => {
-    if (!may) return;
+    if (!on) return;
     const stop = hearSession(actor);
-    reloadFigures();
-    readRun(dispatch, stopped);
+    if (may) {
+      reloadFigures();
+      readRun(dispatch, stopped);
+    }
     return stop;
-  }, [may, actor, reloadFigures, stopped]);
+  }, [on, may, actor, reloadFigures, stopped]);
 }
 
 /** A deep link opens a file (the Launcher and other apps use it). */

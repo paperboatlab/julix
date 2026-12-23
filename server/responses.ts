@@ -8,6 +8,7 @@ import { say, type MessageId } from "../shared/messages.ts";
 import { ControlError } from "./control.ts";
 import { FolderError } from "./folder.ts";
 import { PackageError } from "./packages.ts";
+import { ANSWERED, Reply } from "./routes/context.ts";
 import { settings } from "./store.ts";
 
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -33,16 +34,26 @@ export function send(res: http.ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
+/** A route's result as the response: its JSON (200 unless a `Reply` says otherwise), or nothing when the route has
+ *  answered itself. */
+export function respond(res: http.ServerResponse, out: unknown) {
+  if (out === ANSWERED) return;
+  return out instanceof Reply ? send(res, out.status, out.body) : send(res, 200, out);
+}
+
 /** What a route threw, as its answer. */
-export function failed(res: http.ServerResponse, e: unknown) {
-  if (e instanceof FolderError) return send(res, e.status, { error: e.message, id: e.id });
+export function failed(res: http.ServerResponse, e: unknown, told = (text: string) => text) {
+  if (e instanceof FolderError) return send(res, e.status, { error: told(e.message), id: e.id });
   // a save the kit refused or the disk didn't take, in the kit's words: a read-only file, a full disk
   if (e instanceof WriteError)
-    return send(res, e.status, { error: e.message, id: say("julix.msg.file-not-written", { error: e.message }).id });
-  if (e instanceof ControlError) return send(res, 503, { error: e.message, id: e.id });
-  if (e instanceof PackageError) return send(res, 422, { error: e.message, id: e.id });
+    return send(res, e.status, {
+      error: told(e.message),
+      id: say("julix.msg.file-not-written", { error: e.message }).id,
+    });
+  if (e instanceof ControlError) return send(res, 503, { error: told(e.message), id: e.id });
+  if (e instanceof PackageError) return send(res, 422, { error: told(e.message), id: e.id });
   console.error(e);
-  return send(res, 500, { error: String((e as Error).message ?? e) });
+  return send(res, 500, { error: told(String((e as Error).message ?? e)) });
 }
 
 /** A request's JSON body: an object ({} when empty); too large or not JSON is a refusal. */
