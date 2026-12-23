@@ -39,6 +39,8 @@ export type Ctx = {
   ready: Promise<unknown>;
   /** What a folder that could not be opened where no request could refuse it said (once): the message and its id. */
   takeNotice: () => { error: string; id: string } | null;
+  /** A page loads: a folder that couldn't be read at the start, or has become a hub since, is looked at again. */
+  lookAgain: () => Promise<void>;
   /** What Julix works in now: null is the Start page. */
   workspace: () => Workspace | null;
   folder: () => Folder | null;
@@ -73,6 +75,9 @@ export type SessionCtx = Pick<
   FolderCtx,
   "body" | "url" | "q" | "str" | "res" | "emit" | "folder" | "session" | "permit" | "by"
 >;
+
+/** What a Board route needs, but for saving one to a path: a shared hub has this much for its guests too. */
+export type BoardCtx = Pick<FolderCtx, "body" | "params" | "q" | "str" | "folder" | "session" | "boards">;
 
 /** An answer other than 200 OK with JSON. */
 export class Reply {

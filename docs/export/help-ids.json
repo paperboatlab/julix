@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-help-ids/1",
   "app": "julix",
-  "version": "0.9.3",
+  "version": "0.10.0",
   "ids": [
     {
       "id": "julix.page.start",
@@ -427,6 +427,11 @@
       "id": "julix.msg.hub-missing",
       "kind": "message",
       "title": "can't find {name}'s folder ({path})"
+    },
+    {
+      "id": "julix.msg.not-a-hub",
+      "kind": "message",
+      "title": "{name} isn't a hub"
     },
     {
       "id": "julix.msg.hub-unreadable",

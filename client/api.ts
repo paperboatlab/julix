@@ -81,8 +81,9 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   if (guestMode) throw new Error("This operation needs desktop Julix.");
   return send<T>(method, url, body);
 }
-// The hub's Julia session in a shared hub: the desktop's own routes, on the share, for who may run code there.
-function julia<T>(method: string, url: string, body?: unknown): Promise<T> {
+// The desktop's own routes, which a share serves too (server/sharedRoutes.ts): the hub's Boards for everybody, the
+// Julia session for who may run code there.
+function own<T>(method: string, url: string, body?: unknown): Promise<T> {
   return guestMode ? send<T>(method, url.slice(1), body) : call<T>(method, url, body);
 }
 const q = encodeURIComponent;
@@ -247,75 +248,75 @@ export const api = {
   run: (
     kind: Kind,
     args: { path?: string; code?: string; line?: number; debug?: boolean; breakpoints?: Breakpoint[] },
-  ) => julia<Run>("POST", "/api/run", { kind, ...args }),
-  paused: () => julia<{ paused: Paused | null }>("GET", "/api/debug"),
-  debug: (command: DebugCommand) => julia<{ running: boolean }>("POST", "/api/debug", { command }),
+  ) => own<Run>("POST", "/api/run", { kind, ...args }),
+  paused: () => own<{ paused: Paused | null }>("GET", "/api/debug"),
+  debug: (command: DebugCommand) => own<{ running: boolean }>("POST", "/api/debug", { command }),
   setBreakpoints: (file: string, breakpoints: Breakpoint[]) =>
-    julia("POST", "/api/debug", { command: "breakpoints", file, breakpoints }),
-  frameLocals: (frame: number) => julia<{ locals: Variable[] }>("POST", "/api/debug", { command: "locals", frame }),
+    own("POST", "/api/debug", { command: "breakpoints", file, breakpoints }),
+  frameLocals: (frame: number) => own<{ locals: Variable[] }>("POST", "/api/debug", { command: "locals", frame }),
   evalIn: (frame: number, code: string) =>
-    julia<{ type: string; summary: string }>("POST", "/api/debug", { command: "eval", frame, code }),
-  interrupt: () => julia("POST", "/api/interrupt", {}),
-  restart: () => julia("POST", "/api/restart", {}),
+    own<{ type: string; summary: string }>("POST", "/api/debug", { command: "eval", frame, code }),
+  interrupt: () => own("POST", "/api/interrupt", {}),
+  restart: () => own("POST", "/api/restart", {}),
   /** Starts the folder's session (Retry, after one that didn't start); the server starts it as the folder opens. */
-  startSession: () => julia("POST", "/api/session/start", {}),
-  variables: () => julia<Variable[]>("GET", "/api/variables"),
-  runs: () => julia<Run[]>("GET", "/api/runs"),
+  startSession: () => own("POST", "/api/session/start", {}),
+  variables: () => own<Variable[]>("GET", "/api/variables"),
+  runs: () => own<Run[]>("GET", "/api/runs"),
   values: (name: string, full = false, recorded?: string) =>
-    julia<Values | null>(
+    own<Values | null>(
       "GET",
       `/api/values?name=${q(name)}${full ? "&full" : ""}${recorded === undefined ? "" : `&recorded=${q(recorded)}`}`,
     ),
-  editSeries: (name: string, patch: SeriesEdit) => julia("PUT", "/api/series", { name, patch }),
-  setValues: (name: string, value: Num | Num[] | Num[][]) => julia("PUT", "/api/values", { name, value }),
+  editSeries: (name: string, patch: SeriesEdit) => own("PUT", "/api/series", { name, patch }),
+  setValues: (name: string, value: Num | Num[] | Num[][]) => own("PUT", "/api/values", { name, value }),
   helpItems: (query: string) =>
-    julia<{ id: string; title: string; kind: string; summary: string }[]>("GET", `/api/help?q=${q(query)}`),
-  helpPage: (id: string) => julia<{ html: string }>("GET", `/api/help/page?id=${q(id)}`),
+    own<{ id: string; title: string; kind: string; summary: string }[]>("GET", `/api/help?q=${q(query)}`),
+  helpPage: (id: string) => own<{ html: string }>("GET", `/api/help/page?id=${q(id)}`),
   /** Screenshot and annotate's Save: base64 files into the folder's screenshots/. */
   saveShots: (files: { path: string; data: string }[]) =>
     call<{ paths: string[] }>("POST", "/api/screenshots", { files }),
-  figures: () => julia<Figure[]>("GET", "/api/figures"),
-  saveThumb: (run: string, n: number, png: string) => julia("POST", "/api/figure/thumb", { run, n, png }),
+  figures: () => own<Figure[]>("GET", "/api/figures"),
+  saveThumb: (run: string, n: number, png: string) => own("POST", "/api/figure/thumb", { run, n, png }),
   /** What a figure saves as (SVG, PNG), and why not SVG when it can't. */
   figureFormats: (run: string, n: number) =>
-    julia<{ formats: ("svg" | "png")[]; why?: string }>("GET", `/api/figure/formats?run=${q(run)}&n=${n}`),
+    own<{ formats: ("svg" | "png")[]; why?: string }>("GET", `/api/figure/formats?run=${q(run)}&n=${n}`),
   /** A figure's bytes as `format`, base64, for a shared hub's download (`png` as `saveFigure`'s). */
   figureData: (run: string, n: number, format: "svg" | "png", png?: string) =>
-    julia<{ data: string }>("POST", "/api/figure/download", { run, n, format, ...(png ? { png } : {}) }),
+    own<{ data: string }>("POST", "/api/figure/download", { run, n, format, ...(png ? { png } : {}) }),
   /** Writes a figure to a whole path (`png`: the page's drawing, for a JulixPlot figure the session no longer keeps). */
   saveFigure: (run: string, n: number, path: string, png?: string) =>
     call<{ path: string }>("POST", "/api/figure/save", { run, n, path, ...(png ? { png } : {}) }),
   /** Figure `n` of a run, or all of the run's (no `n`), taken away: the token that brings them back (none: there were none). */
   removeFigures: (run: string, n?: number) =>
-    julia<{ token?: string }>("POST", "/api/figures/remove", { run, ...(n === undefined ? {} : { n }) }),
+    own<{ token?: string }>("POST", "/api/figures/remove", { run, ...(n === undefined ? {} : { n }) }),
   /** What `removeFigures` took, back where it was. */
-  restoreFigures: (token: string) => julia<{ restored: boolean }>("POST", "/api/figures/restore", { token }),
+  restoreFigures: (token: string) => own<{ restored: boolean }>("POST", "/api/figures/restore", { token }),
   /** The folder's Boards (`.julix/boards/`, in a hub `.paperboat/julix/boards/`), and the files there that aren't Boards. */
-  boards: () => call<BoardList>("GET", "/api/boards"),
+  boards: () => own<BoardList>("GET", "/api/boards"),
   /** A Board kept in its file (a new file when there is none); the server writes a burst of these once. `rev`: the
    *  revision the change was made on (null: a new Board); refused with `conflict` (the Board now) when it moved on, or
    *  was removed. `fresh`: a Board made here as a new one, kept even where one was removed. */
   putBoard: (file: string, board: Board, rev?: string | null, fresh = false) =>
-    call<BoardFile>("PUT", `/api/boards/${q(file)}`, {
+    own<BoardFile>("PUT", `/api/boards/${q(file)}`, {
       board,
       ...(rev !== undefined ? { rev } : {}),
       ...(fresh ? { fresh } : {}),
     }),
   /** A Board renamed, its file with it: the file it is in now. */
-  renameBoard: (file: string, name: string) => call<BoardFile>("POST", `/api/boards/${q(file)}/rename`, { name }),
-  removeBoard: (file: string) => call("DELETE", `/api/boards/${q(file)}`),
+  renameBoard: (file: string, name: string) => own<BoardFile>("POST", `/api/boards/${q(file)}/rename`, { name }),
+  removeBoard: (file: string) => own("DELETE", `/api/boards/${q(file)}`),
   /** A pinned card's data, kept beside its Board's file (404 when it has none). */
-  pin: (file: string, id: string) => call<Pinned>("GET", `/api/boards/${q(file)}/pins/${q(id)}`),
+  pin: (file: string, id: string) => own<Pinned>("GET", `/api/boards/${q(file)}/pins/${q(id)}`),
   /** A card's pinned data kept as it is given. */
   keepPin: (file: string, id: string, pin: Pinned) =>
-    call<Pinned>("PUT", `/api/boards/${q(file)}/pins/${q(id)}`, { pin }),
+    own<Pinned>("PUT", `/api/boards/${q(file)}/pins/${q(id)}`, { pin }),
   /** A figure or plot card pinned: figure n of that run copied beside the Board. */
   pinFigure: (file: string, id: string, run: string, n: number) =>
-    call<PinnedFigure>("POST", `/api/boards/${q(file)}/pins/${q(id)}/figure`, { run, n }),
-  forgetPin: (file: string, id: string) => call("DELETE", `/api/boards/${q(file)}/pins/${q(id)}`),
-  /** Save board as…: the Board's results file (a .pbr's zip, base64) written to a whole path. */
+    own<PinnedFigure>("POST", `/api/boards/${q(file)}/pins/${q(id)}/figure`, { run, n }),
+  forgetPin: (file: string, id: string) => own("DELETE", `/api/boards/${q(file)}/pins/${q(id)}`),
   /** A results file of the folder's, its bytes (base64): whether it holds a Board. */
-  results: (path: string) => call<{ pbr: string }>("GET", `/api/boards/results?path=${q(path)}`),
+  results: (path: string) => own<{ pbr: string }>("GET", `/api/boards/results?path=${q(path)}`),
+  /** Save board as…: the Board's results file (a .pbr's zip, base64) written to a whole path. */
   saveBoard: (path: string, pbr: string, replace = false) =>
     call<{ path: string }>("POST", "/api/boards/save", { path, pbr, replace }),
   runtimes: () => call<Peek>("GET", "/api/runtimes"),
@@ -395,7 +396,7 @@ export const settingsIO: SettingsIO = guestMode
 
 export const session: Session = {
   request: async (op, args) => {
-    const r = await julia<{ result: unknown }>("POST", "/api/session", { op, args });
+    const r = await own<{ result: unknown }>("POST", "/api/session", { op, args });
     if (r.result === null) throw new Error("no Julia session yet");
     return r.result;
   },

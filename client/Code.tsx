@@ -24,7 +24,7 @@ import {
 } from "@codemirror/view";
 import { useScriptLink } from "./scriptLink.ts";
 import type { Connection } from "./live.ts";
-import type { Person } from "./peers.ts";
+import type { Person } from "@paperboatlab/ui/editor/peers";
 import { useMemo, useRef } from "react";
 import { cellAround, cellAt, isHead } from "../shared/cells.ts";
 import { elementType, showNum } from "../shared/numbers.ts";
