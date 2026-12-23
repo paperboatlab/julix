@@ -7,11 +7,12 @@ A script is plain Julia, split into cells by lines that start with `##`.
 A line that starts with `##` opens a cell, which runs to the next such line or the end. The lines before the first `##` are a cell too. The text after `##` is the cell's title. To Julia, `##` is a comment, so the file runs anywhere Julia does.
 
 ```julia
-## Load the data
+## Make the data
 t = collect(range(0, 60; length = 200))
+h = @. 2.5 * (1 - exp(-t / 8))
 
-## Fit it
-K̂, τ̂ = fit(t, h)
+## Look at the end
+K̂ = h[end]
 ```
 
 There are four kinds of run: the script, a cell, a line or selection, and a REPL expression. Runs queue and the session takes one at a time.

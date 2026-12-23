@@ -31,6 +31,7 @@ A `Series`.
 ## Example
 
 ```julia
+using JulixBase
 s = Series([0.0, 1.0, 3.0], [0.0, 1.0, 3.0]; name = "x")
 resample(s; dt = 0.5)
 ```

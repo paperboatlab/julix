@@ -34,7 +34,11 @@ A table (Tables.jl) with a column `t` and one for each output, one row for each 
 
 ## Example
 
+`model.pst` stands for your own station package, made in Simplicial: none comes with Julix or JulixBase.
+
 ```julia
+using JulixBase, JulixPlot
+st = Station("model.pst")
 r = simulate(st; u = 1.0, duration = 3)
 lines(r)            # needs using JulixPlot
 save_results("run.pbr", r)

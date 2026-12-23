@@ -21,7 +21,7 @@ end
 | `PbrRefused` | A results file breaks the container's rules. Its `reason` is `:not_container`, `:path`, `:link`, `:method` or `:version`. |
 | `PbrError` | A file that is not results this library reads, or results that cannot be written. |
 
-A wrong argument throws Julia's `ArgumentError` or `DimensionMismatch`.
+A wrong argument throws Julia's `ArgumentError` or `DimensionMismatch`. A file that is not there throws Julia's `SystemError`.
 
 ## Inputs or parameters
 
@@ -34,6 +34,7 @@ None.
 ## Example
 
 ```julia
+using JulixBase
 try
     Station("missing.pst")
 catch e

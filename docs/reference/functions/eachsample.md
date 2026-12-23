@@ -26,6 +26,7 @@ An iterator of `(t, sample)` pairs.
 ## Example
 
 ```julia
+using JulixBase
 s = Series([0.0, 1.0], [10, 20])
 for (t, y) in eachsample(s)
     println(t, " ", y)

@@ -39,11 +39,17 @@ A parameter's value is text. `JulixBase.decode_cell(p.value, p.type)` reads it a
 ## Example
 
 ```julia
-r = load_results("runs/motor-step.pbr")
+using JulixBase
+t = 0:0.01:1
+save_results("step.pbr", (t = t, x = 1 .- exp.(-5t)); units = Dict("x" => "m"), title = "Step",
+             parameters = [(kind = "gain", name = "k", value = 5.0)])
+
+r = load_results("step.pbr")
+r.title                    # "Step"
 for p in r.parameters
-    println(p)
+    println(p.name, " = ", JulixBase.decode_cell(p.value, p.type))   # k = 5.0
 end
-all(==(:ok), values(r.hashes))
+all(==(:ok), values(r.hashes))   # true
 ```
 
 ## See also

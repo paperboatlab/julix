@@ -36,8 +36,12 @@ Each monitor input is a series. What a To series block recorded is a series by i
 
 ## Example
 
+`model.pst` and `control.psf` stand for your own station package and flow, made in Simplicial: none comes with Julix or JulixBase.
+
 ```julia
-r = simulate(st, "flows/pid-position.psf")
+using JulixBase
+st = Station("model.pst")
+r = simulate(st, "control.psf")
 for (name, s) in recorded(r)
     println(name, ": ", length(s), " samples")
 end

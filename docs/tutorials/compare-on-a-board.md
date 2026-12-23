@@ -8,29 +8,29 @@ A copy of the 02 Notebook example in a folder of yours: see [Getting started](..
 
 ## 1. Run the example
 
-Open `main.jl` and press {kbd}`F5`. The **Workspace** lists `K̂` and `τ̂`, the fitted gain and time constant, and `rms`, the error of the fit.
+Open `main.jl` and press {kbd}`F5`. The **Workspace** lists `K̂` and `τ̂`, the fitted gain and time constant (about 4.97 and 14.2), and `rms`, the error of the fit (about 0.0362).
 
 ## 2. Watch the fit work
 
 Find the function `gauss_newton`. Put the cursor on the line `r = response(K, τ) .- h` and press {kbd}`F9`. Press {kbd}`Ctrl F5`.
 
-The run stops at the breakpoint. In the **Debug** tab, add `K` and `τ` under **Watch**. Press {kbd}`F5` a few times and watch them settle. Press {kbd}`Shift F5` to stop, then remove the breakpoint with {kbd}`F9`.
+The run stops at the breakpoint. In the **Debug** tab, add `K` and `τ` under **Watch**. Press {kbd}`F5` a few times: they move from the grid's values, 5.0 and 14.5, to the fit in the first step, and then barely change. Press {kbd}`Shift F5` to stop, then remove the breakpoint with {kbd}`F9`.
 
 ## 3. Put the fit on a Board
 
-Run the script again with {kbd}`F5`. In the **Workspace**, drag `K̂` out of the panel and drop it on the Board. Drag `rms` there too. From the **Figures** tab, drag the figure of the fit.
+Run the script again with {kbd}`F5`. Then click in the cell that starts with `## The fit, as a figure` and press {kbd}`Ctrl Enter`, which draws the fit. In the **Workspace**, drag `K̂` out of the panel and drop it on the Board. Drag `rms` there too. From the **Figures** tab, drag the figure of the fit.
 
 ## 4. Keep this try
 
 Press {kbd}`Alt B` to show the Board, and press the pin on the three cards.
 
-## 5. Try fewer steps
+## 5. Try the grid alone
 
-Press {kbd}`Alt B` to go back. Change `steps = 10` to `steps = 1` in `gauss_newton` and press {kbd}`F5`. Drag `K̂`, `rms` and the new fit figure to the Board.
+Press {kbd}`Alt B` to go back. Change `steps = 10` to `steps = 0` in `gauss_newton`, so the fit is the coarse grid's, and press {kbd}`F5`. Run the fit's cell with {kbd}`Ctrl Enter` again. Drag `K̂`, `rms` and the new fit figure to the Board.
 
 ## What you have
 
-The pinned cards show the ten-step fit and the live cards the one-step fit. Use **Arrange** to set them side by side.
+The pinned cards show the refined fit (`K̂` about 4.97, `rms` about 0.0362) and the live cards the grid's (`K̂` 5.0, `rms` about 0.0386). Use **Arrange** to set them side by side.
 
 > [!note] Screenshot placeholder: julix-compare-on-a-board-result
 > **Shows:** a Board with pinned cards on one row and live cards on the next.

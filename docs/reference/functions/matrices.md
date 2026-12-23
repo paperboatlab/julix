@@ -24,8 +24,11 @@ Four matrices `(A, B, C, D)`.
 
 ## Example
 
+`model.pst` stands for your own station package, made in Simplicial: none comes with Julix or JulixBase.
+
 ```julia
-st = Station("stations/plant.pst")
+using JulixBase
+st = Station("model.pst")
 if st.kind === :linear
     A, B, C, D = matrices(st)
 end

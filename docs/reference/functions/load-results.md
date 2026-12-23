@@ -28,10 +28,12 @@ A file that breaks the container's rules throws `PbrRefused`. A file of another 
 
 ```julia
 using JulixBase
+t = 0:0.01:1
+save_results("step.pbr", (t = t, x = 1 .- exp.(-5t)); units = Dict("x" => "m"), title = "Step")
 
-r = load_results("runs/motor-step.pbr")
-keys(r)
-w = r["motor.w"]     # a Series
+r = load_results("step.pbr")
+keys(r)        # ["x"]
+x = r["x"]     # a Series
 ```
 
 ## See also

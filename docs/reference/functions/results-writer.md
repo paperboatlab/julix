@@ -31,12 +31,14 @@ A writer. The file appears at `close`.
 ## Example
 
 ```julia
+using JulixBase
 w = JulixBase.ResultsWriter("log.pbr")
 rows = JulixBase.open_table(w, "main", ["t", "x"])
 for t in 0:0.1:1
     push!(rows, [t, t^2])
 end
 close(w)
+length(load_results("log.pbr")["x"])   # 11
 ```
 
 ## See also

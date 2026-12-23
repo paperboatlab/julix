@@ -24,12 +24,15 @@ Keeps every part, key and column as it was, those this library does not know inc
 
 ## Outputs
 
-The target path.
+Nothing.
 
 ## Example
 
 ```julia
+using JulixBase
+save_results("step.pbr", (t = 0:0.1:1, x = 0:10); title = "Step")
 JulixBase.rewrite_results("step.pbr", "step.pbr"; title = "Step, tuned")
+load_results("step.pbr").title   # "Step, tuned"
 ```
 
 ## See also

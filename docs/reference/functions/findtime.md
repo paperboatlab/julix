@@ -30,6 +30,7 @@ An `Int`, or `nothing`.
 ## Example
 
 ```julia
+using JulixBase
 s = Series([0.0, 1.0, 2.0], [0, 1, 4])
 findtime(s, 1.0)                   # 2
 findtime(s, 1.2; nearest = true)   # 2

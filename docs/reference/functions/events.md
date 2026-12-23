@@ -33,6 +33,7 @@ The forms with `!` change the series; the others return a new one and leave `s` 
 ## Example
 
 ```julia
+using JulixBase
 s = Series([0.0, 1.0, 2.0], [0, 0, 1])
 addevent!(s, 2.0, "step"; note = "input on")
 events(s)

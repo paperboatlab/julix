@@ -30,10 +30,12 @@ A SciML `ODEProblem`.
 
 ## Example
 
+`model.pst` stands for your own station package, made in Simplicial: none comes with Julix or JulixBase.
+
 ```julia
 using JulixBase, OrdinaryDiffEq
 
-st = Station("stations/MotorMSDLumped.pst")
+st = Station("model.pst")
 prob = ODEProblem(st; u = 1.0, tspan = (0, 3))
 sol = solve(prob, Tsit5())
 ```

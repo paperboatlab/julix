@@ -37,10 +37,12 @@ A `StationSystem` with these fields:
 
 ## Example
 
+`model.pst` stands for your own station package, made in Simplicial: none comes with Julix or JulixBase.
+
 ```julia
 using JulixBase
 
-st = Station("stations/MotorMSDLumped.pst")
+st = Station("model.pst")
 st.states
 st.outputs
 ```

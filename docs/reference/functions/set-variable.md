@@ -31,9 +31,16 @@ The path `psf`.
 ## Example
 
 ```julia
+using JulixBase
+# an empty flow to write into; your own flow comes from Simplicial
+write("control.psf", "{\"variables\": []}")
+
 K = [12.5 1.2]
-set_variable!("flows/motor-control.psf", "K", K)
+set_variable!("control.psf", "K", K)
+print(read("control.psf", String))
 ```
+
+The last line prints the file with the variable in it.
 
 ## See also
 

@@ -33,11 +33,14 @@ A [FlowRun](flow-run.md).
 
 ## Example
 
+`model.pst` and `control.psf` stand for your own station package and flow, made in Simplicial: none comes with Julix or JulixBase.
+
 ```julia
-st = Station("stations/MotorMSDLumped.pst")
-r = simulate(st, "flows/pid-position.psf"; solver = :rk4, duration = 3)
+using JulixBase
+st = Station("model.pst")
+r = simulate(st, "control.psf"; solver = :rk4, duration = 3)
 keys(r)
-r["scope-x.a"]
+r["scope-x.a"]      # a monitor input of your flow, by its name
 ```
 
 ## See also

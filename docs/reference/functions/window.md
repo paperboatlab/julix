@@ -29,6 +29,7 @@ A `Series`.
 ## Example
 
 ```julia
+using JulixBase
 s = Series([0.0, 1.0, 2.0], [0.0, 2.0, 4.0])
 window(s, 0.5, 1.5).t                  # [1.0]
 window(s, 0.5, 1.5; exact = true).t    # [0.5, 1.0, 1.5]

@@ -29,6 +29,7 @@ One sample: a number, a vector, a matrix, text, or `missing`. Linear interpolati
 ## Example
 
 ```julia
+using JulixBase
 s = Series([0.0, 1.0, 2.0], [0.0, 2.0, 4.0])
 s(0.5)                  # 1.0
 s(3.0; after = :zero)   # 0.0

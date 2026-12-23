@@ -29,6 +29,7 @@ A tuple of series, in the order given.
 ## Example
 
 ```julia
+using JulixBase
 a = Series([0.0, 1.0, 2.0], [0.0, 1.0, 2.0])
 b = Series([0.0, 2.0], [10.0, 20.0])
 a2, b2 = synchronize(a, b)

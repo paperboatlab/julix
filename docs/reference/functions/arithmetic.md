@@ -38,6 +38,7 @@ A `Series`.
 ## Example
 
 ```julia
+using JulixBase
 t = [0.0, 1.0, 2.0]
 v = Series(t, [1.0, 2.0, 3.0]; unit = "V")
 i = Series(t, [0.1, 0.2, 0.3]; unit = "A")

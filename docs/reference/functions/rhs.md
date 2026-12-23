@@ -32,8 +32,11 @@ A `Vector{Float64}`: one value per state for `rhs`, one per output for `output`.
 
 ## Example
 
+`model.pst` stands for your own station package, made in Simplicial: none comes with Julix or JulixBase.
+
 ```julia
-st = Station("stations/MotorMSDLumped.pst")
+using JulixBase
+st = Station("model.pst")
 u = zeros(length(st.inputs))
 dx = rhs(st, 0.0, st.x0, u)
 y = output(st, 0.0, st.x0, u)

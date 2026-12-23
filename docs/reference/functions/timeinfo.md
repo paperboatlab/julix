@@ -26,6 +26,7 @@ tf = isuniform(s)
 ## Example
 
 ```julia
+using JulixBase
 s = Series([1.0, 2.0, 3.0]; dt = 0.1)
 timeinfo(s).length   # 3
 isuniform(s)         # true

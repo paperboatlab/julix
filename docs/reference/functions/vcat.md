@@ -25,6 +25,7 @@ A `Series`. It keeps `dt` when the joined times are still even.
 ## Example
 
 ```julia
+using JulixBase
 a = Series([1.0, 2.0]; dt = 1.0, name = "x")
 b = Series([3.0, 4.0]; dt = 1.0, t0 = 2.0, name = "x")
 vcat(a, b).t   # [0.0, 1.0, 2.0, 3.0]

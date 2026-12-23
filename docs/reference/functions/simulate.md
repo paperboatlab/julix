@@ -34,10 +34,12 @@ A [SystemRun](system-run.md).
 
 ## Example
 
+`model.pst` stands for your own station package, made in Simplicial: none comes with Julix or JulixBase.
+
 ```julia
 using JulixBase
 
-st = Station("stations/MotorMSDLumped.pst")
+st = Station("model.pst")
 r = simulate(st; u = 1.0, duration = 3, dt = 0.001)
 r.t
 r[st.outputs[1]]
