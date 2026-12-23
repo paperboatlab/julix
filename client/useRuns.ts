@@ -66,7 +66,7 @@ export function useRuns(o: RunsOf) {
     (go: () => void) => {
       const run = runs.find((r) => r.state === "running");
       if (!shared || !run?.by || run.actor === shared.me) return go();
-      const what = run.kind === "console" ? "a Console line" : baseName(run.source);
+      const what = run.kind === "console" ? "a REPL line" : baseName(run.source);
       setAsk({ title: `${run.by} is running ${what}. Stop it?`, ok: "Stop", danger: true, run: go });
     },
     [runs, shared, setAsk],

@@ -40,7 +40,7 @@ function SharedRuntime({ blocked, interrupt, restart }: SharedKeys) {
     lang: "julia",
     state: state === "starting" ? "starting" : going ? "busy" : !off ? "idle" : error ? "failed" : "off",
     via: julia?.backend,
-    now: going ? (going.kind === "console" ? "a Console line" : baseName(going.source)) : detail,
+    now: going ? (going.kind === "console" ? "a REPL line" : baseName(going.source)) : detail,
     note: off && error ? "Julia could not start. Start it again to retry." : undefined,
     onInterrupt: going ? interrupt : undefined,
     onRestart: off ? undefined : restart,
