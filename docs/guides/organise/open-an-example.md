@@ -24,6 +24,7 @@ The example opens where it is, in a new window, with a line at the top that says
 - **Julix's examples:** 01 Numerics, 02 Notebook, 03 JulixPlot and 04 Cart-Pole Swing-Up.
 - **An example from a package** shows the package's name beside it.
 - **From a package you don't have:** listed under **Examples in packages to install**. Opening one says what the package adds and offers **Install and open**.
+- **In a shared hub:** an example is not opened on its own. It is copied into a new folder of the hub ([Work on a shared hub](../share/share-a-hub.md)).
 - **In a terminal:** `paperboat example list --app julix`, `paperboat example open julix/02-notebook`, `paperboat example copy julix/02-notebook --to ~/work`.
 
 ## If it doesn't work

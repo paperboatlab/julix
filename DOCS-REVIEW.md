@@ -1,6 +1,6 @@
 # Julix 1.0.0 docs: review checklist
 
-Remove this file before the merge. Branch `docs/1.0.0`, made from `origin/main` at `d7b1bc6`. `main` has since moved to `87c0ba7` (#390); its two label changes are in the docs.
+Remove this file before the merge. Branch `docs/1.0.0`, made from `origin/main` at `d7b1bc6`, with `main` merged in at `39e8fdc` (#390, #391, #387).
 
 ## Look at these first
 
@@ -329,9 +329,9 @@ Open pull requests that look meant for 1.0.0:
 - #355 named peer pointers, carets and selections
 - #356 shared Julix with hub sign-in and the authorised workspace
 - #357 remote mouse positions below script text
-- #391 a shared hub's page copies an installed example into the hub
+- #392 a note in a shared hub is edited in Julix, through Malachite
 
-(#387 is CI only.) The shared-hub pages (guides/share/share-a-hub, concepts/shared-hubs) need another look if these merge.
+The shared-hub pages (guides/share/share-a-hub, concepts/shared-hubs) need another look if these merge.
 
 Open issues that may change the docs: #369, #367, #365, #364, #361, #265, #264, #224, #222, #221, #219, #138, #103, #78.
 
@@ -401,3 +401,13 @@ Changed:
 To check by hand:
 
 - [ ] `guides/share/share-a-hub`: join from a second computer through the SSH forward.
+
+## Since the cross-check: main merged
+
+- #391: a shared hub's page copies one of the host's installed examples into a new folder of the hub (`guides/share/share-a-hub`, `concepts/shared-hubs`, `guides/organise/open-an-example`).
+- #390 and the notebook example's Stop wording: no page changed.
+- #387: CI only.
+
+To check by hand:
+
+- [ ] `guides/share/share-a-hub`: as a guest, Ctrl K, Open example, give a folder name, Copy.

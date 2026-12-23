@@ -14,6 +14,7 @@ Julia code can do anything the host's user can, so running it is the host's deci
 
 - **One shared session.** Those who may run code share one Julia session and its variables. Restarting it, or stopping another person's run, asks first.
 - **What guests leave** (figures, run records) is kept by the share, not among the host's files.
+- **Examples are copied in.** Opening one copies it into a new folder of the hub, since everyone works in the hub's files.
 - **Boards are shared.** Pinning and exporting need the desktop app.
 - **Host only:** runtimes, packages and making a package.
 - **Without permission** the Figure panel, Workspace and run keys are off and say why.

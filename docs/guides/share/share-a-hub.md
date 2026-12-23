@@ -25,12 +25,14 @@ Everyone edits the same scripts, and others' cursors show. People who may run co
 ## Variations
 
 - **Edit only:** without `--run-code`, the run keys are off, the run controls say *Edit only* and the REPL says *Running Julia needs host permission.*
+- **Start from an example:** press {kbd}`Ctrl K`, choose **Open example:** and a name, give a folder name and press **Copy**. The example, one of those installed on the host's computer, is copied into that new folder of the hub and its script opens. This needs no `--run-code`.
 - **What only the host can do:** manage runtimes, packages, and make a package.
 - **Leave:** {menu}`File > Sign out of shared hub`.
 
 ## If it doesn't work
 
 - **Julix is not shared:** update Julix.
+- **Could not copy the example:** the folder is there already. Give another name.
 
 ## See also
 
