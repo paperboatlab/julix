@@ -753,7 +753,7 @@ export class JuliaSession {
     } catch {
       return;
     }
-    const series = this.variables.filter((v) => /^(JulixBase\.)?Series\b/.test(v.type));
+    const series = this.variables.filter((v) => /^(JulixBase\.)?(Series|FlowRun)\b/.test(v.type));
     if (series.length) {
       const code = julia("series-info", { VARIABLES: series.map((v) => ref(v.name)).join(",") });
       let text = "";
@@ -763,7 +763,11 @@ export class JuliaSession {
         });
         for (const line of text.trim().split("\n")) {
           const [i, json] = line.split("\t");
-          if (series[Number(i) - 1]) series[Number(i) - 1].series = JSON.parse(json);
+          const v = series[Number(i) - 1];
+          if (!v) continue;
+          const row = JSON.parse(json);
+          if (row.recorded) v.recorded = row.recorded;
+          else v.series = row;
         }
       } catch {
         /* Older packages still have their summary. */
@@ -817,17 +821,19 @@ export class JuliaSession {
     );
   }
 
-  private known(name: string) {
-    return this.variables.some((v) => v.name === name);
+  private known(name: string, recorded?: string) {
+    const v = this.variables.find((v) => v.name === name);
+    return recorded === undefined ? !!v : !!v?.recorded?.some((r) => r.name === recorded);
   } // only a name the session listed
 
   /** A variable's numbers (the Workspace panel, a Board's card, the variable editor): a real scalar, vector (up to
    *  100 000) or matrix (up to 400 × 400), or one of JulixBase's time series (16 channels, all for pin and export); null
-   *  for anything else. */
-  async values(name: string, full = false): Promise<Values | null> {
-    if (!this.known(name)) return null;
+   *  for anything else. `recorded`: one of the series a flow run `name` recorded. */
+  async values(name: string, full = false, recorded?: string): Promise<Values | null> {
+    if (!this.known(name, recorded)) return null;
+    const variable = recorded === undefined ? ref(name) : `${ref(name)}[${jl(recorded)}]`;
     const text = await this.quiet(
-      julia("values", { VARIABLE: ref(name), LIMIT: full ? "typemax(Int)" : SERIES_CHANNELS }),
+      julia("values", { VARIABLE: variable, LIMIT: full ? "typemax(Int)" : SERIES_CHANNELS }),
       "workspace",
       false,
     ).catch(() => "");

@@ -927,4 +927,11 @@ test("a guest who may only edit is told why once: Edit only in the dock, one lin
   assert.equal((await kernel.innerText()).trim(), "Edit only");
   await kernel.hover();
   assert.equal(await page.locator(".bar-tip").innerText(), why);
+  // the Panels key lists the panels this page has: no Figure, no Workspace
+  await page.getByRole("button", { name: "Panels: show or hide" }).click();
+  const listed = page.getByRole("dialog", { name: "Panels" }).getByRole("group").getByRole("button");
+  assert.deepEqual(
+    (await listed.allInnerTexts()).map((words) => words.split("\n")[0].trim()),
+    ["Files", "REPL"],
+  );
 });
