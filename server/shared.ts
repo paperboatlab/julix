@@ -9,7 +9,7 @@ import { socketChannel, WebSocketEndpoint, type LiveRoute } from "@paperboatlab/
 import { TextPresenceRelay } from "@paperboatlab/collab/presence";
 import type { Scope } from "@paperboatlab/collab/core";
 import { failed, file, json, respond, send } from "./responses.ts";
-import { inPackages, LIMIT, liveDocument, OTHERS, packageDirs } from "./liveDocument.ts";
+import { inPackages, LIMIT, liveDocument, others, packageDirs } from "./liveDocument.ts";
 import { type Live, openFiles } from "./openFiles.ts";
 import { JuliaSession } from "./session.ts";
 import { boardsOf } from "./boards.ts";
@@ -104,7 +104,7 @@ export function lister(folder: Folder) {
       if (e.kind === "dir")
         return folder.isLocked(e.path) || (await nestedHub(e.path)) ? [] : named(e.children ?? [], packages);
       const may =
-        (!OTHERS.test(e.path) || NOTE.test(e.path)) &&
+        (!others(folder, e.path) || NOTE.test(e.path)) &&
         !e.path.includes("\\") &&
         (e.size ?? 0) <= LIMIT &&
         !inPackages(e.path, packages);
