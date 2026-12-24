@@ -11,15 +11,15 @@ The script stands in the middle of the window, and four panels lie around it. Sh
 | **REPL** | {kbd}`Ctrl J` | Read what the script printed, and type single lines |
 | **Workspace** | {kbd}`Ctrl Alt B` | Look at variables, figures of earlier runs, and the debugger |
 
-The same key hides the panel again. **Files** and the **Workspace** leave a slim bar with their name; click it, and the panel is back. The **View** menu and the panels key at the top right show and hide them too.
+The same key hides the panel again. **Files** and the **Workspace** leave a slim bar with their name; click it, and the panel is back. The **View** menu and the **Panels** button at the top right show and hide them too.
 
 > [!note] Picture: julix-arrange-the-window-panels
-> **Shows:** the window with two panels closed to slim bars, and the panels key open.
-> **State:** `tank.jl` from the page *Getting started with Julix*, run; Files and the Workspace closed; the panels key at the top right pressed, so that its four small windows show.
-> **Labels:** 1 the panels key, 2 a closed panel, 3 the edge between two panels, which you drag.
+> **Shows:** the window with two panels closed to slim bars, and the Panels button pressed.
+> **State:** `tank.jl` from the page *Getting started with Julix*, run; Files and the Workspace closed; the Panels button at the top right pressed, so that its four small windows show.
+> **Labels:** 1 the Panels button, 2 a closed panel, 3 the edge between two panels, which you drag.
 > **Crop:** the whole window.
 > **Alt:** Julix with the script and its figure side by side, two panels closed to slim bars, and a small picture of the window for each panel.
-> **Caption:** Files and the Workspace are closed to slim bars (2), so the script and the figure have the room. The panels key (1) shows and hides each panel.
+> **Caption:** Files and the Workspace are closed to slim bars (2), so the script and the figure have the room. The Panels button (1) shows and hides each panel.
 
 ## Give a panel more room
 

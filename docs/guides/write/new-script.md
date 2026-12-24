@@ -4,7 +4,7 @@ A script is a text file with Julia code, and its name ends in `.jl`. Make one fo
 
 ## Name the script
 
-1. Press {kbd}`Ctrl N`, or the **New script** key at the top of **Files**.
+1. Press {kbd}`Ctrl N`, or the **New script** button at the top of **Files**.
 2. Type a name, for example `pump`. Julix adds the `.jl`.
 3. Press **Create**.
 
@@ -13,10 +13,10 @@ The script opens in its own tab. Its first line names the two most used keys, an
 > [!note] Picture: julix-new-script-first-cell
 > **Shows:** a script just made, with the text every new script starts with.
 > **State:** the folder `tank` open, with `tank.jl` and a subfolder `data`; Ctrl N pressed, `pump.jl` typed, **Create** clicked; `pump.jl` is open in a tab and selected in Files.
-> **Labels:** 1 the New script key in Files, 2 the tab of the new script, 3 the line that starts its first cell.
+> **Labels:** 1 the New script button in Files, 2 the tab of the new script, 3 the line that starts its first cell.
 > **Crop:** the Files and Script panels, side by side, down to a few lines below the script's text.
 > **Alt:** Files with the new script pump.jl selected, and its first lines in the editor.
-> **Caption:** A new script. The key (1) makes one, it opens in a tab (2), and its last line starts the first cell (3).
+> **Caption:** A new script. The button (1) makes one, it opens in a tab (2), and its last line starts the first cell (3).
 
 ## Write and run it
 

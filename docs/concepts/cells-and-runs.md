@@ -1,6 +1,6 @@
 # Cells and runs
 
-A script is one file, but you rarely run it as one. This page explains what Julix runs when you press a run key, what stays afterwards, and why a cell can give another result than the whole script.
+A script is one file, but you rarely run it as one. This page explains what Julix runs when you press {kbd}`F5` or {kbd}`Ctrl Enter`, what stays afterwards, and why a cell can give another result than the whole script.
 
 ## Cells
 

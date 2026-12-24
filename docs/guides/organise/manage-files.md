@@ -6,7 +6,7 @@ The **Files** panel shows your folder: scripts, data, and the files of other app
 
 Suppose the folder `tank` has the scripts `tank.jl`, `pump.jl` and `signal.jl`, and the measurement `level.csv` beside them. {kbd}`Ctrl Shift E` puts the keyboard into **Files**.
 
-1. Press the **New folder** key at the top of **Files**, type `data`, and create it.
+1. Press the **New folder** button at the top of **Files**, type `data`, and create it.
 2. Drag `level.csv` onto the folder `data`.
 3. Select `pump.jl`, press {kbd}`F2`, and name it `pump-curves.jl`. When the script is open in a tab, the tab takes the new name.
 4. Select `signal.jl` and press {kbd}`Del`. The file goes to the trash.
@@ -19,7 +19,7 @@ After each step a notification says what was done and offers **Undo**. You can a
 > **Labels:** 1 New script, 2 New folder, 3 the ⋯ menu, 4 the menu of the file.
 > **Crop:** the Files panel and the menu.
 > **Alt:** The Files panel with the menu of the script pump.jl.
-> **Caption:** Files. Two keys at the top make a script (1) and a folder (2). The ⋯ menu (3) has undo, redo and the trash. A right click on a file shows what you can do with it (4).
+> **Caption:** Files. Two buttons at the top make a script (1) and a folder (2). The ⋯ menu (3) has undo, redo and the trash. A right click on a file shows what you can do with it (4).
 
 A script that reads a file has to know its new place. After step 2, `readdlm("level.csv")` in your script becomes `readdlm("data/level.csv")`.
 
@@ -35,7 +35,7 @@ A folder keeps its trash for 30 days, a hub as long as its settings say. [Get ba
 
 ## Open the files of other apps
 
-A click on a note, a flow or a model shows a preview of it, with a key that opens it in its own app. To go to the app at once, choose **Straight to the app** in the [[reference/settings|Settings]], under **Other apps**. Pictures show in Julix.
+A click on a note, a flow or a model shows a preview of it, with a button that opens it in its own app. To go to the app at once, choose **Straight to the app** in the [[reference/settings|Settings]], under **Other apps**. Pictures show in Julix.
 
 **Copy path** in a file's menu gives you its path inside the folder, ready to paste into a script.
 

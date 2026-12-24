@@ -1,6 +1,6 @@
 # Save a figure
 
-The key **Save the figure…** in the **Figure** panel writes the figure you see as an SVG or a PNG file, for a report, a slide or a note. When a script should write the file again at each run, let it call `save`.
+The button **Save the figure…** in the **Figure** panel writes the figure you see as an SVG or a PNG file, for a report, a slide or a note. When a script should write the file again at each run, let it call `save`.
 
 ## Save the figure you see
 

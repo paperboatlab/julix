@@ -24,7 +24,7 @@ A tutorial starts from an empty folder and ends with the result in its picture. 
 
 ## Examples
 
-These scripts come with Julix. Press {kbd}`Ctrl K` and type the name of one to open it, then {kbd}`F5` to run it. An example is read-only; its **Copy to a folder…** key makes a copy to change. [[guides/organise/open-an-example|Open an example]] says more.
+These scripts come with Julix. Press {kbd}`Ctrl K` and type the name of one to open it, then {kbd}`F5` to run it. An example is read-only; its **Copy to a folder…** button makes a copy to change. [[guides/organise/open-an-example|Open an example]] says more.
 
 > [!note] Picture: julix-tutorials-numerics
 > **Shows:** a script with values at the ends of its lines, and the REPL below.

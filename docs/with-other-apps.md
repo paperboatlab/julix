@@ -8,7 +8,7 @@ Your scripts, figures and results are ordinary files, and the other Paperboat ap
 
 ## Go to another app
 
-{kbd}`Alt A` lists the other apps. The one you choose opens on the same folder or [hub](pb:paperboat/concepts/hubs), and {kbd}`Alt Left` takes you back. In **Files** you see the files of all apps: click a model or a flow, and Julix shows what it is, with a key that opens it in its own app. [Switch to another app](pb:paperboat/guides/organise/switch-app) has more on this.
+{kbd}`Alt A` lists the other apps. The one you choose opens on the same folder or [hub](pb:paperboat/concepts/hubs), and {kbd}`Alt Left` takes you back. In **Files** you see the files of all apps: click a model or a flow, and Julix shows what it is, with a button that opens it in its own app. [Switch to another app](pb:paperboat/guides/organise/switch-app) has more on this.
 
 ## Use a script's values in a flow
 
@@ -39,7 +39,7 @@ Articula exports the linear form of a model as a Julia file with the matrices A,
 
 ## Put a script into a note
 
-In a note in Malachite, the line `![[tank.jl]]` shows the script `tank.jl` as a card. The card has a key that runs the script, and the figures appear below it. It runs in a session that belongs to the notes, so it knows what the script defines and nothing of what you have in Julix's **Workspace**. A click on the script's name opens it in Julix. [Run a script from a note](pb:malachite/guides/run/run-a-script) shows it with an example.
+In a note in Malachite, the line `![[tank.jl]]` shows the script `tank.jl` as a card. The card has a button that runs the script, and the figures appear below it. It runs in a session that belongs to the notes, so it knows what the script defines and nothing of what you have in Julix's **Workspace**. A click on the script's name opens it in Julix. [Run a script from a note](pb:malachite/guides/run/run-a-script) shows it with an example.
 
 When the folder is a hub, Malachite also keeps the earlier versions of the scripts, together with those of the notes: [Go back to an earlier version](pb:paperboat/guides/hubs/history).
 

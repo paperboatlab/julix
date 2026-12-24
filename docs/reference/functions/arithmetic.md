@@ -64,6 +64,10 @@ maximum(abs, e.value), sum(abs2, e.value) / length(e)
 (5.0, 5.278333333333333)
 ```
 
+The level begins 5 cm below the setpoint and goes a little over it once:
+
+![[arithmetic-level.csv]]
+
 > [!example]- Use a function of your own
 > A pump takes between 0 and 10 volts. `clamp` cuts off the rest, and a function of your own says what flows then:
 >

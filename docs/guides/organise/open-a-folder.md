@@ -11,7 +11,7 @@ Choose {menu}`File > Open folder…` ({kbd}`Ctrl Shift O`), or **Open folder…*
 > **State:** Julix with no folder open, after the folders `tank`, `cart-pole` and `plots` and the hub **Furuta Lab** were used.
 > **Labels:** 1 Open folder…, 2 Open file…, 3 New script, 4 the recent list.
 > **Crop:** the content of the Start page, without the empty space around it.
-> **Alt:** The Start page with keys to open a folder or a file and to make a script, and the list of recent places.
+> **Alt:** The Start page with buttons to open a folder or a file and to make a script, and the list of recent places.
 > **Caption:** The Start page shows when no folder is open. The list (4) holds what you had open last. You can also drop a folder from your file manager on the page.
 
 Julia starts anew for each folder, so the variables you had in the folder before are gone. Its scripts, figures and Boards are there again when you come back to it.

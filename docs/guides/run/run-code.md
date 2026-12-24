@@ -64,7 +64,7 @@ Click the text to go to the line. The REPL has the whole message, with what Juli
 
 | Problem | Cause and fix |
 | --- | --- |
-| **Run** is off | The open file isn't a `.jl` script. Point at the key to read which file is meant. |
+| **Run** is off | The open file isn't a `.jl` script. Point at the button to read which file is meant. |
 | *Julia didn't start* | The notification says why. Press **Retry** or {kbd}`F5`. [Julia didn't start](../../reference/messages.md#julix.msg.julia-not-started) lists the causes. |
 | A line shows no value | The line has changed since it ran, the run failed, or there is no room beside the code. Run it again, or give the script more room. |
 | The result isn't what the script says | A variable from an earlier run is still there. Run the whole script, or [[guides/run/stop-or-restart\|restart Julia]] first. |
