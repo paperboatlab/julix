@@ -19,9 +19,12 @@ export type Access = Listing & { actor?: string; name: string; execute: boolean 
 const NEEDS_PERMISSION = "Running Julia needs host permission.";
 /** The files of this hub opened in this browser, the newest first: Open recent, and what an address without a name opens. */
 const RECENT = () => `julix.recent:${location.pathname}`;
+/** How many of a page's copies its person has agreed to leave behind. */
+const agreed = new WeakMap<Connection, number>();
+/** Copies of what was typed that only this page has, and nobody was asked about. */
+const lone = (c: Connection) => c.recovery.size > (agreed.get(c) ?? 0);
 /** Text of a live file the hub hasn't saved, or a draft of it still in this page. */
-const unsent = (c: Connection) =>
-  c.recovery.size > 0 || (c.session.status().joined && c.session.status().head !== "saved");
+const unsent = (c: Connection) => lone(c) || (c.session.status().joined && c.session.status().head !== "saved");
 /** What the hub holds, for the page's own hub window: the overview route of the Paperboat that shares it. */
 async function hubData(): Promise<HubData> {
   const r = await fetch("../api/launcher/overview");
@@ -178,20 +181,15 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     const s = session?.status();
     if (path !== next) {
       // a file that was trashed or deleted can be left as it is when nothing of it is unsent
-      const dropped = !!(active?.trashed || active?.lost) && !active.session.pending && !active.recovery.size;
+      const dropped = !!(active?.trashed || active?.lost) && !active.session.pending;
       if (
         path &&
         !dropped &&
-        (!active ||
-          !s?.joined ||
-          s.off ||
-          s.gone ||
-          s.away ||
-          s.head === "not saved" ||
-          active.session.pending ||
-          active.recovery.size)
+        (!active || !s?.joined || s.off || s.gone || s.away || s.head === "not saved" || active.session.pending)
       )
         return;
+      if (active && lone(active)) await new Promise<void>(leave);
+      if (leaving.current) return;
       leaving.current = true;
       const root = document.getElementById("root");
       if (root) root.inert = true;
@@ -325,9 +323,13 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   const save = () => {
     if (s?.joined && !s.away && !s.off) void session?.save();
   };
-  // A file that was trashed or deleted: what it says and what can be done stand above its text, in its own panel.
+  // What takes a sentence stands above the text, in its own panel: a file that was trashed or deleted, with what can be
+  // done, or why what was typed isn't in the file. The top bar keeps its place for one word.
   const held = !!trashed || !!lost;
-  const banner = held && active && s && (
+  const sentence = visible && s.why?.endsWith(".") ? s.why : undefined;
+  const banner = !held ? (
+    sentence && <Banner className="file-strip">{sentence}</Banner>
+  ) : active && s ? (
     <Banner
       className="file-strip"
       keys={
@@ -352,7 +354,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     >
       {failed || (trashed ? "Moved to the trash" : "This file is no longer there")}
     </Banner>
-  );
+  ) : undefined;
   // Before the Launcher takes this window to another hub: text the hub hasn't saved is asked about first.
   const leave = (go: () => void) => {
     if (!active || !unsent(active)) return go();
@@ -361,7 +363,10 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
       note: "The hub has not saved what you typed yet.",
       ok: "Leave",
       danger: true,
-      run: go,
+      run: () => {
+        agreed.set(active, active.recovery.size);
+        go();
+      },
     });
   };
   // Signing out leaves the page; with unsent work it stays instead, so a local download is still there.
@@ -394,7 +399,9 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
                 ? "Download a copy and refresh Julix to resume editing."
                 : s.away
                   ? "Disconnected"
-                  : (s.why ?? s.head)}
+                  : sentence
+                    ? s.head
+                    : (s.why ?? s.head)}
             </span>
           )}
           {!held && s.joined && !s.off && s.head === "not saved" && (

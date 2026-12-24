@@ -82,7 +82,7 @@ export function connect(path: string, revoked: () => void, actor?: string) {
     onEvent: (e) => session.event(e),
     recover: () => session.again(),
   });
-  const options: LiveOptions = { path, window: id, ask: socket.ask, connected: online, text: "" };
+  const options: LiveOptions = { path, window: id, ask: socket.ask, connected: online, text: "", unkept: remember };
   const session = new FileTextSession(options);
   const message = (e: MessageEvent) => {
     const event = JSON.parse(e.data);

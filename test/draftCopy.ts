@@ -16,7 +16,7 @@ export async function twoEdits(page: Page, original: string, held: boolean) {
   await page.keyboard.insertText("first");
   await page.getByText("Download copy", { exact: true }).waitFor();
   const status = page.locator("header [role=status]");
-  if (held) await status.filter({ hasText: /Write failed/ }).waitFor();
+  if (held) await page.getByText(/Write failed/).waitFor();
   const before = await status.innerText();
   await page.keyboard.insertText("second");
   assert.equal(await status.innerText(), before);
