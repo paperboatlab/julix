@@ -122,17 +122,18 @@ test("docs/export is as the code makes it, and holds every id", () => {
     label: string;
     menu: string[];
     when?: string;
+    description?: string;
+    alias?: string[];
   }[];
-  assert.deepEqual(
-    commands.find((c) => c.id === "kernel.run"),
-    {
-      id: "kernel.run",
-      label: "Run the script",
-      menu: ["Kernel"],
-      keys: ["F5", "Ctrl Shift Enter"],
-      when: "a .jl script is open",
-    },
-  );
+  const { description, alias, ...run } = commands.find((c) => c.id === "kernel.run")!;
+  assert.ok(description && alias?.length, "what it does and its other words (client/searchWords.ts)");
+  assert.deepEqual(run, {
+    id: "kernel.run",
+    label: "Run the script",
+    menu: ["Kernel"],
+    keys: ["F5", "Ctrl Shift Enter"],
+    when: "a .jl script is open",
+  });
   // the themes sit under the View menu's Theme heading, as the bar shows them (the Doc bot, julix#175)
   for (const t of ["light", "dark", "system"])
     assert.deepEqual(commands.find((c) => c.id === `view.theme.${t}`)?.menu, ["View", "Theme"], t);

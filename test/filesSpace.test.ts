@@ -48,7 +48,7 @@ test("Files: Space chooses the focused row, Enter opens it; Space in the editor 
 
     // in a text field, too: the Ctrl K search
     await page.keyboard.press("ControlOrMeta+K");
-    const field = page.getByPlaceholder(/^Search /);
+    const field = page.getByRole("combobox");
     await field.waitFor({ timeout: 5000 });
     await page.keyboard.type("pl ot");
     assert.equal(await field.inputValue(), "pl ot");
