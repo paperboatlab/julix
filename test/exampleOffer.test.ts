@@ -72,7 +72,7 @@ if (args === "settings" || args.startsWith("settings ")) {
   try { count = Number(fs.readFileSync(${JSON.stringify(installs)}, "utf8")); } catch {}
   fs.writeFileSync(${JSON.stringify(installs)}, String(count + 1));
   if (count === 0) {
-    console.log(JSON.stringify({ error: "temporary install failure" }));
+    console.log(JSON.stringify({ error: "julixplot was not installed:\\nERROR: no compiler" }));
     process.exitCode = 2;
   } else {
     fs.writeFileSync(installed, "yes");
@@ -128,6 +128,14 @@ if (args === "settings" || args.startsWith("settings ")) {
       .waitFor();
     assert.equal(installCount(), 1);
     assert.equal(openCount(), 0);
+    // its toast has the first line of what the CLI said, and Details all of it, over the dialog
+    const toast = page.locator(".toast", { hasText: "julixplot wasn't installed" });
+    assert.equal(await toast.locator("small").innerText(), "julixplot was not installed");
+    await toast.getByRole("button", { name: "Details" }).click();
+    const all = page.getByRole("dialog", { name: "julixplot wasn't installed" });
+    assert.equal(await all.locator("pre").innerText(), "julixplot was not installed:\nERROR: no compiler");
+    await all.getByRole("button", { name: "Close" }).last().click();
+    await all.waitFor({ state: "detached" });
 
     await dialog.getByRole("button", { name: "Install and open", exact: true }).click();
     await dialog
