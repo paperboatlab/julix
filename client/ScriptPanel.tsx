@@ -9,6 +9,7 @@ import {
   Menu,
   Spinner,
   type MenuEntry,
+  useInWindow,
   WebPageBar,
 } from "@paperboatlab/ui";
 import { EditorTabs, type DocStates, type EditorPos, type EditorSettings } from "@paperboatlab/ui/editor";
@@ -16,7 +17,7 @@ import type { Person } from "@paperboatlab/ui/editor/peers";
 import { mediaOf } from "@paperboatlab/ui/files";
 import { OpenInKey } from "@paperboatlab/ui/preview";
 import { baseName, fileClick, type AppEntry } from "@paperboatlab/ui/workspace";
-import { useState, useSyncExternalStore } from "react";
+import { type ComponentProps, useRef, useState, useSyncExternalStore } from "react";
 import { session as juliaSession, type Breakpoint } from "./api.ts";
 import type { Cell } from "../shared/cells.ts";
 import { Code, type Runner } from "./Code.tsx";
@@ -35,6 +36,17 @@ function Where({ cursor, cells }: { cursor: Cursor; cells: Cell[] }) {
       Ln {line}, Col {col}
       {cells.length > 1 && at >= 0 ? ` · cell ${at + 1} of ${cells.length}` : ""}
     </span>
+  );
+}
+
+/** The breakpoint gutter's right-click menu, at the pointer and whole in the window. */
+function BreakpointMenu({ at, ...menu }: { at: { x: number; y: number } } & ComponentProps<typeof Menu>) {
+  const box = useRef<HTMLDivElement>(null);
+  useInWindow(box, at);
+  return (
+    <div ref={box} className="file-menu own gmenu">
+      <Menu {...menu} />
+    </div>
   );
 }
 
@@ -135,16 +147,12 @@ export function ScriptPanel({
           ))}
       </EditorTabs>
       {bpAt && (
-        <div
-          className="file-menu own gmenu"
-          style={{ left: Math.min(bpAt.x, innerWidth - 290), top: Math.min(bpAt.y, innerHeight - 200) }}
-        >
-          <Menu
-            label={`${baseName(bpAt.path)}:${bpAt.line}: breakpoint`}
-            items={bpItems(bpAt)}
-            onClose={() => setBpAt(null)}
-          />
-        </div>
+        <BreakpointMenu
+          at={bpAt}
+          label={`${baseName(bpAt.path)}:${bpAt.line}: breakpoint`}
+          items={bpItems(bpAt)}
+          onClose={() => setBpAt(null)}
+        />
       )}
       <div className="body">
         {current && guest?.banner}
