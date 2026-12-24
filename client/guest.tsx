@@ -1,8 +1,7 @@
 import { editorView } from "./useDocument.ts";
-import { addRecent, parseRecent, recentFor, recentMenu, useSharedHub } from "@paperboatlab/ui/workspace";
+import { addRecent, parseRecent, recentFor, recentMenu, sharedHubPage, useSharedHub } from "@paperboatlab/ui/workspace";
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
-import { AskDialog, Banner, DraftKeys, Key, type Ask, type Command } from "@paperboatlab/ui";
-import type { HubData } from "@paperboatlab/ui/hub";
+import { AskDialog, Banner, download, DraftKeys, Key, type Ask, type Command } from "@paperboatlab/ui";
 import { addToHub, exampleToHub } from "./api.ts";
 import type { Doc } from "./useDraft.ts";
 import type { Entry, Workspace } from "./api.ts";
@@ -25,12 +24,8 @@ const agreed = new WeakMap<Connection, number>();
 const lone = (c: Connection) => c.recovery.size > (agreed.get(c) ?? 0);
 /** Text of a live file the hub hasn't saved, or a draft of it still in this page. */
 const unsent = (c: Connection) => lone(c) || (c.session.status().joined && c.session.status().head !== "saved");
-/** What the hub holds, for the page's own hub window: the overview route of the Paperboat that shares it. */
-async function hubData(): Promise<HubData> {
-  const r = await fetch("../api/launcher/overview");
-  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-  return r.json();
-}
+/** The hub this page is served under: what it holds, and its sign-out. */
+const hubPage = sharedHubPage("../");
 function readRecent() {
   try {
     return parseRecent(JSON.parse(localStorage.getItem(RECENT()) ?? "null"));
@@ -344,7 +339,10 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
               <Key size="sm" onClick={() => saveAs(path ?? "", () => active.session.text, true)}>
                 Save as…
               </Key>
-              <Key size="sm" onClick={() => download(at?.split("/").pop() ?? "draft.jl", active.session.text)}>
+              <Key
+                size="sm"
+                onClick={() => download(at?.split("/").pop() ?? "draft.jl", new Blob([active.session.text]))}
+              >
                 Download copy
               </Key>
             </>
@@ -371,17 +369,9 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   };
   // Signing out leaves the page; with unsent work it stays instead, so a local download is still there.
   const signOut = async () => {
-    const action = "../auth/sign-out";
-    if (!active || (active.session.status().head === "saved" && !active.recovery.size)) {
-      const form = document.createElement("form");
-      form.method = "post";
-      form.action = action;
-      document.body.append(form);
-      form.submit();
-      return;
-    }
+    if (!active || (active.session.status().head === "saved" && !active.recovery.size)) return hubPage.signOut();
     try {
-      const reply = await fetch(action, { method: "POST", redirect: "manual" });
+      const reply = await fetch("../auth/sign-out", { method: "POST", redirect: "manual" });
       if (reply.type === "opaqueredirect" || reply.status === 401) stop(true);
       else setSignOutError(true);
     } catch {
@@ -441,7 +431,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     close,
     save,
     signOut: actor ? signOut : undefined,
-    hubData: actor ? hubData : undefined,
+    hubData: actor ? hubPage.hubData : undefined,
     leave,
     /** The shown note is sealed: it is only read. */
     sealed: !!s?.sealed,
@@ -457,9 +447,7 @@ export type Guest = NonNullable<ReturnType<typeof useGuest>>;
 
 /** File › Sign out of shared hub, the hub menu's sign-out, once the gateway has said who this is. */
 export function signOutCommands({ signOut }: Guest): Command[] {
-  if (!signOut) return [];
-  const run = () => void signOut();
-  return [{ id: "file.signOut", label: "Sign out of shared hub", menu: "file", group: "session", run }];
+  return signOut ? [{ ...hubPage.signOutCommand, run: () => void signOut() }] : [];
 }
 /** The commands of the Julia session, as on the desktop for who may run code. */
 const SESSION = ["kernel.run", "kernel.cell", "kernel.debug", "kernel.controls", "kernel.interrupt", "kernel.restart"];
@@ -505,14 +493,6 @@ export function guestCommand(c: Command, guest: Guest): Command {
   )
     return c;
   return { ...c, enabled: false, why: "Available in desktop Julix.", run: () => {} };
-}
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text]));
-  const link = document.createElement("a");
-  link.download = name;
-  link.href = url;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** `copy`: offer the text while it isn't saved (a file that is held offers it above its text instead). */

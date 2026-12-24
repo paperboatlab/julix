@@ -5,6 +5,7 @@
 import {
   useBarFit,
   DocsScope,
+  download,
   AskDialog,
   HelpScope,
   Panel,
@@ -811,11 +812,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       }, fail);
       return;
     }
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([body], { type: "text/plain" }));
-    a.download = baseName(current);
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    download(baseName(current), new Blob([body], { type: "text/plain" }));
   };
   const {
     debugging,
