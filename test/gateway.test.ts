@@ -147,7 +147,7 @@ async function fixture(t: TestContext, execute: boolean) {
         const files =
           (execute && path.includes("/julix/api/")) ||
           /\/julix\/api\/(events$|boards(\/|$))/.test(path) ||
-          /\/malachite\/api\/(note|trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path) ||
+          /\/malachite\/api\/(note|log|trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path) ||
           path === `${new URL(base).pathname}/api/launcher/overview`;
         if (!files && (path !== new URL(well).pathname || r.method() !== "GET")) desktop.push(path);
       }
@@ -1561,7 +1561,7 @@ test("a note is typed in at once in Julix and in Malachite, followed, trashed an
   }
   await para("Ada: first by Rae").waitFor();
 
-  // renamed under them: both follow, and what is typed next goes to the new name only
+  // renamed under them the moment after Malachite wrote it: both follow, and what is typed next goes to the new name only
   const post = (route: string, body: object) =>
     a.evaluate(
       async ({ route, body }) => {
@@ -1570,8 +1570,20 @@ test("a note is typed in at once in Julix and in Malachite, followed, trashed an
       },
       { route, body },
     );
-  assert.equal(await post("../malachite/api/move", { from: "Guide.md", to: "Notes.md" }), 200);
-  for (const p of [a, b]) await p.getByText("Guide.md is now Notes.md").waitFor();
+  await para("third and Malachite").click();
+  await m.keyboard.press("End");
+  await m.keyboard.type("!");
+  for (let i = 0; !disk("Guide.md").includes("Malachite!") && i < 500; i++) await delay(20);
+  // the notice goes by itself, so it is waited for from before the move; the tab and the address keep the new name
+  await Promise.all([
+    ...[a, b].map((p) => p.getByText("Guide.md is now Notes.md").waitFor()),
+    post("../malachite/api/move", { from: "Guide.md", to: "Notes.md" }).then((status) => assert.equal(status, 200)),
+  ]);
+  for (const p of [a, b]) {
+    await p.getByRole("tab", { selected: true }).getByText("Notes.md", { exact: true }).waitFor();
+    await p.waitForURL(/\?open=Notes\.md$/);
+    assert.equal(await p.locator(".file-strip").count(), 0);
+  }
   await type(b, "second", "End", " after");
   for (let i = 0; !disk("Notes.md").includes("second after") && i < 100; i++) await delay(100);
   assert.ok(disk("Notes.md").includes("second after"));
@@ -1583,8 +1595,8 @@ test("a note is typed in at once in Julix and in Malachite, followed, trashed an
   await a.getByRole("button", { name: "Restore", exact: true }).click();
   await b.getByText("Moved to the trash", { exact: true }).waitFor({ state: "hidden" });
   await type(a, "third", "End", " again");
-  for (let i = 0; !disk("Notes.md").includes("Malachite again") && i < 100; i++) await delay(100);
-  assert.ok(disk("Notes.md").includes("Malachite again"));
+  for (let i = 0; !disk("Notes.md").includes("Malachite! again") && i < 100; i++) await delay(100);
+  assert.ok(disk("Notes.md").includes("Malachite! again"));
 
   // a sealed note is only read
   const closed = disk("Closed.md");
