@@ -105,12 +105,12 @@ export function FilesPanel({
       <div className="sfoot" title={ws.root}>
         {ws.kind === "hub" ? (
           <>
-            <HubMark size={14} />
+            <HubMark />
             <code>history kept</code>
           </>
         ) : (
           <>
-            <FileIcon name="" kind="folder" size={14} className="fi" />
+            <FileIcon name="" kind="folder" className="fi" />
             <code>{tilde(ws.root, home)}</code>
           </>
         )}

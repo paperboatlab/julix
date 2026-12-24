@@ -319,7 +319,7 @@ export const BoardView = memo(function BoardView({
         value: b.file,
         label: (
           <>
-            <Icon name="a-board" size={13} />
+            <Icon name="a-board" />
             {b.board.name}
           </>
         ),
@@ -330,7 +330,7 @@ export const BoardView = memo(function BoardView({
       value: NEW,
       label: (
         <>
-          <Icon name="add" size={13} />
+          <Icon name="add" />
           {spare ? board.name : "New board"}
         </>
       ),
@@ -393,7 +393,7 @@ export const BoardView = memo(function BoardView({
           </span>
         ) : (
           <span className="board-title">
-            <Icon name="a-board" size={13} />
+            <Icon name="a-board" />
             <b>{board.name}</b>
             <small>{board.cards.length}</small>
           </span>
@@ -416,7 +416,7 @@ export const BoardView = memo(function BoardView({
       {drag && <CancelStrip backTo={drag.backTo} onCancel={drag.cancel} />}
       {boards.where.scratch && (
         <p className="board-where">
-          <Icon name="info" size={13} />
+          <Icon name="info" />
           <span>
             This example is read-only, so its Boards are kept in a scratch folder outside it: <code>{where}</code>. The
             system may clear it; Save board as… keeps a copy.
@@ -426,7 +426,7 @@ export const BoardView = memo(function BoardView({
       {boards.unsaved.has(file) && (
         // the write's note leaves after a while; this says it for as long as the Board isn't written
         <p className="board-unsaved" role="status">
-          <Icon name="warning" size={13} />
+          <Icon name="warning" />
           <span>
             <b>
               {say("julix.msg.board-write-failed", { board: board.name, why: boards.unsaved.get(file) ?? "" }).title}
@@ -439,7 +439,7 @@ export const BoardView = memo(function BoardView({
         <ul className="board-bad" aria-label="Files that aren't Boards">
           {boards.bad.map((b) => (
             <li key={b.file} role="alert">
-              <Icon name="warning" size={13} />
+              <Icon name="warning" />
               <span>{say("julix.msg.board-file-bad", { file: b.file, why: b.error }).title}</span>
             </li>
           ))}
@@ -545,7 +545,7 @@ function CancelStrip({ backTo, onCancel }: { backTo: string; onCancel: () => voi
         onCancel();
       }}
     >
-      <Icon name="debug-restart" size={13} />
+      <Icon name="debug-restart" />
       <span>
         Release here, or press <kbd>Esc</kbd>, to cancel and go back to {backTo}
       </span>
