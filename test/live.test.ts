@@ -248,6 +248,28 @@ test("a missing stream registration can rejoin without losing a draft", { skip }
   assert.equal(w.folder.read(file), start.replace("x", "backx"));
 });
 
+test("Ctrl S saves a shared script once, with the focus in the script and in Files", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const a = await w.open("Rae", 1);
+  let saves = 0;
+  a.on("request", (r) => {
+    if (new URL(r.url()).pathname === "/save") saves++;
+  });
+  const saved = async (what: string, press: () => Promise<unknown>) => {
+    const before = saves;
+    const answer = a.waitForResponse("**/save");
+    await press();
+    assert.equal((await answer).status(), 200, what);
+    await a.waitForTimeout(200); // a second one would have gone at once
+    assert.equal(saves - before, 1, what);
+  };
+  await a.locator(".cm-content").focus();
+  await saved("in the script", () => a.keyboard.press("ControlOrMeta+s"));
+  await a.getByRole("treeitem", { name: file }).focus();
+  await saved("in Files", () => a.keyboard.press("ControlOrMeta+s"));
+});
+
 for (const outcome of ["success", "retry", "newer"])
   test(`switch waits for checked leave and reconciles ${outcome}`, { skip, timeout: 30000 }, async (t) => {
     const w = await windows();
@@ -402,6 +424,9 @@ async function windows() {
     const page = await ctx.newPage();
     page.setDefaultTimeout(7500);
     page.on("pageerror", (e) => console.error(e.message));
+    // a route that never matches holds interception on from the start. Turned on by a test's own route in a page that
+    // runs, it can come too late for the next request: that one goes to the server, and Playwright never tells of it
+    await page.route("**/none", (route) => route.continue());
     await before?.(page);
     await page.goto(`${url}?open=${file}`);
     return page;
