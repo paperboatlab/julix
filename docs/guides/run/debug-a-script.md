@@ -89,6 +89,7 @@ The **Debug** tab lists all breakpoints with their conditions. Clear a breakpoin
 | Problem | Cause and fix |
 | --- | --- |
 | **Start debugging** is off | A debug run is already going, or the open file isn't a `.jl` script. |
+| *`clear` not defined* | A debug run doesn't know `clear()` and `clc()`. Put a `#` before them while you debug. |
 | The run passes a breakpoint | The line has no code of its own, such as a comment or an `end`, or it is never reached. Only the script you started stops: a file that it includes, and the code of packages, run through. |
 | The run passes a breakpoint with a condition | The condition is never true, or it uses a name that doesn't exist at that line. |
 

@@ -73,7 +73,7 @@ axislegend(ax; position = :rb)
 fig
 ```
 
-A line that starts with `##` opens a *cell*, a part of the script you can run alone. This script has three: the first makes the measurement, with a ripple in place of a sensor's noise; the second searches the best gain and time constant on a grid; the third draws both.
+A line that starts with `##` opens a *cell*, a part of the script you can run alone. This script has three: the first makes the measurement, with a ripple in place of a sensor's noise; the second searches a grid for the best gain and time constant; the third draws both.
 
 ## Run it
 
@@ -117,7 +117,7 @@ The REPL works in the same session as the script. What you define there, a scrip
 
 ## Save the figure
 
-Click **Save the figure…** above the figure and give it a name, such as `tank.svg`. The script itself is saved each time you run it, or when you press {kbd}`Ctrl S`.
+Click **Save the figure…** above the figure and give it a name, such as `tank.svg`. The script itself needs no saving: Julix writes it to the folder as you pause, and before each run.
 
 ## Next steps
 

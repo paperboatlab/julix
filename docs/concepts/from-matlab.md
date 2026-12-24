@@ -78,7 +78,7 @@ Most keys for running and debugging are the same, among them {kbd}`F5`, {kbd}`Ct
 
 `A * B`, `A \ b` and `A'` mean the same in both. The first element has the index 1, and `x[x .> 3]` picks the elements above 3. A function can stand anywhere in the script before the line that first calls it.
 
-A line needs no semicolon to stay quiet. A run shows its last value and what you print, and nothing else.
+A line needs no semicolon to stay quiet. The REPL shows the last value of a run and what you print, and nothing else.
 
 ## What can surprise you
 

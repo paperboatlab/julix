@@ -45,7 +45,7 @@ A figure with several plots makes one card. **Split into separate plots** in the
 | Problem | Cause and fix |
 | --- | --- |
 | The pin can't be pressed | The card has nothing to show now. Run the script first. |
-| *The Board is narrower than its layout* | The window is too small for the six columns of a Board. Make it wider, or hide a panel. |
+| *The Board is narrower than its layout* | The window is too small for the six columns of a Board. Make it wider, and then arrange the cards. |
 | A variable isn't added a second time | Its card on the Board isn't pinned yet, so it shows the new value already. Pin it before you run again. |
 
 ## See also

@@ -15,7 +15,7 @@ Julix runs plain `.jl` files. You split a script into cells, run them one at a t
 
 | Topic | What you do there |
 | --- | --- |
-| [[getting-started\|Getting started]] | Write a first script, run it and save its figure |
+| [[getting-started\|Getting started with Julix]] | Write a first script, run it and save its figure |
 | [[guides/write/index\|Write scripts]] | Make scripts, split them into cells, and edit them with completion and search |
 | [[guides/run/index\|Run scripts]] | Run a script, a cell or a line; stop it; step through it; use packages, stations and flows |
 | [[guides/see-results/index\|See results]] | Look at variables, time series and figures, and compare runs on a Board |
