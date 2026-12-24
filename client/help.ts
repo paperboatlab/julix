@@ -47,12 +47,14 @@ export const INTERFACE = [
 export const keepsF1 = (el: Element) => !!el.closest(".cm-editor, .cin");
 
 /** The ids by name (`HELP.files`), the docs at the server's version (`setDocsVersion`: a release's own, else "next"),
- *  and a catalogue message as a toast with Learn more: the kit's appDocs, from Julix's ids and messages. */
+ *  and a catalogue message as a toast with Learn more (`failed` for what went wrong: the first line of its words, and
+ *  Details for all of them): the kit's appDocs, from Julix's ids and messages. */
 export const {
   HELP,
   docsAt,
   docsUrl,
   setVersion: setDocsVersion,
   toast,
+  failed,
   f1,
 } = appDocs({ app: APP, ids: INTERFACE, messages: MESSAGES, keep: keepsF1 });
