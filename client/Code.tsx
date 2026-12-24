@@ -509,8 +509,10 @@ export function Code({
         },
       },
       {
+        // Vim's :w runs this one too. It goes no further: File › Save has the same key, and would save once more
         key: "Mod-s",
         preventDefault: true,
+        stopPropagation: true,
         run: () => {
           r.current.save();
           return true;
