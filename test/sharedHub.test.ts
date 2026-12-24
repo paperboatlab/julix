@@ -170,3 +170,50 @@ test("while the hub's own file can't be read, its packages stay closed: by the l
   for (const file of ["main.jl", ...closed]) assert.throws(() => destination(unread, file), /can't be read/, file);
   assert.deepEqual((await lister(unread).list()).live, []);
 });
+
+test("a file that another program moved is found, also right after it was written or while a list is read", async (t) => {
+  const folder = hub(t, { "Guide.md": "one\n", "Other.md": "two\n" });
+  // a list that is read is given out only once `open` says so
+  let open: Promise<void> | undefined;
+  const read = folder.treeInTurns.bind(folder);
+  folder.treeInTurns = async (seen) => {
+    const entries = await read(seen);
+    await open;
+    return entries;
+  };
+  const shared = serveShared(folder, () => ({ session: "s", name: "Rae", color: 1 }));
+  t.after(() => shared.close());
+  await listening(shared.server);
+  const call = caller(`http://127.0.0.1:${portOf(shared.server)}`);
+  const moved = async (tab: string) => (await call("GET", `/tree?tab=${tab}`)).json.moved;
+  await call("GET", "/access");
+  const at = (name: string) => path.join(folder.root, name);
+
+  // another program writes it (a new file in its place), a page that reads the new text tells of it, and it moves on;
+  // a page that tells of it too late, with nothing at the old name, takes nothing back
+  fs.writeFileSync(at("new.tmp"), "one more\n");
+  fs.renameSync(at("new.tmp"), at("Guide.md"));
+  await call("GET", "/note?path=Guide.md");
+  fs.renameSync(at("Guide.md"), at("Notes.md"));
+  await call("GET", "/note?path=Guide.md");
+  assert.deepEqual(await moved("Guide.md"), { "Guide.md": "Notes.md" });
+
+  // moved after a list has passed it, and asked for while that list is still being read
+  let go!: () => void;
+  open = new Promise((resolve) => {
+    go = resolve;
+  });
+  const listing = call("GET", "/access");
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  fs.renameSync(at("Other.md"), at("Else.md"));
+  const asked = moved("Other.md");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  go();
+  assert.deepEqual(await asked, { "Other.md": "Else.md" });
+  await listing;
+
+  // into a hidden folder: no page hears where
+  fs.mkdirSync(at(".private"));
+  fs.renameSync(at("Else.md"), at(".private/Else.md"));
+  assert.deepEqual(await moved("Else.md"), {});
+});
