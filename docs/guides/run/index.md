@@ -2,7 +2,7 @@
 
 Run a script, a cell or a single expression, stop it, step through it, and use packages, stations and flows.
 
-Every folder has one *session*: a running Julia that keeps your variables from one run to the next, until you restart it. Runs go one after another. Start with {kbd}`F5` for the whole script and {kbd}`Ctrl Enter` for one cell, and try single expressions in the REPL, the panel below the script. When a result is wrong, the debugger stops where you tell it and shows the values there. Julia's own packages come from its package manager. The JulixBase package adds [[concepts/time-series|time series]] and lets a script run a [station](pb:simplicial/index), a model compiled to C++, and the flows that control it.
+Every folder has one *session*: a running Julia that keeps your variables from one run to the next, until you restart it. Runs go one after another. Start with {kbd}`F5` for the whole script and {kbd}`Ctrl Enter` for one cell, and try single expressions in the REPL, the panel below the script. When a result is wrong, the debugger stops where you tell it and shows the values there. Julia's own packages come from its package manager. The JulixBase package adds [[concepts/time-series|time series]] and lets a script run a [station](pb:simplicial/index), a compiled model, and the flows that control it.
 
 > [!note] Picture: julix-run-controls
 > **Shows:** the REPL with the output of the last run, and the run controls open in the strip below it.

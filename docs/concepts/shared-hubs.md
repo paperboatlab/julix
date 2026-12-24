@@ -1,25 +1,56 @@
 # Julix in a shared hub
 
-A shared hub lets people edit its files in a browser. Julix differs from the desktop app in a few ways.
+When you share a [hub](pb:paperboat/concepts/hubs), others open it in their browser and work in it together with you. The window they see is Julix, but the files and Julia stay on your computer. What is different from working alone follows from this one fact.
 
-## What it is
+![[diagrams/shared-hubs-1.diagram.svg]]
 
-Paperboat serves the hub on the host's computer, with sign-in. Everyone who signs in can edit every file of the hub. Running Julia needs the host's permission.
+*There is one set of files and one Julia. The browsers show them and send what each person types.*
 
-## Why it works this way
+## One script for everybody
 
-Julia code can do anything the host's user can, so running it is the host's decision. Editing is safe by comparison, so it is open to all who sign in.
+A script that Mei opens is the script in your folder, not a copy of it. What Mei types reaches your window and the file at once. So nobody has to save, send or bring together two versions, and you can both write in the same cell.
 
-## What it means in practice
+The scripts of the [packages](pb:paperboat/concepts/packages) that the hub brings along are an exception. Paperboat installs them on your computer, so only you can change them.
 
-- **One shared session.** Those who may run code share one Julia session and its variables. Restarting it, or stopping another person's run, asks first.
-- **What guests leave** (figures, run records) is kept by the share, not among the host's files.
-- **Examples are copied in.** Opening one copies it into a new folder of the hub, since everyone works in the hub's files.
-- **Boards are shared.** Pinning and exporting need the desktop app.
-- **Host only:** runtimes, packages and making a package.
-- **Without permission** the Figure panel, Workspace and run keys are off and say why.
+## Running code is up to you
+
+A script that Mei runs is a program on your computer. It uses your processor and your memory, and it can read and change what your own scripts can. That is a bigger thing to allow than changing a text, so it needs your word: nobody runs code unless you share the hub with `--run-code`.
+
+Without it, Julix is an editor for the others. The **REPL**, the **Workspace**, the **Figure** panel and the run controls are off, and say why.
+
+## One session for everybody
+
+With `--run-code`, all of you share one [[concepts/folder-and-session|session]]. If Mei's script sets `K = 5`, then `K` is 5 for you too. That is what you want when you look at a result together: you see the same variables, the same figures, and whose run made them. Runs wait for each other, and a restart clears the variables of everybody, so Julix asks before one of you restarts Julia.
+
+It is in the way when two people try different things at the same time. Keep them apart in functions, whose variables nobody else sees:
+
+```julia
+function try_gain(K)
+    τ = 14.2 / K        # this τ belongs to the function
+    round(4 * τ; digits = 1)
+end
+try_gain(2)
+```
+
+```text
+28.4
+```
+
+## What stays when you stop sharing
+
+| | After sharing ends |
+| --- | --- |
+| Scripts, files, Boards and what is pinned on them | stay in the hub |
+| Variables | are gone, as after a restart |
+| Figures and the list of runs | are gone |
+
+The figures of a shared session are kept apart from those that you drew alone in the same hub. So put a figure that matters on a Board and pin it, save it as a file, or let the script `save` it.
+
+## What only you can do
+
+Adding a package, choosing the version of Julia and making a package change your computer and not the hub. The others see these entries in grey. Examples are on your computer too: a guest gets one as a copy in the hub, because everybody works in the files of the hub.
 
 ## See also
 
-- [Work on a shared hub](../guides/share/share-a-hub.md)
-- [Share a hub](pb:paperboat/guides/hubs/share)
+- **Topics:** [[guides/share/share-a-hub|Work in a shared hub]], [Share a hub](pb:paperboat/guides/hubs/share)
+- **Concepts:** [[concepts/folder-and-session|The folder and its session]], [Live editing](pb:malachite/concepts/live-editing) in Malachite

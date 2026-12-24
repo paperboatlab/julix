@@ -1,38 +1,73 @@
 # The folder and its session
 
-Julix works in one folder or hub at a time, and holds one Julia session for it.
+Julix works in one folder at a time and has one running Julia for it, the **session**. Everything you run in the folder goes there, and every variable you see comes from there. This page explains what that means for your files and packages, and when Julia starts.
 
-## What it is
+## One folder, one session
 
-The folder is the Julia project: its `Project.toml` and `Manifest.toml`, when it has them, say which packages it uses. Paperboat starts Julia for the folder from its Julia runtime. Every run, from any script or from the REPL, goes to that one session, one after the other.
+All scripts of the folder and the REPL share the session. A variable that one script makes is there for the next one:
 
-```text
-your folder ──── mounted, writable ───┐
-  main.jl, data.csv                   │
-  Project.toml, Manifest.toml    ┌────┴──────────────────────┐
-                                 │ Julia session             │
-Julix ── runs, one at a time ──▶ │ (Paperboat's Julia        │
-      ◀─ output, variables, figures ─ runtime, in a container) │
-                                 └───────────────────────────┘
+```julia
+# measure.jl
+level = [0.0, 1.35, 2.35, 3.07, 3.6]
 ```
 
-## Why it works this way
+```julia
+# report.jl, run after it
+maximum(level)
+```
 
-- **You do not install Julia yourself.** Paperboat keeps it, with the packages you added. The container has no network and a read-only system; the folder you opened is the one place it writes.
-- **One session per folder** keeps what one run defines for the next: load data once, then fit and draw as often as you like.
-- **The folder is the project**, so a folder you copy or share carries what it needs.
+```text
+3.6
+```
 
-## What it means in practice
+This holds for the whole computer. When you open the same folder in a second window, it has the same variables. When you open another folder, the session of the first one ends, and its variables are gone.
 
-- **When Julia starts.** It starts by itself only when the package files (`Project.toml`, `Manifest.toml`, `LocalPreferences.toml`, `Artifacts.toml`) are as they were at the last start you asked for on this computer, and no package loads code from a folder inside this one or its hub. Otherwise it waits for your first run. Opening a folder never runs code that came with it.
-- **The first start takes longer.** Julix gets the folder's packages ready and warms Julia up. Runs you start meanwhile wait. A start that fails says why, with **Retry**.
-- **A script runs in its own folder.** Relative paths, `@__DIR__` and `include` are its file's. The REPL runs in the folder's top.
-- **What a script writes lands in your folder, as you.**
-- **Packages belong to Paperboat.** See [Use a Julia package](../guides/run/use-a-package.md).
-- **Without podman or docker**, Paperboat runs a Julia installed on your computer, if there is one.
-- **Julix keeps its own files** in `.julix/` (in a hub, `.paperboat/julix/`). See [Formats](../reference/formats.md).
+A [hub](pb:paperboat/concepts/hubs), a folder that Paperboat keeps as one project, works in the same way: one hub, one session.
+
+## What the session can reach
+
+Julia runs in a container, a closed room on your computer with a view of one folder only:
+
+![[diagrams/folder-and-session-1.diagram.svg]]
+
+*The session reads and writes the open folder. The rest of the computer and the network are out of its reach.*
+
+- **The open folder** can be read and written. A file that a script writes lands there and belongs to you.
+- **Other folders** don't exist for the session. To read `~/Downloads/level.csv`, copy it into the folder first.
+- **The network** is closed. That is why a script can't download data or install a package: Paperboat does that outside, when you [[guides/run/use-a-package|add a package]].
+- **Memory and processors** are limited to 4 GB and two processors.
+
+So you can open a folder that somebody sent you and run its scripts without putting your other files at risk. The container comes from Podman or Docker. Without one of them, Paperboat uses the Julia that is installed on your computer; that Julia can reach whatever you can. [Runtimes](pb:paperboat/concepts/runtimes) has more on this.
+
+## Where paths start
+
+A script runs in the folder it is in. `"level.csv"` means the file beside the script, and `include("response.jl")` takes the script beside it, wherever you start the run. The REPL runs in the top folder. In a script, `@__DIR__` gives the script's folder.
+
+Do without `cd` in a script. It stays in force when you run the script again, and a second `cd("data")` then looks for `data` inside `data`. Write the path to the file: `joinpath("data", "level.csv")`.
+
+## Which packages it uses
+
+`Project.toml` and `Manifest.toml`, when the folder has them, say which packages it needs and in which versions. They are Julia's own files, and they make the folder a project that gives the same results on another computer. Packages that you add with Paperboat are there for every folder, whether it has these files or not.
+
+## When Julia starts
+
+Opening a folder never runs code that came with it. Julia starts by itself only in a folder where you have run something on this computer, and only while its package files are as they were then. In every other folder it waits for your first run.
+
+The first start takes the longest, because Julix gets the packages ready. You can start a run meanwhile: it waits, and begins as soon as Julia is ready.
+
+## What stays when the session ends
+
+A session ends when you restart Julia, open another folder, or close the last window of Julix.
+
+| Gone | Still there |
+| --- | --- |
+| Variables, functions and loaded packages | Your files |
+| The list of runs in the REPL | [[concepts/figures\|Figures]], in the **Figures** tab |
+| | [[concepts/boards\|Boards]], and the cards you pinned |
+
+To keep values, write them to a file: see [[guides/share/save-results|Save results]]. Julix keeps its own files, such as the figures, in `.julix` inside the folder, and in a hub in `.paperboat/julix`. [[reference/formats|File formats]] lists them.
 
 ## See also
 
-- [Cells and runs](cells-and-runs.md)
-- [Stop a run or restart Julia](../guides/run/stop-or-restart.md)
+- **Topics:** [[guides/run/stop-or-restart|Stop a run or restart Julia]], [[guides/organise/open-a-folder|Open a folder or a hub]], [[guides/share/write-files|Read and write files from a script]]
+- **Concepts:** [[concepts/cells-and-runs|Cells and runs]], [Sessions](pb:paperboat/concepts/sessions)
