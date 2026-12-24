@@ -25,7 +25,7 @@ import {
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo, useRef, useState } from "react";
 import { api, type HubInfo, type Workspace } from "./api.ts";
 import { kitHub } from "./entries.ts";
-import { toast } from "./help.ts";
+import { failed, toast } from "./help.ts";
 import { TYPES } from "./OpenDialogs.tsx";
 import type { How } from "./state/tabs.ts";
 
@@ -208,10 +208,7 @@ export function useWorkspace(o: WorkspaceOf) {
       } catch (e) {
         show({
           id: t,
-          ...toast("julix.msg.example-package-failed", {
-            package: o.pkg,
-            error: e instanceof Error ? e.message : String(e),
-          }),
+          ...failed("julix.msg.example-package-failed", e instanceof Error ? e.message : e, { package: o.pkg }),
         });
         throw e;
       }
