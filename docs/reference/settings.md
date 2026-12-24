@@ -10,7 +10,7 @@
 | **Hub** | The hub that you work in |
 | **Shortcuts** | Every key |
 
-All Paperboat apps share what you choose on **General** and **Editor**: the theme that you set in Julix is also the theme of Malachite. The page **General** is explained in [Settings in every app](pb:paperboat/reference/settings). **Hub** is there only while a hub is open, and a guest in a [[concepts/shared-hubs|shared hub]] sees neither **Julix** nor **Hub**.
+All Paperboat apps share what you choose on **General** and **Editor**: the theme that you set in Julix is also the theme of Malachite. The page **General** is explained in [Settings in every app](pb:paperboat/reference/settings). **Hub** is there only while a hub is open, and a guest in a [[concepts/shared-hubs|shared hub]] sees neither **Julix** nor **Hub**. What a guest chooses stays in their own browser and changes nothing for the host.
 
 ## Editor
 

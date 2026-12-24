@@ -57,7 +57,7 @@ The first start takes the longest, because Julix gets the packages ready. You ca
 
 ## What stays when the session ends
 
-A session ends when you restart Julia, open another folder, or close the last window of Julix.
+A session ends when you restart Julia, open another folder in the window, or close the last window of Julix. In a browser it goes on after you close the tab, until you press **Stop** beside it in the Launcher.
 
 | Gone | Still there |
 | --- | --- |

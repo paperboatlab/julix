@@ -22,7 +22,7 @@ To compute together with the others, open the address in your browser too, and s
 1. Open the address in your browser, type the code and your name, and press **Continue**. The hub opens in Malachite, the app for notes.
 2. Click a script in **Files**. It opens in Julix, in a window like the one on your own computer.
 
-{kbd}`Alt A` goes from one app of the hub to another.
+{kbd}`Alt A` goes from one app of the hub to another. The theme and the other settings that you choose there are kept in your browser, and change nothing for the others.
 
 > [!note] Picture: julix-share-a-hub-guest
 > **Shows:** a script that two people have open in a shared hub.

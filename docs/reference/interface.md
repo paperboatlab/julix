@@ -41,7 +41,7 @@ The strip at the top: the menus, the folder or hub you work in, and what is goin
 | **Board** | Shows the [Board](#board) in place of the script, and goes back ({kbd}`Alt B`) |
 | **Panels** | Shows and hides the panels |
 
-In a [[concepts/shared-hubs|shared hub]] a disc stands for each of the others who are in it, with a dashed edge for one who has left. A click on the discs lists the files that they have open. In a narrow window the menus fold into one button.
+In a [[concepts/shared-hubs|shared hub]] a disc stands for each of the others who are in it, with a dashed edge for one who is gone. A click on the discs lists them all with the file that each has open, and says since when somebody is disconnected. In a narrow window the menus fold into one button.
 
 More: [the bar in every app](pb:paperboat/reference/interface#the-bar).
 
