@@ -29,7 +29,7 @@ import { api, type Workspace } from "./api.ts";
 import { HELP } from "./help.ts";
 import { MakePackage } from "./MakePackage.tsx";
 import { SettingsDialog } from "./SettingsDialog.tsx";
-import { exampleFooter } from "./state/search.ts";
+import { exampleFooter, firstSteps } from "./state/search.ts";
 import type { OfferState } from "./useWorkspace.ts";
 
 type Toasts = ReturnType<typeof useToasts>;
@@ -172,8 +172,7 @@ export function WindowDialogs({
           <Search
             items={searchItems}
             footer={(sel) => exampleFooter(examples, sel)}
-            scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]}
-            placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"}
+            start={firstSteps(searchItems)}
             onClose={() => setSearch(false)}
           />
         </HelpScope>
