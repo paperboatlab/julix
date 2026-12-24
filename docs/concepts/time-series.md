@@ -25,7 +25,7 @@ A sensor gives a value now and then. What was the level after two seconds, when 
 
 *The same three samples with the three rules. At two seconds, the first gives 4.5, the second 4, and the third no value.*
 
-| Interpolation | `level(2)` | Use it for |
+| Interpolation | At 2 s | Use it for |
 | --- | --- | --- |
 | `:linear`, the one you get without asking | `4.5` | What changes smoothly: a temperature, a position |
 | `:hold` | `4.0` | What jumps and stays: a switch, a setpoint, the output of a digital controller |

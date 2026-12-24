@@ -1,49 +1,130 @@
 # simulate (flow)
 
-Run a flow (`.psf`) on a station.
+Run a flow, a block diagram from Simplicial, on its station.
 
 ## Syntax
 
 ```julia
-r = simulate(st, psf; p, data, duration, dt, solver, rtol, atol, max_step)
-r = simulate(JulixBase.load_station(path), psf; ...)
+r = simulate(st, psf)
+r = simulate(st, psf; duration, solver, dt, rtol, atol, max_step)
+r = simulate(st, psf; p)
+r = simulate(st, psf; data)
+r = simulate(JulixBase.load_station(path), psf)
 ```
 
 ## Description
 
-Runs the flow's own blocks with the station inside its module, so the result has the same bits as Simplicial's. The flow's station object of `st`'s type takes `st`'s parameters, and `p` over them. The keywords replace the flow's run settings.
+`r = simulate(st, psf)` runs the flow in the file `psf` with the [[reference/functions/station|station]] `st` in it. The run is the one that [Simplicial](pb:simplicial/index) does, block for block, and you get every signal that a monitor of the flow shows or records.
 
-A From series block reads its file, relative to the flow's folder, or takes a series you give in `data`. A To series block records into the result; if it names a file, that file is written when the run ends.
+`simulate(st, psf; duration, …)` changes the run settings of the flow for this run.
 
-For a station with no objects, or with several types, use the second form.
+`simulate(st, psf; p)` gives other values to the parameters of the station.
 
-## Inputs or parameters
+`simulate(st, psf; data)` feeds signals from your script into the **From series** blocks of the flow.
 
-| Name | Values | Default | Meaning |
-| --- | --- | --- | --- |
-| `st` | `StationSystem` | | From [Station](station.md). |
-| `psf` | path or text of a flow | | The flow. |
-| `p` | named tuple or `Dict` | | Parameters of the station's objects. |
-| `data` | `Dict("from-1" => series)` | | A [Series](series.md) for a From series block, by the block's id. |
-| `duration`, `dt`, `solver`, `rtol`, `atol`, `max_step` | as in [simulate](simulate.md) | the flow's | Run settings. |
+`simulate(JulixBase.load_station(path), psf)` is for a station that holds several models, or none of its own. The flow then says which ones it uses.
 
-## Outputs
+## Examples
 
-A [FlowRun](flow-run.md).
+The examples use the station `cart-pole.pst` and its flow `balance.psf`, in which two controllers keep a pole upright. [[tutorials/balance-a-cart-pole|Balance a cart-pole from a script]] says how to get both.
 
-## Example
-
-`model.pst` and `control.psf` stand for your own station package and flow, made in Simplicial: none comes with Julix or JulixBase.
+### Run a flow and draw a signal
 
 ```julia
-using JulixBase
-st = Station("model.pst")
-r = simulate(st, "control.psf"; solver = :rk4, duration = 3)
-keys(r)
-r["scope-x.a"]      # a monitor input of your flow, by its name
+using JulixBase, JulixPlot
+st = Station("cart-pole.pst")
+r = simulate(st, "balance.psf")
 ```
+
+```text
+FlowRun(balance.psf: 564 samples in 4 series)
+```
+
+```julia
+keys(r)
+```
+
+```text
+4-element Vector{String}:
+ "graph-theta"
+ "graph-x"
+ "scope-1.a"
+ "scope-1.b"
+```
+
+`lines(r; names = ["graph-x"])` draws one of them. `r["graph-x"]` is its [[concepts/time-series|time series]], here with the position of the cart at the end, in metres:
+
+```julia
+r["graph-x"].value[end]
+```
+
+```text
+0.06703393912652758
+```
+
+### Try the controllers on another pole
+
+The controllers were made for a pole of one metre. A longer pole falls more slowly, but the cart has to roll further to catch it, and its track ends 1.5 metres from the middle:
+
+```julia
+for len in (1, 2, 4, 8)
+    run = simulate(st, "balance.psf"; p = (pole_length = len,), duration = 30)
+    way = maximum(abs, run["graph-x"].value)
+    lean = abs(run["graph-theta"].value[end])
+    println(len, " m: the cart rolls ", round(way; digits = 2), " m, the pole ", lean < 0.1 ? "stands" : "falls")
+end
+```
+
+```text
+1 m: the cart rolls 0.34 m, the pole stands
+2 m: the cart rolls 0.42 m, the pole stands
+4 m: the cart rolls 0.86 m, the pole stands
+8 m: the cart rolls 1.52 m, the pole falls
+```
+
+### Feed a signal into the flow
+
+The flow `push.psf` has a **From series** block with the name `push`, which adds a force to that of the controllers. Give it a series, and it plays that instead of a file:
+
+```julia
+push = Series([0, 5, 5.2], [0.0, 10.0, 0.0]; name = "push", unit = "N", interpolation = :hold)
+r = simulate(st, "push.psf"; data = Dict("push" => push))
+lines(r)
+```
+
+![The angle of the pole and the position of the cart over ten seconds, with a jump at five seconds that dies out](../../../shots/julix-run-a-flow-push-light.webp)
+
+[[guides/run/run-a-flow#feed-it-a-signal-from-your-script|Run a flow on a station]] shows the flow and has it as a file.
+
+## Input arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `st` | [[reference/functions/station\|StationSystem]] | The station that the flow was made for. |
+| `psf` | text | The flow file. The text of a flow works too. |
+
+## Keyword arguments
+
+| Name | Values | Default | Description |
+| --- | --- | --- | --- |
+| `duration`, `solver`, `dt`, `rtol`, `atol`, `max_step` | as in [[reference/functions/simulate\|simulate (station)]] | the flow's | The run settings. |
+| `p` | named tuple or `Dict` | those of `st` | Parameters of the station, by name. They count more than the flow's own. |
+| `data` | `Dict("name" => series)` | | A [[reference/functions/series\|Series]] for each **From series** block that should not read its file, by the name of the block. |
+
+## Output arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `r` | [[reference/functions/flow-run\|FlowRun]] | The signals of the monitors and what was recorded. |
+
+## Tips
+
+- A **From series** block without `data` reads its results file, from the folder of the flow. A **To series** block that names a file writes it when the run ends.
+- To change a gain between two runs, write it into the flow with [[reference/functions/set-variable|set_variable!]].
+- *the flow has no From series block …* means that no block has this name. Simplicial calls the first one `from_series-1`.
 
 ## See also
 
-- [Run a flow on a station](../../guides/run/run-a-flow.md)
-- [FlowRun](flow-run.md)
+- **Topics:** [[guides/run/run-a-flow|Run a flow on a station]], [Run settings](pb:simplicial/guides/run/change-run-settings) in Simplicial
+- **Functions:** [[reference/functions/flow-run|FlowRun, recorded]], [[reference/functions/set-variable|set_variable!]], [[reference/functions/simulate|simulate (station)]]
+- **Tutorials:** [[tutorials/balance-a-cart-pole|Balance a cart-pole from a script]]

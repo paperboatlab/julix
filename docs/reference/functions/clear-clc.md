@@ -11,28 +11,55 @@ clc()
 
 ## Description
 
-`clear()` removes every variable from the session before the next statement. Julia keeps running and the rest of the run goes on. `clc()` clears the REPL, the output of earlier runs included.
+`clear()` empties the [[concepts/folder-and-session|session]]: all variables, functions and types of earlier runs are gone, and so is what `using` brought in. Julia goes on running, so it is much faster than a restart. The lines after it run as if Julia had just started.
 
-Julix reads both itself, so no package is needed. Each must be a statement alone at the start of its line. A comment may follow it. Figures already drawn stay.
+`clc()` takes the output of all earlier runs out of the **REPL**. The variables stay.
 
-A debug run does not stop to clear at `clear()`.
+Julix reads both in the text of the script, so they need no package. Each has to stand alone on its line, at the start of the line. A comment may follow.
 
-## Inputs or parameters
+## Examples
 
-None. `clear(:x)`, which drops some names only, does not work in Julix.
+### Start a script from an empty session
 
-## Outputs
+This script forgets to set `tau`. As long as an earlier run left a `tau` in the session, it works, and nobody sees the mistake. With `clear()` at the top, the first run finds it:
 
-None.
+```julia
+clear()
+K = 4.97                       # cm
+h = K * (1 - exp(-60 / tau))
+```
 
-## Example
+```text
+UndefVarError: `tau` not defined in `Main.Session`
+```
+
+### Keep the REPL to one run
+
+Put both at the top of a script that prints a lot, and the **REPL** has the output of the latest run only:
 
 ```julia
 clc()
 clear()
-x = 1:10
+
+for K in (4.5, 5.0, 5.5)
+    println("K = ", K, " cm")
+end
 ```
+
+```text
+K = 4.5 cm
+K = 5.0 cm
+K = 5.5 cm
+```
+
+## Tips
+
+- `clear()` empties everything. To free the memory of one large variable, write `raw = nothing`.
+- Figures, files, Boards and breakpoints stay.
+- A [[guides/run/debug-a-script|debug run]] doesn't know the two. Put a `#` before them while you debug.
+- Load your packages after `clear()`, because the names they brought are gone too. The second `using` takes no time.
 
 ## See also
 
-- [Stop a run or restart Julia](../../guides/run/stop-or-restart.md)
+- **Topics:** [[guides/run/stop-or-restart|Stop a run or restart Julia]], [[guides/run/use-the-repl|Try something out in the REPL]]
+- **Concepts:** [[concepts/cells-and-runs|Cells and runs]]

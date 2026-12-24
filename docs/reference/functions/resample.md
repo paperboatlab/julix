@@ -1,42 +1,105 @@
 # resample
 
-A series on new times.
+Read a series at other times, for example at even steps.
 
 ## Syntax
 
 ```julia
-r = resample(s, ts)
 r = resample(s; dt)
-r = resample(s, ts; interpolation = s.interpolation, before = :hold, after = :hold)
+r = resample(s, ts)
+r = resample(s, ts; interpolation, before, after)
 ```
 
 ## Description
 
-Reads `s` at each of the times `ts`, or at even steps `dt` from its first time to at most its last.
+`r = resample(s; dt)` puts the [[concepts/time-series|series]] `s` on even steps of `dt` seconds. The new times start at the first sample of `s` and end at the last one, or before it when the step doesn't fit.
 
-## Inputs or parameters
+`r = resample(s, ts)` gives a series with the values of `s` at the times `ts`.
 
-| Name | Values | Default | Meaning |
-| --- | --- | --- | --- |
-| `s` | `Series` | | The series. |
-| `ts` | times that never decrease | | The new times. |
-| `dt` | positive number | | The step of an even grid. |
-| `interpolation` | `:linear`, `:hold`, `:none` | the series' own | How to read between samples. The result has this interpolation. |
-| `before`, `after` | as in [s(t)](evaluate.md) | `:hold` | The values outside the series. |
+`r = resample(s, ts; interpolation, before, after)` also says how to read between the samples of `s`, and what to read outside them. The form with `dt` takes these keywords too.
 
-## Outputs
+## Examples
 
-A `Series`.
+### Put uneven samples on even steps
 
-## Example
+A logger wrote a temperature whenever it found the time. For a filter you need one value a second:
 
 ```julia
-using JulixBase
-s = Series([0.0, 1.0, 3.0], [0.0, 1.0, 3.0]; name = "x")
-resample(s; dt = 0.5)
+using JulixBase, JulixPlot
+temp = Series([0, 1.3, 2.1, 4.8, 6], [20.0, 24.5, 26.0, 29.4, 30.1]; name = "temperature", unit = "°C")
+even = resample(temp; dt = 1)
 ```
+
+```text
+Series(temperature: 7 samples, °C, linear, 0–6 s)
+```
+
+The new values lie on the straight lines between the old ones:
+
+```julia
+fig, ax = scatterlines(even.t, even.value; label = "every second")
+scatter!(ax, temp.t, temp.value; label = "logged", marker = :diamond, markersize = 14)
+ax.xlabel = "t (s)"; ax.ylabel = "temperature (°C)"
+axislegend(ax; position = :rb)
+fig
+```
+
+![Five logged temperatures as diamonds at uneven times, and seven even samples on the line between them](../../../shots/julix-resample-even-light.webp)
+
+> [!example]- Hold each value until the next one
+> The output of a digital controller stays at its value until the next step. Read it with `:hold`, and no value appears that the controller never gave:
+>
+> ```julia
+> u = Series([0, 1, 3], [0.0, 2.0, 1.0]; name = "u", unit = "V")
+> resample(u; dt = 0.5, interpolation = :hold).value'
+> ```
+>
+> ```text
+> 1×7 adjoint(::Vector{Float64}) with eltype Float64:
+>  0.0  0.0  2.0  2.0  2.0  2.0  1.0
+> ```
+
+> [!example]- Read one series at the times of another
+> To compare a measurement with a simulation, read the simulation at the times of the measurement:
+>
+> ```julia
+> sim = Series(0:0.01:6, [20 + 10.6 * (1 - exp(-t / 2)) for t in 0:0.01:6]; unit = "°C")
+> deviation = temp - resample(sim, temp.t)
+> round.(deviation.value; digits = 2)'
+> ```
+>
+> ```text
+> 1×5 adjoint(::Vector{Float64}) with eltype Float64:
+>  0.0  -0.57  -0.89  -0.24  0.03
+> ```
+
+## Input arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `s` | [[reference/functions/series\|Series]] | The series to read. |
+| `ts` | range or vector of numbers | The new times in seconds. They never decrease. |
+
+## Keyword arguments
+
+| Name | Values | Default | Description |
+| --- | --- | --- | --- |
+| `dt` | positive number | | The step in seconds, when you don't give `ts`. |
+| `interpolation` | `:linear`, `:hold`, `:none` | that of `s` | How to read between two samples. The new series keeps it. |
+| `before`, `after` | `:hold`, `:zero`, `:extrapolate`, `:repeat` | `:hold` | What to read before the first and after the last sample, as in [[reference/functions/evaluate\|s(t)]]. |
+
+## Output arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `r` | [[reference/functions/series\|Series]] | The series at the new times, with the name, the unit and the events of `s`. |
+
+## Tips
+
+- `resample` reads values and doesn't average. When you go to a step that is much longer, a fast swing in `s` can turn into a slow one that never was there. Smooth the series first.
+- For several series, [[reference/functions/synchronize|synchronize]] finds the common times.
 
 ## See also
 
-- [synchronize](synchronize.md)
-- [s(t)](evaluate.md)
+- **Functions:** [[reference/functions/synchronize|synchronize]], [[reference/functions/window|window]], [[reference/functions/timeinfo|timeinfo, isuniform]]
+- **Tutorials:** [[tutorials/measured-signal|Clean a measured signal]]

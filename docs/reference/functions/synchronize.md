@@ -1,42 +1,107 @@
 # synchronize
 
-Several series on one time base.
+Put several series on the same times, so that you can calculate with them.
 
 ## Syntax
 
 ```julia
 a2, b2 = synchronize(a, b)
-a2, b2 = synchronize(a, b; on = :union, dt, before = :hold, after = :hold)
+a2, b2 = synchronize(a, b; on)
+a2, b2 = synchronize(a, b; on = :uniform, dt)
+a2, b2, c2 = synchronize(a, b, c; …, before, after)
 ```
 
 ## Description
 
-Resamples every series onto the same times, each with its own interpolation. Do this before you add or multiply series with different times.
+`a2, b2 = synchronize(a, b)` gives both [[concepts/time-series|series]] at all times that one of them has. Each one is read between its samples in its own way.
 
-## Inputs or parameters
+`a2, b2 = synchronize(a, b; on)` chooses other times: those that both have, or those of the first series.
 
-| Name | Values | Default | Meaning |
-| --- | --- | --- | --- |
-| `a, b, …` | `Series` | | The series. |
-| `on` | `:union`, `:intersect`, `:uniform`, `:first` | `:union` | All times; the times they share; an even grid over the overlap; the first series' times. |
-| `dt` | positive number | | The step, needed with `:uniform` and refused otherwise. |
-| `before`, `after` | as in [s(t)](evaluate.md) | `:hold` | The values outside a series. |
+`a2, b2 = synchronize(a, b; on = :uniform, dt)` puts them on even steps of `dt` seconds, over the time that both cover.
 
-## Outputs
+You can give more than two series, and say with `before` and `after` what to read where a series has not begun or is over.
 
-A tuple of series, in the order given.
+## Examples
 
-## Example
+### Multiply two signals that were sampled apart
+
+A voltage is set once a second, and a current is measured in between. Their product, the power, needs both at the same times:
 
 ```julia
 using JulixBase
-a = Series([0.0, 1.0, 2.0], [0.0, 1.0, 2.0])
-b = Series([0.0, 2.0], [10.0, 20.0])
-a2, b2 = synchronize(a, b)
-a2 + b2
+u = Series([0, 1, 2, 3], [0.0, 12.0, 12.0, 6.0]; name = "u", unit = "V", interpolation = :hold)
+i = Series([0, 0.5, 1.5, 2.5], [0.0, 0.0, 1.8, 2.3]; name = "i", unit = "A")
+u2, i2 = synchronize(u, i)
+p = u2 .* i2
 ```
+
+```text
+Series(7 samples, V·A, linear, 0–3 s)
+```
+
+```julia
+[p.t p.value]
+```
+
+```text
+7×2 Matrix{Float64}:
+ 0.0   0.0
+ 0.5   0.0
+ 1.0  10.8
+ 1.5  21.6
+ 2.0  24.6
+ 2.5  27.6
+ 3.0  13.8
+```
+
+The voltage keeps its value between two of its samples, because it was made with `:hold`, and the current follows straight lines.
+
+### Choose the common times
+
+These are the times that you get with each value of `on`:
+
+```julia
+for on in (:union, :intersect, :first)
+    println(rpad(on, 10), synchronize(u, i; on)[1].t)
+end
+println(rpad(:uniform, 10), synchronize(u, i; on = :uniform, dt = 0.5)[1].t)
+```
+
+```text
+union     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0]
+intersect [0.0]
+first     [0.0, 1.0, 2.0, 3.0]
+uniform   [0.0, 0.5, 1.0, 1.5, 2.0, 2.5]
+```
+
+## Input arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `a`, `b`, … | [[reference/functions/series\|Series]] | The series, two or more. |
+
+## Keyword arguments
+
+| Name | Values | Default | Description |
+| --- | --- | --- | --- |
+| `on` | `:union` | `:union` | All times of all series. |
+| | `:intersect` | | The times that every series has. |
+| | `:uniform` | | Even steps of `dt`, from the latest start to the earliest end. |
+| | `:first` | | The times of the first series. |
+| `dt` | positive number | | The step in seconds, only with `:uniform`. |
+| `before`, `after` | `:hold`, `:zero`, `:extrapolate`, `:repeat` | `:hold` | What to read before and after a series, as in [[reference/functions/evaluate\|s(t)]]. |
+
+## Output arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `a2`, `b2`, … | [[reference/functions/series\|Series]] | The series at the common times, in the order in which you gave them. |
+
+## Tips
+
+- After the last sample of a series, its value is held. When one recording is much longer than the other, choose `:uniform`, which ends with the shorter one.
 
 ## See also
 
-- [Arithmetic on series](arithmetic.md)
-- [resample](resample.md)
+- **Functions:** [[reference/functions/resample|resample]], [[reference/functions/arithmetic|Arithmetic on series]]
+- **Concepts:** [[concepts/time-series#series-together|Series together]]
