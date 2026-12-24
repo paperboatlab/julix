@@ -19,14 +19,14 @@ Q = 0:0.3:30
 pump(Q, n) = 2.43 * (n / 1500)^2 - 0.0025Q^2
 pipe(Q) = 0.005Q^2
 
-fig = Figure(size = (800, 450))
+fig = Figure()
 ax = Axis(fig[1, 1]; title = "Pressure over flow", xlabel = "Q (l/min)", ylabel = "p (bar)")
 for n in speed
     lines!(ax, Q, pump.(Q, n); label = "pump at $n/min")
 end
 lines!(ax, Q, pipe.(Q); label = "pipe", color = :black, linestyle = :dash)
-ylims!(ax, 0, 4)
-Legend(fig[1, 2], ax)
+ylims!(ax, 0, 6)
+axislegend(ax; position = :lt)
 display(fig)
 
 ## The power that reaches the water

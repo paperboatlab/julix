@@ -88,7 +88,7 @@ The first time, Julia gets ready, which takes a few minutes. Later starts take s
   K = 4.97 cm, τ = 14.2 s
   ```
 
-- Each line that made a value shows it at its right end.
+- Each line that made a value shows it at its right end, where there is room for it.
 - The **Workspace** lists the variables. Click `h` to see its 201 values.
 
 ## Change it and run one cell
@@ -103,7 +103,7 @@ Press {kbd}`Ctrl Enter`. Only this cell runs. It uses `t`, `h`, `K` and `τ` fro
 
 ## Ask a question in the REPL
 
-A first-order tank reaches 90 % of its final level after `τ * log(10)` seconds. Press {kbd}`Ctrl J`, type this line and press {kbd}`Enter`:
+A first-order tank reaches 90 % of its final level `τ * log(10)` seconds after its valve opens, and this one opens at 5 s. Click the line after `julia>` at the bottom of the REPL, type this and press {kbd}`Enter`:
 
 ```julia
 5 + τ * log(10)

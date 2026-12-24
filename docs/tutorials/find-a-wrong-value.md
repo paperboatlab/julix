@@ -65,7 +65,7 @@ The script waits before the line, and under **Locals** in the **Workspace** you 
 
 The loop goes round 59 times, and most of them are fine. Let the breakpoint pick the one that isn't: no ship turns by more than half a circle in a second.
 
-1. Right-click the dot and choose **Add condition…**.
+1. Right-click the arrow, which stands in the place of the dot while the run waits, and choose **Add condition…**.
 2. Type `abs(gap) > 180` and press **Add**.
 3. Press {kbd}`F5`.
 
