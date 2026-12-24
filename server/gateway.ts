@@ -2,11 +2,11 @@
 import { once } from "node:events";
 import type { IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
+import { packageDirs } from "@paperboatlab/collab/hub";
 import { Control } from "./control.ts";
 import { Examples } from "./examples.ts";
 import { Folder } from "./folder.ts";
 import { hubAt } from "./hubs.ts";
-import { packageDirs } from "./liveDocument.ts";
 import { type Access, serveShared } from "./shared.ts";
 
 /** Says to `paperboat share` that this Julix takes no list of scripts: it shares the hub. */
