@@ -17,7 +17,7 @@ These commands are in Julix's menus too, and they do the same in every app.
 | **File › Open file…** | {kbd}`Ctrl O` | Opens a script, with the folder around it |
 | **File › Open folder…** | {kbd}`Ctrl Shift O` | Opens a folder with everything in it |
 | **File › Open recent** | | Opens what you had open before |
-| **File › Connect to a hub…** | | Opens one of your hubs. Needs Malachite |
+| **File › Connect to a hub…** | | Opens one of your hubs. The entry is there when you have a hub, and not in a browser |
 | **File › Save** | {kbd}`Ctrl S` | Writes the script to its file |
 | **File › Save as…** | {kbd}`Ctrl Shift S` | Saves a copy, and goes on in it |
 | **File › Close file** | {kbd}`Ctrl W` | Closes the script |
@@ -32,7 +32,7 @@ These commands are in Julix's menus too, and they do the same in every app.
 | **View › Retake the last screenshot** | | Takes it again, with your marks |
 | **Help › Search…** | {kbd}`Ctrl K` | Opens the search |
 
-In a hub, **Close folder** is called **Close hub**, and in a hub that someone shares with you **Sign out of shared hub**.
+In a hub, **Close folder** is called **Close hub**. In a hub that someone shares with you it is grey, and **Sign out of shared hub** at the end of the menu takes its place.
 
 ## Only in the search
 

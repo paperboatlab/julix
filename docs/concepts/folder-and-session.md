@@ -20,7 +20,7 @@ maximum(level)
 3.6
 ```
 
-This holds for the whole computer. When you open the same folder in a second window, it has the same variables. When you open another folder, the session of the first one ends, and its variables are gone.
+The session belongs to the folder. When you open the folder a second time, for example in another tab of your browser, you see the same variables there. When you open another folder in the window, the session of the first one ends, and its variables are gone. Two windows on two folders have two sessions, which know nothing of each other.
 
 A [hub](pb:paperboat/concepts/hubs), a folder that Paperboat keeps as one project, works in the same way: one hub, one session.
 

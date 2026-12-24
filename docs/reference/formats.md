@@ -21,7 +21,7 @@ Julix opens other files too:
 | File | In Julix |
 | --- | --- |
 | Other text, such as `.csv`, `.toml`, `.txt` or `.mx` | You read and edit it |
-| A web page, `.html` | You edit its source. **Open in browser** shows the page, with the pictures and pages it links to in the folder |
+| A web page, `.html` | You edit its source. **Open in browser** shows the page, with the pictures and pages it links to in the folder. A guest of a [[guides/share/share-a-hub\|shared hub]] has the source only |
 | A flow, a model or a note | You look at it, and **Open in** hands it to its app |
 | A picture | You can't edit it here |
 

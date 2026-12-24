@@ -78,7 +78,8 @@ The gain comes out a little low, because after two minutes the level is still ri
 
 | Problem | Cause and fix |
 | --- | --- |
-| **Make a package from these…** is grey | No file is chosen in **Files**. In a shared hub, only the person who shares it can make packages. |
+| **Make a package from these…** is grey | No file is chosen in **Files**. |
+| **Make a package from these…** isn't in the menu of a file | You are a guest in a [[guides/share/share-a-hub\|shared hub]]. Only the person who shares it can make packages. |
 | *TankModels uses Roots, which isn't installed* | Your files load a package that you don't have. [[guides/run/use-a-package\|Add it]], then install yours from **Packages** in the Launcher. It is still in the folder where it was made. |
 | **Make package** is grey, and the dialog says *tank-models is already in this folder.* | That place has a folder with the package's name. Choose another name or place, or change the package you have. |
 | *TankModels.jl is the package's own file: rename yours* | Paperboat writes a file with the name of the Julia package, so none of yours can have it. |

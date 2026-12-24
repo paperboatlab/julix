@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 488 172" width="488" height="172">
-<title>Two browsers, Mei's and Jonas's, are joined to your computer, which has the hub and its Julia session.</title>
+<title>Two browsers, Mei's and Tomas's, are joined to your computer, which has the hub and its Julia session.</title>
 <style>
 .s{fill:#ffffff;stroke:#45524d;stroke-width:1.5}
 .label .s{fill:none;stroke:none}
@@ -13,7 +13,7 @@ text{fill:#1c2321;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
 {"malachite-diagram":1,"shapes":[
 {"id":"H","kind":"box","x":0,"y":48,"w":176,"h":56,"text":"Your computer: the hub and its Julia session"},
 {"id":"A","kind":"box","x":328,"y":0,"w":128,"h":44,"text":"Mei's browser"},
-{"id":"B","kind":"box","x":328,"y":96,"w":128,"h":44,"text":"Jonas's browser"}
+{"id":"B","kind":"box","x":328,"y":96,"w":128,"h":44,"text":"Tomas's browser"}
 ],"arrows":[
 {"from":"A","to":"H","text":""},
 {"from":"B","to":"H","text":""}
@@ -24,5 +24,5 @@ text{fill:#1c2321;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
 <g><path class="w" d="M328 118H252V76H176" marker-end="url(#ah)"/></g>
 <g class="box"><rect class="s" x="0" y="48" width="176" height="56" rx="6"/><text y="73"><tspan x="88">Your computer: the hub</tspan><tspan x="88" dy="15">and its Julia session</tspan></text></g>
 <g class="box"><rect class="s" x="328" y="0" width="128" height="44" rx="6"/><text y="26.5"><tspan x="392">Mei's browser</tspan></text></g>
-<g class="box"><rect class="s" x="328" y="96" width="128" height="44" rx="6"/><text y="122.5"><tspan x="392">Jonas's browser</tspan></text></g>
+<g class="box"><rect class="s" x="328" y="96" width="128" height="44" rx="6"/><text y="122.5"><tspan x="392">Tomas's browser</tspan></text></g>
 </svg>

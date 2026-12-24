@@ -34,14 +34,14 @@ The strip at the top: the menus, the folder or hub you work in, and what is goin
 | Part | What it does |
 | --- | --- |
 | **File**, **Edit**, **View**, **Kernel**, **Help** | The menus. [[reference/commands\|Commands]] lists every entry. A grey one says why you can't use it now |
-| The sign of the folder | Opens a menu: **Open folder…**, **Open recent**, **Connect to a hub…**, **Reveal in file manager**, **Close folder**. The sign of a hub opens the list of your hubs |
+| The sign of the folder | Opens a menu: **Open folder…**, **Open recent**, **Connect to a hub…**, **Reveal in file manager**, **Close folder**. The sign of a hub opens the list of your hubs. In a browser, the menu has no hubs and no file manager, and the sign of a hub shows that hub only |
 | The name of the folder | Shows **Files**, as {kbd}`Ctrl Shift E` does |
 | **Runtimes** | The Julia of this folder: its version, what it is doing, and how much memory it uses. A button restarts it |
 | **Notifications** | What happened, the newest first. A red dot means that something failed |
 | **Board** | Shows the [Board](#board) in place of the script, and goes back ({kbd}`Alt B`) |
 | **Panels** | Shows and hides the panels |
 
-In a [[concepts/shared-hubs|shared hub]] a disc stands for each person who is in it. In a narrow window the menus fold into one button.
+In a [[concepts/shared-hubs|shared hub]] a disc stands for each of the others who are in it, with a dashed edge for one who has left. A click on the discs lists the files that they have open. In a narrow window the menus fold into one button.
 
 More: [the bar in every app](pb:paperboat/reference/interface#the-bar).
 
@@ -54,7 +54,7 @@ What you see while no folder is open. At the left you begin something; at the ri
 | **Open folder…** ({kbd}`Ctrl Shift O`) | A folder with everything in it |
 | **Open file…** ({kbd}`Ctrl O`) | A script, together with the hub or the folder it lies in |
 | **New script** ({kbd}`Ctrl N`) | An empty script. You say where to keep it |
-| **Connect to a hub…** | One of your hubs. The button is there when you have Malachite |
+| **Connect to a hub…** | One of your hubs. The button is there when you have a hub, and not in a browser |
 
 You can also drop a folder or a script on the page. Task: [[guides/organise/open-a-folder|Open a folder or a hub]].
 
@@ -93,7 +93,7 @@ A click on a script shows it in the preview tab, and a double click keeps the ta
 
 Choose several files with {kbd}`Ctrl` or {kbd}`Shift` and a click, or with {kbd}`Shift Up` and {kbd}`Shift Down`. {kbd}`Esc` lets them go. At the foot stands where the folder is, and for a hub *history kept*.
 
-In an example nothing can be changed, so most entries are grey. Task: [[guides/organise/manage-files|Manage files]].
+In an example nothing can be changed, so most entries are grey. A guest of a [[guides/share/share-a-hub|shared hub]] has a shorter menu: **Download** saves a file on their own computer, and **Open to the side**, **Open in browser**, **Run**, **Reveal in file manager** and **Make a package from these…** are left out. Task: [[guides/organise/manage-files|Manage files]].
 
 > [!note] Picture: julix-manage-files-menu
 > **Shows:** the same picture as on the page *Manage files*; use the same files.
@@ -117,7 +117,7 @@ The open files in tabs, and below them the text of the one you work on.
 
 Up to twelve tabs stay open. Every script keeps its own undo, its cursor and its place.
 
-A file of another app shows **Open in** above it, and a web page **Open in browser**. An image, or a file that isn't UTF-8 text, can't be edited here. Tasks: [[guides/write/edit-a-script|Edit a script]], [[guides/run/run-code|Run a script, a cell or a line]].
+A file of another app shows **Open in** above it, and a web page **Open in browser**, except for a guest of a shared hub. An image, or a file that isn't UTF-8 text, can't be edited here. Tasks: [[guides/write/edit-a-script|Edit a script]], [[guides/run/run-code|Run a script, a cell or a line]].
 
 > [!note] Picture: julix-split-into-cells-rules
 > **Shows:** the same picture as on the page *Split a script into cells*; use the same files.
@@ -283,7 +283,7 @@ The program behind the window doesn't answer any more, so the window can't go on
 
 ## Another folder is open
 
-All Julix windows show the same folder or hub. When you open another one in a second window while this one has changes that aren't saved, it asks what to do with them.
+Two windows or browser tabs with the same address show the same folder or hub. When you open another one in the second while this one has changes that aren't saved, it asks what to do with them.
 
 | Button | What it does |
 | --- | --- |
@@ -337,7 +337,7 @@ When you haven't typed anything, Julix loads the new text without a question. {k
 
 ## Open a file
 
-Asks where the script is when you press {kbd}`Ctrl O` outside a hub and have Malachite: **Open a local file…** or **Connect to a hub…** Without Malachite, the file dialog of your system opens at once.
+Asks where the script is when you press {kbd}`Ctrl O` outside a hub: **Open a local file…** or **Connect to a hub…** When you have no hub, the file dialog of your system opens at once. In a browser you type the path of the file.
 
 ## Open from the hub
 

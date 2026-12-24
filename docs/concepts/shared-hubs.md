@@ -16,13 +16,13 @@ The scripts of the [packages](pb:paperboat/concepts/packages) that the hub bring
 
 A script that Mei runs is a program on your computer. It uses your processor and your memory, and it can read and change what your own scripts can. That is a bigger thing to allow than changing a text, so it needs your word: nobody runs code unless you share the hub with `--run-code`.
 
-Without it, Julix is an editor for the others. The **REPL**, the **Workspace**, the **Figure** panel and the run controls are off, and say why.
+Without it, Julix is an editor for the others. The run controls say *Edit only*, the **REPL** says why, and the **Workspace** and the **Figure** panel aren't there.
 
 ## One session for everybody
 
-With `--run-code`, all of you share one [[concepts/folder-and-session|session]]. If Mei's script sets `K = 5`, then `K` is 5 for you too. That is what you want when you look at a result together: you see the same variables, the same figures, and whose run made them. Runs wait for each other, and a restart clears the variables of everybody, so Julix asks before one of you restarts Julia.
+With `--run-code`, everybody who opens the hub's address shares one [[concepts/folder-and-session|session]]. If Mei's script sets `K = 5`, then `K` is 5 for the others too. That is what you want when you look at a result together: you see the same variables, the same figures, and whose run made them. Runs wait for each other, and a restart clears the variables of everybody, so Julix asks before one of you restarts Julia.
 
-It is in the way when two people try different things at the same time. Keep them apart in functions, whose variables nobody else sees:
+A shared session is in the way when two people try different things at the same time. Keep them apart in functions, whose variables nobody else sees:
 
 ```julia
 function try_gain(K)
@@ -35,6 +35,8 @@ try_gain(2)
 ```text
 28.4
 ```
+
+Your usual Julix window isn't part of the shared session. It shows every change in the scripts, but it runs a session of its own, as it does when you don't share. To be in the session of the others, open the address in your browser too.
 
 ## What stays when you stop sharing
 
