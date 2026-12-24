@@ -86,7 +86,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: paperboatlab/paperboat
-          ref: 6c9bad52c0cc560ec21f986190fe027b49caaf55
+          ref: a8367e12e1fe7a18e9ea3a9d8040c21cc5d01538 # v0.15.1
           path: .paperboat
           persist-credentials: false
       - uses: actions/download-artifact@v4
@@ -100,7 +100,7 @@ jobs:
             "linux-x86_64=$PWD/archives/julix-$v.tar.gz" "darwin-arm64=$PWD/archives/julix-$v-darwin-arm64.tar.gz" \
             --repo "https://github.com/$GITHUB_REPOSITORY" --license GPL-3.0-only --requires ">=0.9.0" \
             --paperboat "$RUNNER_TEMP/deps/pb/usr/bin/paperboat"
-          tar -czf "index-entry-julix-$v.tar.gz" -C index-entry "$(ls index-entry)"  # packages, or packages-2 from Paperboat 0.15.0's script
+          tar -czf "index-entry-julix-$v.tar.gz" -C index-entry "$(ls index-entry)"  # the folder the script writes: packages-2
       - uses: actions/upload-artifact@v4
         with: { name: release-index-entry, path: "index-entry-julix-*.tar.gz", if-no-files-found: ignore }
 
