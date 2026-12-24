@@ -82,7 +82,7 @@ test("the Figure pane is there only when there is a figure: a run that plots, a 
     await page.getByRole("button", { name: /^Hide Figure/ }).click();
     const hidden = await away(page, "Hide");
     assert.ok(Math.abs(hidden.script - fresh.script) < 1, "the script has the room again");
-    assert.equal(await page.locator(".frow.on").count(), 0, "no card is highlighted");
+    assert.equal(await page.locator(".pb-picture-card-face.on").count(), 0, "no card is highlighted");
 
     // a card opens it, on that figure; the same card again deselects it and closes the pane
     await card(page, 1).click();
@@ -91,14 +91,14 @@ test("the Figure pane is there only when there is a figure: a run that plots, a 
     await card(page, 1).click();
     const closed = await away(page, "the selected card clicked again");
     assert.ok(Math.abs(closed.script - fresh.script) < 1, "the script takes the room");
-    assert.equal(await page.locator(".frow.on").count(), 0, "the card is deselected");
+    assert.equal(await page.locator(".pb-picture-card-face.on").count(), 0, "the card is deselected");
 
     // another card opens it again; a card while it shows changes the figure and keeps it
     await card(page, 2).click();
     await shows(page, 2, "another card");
     await card(page, 1).click();
     await shows(page, 1, "a card while the pane shows");
-    assert.equal(await page.locator(".frow.on").count(), 1, "one card is highlighted");
+    assert.equal(await page.locator(".pb-picture-card-face.on").count(), 1, "one card is highlighted");
 
     // the Console's "→ figure n" link opens it
     await page.getByRole("button", { name: /^Hide Figure/ }).click();
@@ -138,7 +138,7 @@ test("the Figure pane is there only when there is a figure: a run that plots, a 
     await page.locator(".cm-content").waitFor();
     await away(page, "a page that loads with figures kept");
     await figuresTab(page).click();
-    assert.equal(await page.locator(".frow").count(), 3, "the three figures are cards");
+    assert.equal(await page.locator(".pb-picture-card-face").count(), 3, "the three figures are cards");
     await card(page, 1).click();
     await shows(page, 1, "a card after a reload");
 

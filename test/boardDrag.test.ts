@@ -271,7 +271,7 @@ test(
       "same",
       async (page, ws) => {
         await figuresTab(page).click();
-        const cards = workspace(page).locator(".frow");
+        const cards = workspace(page).locator(".pb-picture-card-face");
         await cards.nth(5).waitFor();
         const dropped = async (i: number, count: number) => {
           await out(page, cards.nth(i));

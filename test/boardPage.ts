@@ -81,7 +81,7 @@ export const row = (page: Page, name: string) =>
   workspace(page).locator(".var-row-head", { has: page.locator(".var-row-name b", { hasText: name }) });
 export const figureCard = (page: Page, n: number) =>
   workspace(page)
-    .locator(".frow", { hasText: `Figure ${n}` })
+    .locator(".pb-picture-card-face", { hasText: `Figure ${n}` })
     .first();
 export const tabs = (page: Page) => page.locator(".board-layer-board").getByRole("tablist", { name: "Boards" });
 export const tab = (page: Page, name: string) => tabs(page).getByRole("tab", { name: new RegExp(name) });
