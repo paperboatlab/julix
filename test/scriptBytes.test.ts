@@ -38,7 +38,7 @@ test("typing at the end of a BOM and CRLF script autosaves only the appended byt
     assert.equal((await saved).status(), 200);
     assert.deepEqual(fs.readFileSync(file), Buffer.from(`${text}3\r\n4`));
 
-    // An external reload keeps its mixed breaks, and new lines take the first style.
+    // An external reload keeps its mixed breaks, and a new line takes the commonest one (here the first).
     const mixed = "\ufeffchanged\r\nsecond\nthird\rfourth";
     fs.writeFileSync(file, mixed);
     await page.locator(".cm-line").filter({ hasText: "fourth" }).click();
@@ -48,6 +48,36 @@ test("typing at the end of a BOM and CRLF script autosaves only the appended byt
     await page.keyboard.type("5");
     assert.equal((await saved).status(), 200);
     assert.deepEqual(fs.readFileSync(file), Buffer.from(`${mixed}\r\n5`));
+  } finally {
+    await app.close();
+  }
+});
+
+test("Ctrl Z brings a deleted line back with the line ending it had", { skip }, async () => {
+  const tmp = tempDir("julix-script-undo-");
+  const ws = path.join(tmp, "ws");
+  const bin = path.join(tmp, "paperboat");
+  fs.mkdirSync(ws);
+  quietCli(bin);
+  const file = path.join(ws, "a.jl");
+  const text = "x = 1\r\ny = 2\nz = 3\r\nw = 4\r\n"; // y's line ends another way than the rest
+  fs.writeFileSync(file, text);
+  const app = await startApp(ws, { tmp, bin });
+  try {
+    const page = await app.page();
+    await page.getByRole("treeitem", { name: "a.jl" }).dblclick();
+    await page.locator(".cm-line").filter({ hasText: "y = 2" }).click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Shift+ArrowDown");
+    let saved = save(page);
+    await page.keyboard.press("Backspace");
+    assert.equal((await saved).status(), 200);
+    assert.deepEqual(fs.readFileSync(file), Buffer.from("x = 1\r\nz = 3\r\nw = 4\r\n"));
+
+    saved = save(page);
+    await page.keyboard.press("ControlOrMeta+z");
+    assert.equal((await saved).status(), 200);
+    assert.deepEqual(fs.readFileSync(file), Buffer.from(text));
   } finally {
     await app.close();
   }

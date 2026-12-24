@@ -1,4 +1,3 @@
-import { editorText } from "./scriptText.ts";
 import { editorView } from "./useDocument.ts";
 import { addRecent, parseRecent, recentFor, recentMenu, useSharedHub } from "@paperboatlab/ui/workspace";
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -167,7 +166,8 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   const session = active?.session;
   const s = session?.status();
   const visible = s?.joined && !s.off;
-  const doc: Doc | null = visible && session && path ? { path, hash: "", text: editorText(session.text) } : null;
+  const doc: Doc | null =
+    visible && session && path ? { path, hash: "", text: session.state.editor.doc.toString() } : null;
   async function change(next: string | null, close?: string, known = files) {
     if (leaving.current || revoked || (next && !known.includes(next))) return;
     // a note is written a moment after the typing: written now, before it is left

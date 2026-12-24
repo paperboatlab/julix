@@ -1,48 +1,13 @@
-import { reloadText } from "@paperboatlab/ui/editor";
-import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { fileText, reloadText } from "@paperboatlab/ui/editor";
+import type { EditorState } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
 
-const breaks = /\r\n|\r|\n/g;
-export const editorText = (text: string) => text.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");
+const BOM = "\ufeff";
+/** A file's text without its byte order mark, which would stand in the editor as a character of the first line. The
+ *  kit's editor keeps the file's own line endings. */
+export const editorText = (text: string) => (text.startsWith(BOM) ? text.slice(1) : text);
 
-// CodeMirror counts each line break as one position. Keep the disk's separators beside the document, so a change
-// replaces just the breaks in its range. A new break uses the file's first style (LF in a file without breaks).
-export const scriptText = ViewPlugin.fromClass(
-  class {
-    private bom = "";
-    private endings: string[] = [];
-    private preferred = "\n";
+/** What the editor holds as its file has it: the line endings, and the byte order mark of `was`, the file's text. */
+export const scriptText = (state: EditorState, was: string) => (was.startsWith(BOM) ? BOM : "") + fileText(state);
 
-    reset(text: string) {
-      this.bom = text.startsWith("\ufeff") ? "\ufeff" : "";
-      this.endings = text.match(breaks) ?? [];
-      this.preferred = this.endings[0] ?? "\n";
-    }
-
-    update(update: ViewUpdate) {
-      if (!update.docChanged) return;
-      const old = update.startState.doc;
-      const next: string[] = [];
-      let copied = 0;
-      update.changes.iterChanges((from, to, _fromNew, _toNew, insert) => {
-        const first = old.lineAt(from).number - 1;
-        const after = old.lineAt(to).number - 1;
-        for (; copied < first; copied++) next.push(this.endings[copied]);
-        for (let i = 1; i < insert.lines; i++) next.push(this.preferred);
-        copied = after;
-      });
-      for (; copied < this.endings.length; copied++) next.push(this.endings[copied]);
-      this.endings = next;
-    }
-
-    serialize(text: string) {
-      let i = 0;
-      return this.bom + text.replace(/\n/g, () => this.endings[i++] ?? this.preferred);
-    }
-  },
-);
-
-export function reloadScript(view: EditorView, text: string) {
-  reloadText(view, editorText(text));
-  // A change of BOM or separators alone leaves the editor document untouched.
-  view.plugin(scriptText)?.reset(text);
-}
+export const reloadScript = (view: EditorView, text: string) => reloadText(view, editorText(text));
