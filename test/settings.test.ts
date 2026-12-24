@@ -97,3 +97,30 @@ console.log(JSON.stringify(s));
     await close();
   }
 });
+
+test("a computer with no file watcher left (EMFILE): Julix opens the folder, and a reload reads the settings", async (t) => {
+  const tmp = tempDir("julix-unwatched-");
+  const home = path.join(tmp, "home"),
+    lab = path.join(tmp, "Furuta Lab");
+  fs.mkdirSync(home);
+  fs.mkdirSync(lab);
+  fs.writeFileSync(path.join(home, "settings.json"), '{"theme":"dark"}');
+  t.mock.method(fs, "watch", () => {
+    throw Object.assign(new Error("EMFILE: too many open files, watch"), { code: "EMFILE" });
+  });
+  const log = t.mock.method(console, "error", () => {});
+  const { call, close } = await startServer(lab, { tmp, home });
+  try {
+    assert.equal((await call("GET", "/api/workspace")).json.workspace.root, lab);
+    assert.equal((await call("GET", "/api/settings")).json.theme, "dark");
+    fs.writeFileSync(path.join(home, "settings.json"), '{"theme":"light"}');
+    assert.equal((await call("GET", "/api/settings")).json.theme, "light");
+    const said = log.mock.calls.map((c) => String(c.arguments[0]));
+    assert.ok(
+      said.some((l) => /settings\.json isn't watched: EMFILE/.test(l)),
+      said.join("\n"),
+    );
+  } finally {
+    await close();
+  }
+});
