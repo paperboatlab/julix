@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ChangeSet } from "@codemirror/state";
 import { common, diff, matchesPosition, OrderedSession, type Scope, type Batch } from "@paperboatlab/collab/core";
+import { unfit } from "@paperboatlab/collab/file";
 import { type LiveRoute, type Answer, type Adapter, STEPS } from "@paperboatlab/collab/session";
 import { writeNew, writeWhole } from "@paperboatlab/ui/write-server";
 import { type Folder, hashOf, nodeOf } from "./folder.ts";
@@ -258,7 +259,7 @@ export function liveDocument(
         return reply(200, head());
       }
       if (route !== "steps" || !Array.isArray(b.steps) || b.steps.length > STEPS) return reply(400);
-      let result: ReturnType<typeof order.submit>;
+      let result: ReturnType<typeof order.submit>, why: string | undefined;
       try {
         result = order.submit(scope, b as Batch<unknown>, (steps) => {
           const ops = steps.map((v) => adapter.decode(v));
@@ -266,13 +267,13 @@ export function liveDocument(
             ? adapter.applyBatch(state, ops, "peer")
             : ops.reduce((s, o) => adapter.apply(s, o, "peer"), state);
           const text = serialize(next);
-          if (text.includes("\0") || Buffer.byteLength(text) > 8 << 20 || Buffer.from(text).toString() !== text)
-            throw new RangeError();
+          why = unfit(text);
+          if (why) throw new RangeError(why);
           state = next;
           return true;
         });
       } catch {
-        return reply(422);
+        return reply(422, { why });
       }
       switch (result.kind) {
         case "accepted": {

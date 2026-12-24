@@ -162,6 +162,29 @@ test("an emoji that a program changes reaches the windows whole, and a byte orde
   assert.equal(folder.read(file), "second\n");
 });
 
+test("a change the script can't hold is refused with the reason, and the next one is saved", (t) => {
+  const folder = fixture();
+  t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
+  const scope = { workspace: folder.root, window: "one", actor: "first", document: file };
+  const doc = liveDocument(
+    folder,
+    file,
+    () => true,
+    () => {},
+  );
+  const send = (insert: string) =>
+    doc.handle(scope, "steps", { ...doc.head(), steps: [ChangeSet.of({ from: 0, insert }, doc.size()).toJSON()] });
+  for (const [insert, why] of [
+    ["a\0b", "it has a character that a text file can't hold"],
+    ["x".repeat(8 << 20), "it would be larger than 8 MB"],
+  ]) {
+    const { status, body } = send(insert);
+    assert.deepEqual([status, body], [422, { why }]);
+  }
+  assert.equal(send("a").status, 200);
+  assert.equal(folder.read(file), start.replace("x", "ax"));
+});
+
 test("Undo after acknowledgement restores LF and new joins agree after removing CRLF", { skip }, async (t) => {
   const w = await windows();
   t.after(() => w.close());
@@ -300,6 +323,26 @@ test("Ctrl S saves a shared script once, with the focus in the script and in Fil
   await saved("in the script", () => a.keyboard.press("ControlOrMeta+s"));
   await a.getByRole("treeitem", { name: file }).focus();
   await saved("in Files", () => a.keyboard.press("ControlOrMeta+s"));
+});
+
+test("leaving a script waits once to say that what was just typed can't be saved", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const page = await w.open("Rae", 1);
+  await page.getByText("saved", { exact: true }).waitFor();
+  const other = page.locator(".filesp").getByText("other.jl", { exact: true }).first();
+  // in one go, so that the server's answer can't come between the two
+  await other.evaluate((row: HTMLElement) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "a\0b");
+    document.querySelector(".cm-content")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true }));
+    row.click();
+  });
+  await page.getByText(/^What you typed can't be saved in this file: .* A copy without it is kept\.$/).waitFor();
+  assert.match(await page.locator(".cm-content").innerText(), /^x = 1/);
+  assert.equal(w.folder.read(file), start);
+  await other.click();
+  await page.locator(".cm-line").filter({ hasText: "a = 3" }).waitFor();
 });
 
 for (const outcome of ["success", "retry", "newer"])

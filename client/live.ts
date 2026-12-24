@@ -145,6 +145,7 @@ export function connect(path: string, revoked: () => void, actor?: string) {
       };
     },
     async depart() {
+      const { why } = session.status();
       await session.part();
       const status = session.status();
       if (
@@ -154,7 +155,9 @@ export function connect(path: string, revoked: () => void, actor?: string) {
         !status.off &&
         !status.gone &&
         !session.pending &&
-        status.head === "saved"
+        status.head === "saved" &&
+        // what couldn't be saved just now is told here first
+        (!status.why || status.why === why)
       ) {
         await session.close();
         return !closed;
