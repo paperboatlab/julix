@@ -147,6 +147,41 @@ test("a text that keeps no line of the file is another one: the pages start agai
   }
 });
 
+test("a line typed here that another program's save drops is kept in a recovery copy", (t) => {
+  const start = "k = 1\ngain = 2\n",
+    line = { from: start.length, insert: "mine = 4\n" };
+  for (const [what, change, theirs, kept] of [
+    ["a new line", line, "k = 1\ngain = 6\n", true],
+    ["a new line, the file as it was", line, start, true],
+    ["a changed line", { from: 13, to: 14, insert: "20" }, "k = 5\ngain = 2\n", true],
+    ["the program had read the line", line, "k = 1\ngain = 6\nmine = 4\n", false],
+    ["nothing was typed", undefined, "k = 1\n", false],
+  ] as const)
+    for (const another of [false, true]) {
+      const folder = hub(t, { "main.jl": start }),
+        at = path.join(folder.root, "main.jl");
+      const doc = liveDocument(
+        folder,
+        "main.jl",
+        () => true,
+        () => {},
+      );
+      const scope = { workspace: folder.root, window: "one", actor: "first", document: "main.jl" };
+      const steps = change ? [ChangeSet.of(change, doc.size()).toJSON()] : [];
+      assert.equal(doc.handle(scope, "steps", { ...doc.head(), steps }).status, 200);
+      const typed = folder.read("main.jl");
+      if (another) fs.rmSync(at); // git puts another file in its place
+      fs.writeFileSync(at, theirs);
+      doc.refresh();
+      assert.equal(doc.content(), theirs, what);
+      const dir = path.join(folder.data, "recovery");
+      const copies = (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true, encoding: "utf8" }) : [])
+        .filter((name) => name.endsWith(".jl"))
+        .map((name) => fs.readFileSync(path.join(dir, name), "utf8"));
+      assert.deepEqual(copies, kept ? [typed] : [], what);
+    }
+});
+
 test("while the hub's own file can't be read, its packages stay closed: by the last list read, else all of it", async (t) => {
   const own = ".paperboat/hub.toml";
   const toml = 'id = "h_furuta"\n\n[packages]\ngains = { path = "lib/gains" }\nplant = { path = "linked" }\n';
