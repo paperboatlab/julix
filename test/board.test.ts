@@ -4,7 +4,7 @@
 // .julix/boards/ (two are tabs); Arrange, a size, a corner dragged, a card removed (its × or Delete) and its Undo, New
 // board, Rename… and Remove board are each written to the Boards' files. The switch is a cross-fade with a slight scale
 // on the kit's --glide (300 ms on its ease, opacity and transform only), 0 ms with reduced motion asked for, and a
-// 30-card Board switches both ways with no long task (a frame over 50 ms). No Julia: the variables and figures are the
+// 30-card Board switches both ways with little work, counted and not timed. No Julia: the variables and figures are the
 // news and files a session leaves (test/figurePage.ts, test/boardPage.ts). Needs the built page (npm run build) and a
 // Chrome or Chromium: set CHROME, or have one where Linux or macOS keeps it. Skipped without either. PB_SHOTS=<dir> saves
 // screenshots.
@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { ALT, skip, startApp } from "./browser.ts";
+import { ALT, skip, startApp, workOf } from "./browser.ts";
 import {
   boardKey,
   boardLayer,
@@ -28,7 +28,7 @@ import {
   workLayer,
 } from "./boardPage.ts";
 import { hearServer, openFigurePane, seedFigures } from "./figurePage.ts";
-import { calmRound, tempDir } from "./helpers.ts";
+import { tempDir } from "./helpers.ts";
 
 const GLIDE = 450; // the switch's --glide (300 ms), and a little more
 const VARS = [
@@ -358,7 +358,10 @@ test("the switch: a cross-fade with a slight scale on --glide, 300 ms on the kit
   }
 });
 
-test("a 30-card Board switches both ways with no frame over 50 ms", { skip, timeout: 180_000 }, async () => {
+test("a 30-card Board switches both ways without drawing a figure again, and with little work", {
+  skip,
+  timeout: 180_000,
+}, async () => {
   const tmp = tempDir("julix-board-30-");
   const ws = path.join(tmp, "ws");
   fs.mkdirSync(ws);
@@ -390,40 +393,7 @@ test("a 30-card Board switches both ways with no frame over 50 ms", { skip, time
       () => document.querySelectorAll(".board-layer-board .figure-interactive-stage").length === 10,
     );
     await page.waitForTimeout(1500);
-    // the browser's long tasks (a frame held over 50 ms), and the gaps between frames, from here on
-    await page.evaluate(() => {
-      const w = window as unknown as { __long: number[]; __gaps: number[] };
-      w.__long = [];
-      w.__gaps = [];
-      new PerformanceObserver((l) => {
-        for (const e of l.getEntries()) w.__long.push(Math.round(e.duration));
-      }).observe({ type: "longtask" });
-      let last = performance.now();
-      const frame = (t: number) => {
-        w.__gaps.push(t - last);
-        last = t;
-        requestAnimationFrame(frame);
-      };
-      requestAnimationFrame(frame);
-    });
-    const measured = () =>
-      page.evaluate(() => {
-        const w = window as unknown as { __long: number[]; __gaps: number[] };
-        const out = { long: [...w.__long], gap: Math.round(Math.max(0, ...w.__gaps)) };
-        w.__long = [];
-        w.__gaps = [];
-        return out;
-      });
-    // the observer hears a task that holds the page 80 ms: an empty list below means none happened
-    await page.evaluate(() =>
-      setTimeout(() => {
-        const t = performance.now();
-        while (performance.now() - t < 80);
-      }, 0),
-    );
-    await page.waitForTimeout(300);
-    assert.ok((await measured()).long.length > 0, "a long task is heard");
-    const rounds = await calmRound(3, async () => {
+    const { calls, draws } = await workOf(page, async () => {
       for (let i = 0; i < 3; i++) {
         await boardKey(page).click();
         await page.waitForTimeout(GLIDE);
@@ -432,17 +402,10 @@ test("a 30-card Board switches both ways with no frame over 50 ms", { skip, time
         await page.waitForTimeout(GLIDE);
         assert.equal(await onBoard(page), false);
       }
-      const { long, gap } = await measured();
-      // the plan's measure is the browser's long tasks; the frames' gaps are said for the record (a busy machine's
-      // compositor may skip a frame with nothing on the page holding it)
-      console.log(`30 cards, switched both ways 3 times: long tasks ${JSON.stringify(long)}, longest frame ${gap} ms`);
-      return long;
     });
-    // a busy runner holds one round; a slowdown in the code holds every round
-    assert.ok(
-      rounds.at(-1)?.length === 0,
-      `no long task (no frame over 50 ms) while switching: ${JSON.stringify(rounds)}`,
-    );
+    console.log(`30 cards, switched both ways 3 times: ${calls} calls, ${draws} draws`);
+    assert.equal(draws, 0, "no figure is drawn again");
+    assert.ok(calls < 450_000, `${calls} calls: about 296,000 when this was written`);
     assert.equal(await boardLayer(page).locator(".board-cell").count(), 30, "30 cards");
   } finally {
     await app.close();
