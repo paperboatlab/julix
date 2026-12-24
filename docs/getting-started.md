@@ -47,7 +47,7 @@ The folder's name stands in the bar, and **Files** lists what is in it.
 
 ## Write a script
 
-1. Press {kbd}`Ctrl N`, type `tank.jl` and click **Create**.
+1. Click **New script** at the top of **Files** ({kbd}`Ctrl N`), type `tank.jl` and click **Create**.
 2. Replace the text of the new script by this one:
 
 ```julia
