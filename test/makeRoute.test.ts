@@ -303,6 +303,8 @@ test("Make a package in a hub: packages/<name> there through --hub, installed fr
         folder: `~/${path.basename(there)}`,
       });
       assert.equal(typed.json.folder, path.join(there, "newtools"), JSON.stringify(typed.json));
+      const packed = await post("/api/make/pack", { folder: typed.json.folder, to: `~/${path.basename(there)}` });
+      assert.equal(packed.status, 200, JSON.stringify(packed.json));
     } finally {
       fs.rmSync(there, { recursive: true, force: true });
     }

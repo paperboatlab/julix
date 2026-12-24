@@ -79,9 +79,9 @@ export const packRoutes: Routes<Ctx> = {
   // Save as .pbpkg… (`package pack`): a made package's folder, into a folder
   "POST /api/make/pack": async ({ str, madeFolder, folder }) => {
     const from = madeFolder(str("folder")),
-      to = str("to");
+      to = absolute(str("to")); // as typed: ~ is the home folder
     for (const f of [from, to])
-      if (!path.isAbsolute(f) || !fs.statSync(f, { throwIfNoEntry: false })?.isDirectory())
+      if (!fs.statSync(f, { throwIfNoEntry: false })?.isDirectory())
         throw new FolderError(say("julix.msg.not-a-folder", { path: f }));
     staysIn(folder()?.root, path.join(to, `${path.basename(from)}.pbpkg`));
     return await paperboat(["package", "pack", from, "--to", to], 5 * 60_000).catch((e) => {
