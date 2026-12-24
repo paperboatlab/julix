@@ -117,6 +117,6 @@ OrderedCollections.OrderedDict{String, Series} with 2 entries:
 
 ## See also
 
-- **Topics:** [[guides/run/simulate-a-station|Simulate a station]], [[guides/see-results/inspect-a-time-series|Inspect a time series]], [Record and play back signals](pb:simplicial/guides/see-results/record-and-play-signals)
-- **Functions:** [[reference/functions/simulate-flow|simulate (flow)]], [[reference/functions/set-variable|set_variable!]], [[reference/functions/flow-run|FlowRun and recorded]]
+- **Topics:** [[guides/run/simulate-a-station|Simulate a station]], [[guides/see-results/inspect-a-time-series|Look at and edit a time series]], [Record and play back signals](pb:simplicial/guides/see-results/record-and-play-signals)
+- **Functions:** [[reference/functions/simulate-flow|simulate (flow)]], [[reference/functions/set-variable|set_variable!]], [[reference/functions/flow-run|FlowRun, recorded]]
 - **Tutorials:** [[tutorials/balance-a-cart-pole|Balance a cart-pole from a script]]

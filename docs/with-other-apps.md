@@ -31,7 +31,7 @@ Numbers, `true` and `false`, short texts, and vectors and matrices up to 4096 va
 
 ## Run a station or a flow from a script
 
-A *station* is a file with a model that can be simulated, such as a motor or a cart with a pendulum. Simplicial makes stations, and Articula exports them from a model. The package JulixBase runs the same files in Julia, for example a hundred times with a hundred gains: [[guides/run/simulate-a-station|Simulate a station]] and [[guides/run/run-a-flow|Run a flow]]. `set_variable!` writes a gain into the flow's file, where it stays.
+A *station* is a file with a model that can be simulated, such as a motor or a cart with a pendulum. Simplicial makes stations, and Articula exports them from a model. The package JulixBase runs the same files in Julia, for example a hundred times with a hundred gains: [[guides/run/simulate-a-station|Simulate a station]] and [[guides/run/run-a-flow|Run a flow on a station]]. `set_variable!` writes a gain into the flow's file, where it stays.
 
 ## Design a controller for a model from Articula
 

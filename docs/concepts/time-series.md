@@ -74,6 +74,6 @@ Units go along: the sum of two levels is in cm, and a voltage times a current, `
 
 ## See also
 
-- **Topics:** [[guides/see-results/inspect-a-time-series|Inspect a time series]], [[guides/share/save-results|Save results]]
+- **Topics:** [[guides/see-results/inspect-a-time-series|Look at and edit a time series]], [[guides/share/save-results|Save results]]
 - **Functions:** [[reference/functions/series|Series]], [[reference/functions/evaluate|s(t)]], [[reference/functions/synchronize|synchronize]], [[reference/functions/resample|resample]], [[reference/functions/events|Events]]
 - **Tutorials:** [[tutorials/measured-signal|Clean a measured signal]]

@@ -120,4 +120,4 @@ The part from 20 to 30 seconds keeps the first event and not the second.
 ## See also
 
 - **Functions:** [[reference/functions/series|Series]], [[reference/functions/window|window]], [[reference/functions/lines|lines]]
-- **Topics:** [[guides/see-results/inspect-a-time-series|Inspect a time series]]
+- **Topics:** [[guides/see-results/inspect-a-time-series|Look at and edit a time series]]

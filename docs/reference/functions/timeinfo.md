@@ -78,4 +78,4 @@ true
 ## See also
 
 - **Functions:** [[reference/functions/resample|resample]], [[reference/functions/series|Series]]
-- **Topics:** [[guides/see-results/inspect-a-time-series|Inspect a time series]]
+- **Topics:** [[guides/see-results/inspect-a-time-series|Look at and edit a time series]]

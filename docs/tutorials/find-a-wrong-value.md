@@ -134,6 +134,6 @@ Press {kbd}`F5`. The last figure is the one at the top of this page. The hook is
 
 ## See also
 
-- **Topics:** [[guides/run/debug-a-script|Debug a script]], [[guides/run/use-the-repl|Use the REPL]]
+- **Topics:** [[guides/run/debug-a-script|Debug a script]], [[guides/run/use-the-repl|Try an expression in the REPL]]
 - **Concepts:** [[concepts/cells-and-runs|Cells and runs]], [[concepts/folder-and-session|The folder and its session]]
 - **Reference:** [[reference/shortcuts|Keyboard shortcuts]]

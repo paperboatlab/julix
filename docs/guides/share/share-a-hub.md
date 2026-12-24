@@ -61,5 +61,5 @@ Choose {menu}`File > Sign out of shared hub`. If a script has text that isn't sa
 
 ## See also
 
-- **Topics:** [Share a hub](pb:paperboat/guides/hubs/share), [[guides/organise/manage-files|Manage files]], [[guides/run/stop-or-restart|Stop or restart Julia]]
+- **Topics:** [Share a hub](pb:paperboat/guides/hubs/share), [[guides/organise/manage-files|Manage files]], [[guides/run/stop-or-restart|Stop a run or restart Julia]]
 - **Concepts:** [[concepts/shared-hubs|Julix in a shared hub]]: where the code runs and what the others can see

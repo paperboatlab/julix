@@ -128,6 +128,6 @@ save_results("level.pbr", level; title = "Tank level, cleaned")
 
 ## See also
 
-- **Topics:** [[guides/see-results/inspect-a-time-series|Inspect a time series]], [[guides/share/write-files|Read and write files from a script]], [[guides/share/save-results|Save results]]
+- **Topics:** [[guides/see-results/inspect-a-time-series|Look at and edit a time series]], [[guides/share/write-files|Read and write files from a script]], [[guides/share/save-results|Save results]]
 - **Functions:** [[reference/functions/series|Series]], [[reference/functions/window|window]], [[reference/functions/resample|resample]], [[reference/functions/save-results|save_results]]
 - **Tutorials:** [[tutorials/simulate-and-save|Simulate a station and keep the results]]

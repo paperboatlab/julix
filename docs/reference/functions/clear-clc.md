@@ -61,5 +61,5 @@ K = 5.5 cm
 
 ## See also
 
-- **Topics:** [[guides/run/stop-or-restart|Stop a run or restart Julia]], [[guides/run/use-the-repl|Try something out in the REPL]]
+- **Topics:** [[guides/run/stop-or-restart|Stop a run or restart Julia]], [[guides/run/use-the-repl|Try an expression in the REPL]]
 - **Concepts:** [[concepts/cells-and-runs|Cells and runs]]
