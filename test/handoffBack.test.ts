@@ -13,14 +13,14 @@ test("?open= with a path in the folder Julix started on: back to that folder (it
   skip: process.platform === "win32",
 }, async () => {
   const tmp = tempDir("julix-handoff-");
-  const hub = path.join(tmp, "morph_test"),
+  const hub = path.join(tmp, "Furuta Lab"),
     other = path.join(tmp, "other");
   fs.mkdirSync(path.join(hub, ".paperboat"), { recursive: true });
-  fs.writeFileSync(path.join(hub, ".paperboat", "hub.toml"), 'id = "h_back"\nname = "morph_test"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, ".paperboat", "hub.toml"), 'id = "h_back"\nname = "Furuta Lab"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "script.jl"), "# script.jl\n");
   fs.mkdirSync(other);
   fs.writeFileSync(path.join(other, "a.jl"), "x = 1\n");
-  const listed = [{ id: "h_back", name: "morph_test", path: hub, shown: hub, place: "local" }];
+  const listed = [{ id: "h_back", name: "Furuta Lab", path: hub, shown: hub, place: "local" }];
   const cli = fakeCli(
     path.join(tmp, "paperboat"),
     `#!/bin/sh\ncase "$1 $2" in\n  "hub list") echo '${JSON.stringify(listed)}' ;;\n  *) echo '[]' ;;\nesac\n`,
@@ -28,7 +28,7 @@ test("?open= with a path in the folder Julix started on: back to that folder (it
   // `paperboat app open julix <hub>`: the server started on the hub
   const { url, call, close } = await startServer(hub, { tmp, home: path.join(tmp, "pbhome"), bin: cli });
   const root = async () => (await call("GET", "/api/workspace")).json.workspace;
-  const hubWs = { kind: "hub", root: hub, name: "morph_test", hub: "h_back" };
+  const hubWs = { kind: "hub", root: hub, name: "Furuta Lab", hub: "h_back" };
   try {
     assert.deepEqual(await root(), hubWs);
     // the user moves it to another folder

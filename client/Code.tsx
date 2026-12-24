@@ -509,8 +509,10 @@ export function Code({
         },
       },
       {
+        // Vim's :w runs this one too. It goes no further: File › Save has the same key, and would save once more
         key: "Mod-s",
         preventDefault: true,
+        stopPropagation: true,
         run: () => {
           r.current.save();
           return true;
@@ -523,16 +525,15 @@ export function Code({
   const value = useMemo(() => editorText(text), [text]);
   const edited = useRef(onChange);
   edited.current = onChange;
-  const fileText = useMemo(
-    () => [
-      scriptText,
+  const file = useRef(text);
+  file.current = text;
+  // what is typed here; a text read again from the disk is no change of the person's
+  const typed = useMemo(
+    () =>
       EditorView.updateListener.of((u) => {
-        const format = u.view.plugin(scriptText);
-        if (format && u.transactions.some((t) => t.docChanged && !t.isUserEvent("reload"))) {
-          edited.current(format.serialize(u.state.doc.toString()));
-        }
+        if (u.transactions.some((t) => t.docChanged && !t.isUserEvent("reload")))
+          edited.current(scriptText(u.state, file.current));
       }),
-    ],
     [],
   );
   const fig = useRef(onFigure),
@@ -544,7 +545,7 @@ export function Code({
   // biome-ignore lint/correctness/useExhaustiveDependencies: rebuilt when the target of a busy state changes (busy?.to), not on each of its other changes
   const extra = useMemo(
     () => [
-      connection ? link.extensions : fileText,
+      connection ? link.extensions : typed,
       ...(language.id === "julia"
         ? [
             cells,
@@ -561,7 +562,7 @@ export function Code({
           ]
         : []),
     ],
-    [connection, link.extensions, fileText, language, busy?.from, busy?.to, results, variables, breakpoints, stopAt],
+    [connection, link.extensions, typed, language, busy?.from, busy?.to, results, variables, breakpoints, stopAt],
   );
   return (
     <Editor
@@ -569,7 +570,6 @@ export function Code({
       value={link.session?.state.editor.doc.toString() ?? value}
       onView={(view) => {
         if (connection) link.view.current = view;
-        else view?.plugin(scriptText)?.reset(text);
       }}
       onPos={onPos}
       language={language}

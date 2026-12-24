@@ -6,6 +6,7 @@ import {
   exampleLine,
   type Command,
   type Example,
+  type Picked,
   type SearchItem,
   clockTime,
 } from "@paperboatlab/ui";
@@ -15,6 +16,17 @@ import { baseName } from "@paperboatlab/ui/workspace";
 import type { Figure, Variable } from "../../shared/types.ts";
 import type { FigureRef } from "./figures.ts";
 import { sourceName } from "../board/model.ts";
+import { MENUS } from "../commands.ts";
+
+// the ways to begin, in the order Ctrl K shows them before anything is typed
+const FIRST = ["kernel.run", "file.new", "view.board", "file.openFolder", "help.docs"];
+/** What Ctrl K starts with: of the ways to begin, those that can run now (no script open: nothing to run). */
+export const firstSteps = (items: SearchItem[]): string[] =>
+  FIRST.filter((id) => items.some((it) => it.id === id && !it.disabled));
+
+/** The files chosen in Files, as Ctrl K's first heading names them ("For fit.jl", "For 3 files"). */
+export const pickedFiles = (paths: string[]): Picked | undefined =>
+  paths.length ? { kind: "file", name: paths.length > 1 ? `${paths.length} files` : baseName(paths[0]) } : undefined;
 
 export function searchItems(o: {
   /** The workspace's files, by path. */
@@ -36,7 +48,6 @@ export function searchItems(o: {
         label: baseName(p),
         detail: folderOf(p),
         group: "Files",
-        scope: "Files",
         icon: extOf(p) === "jl" ? "file-code" : "file",
         run: () => o.open(p),
       }),
@@ -47,7 +58,6 @@ export function searchItems(o: {
         label: v.name,
         detail: `${v.type} · ${v.summary.slice(0, 40)}`,
         group: "Variables",
-        scope: "Variables",
         icon: "a-variables",
         run: o.showVariables,
       }),
@@ -58,7 +68,6 @@ export function searchItems(o: {
         label: `Figure ${f.n}`,
         detail: `${sourceName(f.source)} · ${clockTime(f.time)}`,
         group: "Figures",
-        scope: "Figures",
         icon: "file-media",
         run: () => o.showFigure({ run: f.run, n: f.n }),
       }),
@@ -76,12 +85,16 @@ export function searchItems(o: {
               : c.menu === "view" && c.group === "panels"
                 ? `${c.checked ? "Hide" : "Show"} ${c.label}`
                 : c.label,
+          alias: c.alias,
+          description: c.description,
           shortcut: c.shortcut,
           group: g,
-          scope: g === EXAMPLES_TO_INSTALL_LABEL ? "Commands" : g,
+          menu: MENUS.find((m) => m.id === c.menu)?.label,
           icon: c.icon ?? "command",
           disabled: !on,
           why: c.why,
+          first: c.first,
+          on: c.on,
           ...(c.meta ? { detail: c.meta } : {}),
           run: c.run,
         };

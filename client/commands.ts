@@ -16,6 +16,7 @@ import { MAKE_LABEL } from "@paperboatlab/ui/packages";
 import { fileMenu, hubCommands, type Workspace } from "@paperboatlab/ui/workspace";
 import type { MenuEntry } from "@paperboatlab/ui";
 import { MAKE_WHY } from "./makeWords.ts";
+import { withWords } from "./searchWords.ts";
 
 /** The panels that show and hide, by the ids the page stores them under (localStorage `julix.panels` and Focus
  *  mode's `julix.focus`; `e` is the editor, in App.tsx's LAYOUT): `l` Files, `f` Figure, `b` REPL, `r` Workspace.
@@ -130,9 +131,14 @@ export function julixCommands(c: CommandsOf): Command[] {
     why: c.notText ? NOT_TEXT : "open a .jl script first",
     when: SCRIPT,
   };
-  const folder = { enabled: !!c.ws, why: "no folder open", when: "a folder or hub is open" };
+  const folder = {
+    enabled: !!c.ws,
+    why: "no folder open",
+    first: "file.openFolder",
+    when: "a folder or hub is open",
+  };
   const u = c.undo;
-  return [
+  return withWords([
     ...fileMenu({
       noun: "script",
       workspace: c.ws,
@@ -252,6 +258,7 @@ export function julixCommands(c: CommandsOf): Command[] {
       icon: "trash",
       enabled: c.figure.shown,
       why: "no figure shows in the Figure pane",
+      first: "kernel.run",
       when: "the Figure pane shows a figure; the figure goes from the pane and the Figures tab, its cards on the Boards stay",
       run: c.figure.onClear,
     },
@@ -341,6 +348,7 @@ export function julixCommands(c: CommandsOf): Command[] {
       menu: "files",
       group: "files",
       icon: "package",
+      on: ["file"],
       enabled: !!c.ws && c.chosen > 0,
       why: c.ws ? describe(MAKE_WHY) : "no folder open",
       when: "files are chosen in Files",
@@ -355,6 +363,7 @@ export function julixCommands(c: CommandsOf): Command[] {
       icon: "package",
       enabled: false,
       why: PACKAGES,
+      first: "kernel.runtimes", // the Launcher on Runtimes › julia, where they are
       when: "never: packages are the Launcher's",
       run: () => {},
     },
@@ -394,7 +403,7 @@ export function julixCommands(c: CommandsOf): Command[] {
     keepCommand({ current: c.current, preview: c.preview }, c.on.keep), // Keep open, in Ctrl K only
     // Open example: <name>, only in Ctrl K: the CLI opens it where it is, in a new window with the example banner
     ...exampleCommands(c.examples, c.on.openExample, c.on.offerExample),
-  ];
+  ]);
 }
 
 /** The keys the script and a debug run answer that no menu holds: the Shortcuts page lists them with the menus'. */

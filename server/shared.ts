@@ -9,7 +9,7 @@ import { socketChannel, WebSocketEndpoint, type LiveRoute } from "@paperboatlab/
 import { TextPresenceRelay } from "@paperboatlab/collab/presence";
 import type { Scope } from "@paperboatlab/collab/core";
 import { failed, file, json, respond, send } from "./responses.ts";
-import { inPackages, LIMIT, liveDocument, OTHERS, packageDirs } from "./liveDocument.ts";
+import { inPackages, LIMIT, liveDocument, others, packageDirs } from "./liveDocument.ts";
 import { type Live, openFiles } from "./openFiles.ts";
 import { JuliaSession } from "./session.ts";
 import { boardsOf } from "./boards.ts";
@@ -65,6 +65,7 @@ function hidden(folder: Folder, file: string) {
 export function lister(folder: Folder) {
   const texts = new Map<string, { size?: number; mtime?: number; text: boolean }>();
   let walking: Promise<Listing> | undefined,
+    after: Promise<Listing> | undefined,
     last: Listing = { tree: [], live: [], notes: [] },
     at = 0;
   // What a rename left behind is found by the renames of open files, else by which file each name has had and the name
@@ -103,7 +104,7 @@ export function lister(folder: Folder) {
       if (e.kind === "dir")
         return folder.isLocked(e.path) || (await nestedHub(e.path)) ? [] : named(e.children ?? [], packages);
       const may =
-        (!OTHERS.test(e.path) || NOTE.test(e.path)) &&
+        (!others(folder, e.path) || NOTE.test(e.path)) &&
         !e.path.includes("\\") &&
         (e.size ?? 0) <= LIMIT &&
         !inPackages(e.path, packages);
@@ -153,17 +154,30 @@ export function lister(folder: Folder) {
       });
     return walking;
   }
+  /** The hub as it is from now on. A walk already on its way may have passed a name that has changed since: it is let
+   *  end, and whoever asks meanwhile gets the one after it. */
+  function fresh() {
+    if (!walking) return list();
+    after ??= walking
+      .catch(() => {})
+      .then(() => {
+        after = undefined;
+        return list();
+      });
+    return after;
+  }
   return {
     list,
+    fresh,
     /** A file somebody has open went from `from` to `to`. */
     renamed(from: string, to: string) {
       for (const [was, now] of renames) if (now === from) renames.set(was, to);
       renames.set(from, to);
       renames.delete(to);
     },
-    /** The file at `path` is `node`, as of now. */
+    /** The file at `path` is `node`, as of now. With none there now (""), which one was last there is still known. */
     saw(path: string, node: string) {
-      had.set(path, node);
+      if (node) had.set(path, node);
     },
     /** Which file was last at `path`, to find it once nothing is there. */
     nodeAt(path: string) {
@@ -381,11 +395,11 @@ export function serveShared(
       }
       if (req.method === "GET" && url.pathname === "/tree") {
         // `tab`: the files a page has open behind the one it shows, to follow them too
-        const found = await hub.list();
+        const found = await hub.fresh();
         return send(res, 200, { ...found, moved: hub.moved(url.searchParams.getAll("tab")) });
       }
-      // Malachite writes a note, and each write gives its file a new identity: the page tells of it here, so that a
-      // move of the note afterwards is still found
+      // Malachite writes a note, and each write gives its file a new identity: a page that wrote or read a new text tells
+      // of it here, so that a move of the note afterwards by another program is still found
       if (req.method === "GET" && url.pathname === "/note") {
         const note = url.searchParams.get("path") ?? "";
         try {

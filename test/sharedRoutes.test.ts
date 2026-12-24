@@ -54,6 +54,19 @@ test("without the permission to run code, only the hub's own routes answer a gue
   assert.equal((await asks("GET /api/boards")).status, 401);
 });
 
+test("where the host's home folder is, a guest is never told, also with the permission to run code", async (t) => {
+  for (const execute of [false, true]) {
+    const { asks } = await shared(t, execute);
+    // what tells the host's own page, and the routes of Make a package, which say paths from it
+    for (const route of ["GET /api/workspace", "POST /api/make/dry", "POST /api/make"]) {
+      const answer = await asks(route, { name: "tools", files: ["a.jl"], where: "hub", licence: "MIT" });
+      const text = await answer.text();
+      assert.equal(answer.status, 403, route);
+      assert.ok(!text.includes(os.homedir()), text);
+    }
+  }
+});
+
 test("a guest who may only edit makes, renames and removes the hub's Boards, as the desktop does", async (t) => {
   const { asks, folder } = await shared(t, false);
   const events = await asks("GET /api/events");

@@ -228,3 +228,44 @@ test("the Board at 480 px: between Files' and the Workspace's slim bars, fewer c
     await app.close();
   }
 });
+
+test("the breakpoint menu opens at the pointer, moved only as far as the window's edge asks", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const tmp = tempDir("julix-bpmenu-");
+  const ws = path.join(tmp, "ws");
+  fs.mkdirSync(ws);
+  fs.writeFileSync(path.join(ws, "a.jl"), Array.from({ length: 60 }, (_, i) => `x${i} = ${i}\n`).join(""));
+  const app = await startApp(ws, { tmp, bin: path.join(tmp, "no-paperboat") });
+  try {
+    for (const [width, height] of [
+      [1100, 700],
+      [480, 400],
+    ]) {
+      const page = await app.page({ viewport: { width, height }, go: false });
+      await page.goto(`${app.url}?open=a.jl`);
+      await page.locator(".cm-content").waitFor();
+      await page.keyboard.press("ControlOrMeta+j"); // the REPL folds: the script reaches down
+      await page.waitForTimeout(900);
+      const script = await page.locator(".cm-scroller").boundingBox();
+      const gutter = await page.locator(".cm-bps").boundingBox();
+      assert.ok(script && gutter);
+      for (const down of [0.05, 0.95]) {
+        const p = { x: gutter.x + gutter.width / 2, y: script.y + down * script.height };
+        await page.mouse.click(p.x, p.y, { button: "right" });
+        const menu = await page.locator(".gmenu").boundingBox();
+        assert.ok(menu);
+        const where = `${width} × ${height}, pointer at ${Math.round(p.y)}: ${JSON.stringify(menu)}`;
+        assert.ok(Math.abs(menu.x - p.x) < 1, where);
+        assert.ok(Math.abs(menu.y - Math.min(p.y, height - 8 - menu.height)) < 1, where);
+        await page.getByRole("menuitem", { name: "Add conditional breakpoint…" }).waitFor();
+        await page.keyboard.press("Escape");
+        await page.locator(".gmenu").waitFor({ state: "detached" });
+      }
+      await page.context().close();
+    }
+  } finally {
+    await app.close();
+  }
+});

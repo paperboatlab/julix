@@ -12,6 +12,14 @@
       "keys": [
         "Ctrl N"
       ],
+      "description": "An empty script.",
+      "alias": [
+        "create",
+        "blank",
+        "new file",
+        "write code",
+        "start over"
+      ],
       "from": "kit"
     },
     {
@@ -22,6 +30,13 @@
       ],
       "keys": [
         "Ctrl O"
+      ],
+      "description": "Opens a file in a tab.",
+      "alias": [
+        "load",
+        "browse",
+        "import",
+        "pick a file"
       ],
       "from": "kit"
     },
@@ -34,6 +49,13 @@
       "keys": [
         "Ctrl Shift O"
       ],
+      "description": "Shows a folder's files at the left.",
+      "alias": [
+        "directory",
+        "workspace",
+        "load folder",
+        "browse folder"
+      ],
       "from": "kit"
     },
     {
@@ -44,6 +66,13 @@
       ],
       "keys": [],
       "when": "Malachite is installed",
+      "description": "Opens one of your hubs, here or on another computer.",
+      "alias": [
+        "open hub",
+        "server",
+        "shared",
+        "join"
+      ],
       "from": "kit"
     },
     {
@@ -56,6 +85,13 @@
         "Ctrl S"
       ],
       "when": "a file is open",
+      "description": "Writes the open file.",
+      "alias": [
+        "write",
+        "keep changes",
+        "store",
+        "save changes"
+      ],
       "from": "kit"
     },
     {
@@ -68,6 +104,13 @@
         "Ctrl Shift S"
       ],
       "when": "a file is open",
+      "description": "Writes a copy under another name and goes on in it.",
+      "alias": [
+        "save a copy",
+        "duplicate",
+        "another name",
+        "new name"
+      ],
       "from": "kit"
     },
     {
@@ -80,6 +123,13 @@
         "Ctrl W"
       ],
       "when": "a file is open",
+      "description": "Closes the tab. Unsaved work is asked for first.",
+      "alias": [
+        "close tab",
+        "dismiss",
+        "shut",
+        "done"
+      ],
       "from": "kit"
     },
     {
@@ -89,6 +139,13 @@
         "File"
       ],
       "keys": [],
+      "description": "Closes the folder or hub. Its files stay as they are.",
+      "alias": [
+        "leave",
+        "exit",
+        "close project",
+        "close workspace"
+      ],
       "from": "kit"
     },
     {
@@ -99,6 +156,13 @@
       ],
       "keys": [
         "Ctrl ,"
+      ],
+      "description": "Theme, text size, editor and the rest.",
+      "alias": [
+        "preferences",
+        "options",
+        "configure",
+        "customize"
       ],
       "from": "kit"
     },
@@ -111,7 +175,14 @@
       "keys": [
         "Ctrl Z"
       ],
-      "when": "there is something to undo"
+      "when": "there is something to undo",
+      "description": "Takes back the last change.",
+      "alias": [
+        "back",
+        "revert",
+        "take back",
+        "oops"
+      ]
     },
     {
       "id": "edit.redo",
@@ -122,7 +193,14 @@
       "keys": [
         "Ctrl Shift Z"
       ],
-      "when": "there is something to redo"
+      "when": "there is something to redo",
+      "description": "Makes the change again that Undo took back.",
+      "alias": [
+        "again",
+        "forward",
+        "repeat",
+        "do over"
+      ]
     },
     {
       "id": "edit.find",
@@ -133,7 +211,14 @@
       "keys": [
         "Ctrl F"
       ],
-      "when": "a script is open"
+      "when": "a script is open",
+      "description": "Finds words in the open script and changes them.",
+      "alias": [
+        "search",
+        "substitute",
+        "rename word",
+        "look for"
+      ]
     },
     {
       "id": "editor.keys.standard",
@@ -142,6 +227,13 @@
         "Edit"
       ],
       "keys": [],
+      "description": "The editor takes the usual keys.",
+      "alias": [
+        "default keys",
+        "normal keys",
+        "keymap",
+        "keybindings"
+      ],
       "from": "kit"
     },
     {
@@ -151,6 +243,13 @@
         "Edit"
       ],
       "keys": [],
+      "description": "The editor takes Vim's keys.",
+      "alias": [
+        "vim mode",
+        "vi",
+        "modal editing",
+        "keymap"
+      ],
       "from": "kit"
     },
     {
@@ -160,6 +259,13 @@
         "Edit"
       ],
       "keys": [],
+      "description": "The editor takes Helix's keys.",
+      "alias": [
+        "helix mode",
+        "hx",
+        "modal editing",
+        "keymap"
+      ],
       "from": "kit"
     },
     {
@@ -172,6 +278,14 @@
         "Ctrl Shift E"
       ],
       "when": "a folder or hub is open",
+      "description": "Goes to the files, shown at the left.",
+      "alias": [
+        "file tree",
+        "explorer",
+        "sidebar",
+        "browser"
+      ],
+      "first": "file.openFolder",
       "from": "kit"
     },
     {
@@ -184,6 +298,14 @@
         "Alt A"
       ],
       "when": "a folder or hub is open",
+      "description": "Goes to another app on these files, or to a file opened lately.",
+      "alias": [
+        "other app",
+        "change app",
+        "go to app",
+        "open in"
+      ],
+      "first": "file.openFolder",
       "from": "kit"
     },
     {
@@ -194,6 +316,13 @@
       ],
       "keys": [
         "Ctrl B"
+      ],
+      "description": "Shows or hides the files at the left.",
+      "alias": [
+        "file tree",
+        "explorer",
+        "sidebar",
+        "browser"
       ]
     },
     {
@@ -204,6 +333,15 @@
       ],
       "keys": [
         "Ctrl Alt F"
+      ],
+      "description": "The last plot.",
+      "alias": [
+        "plot",
+        "graph",
+        "chart",
+        "show plot",
+        "plot pane",
+        "figures"
       ]
     },
     {
@@ -214,6 +352,14 @@
       ],
       "keys": [
         "Ctrl J"
+      ],
+      "description": "One line of Julia at a time.",
+      "alias": [
+        "console",
+        "terminal",
+        "command window",
+        "command line",
+        "prompt"
       ]
     },
     {
@@ -224,6 +370,13 @@
       ],
       "keys": [
         "Ctrl Alt B"
+      ],
+      "description": "Your variables and their values.",
+      "alias": [
+        "variables",
+        "values",
+        "variable explorer",
+        "environment"
       ]
     },
     {
@@ -234,6 +387,14 @@
       ],
       "keys": [
         "Ctrl Shift F"
+      ],
+      "description": "Hides everything but what you work on. The same key brings it back.",
+      "alias": [
+        "full screen",
+        "fullscreen",
+        "hide panels",
+        "zen",
+        "distraction free"
       ],
       "from": "kit"
     },
@@ -246,7 +407,17 @@
       "keys": [
         "Alt B"
       ],
-      "when": "a folder or hub is open; again, back to the script and panels as they were"
+      "when": "a folder or hub is open; again, back to the script and panels as they were",
+      "description": "Several figures side by side.",
+      "alias": [
+        "dashboard",
+        "side by side",
+        "subplot",
+        "plot grid",
+        "multiple plots",
+        "layout"
+      ],
+      "first": "file.openFolder"
     },
     {
       "id": "view.clear-figure",
@@ -257,7 +428,16 @@
       "keys": [
         "Alt Delete"
       ],
-      "when": "the Figure pane shows a figure; the figure goes from the pane and the Figures tab, its cards on the Boards stay"
+      "when": "the Figure pane shows a figure; the figure goes from the pane and the Figures tab, its cards on the Boards stay",
+      "description": "Empties the plot. The Board keeps its own.",
+      "alias": [
+        "clear plot",
+        "clf",
+        "close plots",
+        "delete plot",
+        "reset graph"
+      ],
+      "first": "kernel.run"
     },
     {
       "id": "view.theme.light",
@@ -266,7 +446,14 @@
         "View",
         "Theme"
       ],
-      "keys": []
+      "keys": [],
+      "description": "The light theme, in every app.",
+      "alias": [
+        "theme",
+        "light mode",
+        "bright",
+        "white"
+      ]
     },
     {
       "id": "view.theme.dark",
@@ -275,7 +462,15 @@
         "View",
         "Theme"
       ],
-      "keys": []
+      "keys": [],
+      "description": "The dark theme, in every app.",
+      "alias": [
+        "theme",
+        "dark mode",
+        "night mode",
+        "black",
+        "colors"
+      ]
     },
     {
       "id": "view.theme.system",
@@ -284,7 +479,14 @@
         "View",
         "Theme"
       ],
-      "keys": []
+      "keys": [],
+      "description": "Light or dark, as the computer is.",
+      "alias": [
+        "theme",
+        "automatic theme",
+        "default",
+        "follow"
+      ]
     },
     {
       "id": "kernel.run",
@@ -296,7 +498,15 @@
         "F5",
         "Ctrl Shift Enter"
       ],
-      "when": "a .jl script is open"
+      "when": "a .jl script is open",
+      "description": "Runs the whole file.",
+      "alias": [
+        "execute script",
+        "run file",
+        "start",
+        "play",
+        "run all"
+      ]
     },
     {
       "id": "kernel.cell",
@@ -307,7 +517,15 @@
       "keys": [
         "Ctrl Enter"
       ],
-      "when": "a .jl script is open"
+      "when": "a .jl script is open",
+      "description": "Runs the part between two ## lines.",
+      "alias": [
+        "run selection",
+        "run section",
+        "execute this part",
+        "run block",
+        "run line"
+      ]
     },
     {
       "id": "kernel.debug",
@@ -318,7 +536,15 @@
       "keys": [
         "Ctrl F5"
       ],
-      "when": "a .jl script is open, and no debug run is going"
+      "when": "a .jl script is open, and no debug run is going",
+      "description": "Runs until a breakpoint and waits there.",
+      "alias": [
+        "debugger",
+        "breakpoint",
+        "step through",
+        "pause at line",
+        "inspect variables"
+      ]
     },
     {
       "id": "kernel.controls",
@@ -329,7 +555,15 @@
       "keys": [
         "Ctrl ."
       ],
-      "when": "a folder or hub is open"
+      "when": "a folder or hub is open",
+      "description": "Shows the Run keys over the REPL, or hides them.",
+      "alias": [
+        "run buttons",
+        "toolbar",
+        "player",
+        "run menu"
+      ],
+      "first": "file.openFolder"
     },
     {
       "id": "kernel.interrupt",
@@ -338,7 +572,16 @@
         "Kernel"
       ],
       "keys": [],
-      "when": "something runs"
+      "when": "something runs",
+      "description": "Stops the running code. Your variables stay.",
+      "alias": [
+        "stop",
+        "cancel run",
+        "kill script",
+        "abort",
+        "break",
+        "ctrl c"
+      ]
     },
     {
       "id": "kernel.restart",
@@ -347,7 +590,15 @@
         "Kernel"
       ],
       "keys": [],
-      "when": "a folder or hub is open"
+      "when": "a folder or hub is open",
+      "description": "Starts Julia again. All variables go.",
+      "alias": [
+        "kernel",
+        "reset",
+        "clear variables",
+        "reboot"
+      ],
+      "first": "file.openFolder"
     },
     {
       "id": "kernel.runtimes",
@@ -355,14 +606,31 @@
       "menu": [
         "Kernel"
       ],
-      "keys": []
+      "keys": [],
+      "description": "The Julia versions your code runs in, and their packages.",
+      "alias": [
+        "julia version",
+        "containers",
+        "podman",
+        "engines"
+      ]
     },
     {
       "id": "files.makePackage",
       "label": "Make a package from these…",
       "menu": [],
       "keys": [],
-      "when": "files are chosen in Files"
+      "when": "files are chosen in Files",
+      "description": "One file with all of this, for someone else to install.",
+      "alias": [
+        "share",
+        "bundle",
+        "zip",
+        "distribute"
+      ],
+      "on": [
+        "file"
+      ]
     },
     {
       "id": "kernel.packages",
@@ -371,7 +639,16 @@
         "Kernel"
       ],
       "keys": [],
-      "when": "never: packages are the Launcher's"
+      "when": "never: packages are the Launcher's",
+      "description": "Adds, updates and removes packages.",
+      "alias": [
+        "add package",
+        "install",
+        "pkg",
+        "libraries",
+        "dependencies"
+      ],
+      "first": "kernel.runtimes"
     },
     {
       "id": "help.docs",
@@ -381,6 +658,13 @@
       ],
       "keys": [
         "F1"
+      ],
+      "description": "What a Julia function or type does, from its own docs.",
+      "alias": [
+        "help",
+        "manual",
+        "documentation",
+        "tutorial"
       ]
     },
     {
@@ -391,6 +675,13 @@
       ],
       "keys": [
         "Ctrl /"
+      ],
+      "description": "Every key of this app, in a list.",
+      "alias": [
+        "hotkeys",
+        "keys",
+        "key bindings",
+        "shortcut list"
       ]
     },
     {
@@ -399,7 +690,14 @@
       "menu": [
         "Help"
       ],
-      "keys": []
+      "keys": [],
+      "description": "Julix's own page: what it is, its code and its issues.",
+      "alias": [
+        "source code",
+        "report a bug",
+        "problem",
+        "readme"
+      ]
     },
     {
       "id": "help.about",
@@ -407,7 +705,14 @@
       "menu": [
         "Help"
       ],
-      "keys": []
+      "keys": [],
+      "description": "The version, the license and the people.",
+      "alias": [
+        "version",
+        "license",
+        "credits",
+        "info"
+      ]
     },
     {
       "id": "tab.keep",
@@ -415,6 +720,13 @@
       "menu": [],
       "keys": [],
       "when": "the shown tab is a preview",
+      "description": "Keeps the previewed file's tab, so the next file doesn't replace it.",
+      "alias": [
+        "keep tab",
+        "pin tab",
+        "stop preview",
+        "hold open"
+      ],
       "from": "kit"
     },
     {
@@ -424,6 +736,13 @@
         "View"
       ],
       "keys": [],
+      "description": "A picture of the window to draw arrows and words on.",
+      "alias": [
+        "picture",
+        "capture",
+        "screen shot",
+        "draw on window"
+      ],
       "from": "kit"
     },
     {
@@ -433,6 +752,13 @@
         "View"
       ],
       "keys": [],
+      "description": "Copies a picture of the window to the clipboard.",
+      "alias": [
+        "copy picture",
+        "print screen",
+        "screen grab",
+        "capture window"
+      ],
       "from": "kit"
     },
     {
@@ -442,6 +768,13 @@
         "View"
       ],
       "keys": [],
+      "description": "Takes the last screenshot again and puts your marks back on it.",
+      "alias": [
+        "redo screenshot",
+        "take again",
+        "repeat capture",
+        "same picture"
+      ],
       "from": "kit"
     }
   ]

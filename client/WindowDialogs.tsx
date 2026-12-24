@@ -11,6 +11,7 @@ import {
   type Command,
   type Example,
   type HelpProvider,
+  type Picked,
   type SearchItem,
   type useToasts,
 } from "@paperboatlab/ui";
@@ -29,7 +30,7 @@ import { api, type Workspace } from "./api.ts";
 import { HELP } from "./help.ts";
 import { MakePackage } from "./MakePackage.tsx";
 import { SettingsDialog } from "./SettingsDialog.tsx";
-import { exampleFooter } from "./state/search.ts";
+import { exampleFooter, firstSteps } from "./state/search.ts";
 import type { OfferState } from "./useWorkspace.ts";
 
 type Toasts = ReturnType<typeof useToasts>;
@@ -65,6 +66,7 @@ export function WindowDialogs({
   search,
   setSearch,
   searchItems,
+  picked,
   examples,
   ask,
   setAsk,
@@ -112,6 +114,8 @@ export function WindowDialogs({
   search: boolean;
   setSearch: (on: boolean) => void;
   searchItems: SearchItem[];
+  /** The files chosen in Files, for the search's first rows. */
+  picked?: Picked;
   examples: Example[];
   ask: Ask | null;
   setAsk: (a: Ask | null) => void;
@@ -171,9 +175,10 @@ export function WindowDialogs({
         <HelpScope id={HELP.search}>
           <Search
             items={searchItems}
+            app="julix"
+            picked={picked}
             footer={(sel) => exampleFooter(examples, sel)}
-            scopes={["All", "Files", "Variables", "Figures", "Commands", "Help"]}
-            placeholder={ws ? `Search ${ws.name}, or run a command` : "Run a command"}
+            start={firstSteps(searchItems)}
             onClose={() => setSearch(false)}
           />
         </HelpScope>
@@ -198,6 +203,7 @@ export function WindowDialogs({
             paths={making}
             root={ws.root}
             hub={ws.kind === "hub" && !readOnly ? ws.name : undefined}
+            home={home}
             show={show}
             pickFolder={pickFolder}
             onMade={() => {

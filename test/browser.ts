@@ -68,3 +68,40 @@ export async function startApp(dir: string | null, o: ServerOptions): Promise<Ap
 export const CTRL = process.platform === "darwin" ? "⌘" : "Ctrl";
 /** Alt as the page shows it: Option on a Mac. */
 export const ALT = process.platform === "darwin" ? "Option" : "Alt";
+
+/** What the page works while `act` runs, counted and not timed, so that it is the same on a busy machine: how many of
+ *  the page's functions are called (V8's own count of its scripts' calls), and how often a canvas is drawn on. */
+export async function workOf(page: Page, act: () => Promise<void>) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __draws?: number };
+    if (w.__draws === undefined) {
+      const context = CanvasRenderingContext2D.prototype;
+      for (const name of ["stroke", "fill", "fillText"] as const) {
+        const draw = context[name] as (...args: unknown[]) => void;
+        Object.assign(context, {
+          [name](this: CanvasRenderingContext2D, ...args: unknown[]) {
+            (w.__draws as number)++;
+            return draw.apply(this, args);
+          },
+        });
+      }
+    }
+    w.__draws = 0;
+  });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Profiler.enable");
+  await cdp.send("Profiler.startPreciseCoverage", { callCount: true, detailed: false });
+  const calls = async () => {
+    const { result } = await cdp.send("Profiler.takePreciseCoverage"); // the calls since the last time it was asked
+    const own = result.filter((script) => script.url.startsWith("http"));
+    return own.reduce((n, script) => n + script.functions.reduce((m, f) => m + f.ranges[0].count, 0), 0);
+  };
+  await calls();
+  await act();
+  const work = {
+    calls: await calls(),
+    draws: await page.evaluate(() => (window as unknown as { __draws: number }).__draws),
+  };
+  await cdp.detach();
+  return work;
+}

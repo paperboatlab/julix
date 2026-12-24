@@ -1,10 +1,10 @@
 // The Files panel: the workspace's tree (the kit's FileTree), the kit's Files head (New script and New folder, and ⋯ with
 // Collapse all, undo, redo and the trash), and where the files live at its foot.
-import { describe, Icon, type MenuEntry, type usePanelFit } from "@paperboatlab/ui";
+import { describe, type MenuEntry, type usePanelFit } from "@paperboatlab/ui";
 import {
+  FileIcon,
   FileTree,
   FilesPanel as Files,
-  fileIconFor,
   type FileActions,
   type FileEntry,
   type FileTreeHandle,
@@ -17,16 +17,6 @@ import { files as filesOf, rows } from "./entries.ts";
 import { HELP } from "./help.ts";
 import { FILES_W, SCRIPT_MIN } from "./panelLayout.ts";
 import { usePage } from "./state/page.tsx";
-
-/** A folder's icon, in the file tree's folder colour. */
-function FolderGlyph() {
-  const { icon, tone } = fileIconFor("", "folder");
-  return (
-    <span className="fi" style={{ color: `var(--file-${tone})` }}>
-      <Icon name={icon} size={14} />
-    </span>
-  );
-}
 
 export function FilesPanel({
   files: tree,
@@ -115,12 +105,12 @@ export function FilesPanel({
       <div className="sfoot" title={ws.root}>
         {ws.kind === "hub" ? (
           <>
-            <HubMark size={14} />
+            <HubMark />
             <code>history kept</code>
           </>
         ) : (
           <>
-            <FolderGlyph />
+            <FileIcon name="" kind="folder" className="fi" />
             <code>{tilde(ws.root, home)}</code>
           </>
         )}

@@ -6,6 +6,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { ChangeSet } from "@codemirror/state";
 import { Folder } from "../server/folder.ts";
+import { leaves, mountShared } from "../server/gateway.ts";
 import { destination, liveDocument } from "../server/liveDocument.ts";
 import { lister, serveShared } from "../server/shared.ts";
 import { fileText } from "@paperboatlab/collab/text";
@@ -169,4 +170,110 @@ test("while the hub's own file can't be read, its packages stay closed: by the l
   fs.writeFileSync(path.join(unread.root, own), "");
   for (const file of ["main.jl", ...closed]) assert.throws(() => destination(unread, file), /can't be read/, file);
   assert.deepEqual((await lister(unread).list()).live, []);
+});
+
+test("a file that another program moved is found, also right after it was written or while a list is read", async (t) => {
+  const folder = hub(t, { "Guide.md": "one\n", "Other.md": "two\n" });
+  // a list that is read is given out only once `open` says so
+  let open: Promise<void> | undefined;
+  const read = folder.treeInTurns.bind(folder);
+  folder.treeInTurns = async (seen) => {
+    const entries = await read(seen);
+    await open;
+    return entries;
+  };
+  const shared = serveShared(folder, () => ({ session: "s", name: "Rae", color: 1 }));
+  t.after(() => shared.close());
+  await listening(shared.server);
+  const call = caller(`http://127.0.0.1:${portOf(shared.server)}`);
+  const moved = async (tab: string) => (await call("GET", `/tree?tab=${tab}`)).json.moved;
+  await call("GET", "/access");
+  const at = (name: string) => path.join(folder.root, name);
+
+  // another program writes it (a new file in its place), a page that reads the new text tells of it, and it moves on;
+  // a page that tells of it too late, with nothing at the old name, takes nothing back
+  fs.writeFileSync(at("new.tmp"), "one more\n");
+  fs.renameSync(at("new.tmp"), at("Guide.md"));
+  await call("GET", "/note?path=Guide.md");
+  fs.renameSync(at("Guide.md"), at("Notes.md"));
+  await call("GET", "/note?path=Guide.md");
+  assert.deepEqual(await moved("Guide.md"), { "Guide.md": "Notes.md" });
+
+  // moved after a list has passed it, and asked for while that list is still being read
+  let go!: () => void;
+  open = new Promise((resolve) => {
+    go = resolve;
+  });
+  const listing = call("GET", "/access");
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  fs.renameSync(at("Other.md"), at("Else.md"));
+  const asked = moved("Other.md");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  go();
+  assert.deepEqual(await asked, { "Other.md": "Else.md" });
+  await listing;
+
+  // into a hidden folder: no page hears where
+  fs.mkdirSync(at(".private"));
+  fs.renameSync(at("Else.md"), at(".private/Else.md"));
+  assert.deepEqual(await moved("Else.md"), {});
+});
+
+test("a file type the share leaves to another app has no live text here, also after a rename to it", async (t) => {
+  const model = "model Tank\n  Real h;\nend Tank;\n",
+    name = ".paperboat/hub.toml";
+  const folder = hub(t, { [name]: 'id = "h_furuta"\nschema = 3\n', "main.jl": "k = 1\n", "Tank.mo": model });
+  const at = (file: string) => path.join(folder.root, file);
+  const person = { actor: "rae", name: "Rae", color: 1, session: "s" };
+  /** The hub as `paperboat share` mounts it, and a window in it that opens `file`. */
+  async function share(leave?: string[]) {
+    const mount = await mountShared(folder.root, { execute: false, leave }, () => person);
+    const base = `http://127.0.0.1:${mount.port}`,
+      window = crypto.randomUUID(),
+      stop = new AbortController();
+    t.after(() => {
+      stop.abort();
+      mount.close();
+    });
+    const events: Record<string, unknown>[] = [];
+    const stream = await fetch(`${base}/events?window=${window}&actor=rae`, { signal: stop.signal });
+    void (async () => {
+      for await (const chunk of stream.body!.pipeThrough(new TextDecoderStream()))
+        for (const line of chunk.split("\n")) if (line.startsWith("data: ")) events.push(JSON.parse(line.slice(6)));
+    })().catch(() => {});
+    const post = async (route: string, body: object) => {
+      const r = await fetch(`${base}/${route}`, {
+        method: "POST",
+        headers: { origin: base },
+        body: JSON.stringify({ window, ...body }),
+      });
+      return { status: r.status, body: await r.json().catch(() => null) };
+    };
+    const live = async () => (await (await fetch(`${base}/tree`)).json()).live as string[];
+    return { post, live, events, tree: async () => JSON.stringify((await (await fetch(`${base}/tree`)).json()).tree) };
+  }
+  // no other app has it (Articula isn't shared): Julix edits it, as any text of the hub
+  const alone = await share();
+  assert.deepEqual((await alone.live()).sort(), ["Tank.mo", "main.jl"]);
+  assert.equal((await alone.post("join", { path: "Tank.mo" })).status, 200);
+
+  assert.equal(leaves, true, "what the share asks before it shares Articula beside this Julix");
+  const beside = await share(["mo"]);
+  assert.deepEqual(await beside.live(), ["main.jl"]);
+  assert.match(await beside.tree(), /"Tank\.mo"/, "listed: a click opens it in its app");
+  for (const path of ["Tank.mo", "tank.MO"]) assert.equal((await beside.post("join", { path })).status, 404, path);
+  // a script open here becomes a model: its text is let go, and nothing typed here reaches the file any more
+  const open = await beside.post("join", { path: "main.jl" });
+  assert.equal(open.status, 200);
+  fs.renameSync(at("main.jl"), at("Valve.mo"));
+  for (let i = 0; i < 100 && !beside.events.some((e) => e.type === "file" && e.lost); i++)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(beside.events.some((e) => e.type === "file" && e.lost));
+  const { session, epoch, version } = open.body;
+  const steps = [ChangeSet.of({ from: 0, insert: "x" }, 6).toJSON()];
+  const late = await beside.post("steps", { path: "main.jl", session, epoch, version, steps });
+  assert.notEqual(late.status, 200);
+  assert.equal(fs.readFileSync(at("Valve.mo"), "utf8"), "k = 1\n");
+  assert.ok(!fs.existsSync(at("main.jl")));
+  assert.equal((await beside.post("join", { path: "Valve.mo" })).status, 404);
 });

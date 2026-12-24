@@ -60,7 +60,7 @@ import { FilesPanel } from "./FilesPanel.tsx";
 import { TopBar } from "./TopBar.tsx";
 import { useFiles } from "./useFiles.ts";
 import { useOpen, useStopped } from "./useOpen.ts";
-import { searchItems as searchItemsOf } from "./state/search.ts";
+import { pickedFiles, searchItems as searchItemsOf } from "./state/search.ts";
 import { readRun, useDeepLink, useFirstLoad, useNotStarted, useSharedSession } from "./useStartup.ts";
 import { useRunKeys, useRuns } from "./useRuns.ts";
 import { inside, leaveExample, opened, useHubsAndRecent, useWorkspace } from "./useWorkspace.ts";
@@ -1376,6 +1376,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           search={search}
           setSearch={setSearch}
           searchItems={searchItems}
+          picked={pickedFiles(chosenFiles)}
           examples={examples}
           ask={ask}
           setAsk={setAsk}

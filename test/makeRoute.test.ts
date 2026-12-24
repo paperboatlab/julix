@@ -5,6 +5,7 @@
 // words. Save as .pbpkg… is `package pack`; Show in Packages opens the Launcher on Packages.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { tempDir } from "./helpers.ts";
@@ -35,7 +36,7 @@ else if (a === "package" && b === "make") {
   const rows = files.map((f) => ({ file: f, kind: of(f)?.kind ?? null, label: of(f)?.label ?? null, by: of(f)?.by ?? null }));
   if (args.includes("--dry-run")) {
     const kinds = [...new Set(rows.filter((r) => r.kind).map((r) => r.kind))];
-    console.log(JSON.stringify({ name, folder, files: rows, there: false,
+    console.log(JSON.stringify({ name, folder, files: rows, there: fs.existsSync(folder),
       installed: name.startsWith("given-") ? { name, version: "2.0.0", source: "index:paperboat-index", hub: null } : null,
       addons: kinds.map((k) => ({ kind: k, name: k === "julia-package" ? "Mytools" : name, files: rows.filter((r) => r.kind === k).map((r) => r.file) })) }));
   } else {   // 0.2.0, not the 0.1.0 make starts at today: the version is make's, never a literal (julix#127)
@@ -279,6 +280,34 @@ test("Make a package in a hub: packages/<name> there through --hub, installed fr
         .readFileSync(said, "utf8")
         .includes(`package make mytools ${path.join(dir, "src/fit.jl")} --hub ${dir} --dry-run`),
     );
+    // another place chosen: asked about that one, and whether the package's folder is there already
+    const home = os.homedir(),
+      there = fs.mkdtempSync(path.join(home, "julix-make-there-"));
+    try {
+      fs.mkdirSync(path.join(there, "mytools"));
+      const other = await post("/api/make/dry", { name: "mytools", files: ["src/fit.jl"], folder: there });
+      assert.deepEqual([other.json.folder, other.json.there], [path.join(there, "mytools"), true]);
+      const next = await post("/api/make/dry", { name: "newtools", files: ["src/fit.jl"], folder: there });
+      assert.deepEqual([next.json.folder, next.json.there], [path.join(there, "newtools"), false]);
+      assert.equal(
+        (await post("/api/make/dry", { name: "mytools", files: ["src/fit.jl"], folder: "there" })).status,
+        400,
+        "a whole path",
+      );
+      // a place typed from ~, as the dialog says it
+      const typed = await post("/api/make", {
+        name: "newtools",
+        files: ["src/fit.jl"],
+        licence: "MIT",
+        where: "folder",
+        folder: `~/${path.basename(there)}`,
+      });
+      assert.equal(typed.json.folder, path.join(there, "newtools"), JSON.stringify(typed.json));
+      const packed = await post("/api/make/pack", { folder: typed.json.folder, to: `~/${path.basename(there)}` });
+      assert.equal(packed.status, 200, JSON.stringify(packed.json));
+    } finally {
+      fs.rmSync(there, { recursive: true, force: true });
+    }
     const made = await post("/api/make", { name: "mytools", files: ["src/fit.jl"], licence: "MIT", where: "hub" });
     assert.equal(made.status, 200, JSON.stringify(made.json));
     assert.deepEqual(made.json, {
