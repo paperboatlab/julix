@@ -4,9 +4,8 @@
 // The examples (paperboat#72, #75) come from the same CLI: `paperboat example list --app julix`, `example open <id>`
 // (in place, in a new window whose banner offers a copy) and `example copy <id> --to <folder> --open`.
 import { execFile } from "node:child_process";
-import fs from "node:fs";
 import path from "node:path";
-import { isTrustedHub } from "@paperboatlab/ui/app-server";
+import { hubAt as ownHubAt, HubUnreadable as Unread, isTrustedHub } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
 import type { HubInfo } from "../shared/types.ts";
 import { FolderError } from "./folder.ts";
@@ -73,39 +72,18 @@ export class HubUnreadable extends FolderError {
   }
 }
 
-/** What the system said of a failed read, in its words: "permission denied" (not "EACCES: permission denied, open ..."). */
-const reasonOf = (e: NodeJS.ErrnoException) => /^[A-Z0-9_]+: ([^,]+)/.exec(e.message)?.[1] ?? e.code ?? "it failed";
-
-/** The hub a folder is by its own `.paperboat/hub.toml`, in three answers:
- *  - a hub: its id and name (the folder's name when it has none);
- *  - none, `undefined`: the file is not there (no such file or folder), or it names no id (a folder of notes with
- *    its own settings is no hub);
- *  - unreadable, a thrown `HubUnreadable` naming the hub (`name`, else the folder's) and why: any other read error
- *    (no access, busy, a timeout, an input/output error) and an empty file (a sync client's placeholder).
+/** The hub a folder is by its own `.paperboat/hub.toml`, as every app reads it (the kit's hubAt, paperboat#751), in three
+ *  answers: a hub; `undefined` when the file is not there, or names no id (a folder of notes with its own settings is no
+ *  hub); unreadable, a thrown `HubUnreadable` naming the hub (`name`, else the folder's) and why.
  *  Never a plain folder for a hub that can't be read. Read from the folder, never from `hub list`: a list that is slow,
  *  fails or calls the hub missing (a hub on a synced drive, its files busy) must not turn the hub into a plain folder,
  *  and a list never makes a hub of a folder without the file (a folder with only `.malachite/` is a plain folder). */
 export function hubAt(dir: string, name = path.basename(dir)): { id: string; name: string; path: string } | undefined {
-  let text: string;
   try {
-    text = fs.readFileSync(path.join(dir, ".paperboat", "hub.toml"), "utf8");
+    return ownHubAt(dir);
   } catch (e) {
-    const code = (e as NodeJS.ErrnoException).code;
-    if (code === "ENOENT" || code === "ENOTDIR") return undefined;
-    throw new HubUnreadable(dir, name, reasonOf(e as NodeJS.ErrnoException));
+    throw e instanceof Unread ? new HubUnreadable(dir, name, e.why) : e;
   }
-  if (!text.trim()) throw new HubUnreadable(dir, name, "the file is empty");
-  const value = (key: string) => {
-    const m = new RegExp(`^\\s*${key}\\s*=\\s*"((?:[^"\\\\]|\\\\.)*)"\\s*(?:#.*)?$`, "m").exec(text);
-    if (!m) return undefined;
-    try {
-      return JSON.parse(`"${m[1]}"`) as string;
-    } catch {
-      return m[1];
-    }
-  };
-  const id = value("id");
-  return id ? { id, name: value("name") || path.basename(dir), path: dir } : undefined;
 }
 
 /** Whether `dir` is a hub the user trusts: Paperboat's list has its id and its real folder. A plain folder, and a hub whose
