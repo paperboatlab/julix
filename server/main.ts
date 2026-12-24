@@ -16,6 +16,7 @@ import { say } from "../shared/messages.ts";
 import { PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
 import { examples, hubAbove, hubAt, HubUnreadable, hubs } from "./hubs.ts";
 import { remember, settings, watchSettings } from "./store.ts";
+import { keptApart, trusted } from "./webPage.ts";
 import { JuliaSession } from "./session.ts";
 import type { ServerEvent, Workspace } from "../shared/types.ts";
 import { WORKSPACE_HEADER, workspaceTag } from "../shared/workspaceTag.ts";
@@ -324,8 +325,12 @@ export function serve(
         return send(res, 421, refusal(say("julix.msg.bad-request", { why: "wrong host" })));
       if (req.method !== "GET" && req.headers.origin && !hosts().some((h) => req.headers.origin === `http://${h}`))
         return send(res, 403, refusal(say("julix.msg.bad-request", { why: "wrong origin" })));
-      // a web page in the folder, for the user's browser (the kit's Open in browser): sandboxed, its files beside it
-      if (url.pathname.startsWith(PAGE_ROUTE)) return servePage(req, res, folder?.root, url.pathname);
+      // a web page in the folder, for the user's browser (the kit's Open in browser): sandboxed, its files beside it. Its
+      // scripts read them only in a hub the user trusts
+      if (url.pathname.startsWith(PAGE_ROUTE)) {
+        if (!folder || !trusted(folder.root)) keptApart(res);
+        return servePage(req, res, folder?.root, url.pathname);
+      }
       // the page opened on a file of the folder this server was started on: `paperboat app open julix <folder>`'s url
       // with ?open=<a path in it> (Malachite's Open in Julix). paperboat gives this server for that folder however
       // long ago it moved elsewhere, so it goes back there first; else the file would open in another folder, outside
