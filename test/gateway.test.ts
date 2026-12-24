@@ -1140,6 +1140,27 @@ test("one hub opens notes, flows and scripts with the ordinary switcher", option
   await a.locator(".ed .cm-content").waitFor();
 });
 
+test("a web page of a shared hub opens as its source, with no offer to open it in the browser", options, async (t) => {
+  const w = await fixture(t, false);
+  fs.writeFileSync(w.here("plot.html"), "<h1>Speed</h1>\n");
+  const { page: a } = await w.signIn("Rae");
+  await a.locator(".filesp").getByText("plot.html", { exact: true }).click();
+  await a.waitForURL(`${w.url}?open=plot.html`);
+  await a.locator(".cm-line").filter({ hasText: "<h1>Speed</h1>" }).waitFor();
+  assert.equal(await a.getByRole("note", { name: "A web page" }).count(), 0);
+  // nor in its menu, in Files and on its tab, nor in Ctrl K
+  for (const at of [a.locator(".filesp"), a.locator(".ed").getByRole("tab")]) {
+    await at.getByText("plot.html", { exact: true }).click({ button: "right" });
+    await a.getByRole("menuitem", { name: /^Rename/ }).waitFor();
+    assert.equal(await a.getByRole("menuitem", { name: "Open in browser" }).count(), 0);
+    await a.keyboard.press("Escape");
+  }
+  await a.keyboard.press("ControlOrMeta+k");
+  await a.getByRole("combobox").fill("plot.html");
+  await a.locator(".search-box").getByText("plot.html", { exact: true }).waitFor();
+  assert.equal(await a.getByText("Open in browser").count(), 0);
+});
+
 test("a .mo file opens in Articula where that shares the hub too, never in Julix", options, async (t) => {
   const model = "model Tank\n  Real h;\nend Tank;\n";
   const beside = await fixture(t, false, true);
