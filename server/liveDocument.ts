@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ChangeSet } from "@codemirror/state";
-import { diff, matchesPosition, OrderedSession, type Scope, type Batch } from "@paperboatlab/collab/core";
+import { common, diff, matchesPosition, OrderedSession, type Scope, type Batch } from "@paperboatlab/collab/core";
 import { type LiveRoute, type Answer, type Adapter, STEPS } from "@paperboatlab/collab/session";
 import { writeNew, writeWhole } from "@paperboatlab/ui/write-server";
 import { type Folder, hashOf, nodeOf } from "./folder.ts";
@@ -98,10 +98,7 @@ function between(from: FileText, to: FileText) {
       b = at(hunk.to),
       was = old.sliceString(a, b),
       now = hunk.with.map((l) => l.replace(/\r\n?|\n$/, "\n")).join("");
-    let head = 0,
-      tail = 0;
-    while (head < was.length && head < now.length && was[head] === now[head]) head++;
-    while (tail < was.length - head && tail < now.length - head && was.at(-1 - tail) === now.at(-1 - tail)) tail++;
+    const { head, tail } = common(was, now);
     if (head < was.length - tail || head < now.length - tail)
       changes.push({ from: a + head, to: b - tail, insert: now.slice(head, now.length - tail) });
     // the line breaks of what came, at their places in the new text
@@ -114,6 +111,12 @@ function between(from: FileText, to: FileText) {
     grown += now.length - was.length;
   }
   return fileText.decode({ delta: ChangeSet.of(changes, old.length).toJSON(), breaks });
+}
+
+/** A byte order mark has no meaning inside a file. When it comes first, it would be read as the file's own: it goes. */
+function tidy({ bom, editor: { doc } }: FileText) {
+  const marks = bom ? 0 : (/^\uFEFF*/.exec(doc.line(1).text)?.[0].length ?? 0);
+  return marks ? ChangeSet.of({ from: 0, to: marks }, doc.length) : undefined;
 }
 
 export function liveDocument(
@@ -143,6 +146,7 @@ export function liveDocument(
     size: (state: S) => number,
     verify?: (state: S, disk: S) => boolean,
     change?: (from: S, to: S) => O | undefined,
+    tidy?: (state: S) => O | undefined,
   ) {
     const disk = () => {
       const now = nodeOf(destination(folder, at));
@@ -177,20 +181,25 @@ export function liveDocument(
       }
       return fs.readFileSync(copy, "utf8") === content;
     }
-    // A change from outside (another app's save, a run, the host's editor) is a change like anybody's: it goes to
-    // everyone as a step, and what they are typing stays.
-    function fold(next: string) {
-      const op = written === order.version ? change?.(state, read(next)) : undefined;
-      if (op === undefined) return false;
-      const steps = [adapter.encode(op)],
-        applied = adapter.apply(state, op, "peer");
-      if (serialize(applied) !== next) return false; // more than lines changed (a byte order mark)
+    /** A change by none of the windows goes to everyone as a step. */
+    function step(op: O, applied = adapter.apply(state, op, "peer")) {
+      const steps = [adapter.encode(op)];
       const result = order.submit(DISK, { ...order.position, steps }, () => {
         state = applied;
         return true;
       });
       if (result.kind !== "accepted") return false;
       emit({ type: "live-steps", ...head(), from: result.from, steps });
+      return true;
+    }
+    // A change from outside (another app's save, a run, the host's editor) is a change like anybody's: what people are
+    // typing stays.
+    function fold(next: string) {
+      const op = written === order.version ? change?.(state, read(next)) : undefined;
+      if (op === undefined) return false;
+      const applied = adapter.apply(state, op, "peer");
+      if (serialize(applied) !== next) return false; // more than lines changed (a byte order mark)
+      if (!step(op, applied)) return false;
       raw = next;
       written = order.version;
       sequence++;
@@ -266,10 +275,13 @@ export function liveDocument(
         return reply(422);
       }
       switch (result.kind) {
-        case "accepted":
+        case "accepted": {
           emit({ type: "live-steps", ...head(), from: result.from, steps: b.steps }, scope.window);
+          const extra = tidy?.(state);
+          if (extra !== undefined) step(extra);
           persist();
           return reply(200, { ...order.position, version: result.version });
+        }
         case "duplicate":
         case "current":
           return reply(200, { ...order.position, version: result.version });
@@ -322,5 +334,6 @@ export function liveDocument(
       state.editor.doc.eq(stored.editor.doc) &&
       fileText.write(stored) === fileText.write(state),
     between,
+    tidy,
   );
 }
