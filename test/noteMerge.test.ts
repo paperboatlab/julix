@@ -22,4 +22,6 @@ test("what two people typed into one note both stay, and a change both have is t
   assert.equal(merged("one\n\ntwo\n", "one!\n\ntwo\n", "one!\n\ntwo?\n"), "one!\n\ntwo?\n");
   // theirs took out the line I am typing in: what I typed stays
   assert.match(merged("keep\ndrop\nkeep\n", "keep\ndrop it\nkeep\n", "keep\nkeep\n"), / it/);
+  // mine took out an emoji that theirs changed: the two share a half, and none of it is left alone
+  assert.equal(merged("a 😀 b\n", "a  b\n", "a 😁 b\n"), "a 😁 b\n");
 });
