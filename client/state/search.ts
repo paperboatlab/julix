@@ -6,6 +6,7 @@ import {
   exampleLine,
   type Command,
   type Example,
+  type Picked,
   type SearchItem,
   clockTime,
 } from "@paperboatlab/ui";
@@ -22,6 +23,10 @@ const FIRST = ["kernel.run", "file.new", "view.board", "file.openFolder", "help.
 /** What Ctrl K starts with: of the ways to begin, those that can run now (no script open: nothing to run). */
 export const firstSteps = (items: SearchItem[]): string[] =>
   FIRST.filter((id) => items.some((it) => it.id === id && !it.disabled));
+
+/** The files chosen in Files, as Ctrl K's first heading names them ("For fit.jl", "For 3 files"). */
+export const pickedFiles = (paths: string[]): Picked | undefined =>
+  paths.length ? { kind: "file", name: paths.length > 1 ? `${paths.length} files` : baseName(paths[0]) } : undefined;
 
 export function searchItems(o: {
   /** The workspace's files, by path. */
@@ -89,6 +94,7 @@ export function searchItems(o: {
           disabled: !on,
           why: c.why,
           first: c.first,
+          on: c.on,
           ...(c.meta ? { detail: c.meta } : {}),
           run: c.run,
         };
