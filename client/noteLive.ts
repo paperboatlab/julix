@@ -3,7 +3,7 @@
 // written over, and their Malachite windows take the change in. Malachite's events say when to read it again.
 import { type ChangeSet, Text, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { sha256Hex } from "@paperboatlab/ui/pbr";
+import { sha256Hex } from "@paperboatlab/ui/pbr/node";
 import { incoming } from "./noteMerge.ts";
 
 export const isNote = (path: string) => /\.md$/i.test(path);

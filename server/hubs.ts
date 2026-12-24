@@ -6,6 +6,7 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { isTrustedHub } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
 import type { HubInfo } from "../shared/types.ts";
 import { FolderError } from "./folder.ts";
@@ -105,6 +106,16 @@ export function hubAt(dir: string, name = path.basename(dir)): { id: string; nam
   };
   const id = value("id");
   return id ? { id, name: value("name") || path.basename(dir), path: dir } : undefined;
+}
+
+/** Whether `dir` is a hub the user trusts: Paperboat's list has its id and its real folder. A plain folder, and a hub whose
+ *  file can't be read, is not. Julix only reads the list. */
+export function trusted(dir: string): boolean {
+  try {
+    return isTrustedHub(hubAt(dir)?.id, dir);
+  } catch {
+    return false;
+  }
 }
 
 /** The nearest folder holding `p` (a file's whole path) that is a hub by its own hub.toml (hubAt), unless `skip` says
