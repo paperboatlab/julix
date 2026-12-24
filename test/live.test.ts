@@ -4,6 +4,7 @@ import path from "node:path";
 import os from "node:os";
 import { test } from "node:test";
 import { ChangeSet } from "@codemirror/state";
+import { fileText } from "@paperboatlab/collab/text";
 import { Folder } from "../server/folder.ts";
 import { liveDocument } from "../server/liveDocument.ts";
 import { serveShared, type Access } from "../server/shared.ts";
@@ -128,6 +129,37 @@ test("mixed separators survive a joined empty line and a fresh editor", (t) => {
       edit(2, 2, "x", reopened.size());
       assert.equal(folder.read(file), `${bom}a\r\nx\nc${tail}`);
     }
+});
+
+test("an emoji that a program changes reaches the windows whole, and a byte order mark goes when it comes first", (t) => {
+  const folder = fixture();
+  t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
+  const scope = { workspace: folder.root, window: "one", actor: "first", document: file };
+  const open = (text: string) => {
+    folder.write(file, text);
+    const steps: unknown[] = [];
+    const doc = liveDocument(
+      folder,
+      file,
+      () => true,
+      (event) => event.type === "live-steps" && steps.push(...(event.steps as unknown[])),
+    );
+    const send = (change: ChangeSet) => doc.handle(scope, "steps", { ...doc.head(), steps: [change.toJSON()] }).status;
+    return { doc, steps, send };
+  };
+  // the two share their first half; this window took the emoji out before it heard of the change
+  const { doc, steps, send } = open("# 😀 ok\nend\n");
+  folder.write(file, "# 😁 ok\nend\n");
+  doc.refresh();
+  const theirs = fileText.decode(steps[0]) as ChangeSet;
+  assert.equal(send(ChangeSet.of({ from: 2, to: 4 }, theirs.length).map(theirs)), 200);
+  assert.equal(folder.read(file), "# 😁 ok\nend\n");
+
+  // two files put together, and the first one's text taken out
+  const joined = open("first\n\uFEFFsecond\n");
+  assert.equal(joined.send(ChangeSet.of({ from: 0, to: 6 }, joined.doc.size())), 200);
+  assert.equal(joined.doc.head().saved, true);
+  assert.equal(folder.read(file), "second\n");
 });
 
 test("Undo after acknowledgement restores LF and new joins agree after removing CRLF", { skip }, async (t) => {
