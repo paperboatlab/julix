@@ -29,7 +29,8 @@ You want the samples of a run from five seconds on. A logger rarely writes at ex
 
 ```julia
 using JulixBase
-speed = Series([0.0, 2.49, 5.02, 7.51, 10.0], [0.0, 61.0, 84.0, 93.0, 97.0]; name = "speed", unit = "rad/s")
+speed = Series([0.0, 2.49, 5.02, 7.51, 10.0], [0.0, 61.0, 84.0, 93.0, 97.0];
+    name = "speed", unit = "rad/s")
 i = findtime(speed, 5; nearest = true)
 ```
 

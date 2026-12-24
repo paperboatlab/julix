@@ -69,9 +69,9 @@ The controllers were made for a pole of one metre. A longer pole falls more slow
 ```julia
 for len in (1, 2, 4, 8)
     run = simulate(st, "balance.psf"; p = (pole_length = len,), duration = 30)
-    way = maximum(abs, run["graph-x"].value)
-    lean = abs(run["graph-theta"].value[end])
-    println(len, " m: the cart rolls ", round(way; digits = 2), " m, the pole ", lean < 0.1 ? "stands" : "falls")
+    way = round(maximum(abs, run["graph-x"].value); digits = 2)
+    upright = abs(run["graph-theta"].value[end]) < 0.1
+    println(len, " m: the cart rolls ", way, " m, the pole ", upright ? "stands" : "falls")
 end
 ```
 

@@ -44,7 +44,7 @@ A table of the package DataFrames can stand in the place of `(t = t, level = fit
 
 ## Save a simulation
 
-The result of [[reference/functions/simulate|simulate]] saves in one line, `save_results("run.pbr", r)`. The file then has every output, the settings of the solver, the parameters of the model and the messages of the run. [[tutorials/simulate-and-save|Simulate a station and keep the results]] shows it from the start.
+The result of [[reference/functions/simulate|simulate]] saves in one line, `save_results("run.pbr", r)`. The file then has every output, the parameters of the model, the run settings that you gave, and the messages of the run. [[tutorials/simulate-and-save|Simulate a station and keep the results]] shows it from the start.
 
 ## Save a Board
 

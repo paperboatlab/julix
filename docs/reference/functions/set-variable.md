@@ -77,7 +77,9 @@ In Simplicial, write `K` as the gain of a **Gain** block, and it uses these numb
 
 | Name | Values | Default | Description |
 | --- | --- | --- | --- |
-| `station` | `true`, `false` | `false` | Set a variable of the station. A variable that the flow has already, or sets already for the station, is found without it. |
+| `station` | `true`, `false` | `false` | Set a variable of the station. |
+
+A variable that the flow has already, or sets already for the station, is found without `station = true`.
 
 ## Output arguments
 

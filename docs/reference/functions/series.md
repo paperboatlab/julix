@@ -141,15 +141,17 @@ With the package TimeSeries loaded, `Series(ta)` takes one of its `TimeArray`s.
 
 | Name | Values | Default | Description |
 | --- | --- | --- | --- |
-| `name` | text | `""` | The name of the signal. From one column of a table, the name of the column. |
+| `name` | text | `""` | The name of the signal. |
 | `unit` | text | none | The unit, such as `"cm"` or `"m/s"`. |
-| `interpolation` | `:linear`, `:hold`, `:none` | `:linear` | How to read the series [[reference/functions/evaluate\|between two samples]]: along a straight line, as the earlier sample, or not at all. |
+| `interpolation` | `:linear`, `:hold`, `:none` | `:linear` | How to read [[reference/functions/evaluate\|between two samples]]. |
 | `events` | vector of [[reference/functions/events\|Event]] | none | Notes at certain times, such as "valve opens". |
 | `start` | `Date` or `DateTime` | none | The date and the time of day at 0 seconds. |
-| `labels` | vector of text | none | A name for each element of a value that is a vector or a matrix. |
-| `dt` | positive number | none | The step of even times. `Series(value; dt)` needs it. |
-| `t0` | number | `0.0` | The time of the first value, for `Series(value; dt)`. |
+| `labels` | vector of text | none | Names for the elements of a vector or a matrix. |
+| `dt` | positive number | none | The step of even times. |
+| `t0` | number | `0.0` | The time of the first value, beside `dt`. |
 | `description` | text | none | A sentence about the signal. |
+
+Between two samples, `:linear` follows a straight line, `:hold` keeps the earlier value, and `:none` has no value. A series from one column of a table takes the name of the column when you don't give one.
 
 ## Output arguments
 

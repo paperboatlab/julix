@@ -29,11 +29,11 @@ st = Station("cart-pole.pst")
 problem = ODEProblem(st; tspan = (0, 3))
 at45 = ContinuousCallback((x, t, solver) -> x[3] - π / 4, terminate!)
 run = solve(problem, Tsit5(); callback = at45, reltol = 1e-9, abstol = 1e-9)
-run.t[end], run.u[end]
+run.t[end], run.u[end][3]
 ```
 
 ```text
-(0.652233165095234, [-0.026699753359213856, -0.0948300229080531, 0.785398163397448, 2.9504178992217613])
+(0.652233165095234, 0.785398163397448)
 ```
 
 The run ends at 0.652 seconds, with the four states at this moment.

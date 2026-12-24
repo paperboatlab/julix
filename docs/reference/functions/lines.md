@@ -36,7 +36,8 @@ The setpoint of a tank jumps, and the level follows. Put both into one axis:
 
 ```julia
 using JulixBase, JulixPlot
-setpoint = Series([0, 10, 60], [2.0, 5.0, 5.0]; name = "setpoint", unit = "cm", interpolation = :hold)
+setpoint = Series([0, 10, 60], [2.0, 5.0, 5.0];
+    name = "setpoint", unit = "cm", interpolation = :hold)
 t = 0:0.5:60
 level = Series(t, [x < 10 ? 2.0 : 5 - 3exp(-(x - 10) / 8) for x in t]; name = "level", unit = "cm")
 

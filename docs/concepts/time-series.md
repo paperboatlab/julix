@@ -27,9 +27,9 @@ A sensor gives a value now and then. What was the level after two seconds, when 
 
 | Interpolation | At 2 s | Use it for |
 | --- | --- | --- |
-| `:linear`, the one you get without asking | `4.5` | What changes smoothly: a temperature, a position |
-| `:hold` | `4.0` | What jumps and stays: a switch, a setpoint, the output of a digital controller |
-| `:none` | `missing` | Counts and events, which have no value between two samples |
+| `:linear`, the default | `4.5` | What changes smoothly: a temperature, a position |
+| `:hold` | `4.0` | What jumps and stays: a switch, a setpoint, a digital output |
+| `:none` | `missing` | What has no value between two samples: counts, events |
 
 These are the rules that Simplicial has for the signals it records and plays, so a series means the same in both.
 

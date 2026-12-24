@@ -26,7 +26,8 @@ A logger wrote a temperature whenever it found the time. For a filter you need o
 
 ```julia
 using JulixBase, JulixPlot
-temp = Series([0, 1.3, 2.1, 4.8, 6], [20.0, 24.5, 26.0, 29.4, 30.1]; name = "temperature", unit = "°C")
+temp = Series([0, 1.3, 2.1, 4.8, 6], [20.0, 24.5, 26.0, 29.4, 30.1];
+    name = "temperature", unit = "°C")
 even = resample(temp; dt = 1)
 ```
 
@@ -84,9 +85,11 @@ fig
 
 | Name | Values | Default | Description |
 | --- | --- | --- | --- |
-| `dt` | positive number | | The step in seconds, when you don't give `ts`. |
-| `interpolation` | `:linear`, `:hold`, `:none` | that of `s` | How to read between two samples. The new series keeps it. |
-| `before`, `after` | `:hold`, `:zero`, `:extrapolate`, `:repeat` | `:hold` | What to read before the first and after the last sample, as in [[reference/functions/evaluate\|s(t)]]. |
+| `dt` | positive number | | The step in seconds. |
+| `interpolation` | `:linear`, `:hold`, `:none` | that of `s` | How to read between two samples. |
+| `before`, `after` | `:hold`, `:zero`, `:extrapolate`, `:repeat` | `:hold` | What to read outside the samples. |
+
+You give either `ts` or `dt`. The new series keeps the interpolation that you give. [[reference/functions/evaluate|s(t)]] shows the four rules for `before` and `after`.
 
 ## Output arguments
 

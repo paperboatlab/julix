@@ -109,7 +109,8 @@ after = simulate(st, "balance.psf")
 ```julia
 ## The map, and before and after
 fig = Figure(size = (640, 400))
-left = Axis(fig[1, 1]; title = "rests after (s)", xlabel = "kp_theta (N/rad)", ylabel = "kp_x (N/m)")
+left = Axis(fig[1, 1]; title = "rests after (s)",
+    xlabel = "kp_theta (N/rad)", ylabel = "kp_x (N/m)")
 colours = heatmap!(left, kp_theta, kp_x, times)
 Colorbar(fig[1, 2], colours)
 right = Axis(fig[1, 3]; title = "cart (cm)", xlabel = "t (s)")

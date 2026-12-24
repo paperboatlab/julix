@@ -50,7 +50,8 @@ A graph shows a signal, and a **To series** block keeps one with its unit. `push
 push = Series([0, 5, 5.2], [0.0, 10.0, 0.0]; interpolation = :hold)
 r = simulate(st, "push.psf"; data = Dict("push" => push))
 for (name, s) in recorded(r)
-    println(name, " in ", s.unit, ": from ", round(minimum(s.value); digits = 3), " to ", round(maximum(s.value); digits = 3))
+    low, high = round.(extrema(s.value); digits = 3)
+    println(name, " in ", s.unit, ": from ", low, " to ", high)
 end
 ```
 

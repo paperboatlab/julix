@@ -69,7 +69,8 @@ How long does the pole take to fall to 45°, when it starts from 1, 2, 4 or 8 de
 
 ```julia
 for degrees in (1, 2, 4, 8)
-    θ = simulate(st; p = (theta0 = deg2rad(degrees),), duration = 3, max_step = 0.01)["theta"]
+    start = (theta0 = deg2rad(degrees),)
+    θ = simulate(st; p = start, duration = 3, max_step = 0.01)["theta"]
     i = findfirst(>(π / 4), θ.value)
     println(degrees, "°: ", round(θ.t[i]; digits = 2), " s")
 end
@@ -90,7 +91,8 @@ Each doubling of the start saves 0.17 seconds, because a small angle grows expon
 > ```julia
 > for rtol in (1e-3, 1e-6, 1e-9)
 >     fall = simulate(st; duration = 3, rtol)
->     println("rtol = ", rtol, ": ", fall["theta"](3), " in ", length(fall.t) - 1, " steps")
+>     steps = length(fall.t) - 1
+>     println("rtol = ", rtol, ": ", fall["theta"](3), " in ", steps, " steps")
 > end
 > ```
 >
@@ -110,18 +112,31 @@ Each doubling of the start saves 0.17 seconds, because a small angle grows expon
 
 | Name | Values | Default | Description |
 | --- | --- | --- | --- |
-| `u` | number | `0` | Every input keeps this value. |
-| | vector | | One value for each input. |
-| | `(t = times, u = values)` | | A table. `values` is a vector for one input, or a matrix with a column for each input. Between two times the input follows a straight line, or stays at the earlier value with a third field `interpolation = :hold`. Outside the table it keeps the end values. |
-| | function | | `u(t)` gives a number, or a vector with one value for each input. |
+| `u` | an input, see below | `0` | What drives the station. |
 | `p` | named tuple or `Dict` | those of `st` | Parameters and their values, by name. |
 | `duration` | number, 0 or more | the station's | How long to run, in seconds. |
-| `solver` | `:rk45`, `:rk4`, `:rk2`, `:euler`, `:cvode`, `:ida`, `:discrete` | the station's | The method. `:rk45` and `:cvode` choose their steps by the tolerance. `:rk4`, `:rk2` and `:euler` take steps of `dt`. `:cvode` is for stiff equations. |
-| `dt` | positive number | the station's | The step in seconds, for the methods with a fixed step. |
+| `solver` | a solver, see below | the station's | How the equations are solved. |
+| `dt` | positive number | the station's | The step in seconds, for the solvers with a fixed step. |
 | `rtol`, `atol` | positive numbers | the station's | The relative and the absolute tolerance. |
 | `max_step` | positive number | the station's | The longest step in seconds. |
 
-[Run settings](pb:simplicial/reference/run-settings) in the Simplicial guide describes the solvers one by one.
+**The input `u`** has one of four forms:
+
+| Give | The input |
+| --- | --- |
+| a number | Every input keeps this value. |
+| a vector | Each input keeps its own value. |
+| `(t = times, u = values)` | A table. `values` is a vector for one input, or a matrix with a column for each input. Between two times the input follows a straight line; with a third field, `interpolation = :hold`, it stays at the earlier value. Outside the table it keeps the end values. |
+| a function | `u(t)` gives a number, or a vector with one value for each input. |
+
+**The solver** is one of these. [Run settings](pb:simplicial/reference/run-settings) in the Simplicial guide describes them one by one.
+
+| Solver | Use it for |
+| --- | --- |
+| `:rk45` | Most stations. It chooses its steps by the tolerances. |
+| `:cvode`, `:ida` | Stiff equations, where a very fast and a slow part meet. They choose their steps too. |
+| `:rk4`, `:rk2`, `:euler` | A fixed step of `dt` |
+| `:discrete` | A station that is computed step by step, without derivatives |
 
 ## Output arguments
 

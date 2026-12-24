@@ -68,8 +68,10 @@ window(speed, 1.2, 2.2).t, window(speed, 1.2, 2.2; exact = true).t
 
 | Name | Values | Default | Description |
 | --- | --- | --- | --- |
-| `exact` | `true`, `false` | `false` | Add a sample at `t1` and at `t2` when there is none. |
-| `before`, `after` | `:hold`, `:zero`, `:extrapolate`, `:repeat` | `:hold` | What to read before and after the series, as in [[reference/functions/evaluate\|s(t)]]. |
+| `exact` | `true`, `false` | `false` | Add samples at `t1` and `t2`. |
+| `before`, `after` | `:hold`, `:zero`, `:extrapolate`, `:repeat` | `:hold` | What to read outside the series. |
+
+With `exact`, a sample is added only where there is none. [[reference/functions/evaluate|s(t)]] shows the four rules for `before` and `after`.
 
 ## Output arguments
 

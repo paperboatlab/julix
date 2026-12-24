@@ -84,12 +84,18 @@ uniform   [0.0, 0.5, 1.0, 1.5, 2.0, 2.5]
 
 | Name | Values | Default | Description |
 | --- | --- | --- | --- |
-| `on` | `:union` | `:union` | All times of all series. |
-| | `:intersect` | | The times that every series has. |
-| | `:uniform` | | Even steps of `dt`, from the latest start to the earliest end. |
-| | `:first` | | The times of the first series. |
-| `dt` | positive number | | The step in seconds, only with `:uniform`. |
-| `before`, `after` | `:hold`, `:zero`, `:extrapolate`, `:repeat` | `:hold` | What to read before and after a series, as in [[reference/functions/evaluate\|s(t)]]. |
+| `on` | `:union`, `:intersect`, `:uniform`, `:first` | `:union` | Which times to take. |
+| `dt` | positive number | | The step for `:uniform`, in seconds. |
+| `before`, `after` | `:hold`, `:zero`, `:extrapolate`, `:repeat` | `:hold` | What to read outside a series. |
+
+| `on` | The common times |
+| --- | --- |
+| `:union` | All times of all series |
+| `:intersect` | The times that every series has |
+| `:uniform` | Even steps of `dt`, from the latest start to the earliest end |
+| `:first` | The times of the first series |
+
+[[reference/functions/evaluate|s(t)]] shows the four rules for `before` and `after`.
 
 ## Output arguments
 
