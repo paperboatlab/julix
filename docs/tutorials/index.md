@@ -6,11 +6,13 @@ A tutorial starts from an empty folder and ends with the result in its picture. 
 
 ## Tutorials
 
-| **[[tutorials/compare-on-a-board\|Fit a step response and compare two tries]]** | **[[tutorials/find-a-wrong-value\|Find a wrong value]]** | **[[tutorials/measured-signal\|Clean a measured signal]]** |
+| | ![The way of a ship that turns around, as points, with one line that has a hook in it and one that follows the points](../shots/julix-find-a-wrong-value-result-light.webp) | ![A measured level with false readings and the clean line through it](../shots/julix-measured-signal-result-light.webp) |
 | --- | --- | --- |
+| **[[tutorials/compare-on-a-board\|Fit a step response and compare two tries]]** | **[[tutorials/find-a-wrong-value\|Find a wrong value]]** | **[[tutorials/measured-signal\|Clean a measured signal]]** |
 | Fit a model to a measurement, and keep two tries side by side on a Board. | Stop a script where a value goes wrong, and watch how it gets there. | Read a signal from a CSV file, take out what is wrong, and save it. |
+| ![The angles of three poles that fall over](../shots/julix-simulate-and-save-result-light.webp) | ![A map of 180 pairs of gains, and the position of a cart before and after](../shots/julix-balance-a-cart-pole-result-light.webp) | |
 | **[[tutorials/simulate-and-save\|Simulate a station and keep the results]]** | **[[tutorials/balance-a-cart-pole\|Balance a cart-pole from a script]]** | |
-| Run a compiled model from a script and write its signals to a results file. | Linearise a model, compute a controller, and try it in a flow. | |
+| Run a compiled model from a script, and save the run with what it was made from. | Try 180 pairs of gains on a model, and write the best pair into its flow. | |
 
 ```toctree
 [[tutorials/compare-on-a-board]]

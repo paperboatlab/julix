@@ -74,7 +74,7 @@ While a run waits, these keys move it on. The run controls have the same.
 
 ## Stop only when it matters
 
-A loop may go round a thousand times before it goes wrong. Give the breakpoint a condition, and the run passes it until the condition is true. Right-click the dot, choose **Add condition…** and type Julia code, for example `level < 0`. A ring round the dot shows that it has one. In [[tutorials/find-a-wrong-value|Find a wrong value]] a condition finds one wrong step among thirty.
+A loop may go round a thousand times before it goes wrong. Give the breakpoint a condition, and the run passes it until the condition is true. Right-click the dot, choose **Add condition…** and type Julia code, for example `level < 0`. A ring round the dot shows that it has one. In [[tutorials/find-a-wrong-value|Find a wrong value]] a condition finds one wrong step among sixty.
 
 The **Debug** tab lists all breakpoints with their conditions. Clear a breakpoint's box there to turn it off without losing it; its dot is then hollow.
 

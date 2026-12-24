@@ -26,9 +26,10 @@ Julix runs plain `.jl` files. You split a script into cells, run them one at a t
 
 ## Featured examples
 
-| **[[tutorials/compare-on-a-board\|Fit a step response and compare two tries]]** | **[[tutorials/find-a-wrong-value\|Find a wrong value]]** | **[[tutorials/balance-a-cart-pole\|Balance a cart-pole from a script]]** |
+| | ![The way of a ship that turns around, as points, with one line that has a hook in it and one that follows the points](shots/julix-find-a-wrong-value-result-light.webp) | ![A map of 180 pairs of gains, and the position of a cart before and after](shots/julix-balance-a-cart-pole-result-light.webp) |
 | --- | --- | --- |
-| Fit a model to a measurement, and keep two tries side by side on a Board. | Stop a script where a value goes wrong, and watch how it gets there. | Linearise a model, compute a controller, and try it in a flow. |
+| **[[tutorials/compare-on-a-board\|Fit a step response and compare two tries]]** | **[[tutorials/find-a-wrong-value\|Find a wrong value]]** | **[[tutorials/balance-a-cart-pole\|Balance a cart-pole from a script]]** |
+| Fit a model to a measurement, and keep two tries side by side on a Board. | Stop a script where a value goes wrong, and watch how it gets there. | Try 180 pairs of gains on a model, and write the best pair into its flow. |
 
 [[tutorials/index|Tutorials and examples]] has them all.
 
