@@ -69,7 +69,7 @@ The parameters have the values from the station's file, unless you give others i
 fig = Figure(size = (640, 400))
 ax = Axis(fig[1, 1]; xlabel = "t (s)", ylabel = "angle from upright (°)")
 for len in (0.5, 1, 2)
-    fall = simulate(st; p = (pole_length = len,), u = 0.0, duration = 1.2, dt = 0.01)["theta"]
+    fall = simulate(st; p = (pole_length = len,), u = 0.0, duration = 1.2)["theta"]
     lines!(ax, fall.t, rad2deg.(fall.value); label = "$len m")
 end
 hlines!(ax, [90]; color = :gray, linestyle = :dash)
