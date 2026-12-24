@@ -98,5 +98,6 @@ For the arguments of a function, press {kbd}`F1` in the script and type its name
 
 ## See also
 
-- **Topics:** [[guides/see-results/look-at-a-figure|Look at a figure]], [[guides/share/save-a-figure|Save a figure]], [[concepts/from-matlab|Julix for MATLAB users]]
+- **Topics:** [[guides/see-results/look-at-a-figure|Look at a figure]], [[guides/share/save-a-figure|Save a figure]]
 - **Functions:** [[reference/functions/lines|lines, lines!]] for time series and runs
+- **Concepts:** [[concepts/from-matlab|Julix for MATLAB users]]

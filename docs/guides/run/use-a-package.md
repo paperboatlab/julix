@@ -52,4 +52,5 @@ Both are done in the same place of the Launcher. Julia keeps what it has loaded 
 
 ## See also
 
-- **Topics:** [[guides/run/install-julixbase|Install JulixBase]], [[concepts/folder-and-session|The folder and its session]], [Add a Julia package](pb:paperboat/guides/packages/runtime-package)
+- **Topics:** [[guides/run/install-julixbase|Install JulixBase]], [Add a Julia package](pb:paperboat/guides/packages/runtime-package)
+- **Concepts:** [[concepts/folder-and-session|The folder and its session]]

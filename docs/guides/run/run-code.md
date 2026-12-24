@@ -71,5 +71,6 @@ Click the text to go to the line. The REPL has the whole message, with what Juli
 
 ## See also
 
-- **Topics:** [[concepts/cells-and-runs|Cells and runs]], [[guides/run/use-the-repl|Try an expression in the REPL]], [[guides/run/stop-or-restart|Stop a run or restart Julia]]
+- **Topics:** [[guides/run/use-the-repl|Try an expression in the REPL]], [[guides/run/stop-or-restart|Stop a run or restart Julia]]
+- **Concepts:** [[concepts/cells-and-runs|Cells and runs]]
 - **Reference:** [[reference/shortcuts|Keyboard shortcuts]]

@@ -25,5 +25,4 @@ A picture in a report gets old when the script changes. {menu}`View > Retake the
 
 ## See also
 
-- **Topics:** [Take a screenshot](pb:paperboat/guides/organise/screenshot), with all the tools, their keys and the files that are written
-- **Topics:** [[guides/share/save-a-figure|Save a figure]]
+- **Topics:** [[guides/share/save-a-figure|Save a figure]], and [Take a screenshot](pb:paperboat/guides/organise/screenshot) in the Paperboat guide, with all the tools, their keys and the files that are written

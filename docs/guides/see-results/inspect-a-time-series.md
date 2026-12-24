@@ -65,5 +65,6 @@ The result of [[reference/functions/simulate|simulate]] opens in the same way, w
 
 ## See also
 
-- **Topics:** [[concepts/time-series|Time series]], [[tutorials/measured-signal|Clean a measured signal]]
 - **Functions:** [[reference/functions/series|Series]], [[reference/functions/lines|lines, lines!]], [[reference/functions/window|window]]
+- **Concepts:** [[concepts/time-series|Time series]]
+- **Tutorials:** [[tutorials/measured-signal|Clean a measured signal]]

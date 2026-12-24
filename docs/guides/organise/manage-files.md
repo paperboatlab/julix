@@ -50,6 +50,5 @@ A click on a note, a flow or a model shows a preview of it, with a button that o
 
 ## See also
 
-- **Topics:** [[guides/write/new-script|Make a new script]], [[guides/share/write-files|Read and write files from a script]]
+- **Topics:** [[guides/write/new-script|Make a new script]], [[guides/share/write-files|Read and write files from a script]], and [Manage files](pb:paperboat/guides/organise/files) in the Paperboat guide, for what is the same in every app
 - **Reference:** [[reference/interface#files|Interface: Files]]
-- [Manage files](pb:paperboat/guides/organise/files) in the Paperboat guide: what is the same in every app

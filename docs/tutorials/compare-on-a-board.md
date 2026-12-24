@@ -112,7 +112,7 @@ Drag the new figure, `τ` and `rms` to the Board, beside the pinned ones, and pr
 | Error `rms` | 7.5 °C | 2.8 °C |
 | Time constant `τ` | 210 s | 148 s |
 | Gain `K` | 220 °C | 201 °C |
-| Dead time `delay` | | 24 s |
+| Dead time `delay` | 0 s | 24 s |
 
 The time constant is almost a third shorter. That matters when you design a controller for the oven, which has to know both how long the oven waits and how fast it warms up.
 

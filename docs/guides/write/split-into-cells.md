@@ -63,5 +63,6 @@ To Julia all four are comments. A script with cells runs the same from a termina
 
 ## See also
 
-- **Topics:** [[guides/run/run-code|Run a script, a cell or a line]], [[concepts/cells-and-runs|Cells and runs]]
+- **Topics:** [[guides/run/run-code|Run a script, a cell or a line]]
+- **Concepts:** [[concepts/cells-and-runs|Cells and runs]]
 - **Reference:** [[reference/shortcuts|Keyboard shortcuts]]

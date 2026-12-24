@@ -134,6 +134,7 @@ A row vector from a `.mat` file arrives as a matrix with one row, so write `vec(
 
 ## See also
 
-- **Topics:** [[getting-started|Getting started with Julix]], [[guides/run/debug-a-script|Debug a script]], [[guides/see-results/draw-a-figure|Draw a figure]]
+- **Topics:** [[guides/run/debug-a-script|Debug a script]], [[guides/see-results/draw-a-figure|Draw a figure]]
 - **Concepts:** [Simplicial for Simulink users](pb:simplicial/concepts/from-simulink)
+- **Tutorials:** [[getting-started|Getting started with Julix]]
 - **Reference:** [[reference/shortcuts|Keyboard shortcuts]], [[reference/functions/index|Functions]]

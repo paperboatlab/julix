@@ -66,5 +66,6 @@ Each run of the script then begins with an empty session, as if Julia had just s
 
 ## See also
 
-- **Topics:** [[concepts/folder-and-session|The folder and its session]], [[guides/run/run-code|Run a script, a cell or a line]]
+- **Topics:** [[guides/run/run-code|Run a script, a cell or a line]]
 - **Functions:** [[reference/functions/clear-clc|clear, clc]]
+- **Concepts:** [[concepts/folder-and-session|The folder and its session]]
