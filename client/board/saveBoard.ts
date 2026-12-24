@@ -2,7 +2,7 @@
 // results .pbr (boardResults.ts, on the kit's results writer) where the system's dialog says (the kit's usePickSave):
 // in the folder opened, or for an example its documents folder. Julix's server writes the file. A shared hub's page
 // downloads it instead: a path of the computer is the host's.
-import type { Ask, useToasts } from "@paperboatlab/ui";
+import { type Ask, download, type useToasts } from "@paperboatlab/ui";
 import { baseName, type PickSave, shell, tilde } from "@paperboatlab/ui/workspace";
 import type { BoardCard, BoardFile, Pinned } from "../../shared/boards.ts";
 import { FIGURE } from "../../shared/types.ts";
@@ -27,15 +27,6 @@ async function textOf(p: string): Promise<string> {
   const r = await fetch(rawFile(p));
   if (!r.ok) throw new Error(`${p} can't be read (${r.status})`);
   return r.text();
-}
-
-function download(name: string, bytes: Uint8Array<ArrayBuffer>) {
-  const url = URL.createObjectURL(new Blob([bytes]));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** Figure n of a run as a pinned card keeps it: a JulixPlot figure's JSON, or any other's picture. */
@@ -160,7 +151,7 @@ export async function saveBoard(
         () => null,
       ),
     });
-    if (guestMode) return download(target, new Uint8Array(bytes));
+    if (guestMode) return download(target, new Blob([new Uint8Array(bytes)]));
     const pbr = base64(bytes);
     const said = (r: { path: string }) =>
       show(
