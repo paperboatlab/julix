@@ -8,7 +8,7 @@ import type { Entry } from "../../shared/types.ts";
 import { FolderError } from "../folder.ts";
 import { cli, cliFailed, paperboat } from "../hubs.ts";
 import { installMade, LICENCE, make, makeDry, makeFiles, NAME } from "../make.ts";
-import { real, staysIn, within } from "../paths.ts";
+import { absolute, real, staysIn, within } from "../paths.ts";
 import type { Ctx, FolderCtx, Routes } from "./context.ts";
 
 export const makeRoutes: Routes<FolderCtx> = {
@@ -48,14 +48,15 @@ async function makeOrDry({ body, url, folder, ws, madeHere }: FolderCtx) {
   if (!NAME.test(name)) throw new FolderError(say("julix.msg.package-name", { name }));
   if (!files.length) throw new FolderError(say("julix.msg.no-files-to-make"));
   const abs = files.map((f) => folder.resolve(f));
-  const hub = folder.hub ? folder.root : null;
-  if (url.pathname === "/api/make/dry") return await makeDry(cli(60_000), hub, name, abs);
+  const hub = folder.hub ? folder.root : null,
+    to = body.folder ? absolute(body.folder) : ""; // as typed: ~ is the home folder
+  if (url.pathname === "/api/make/dry")
+    return await makeDry(cli(60_000), to ? { folder: to } : hub ? { hub } : null, name, abs);
   const licence = String(body.licence ?? "");
   if (!LICENCE.test(licence)) throw new FolderError(say("julix.msg.not-a-licence", { licence }));
-  const inHub = body.where === "hub",
-    to = typeof body.folder === "string" ? body.folder : "";
+  const inHub = body.where === "hub";
   if (inHub && !hub) throw new FolderError(say("julix.msg.not-in-hub"));
-  if (!inHub && (!path.isAbsolute(to) || !fs.statSync(to, { throwIfNoEntry: false })?.isDirectory()))
+  if (!inHub && !(to && fs.statSync(to, { throwIfNoEntry: false })?.isDirectory()))
     throw new FolderError(say("julix.msg.which-folder"));
   // what the CLI writes in the opened folder stays in it
   const manifest = path.join(inHub ? path.join(folder.root, "packages") : to, name, "paperboat-package.toml");
