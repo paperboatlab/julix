@@ -13,8 +13,11 @@ export type Broadcast = (event: Fields, except?: string) => void;
 const reply = (status: number, body: Fields = {}): Answer => ({ status, body });
 
 /** Files whose live text is another app's in a hub (Malachite's notes, Simplicial's flowsheets): Julix keeps no live
- *  copy of one, so a file never has two. */
-export const OTHERS = /\.(md|psf|pst)$/i;
+ *  copy of one, so a file never has two. The share may name more (`Folder.leave`: `mo`, Articula's where it is shared). */
+const OTHERS = ["md", "psf", "pst"];
+/** Whether `file` is another app's in this hub. */
+export const others = (folder: Folder, file: string) =>
+  [...OTHERS, ...folder.leave].includes(path.extname(file).slice(1).toLowerCase());
 /** The largest file, in bytes: what every change is held to. */
 export const LIMIT = 8 << 20;
 
@@ -63,7 +66,7 @@ export function inPackages(file: string, packages: string[]) {
  *  Whether it is text is seen when it is read. */
 export function destination(folder: Folder, file: string, packages?: string[]) {
   const parts = file.split("/");
-  if (parts.some((p) => !p || p.startsWith(".") || p.includes("\\")) || OTHERS.test(file))
+  if (parts.some((p) => !p || p.startsWith(".") || p.includes("\\")) || others(folder, file))
     throw new Error(`Invalid destination: ${file}`);
   for (let i = 1; i < parts.length; i++) {
     const dir = path.join(folder.root, ...parts.slice(0, i));
