@@ -1,18 +1,14 @@
 #!/usr/bin/env bash
-# usage: scripts/fetch-handoff.sh <dir> : paperboat (its rpm, unpacked: rpm2cpio and cpio) and Simplicial (its tarball), the pinned releases below, into <dir>,
+# usage: scripts/fetch-handoff.sh <dir> : paperboat (its rpm, unpacked: rpm2cpio and cpio) and Simplicial (its tarball), the releases releases.sh pins, into <dir>,
 # for test/handoff.test.ts: PAPERBOATD=<dir>/pb/usr/bin/paperboatd SIMPLICIAL_STATION=<dir>/simplicial/bin/paperboat-scratchpad
 # and test/example.test.ts: PAPERBOATD, PAPERBOAT_BIN=<dir>/pb/usr/bin/paperboat
 # On macOS (julix#143): paperboat's pkg (unpacked with pkgutil, its usr/local in <dir>/pb/usr: the same paths), and
 # Simplicial's <version>-darwin-<cpu> tarball when the release has one (paperboat#415); without it, no station: the
 # handoff test skips and says so.
 set -euo pipefail
-# The releases CI tests against, one place to raise them (in a pull request that passes CI with them). Not "the newest":
-# a release published between two runs of one commit changed the inputs under it (QA julix 0.4.1). Override with the
-# environment to try another: PAPERBOAT_VERSION=v0.8.0 scripts/fetch-handoff.sh <dir>
-PAPERBOAT_VERSION=${PAPERBOAT_VERSION:-v0.7.0}
-SIMPLICIAL_VERSION=${SIMPLICIAL_VERSION:-v0.5.1}
 [ $# -eq 1 ] || { sed -n 2p "$0" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd -P)
+. "$here/releases.sh"
 dir=$(mkdir -p "$1" && cd "$1" && pwd -P)  # macOS's realpath has no -m
 mkdir -p "$dir/pb" "$dir/simplicial"
 cd "$dir"
