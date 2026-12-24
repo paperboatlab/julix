@@ -11,12 +11,16 @@ import { type Access, serveShared } from "./shared.ts";
 
 /** Says to `paperboat share` that this Julix takes no list of scripts: it shares the hub. */
 export const sharesTheHub = true;
+/** And that it keeps no live text of the file types `grant.leave` names: a file has one live copy, and theirs is in the
+ *  app they are left to (a `.mo` in Articula). `paperboat share` shares Articula beside a Julix that says so. */
+export const leaves = true;
 
 /** The hub `root` for the people who sign in: all of it to edit, and Julia when `grant.execute`. `grant.home` is the
- *  share's own folder: what their runs leave is kept there, not among the host's. */
+ *  share's own folder: what their runs leave is kept there, not among the host's. `grant.leave`: file types (`mo`)
+ *  another app edits. */
 export async function mountShared(
   root: string,
-  grant: { execute: boolean; home?: string },
+  grant: { execute: boolean; home?: string; leave?: string[] },
   authenticate: (request: IncomingMessage) => (Omit<Access, "execute"> & { actor: string }) | undefined,
 ) {
   // a Paperboat that still grants a list of scripts would be giving the whole hub without knowing it
@@ -25,7 +29,7 @@ export async function mountShared(
   hubAt(root); // a hub whose own file can't be read now is not mounted: HubUnreadable names it and why
   const examples = new Examples(undefined, { folder: root, id: process.env.PAPERBOAT_EXAMPLE });
   await examples.ready;
-  const folder = new Folder(root, { hub: true, locked: (p) => examples.locked(p) });
+  const folder = new Folder(root, { hub: true, locked: (p) => examples.locked(p), leave: grant.leave });
   if (folder.root !== root) throw new Error("Invalid Julix workspace");
   packageDirs(root); // read once while the hub is known to be whole: the list to keep if it can't be read later
   const control = grant.execute === true ? new Control() : undefined;

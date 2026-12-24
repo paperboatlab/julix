@@ -158,22 +158,30 @@ export class Folder {
   readonly dataRoot: string;
   /** A hub: its trash is the hub's, shared by every app. */
   readonly hub: boolean;
+  /** File types (`mo`) that another app holds the live text of while this hub is shared. */
+  readonly leave: readonly string[];
   private locked: (abs: string) => boolean;
   /** The trash, in the format every app writes (the kit's trash-server): the hub's `.paperboat/trash/` in a hub,
    *  else `.julix/trash/` (or an example's scratch folder). */
   private bin: FolderTrash;
 
   /** `locked`: whether an absolute path is an example's (none: nothing is); `scratch`: an example's data folder;
-   *  `hub`: the folder is a hub's. */
+   *  `hub`: the folder is a hub's; `leave`: the file types left to another app. */
   constructor(
     root: string,
-    opts: { locked?: (abs: string) => boolean; scratch?: (root: string) => string; hub?: boolean } = {},
+    opts: {
+      locked?: (abs: string) => boolean;
+      scratch?: (root: string) => string;
+      hub?: boolean;
+      leave?: readonly string[];
+    } = {},
   ) {
     this.root = fs.realpathSync(root);
     this.name = path.basename(this.root);
     this.locked = opts.locked ?? (() => false);
     this.readOnly = this.locked(this.root);
     this.hub = !!opts.hub && !this.readOnly;
+    this.leave = opts.leave ?? [];
     this.data = this.readOnly && opts.scratch ? opts.scratch(this.root) : path.join(this.root, ...dataFolder(this.hub));
     this.dataRoot = this.readOnly ? this.data : this.root;
     this.bin = new FolderTrash({

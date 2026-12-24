@@ -89,8 +89,30 @@ async function share(root: string, execute: boolean) {
   };
 }
 
-async function fixture(t: TestContext, execute: boolean) {
+/** An Articula that only signs people in and says which file its page is asked for: `paperboat share` mounts it like
+ *  the real one, which no release brings yet. Its page and its live text are its own tests' (articula test/shared/). */
+const ARTICULA = `import http from "node:http";
+import { once } from "node:events";
+export async function mountShared(root, grant, authenticate) {
+  const server = http.createServer((req, res) => {
+    if (!authenticate(req)) return void res.writeHead(401).end();
+    res.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>Articula</title>");
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return { port: server.address().port, close: () => server.close() };
+}`;
+
+/** `articula`: the sandbox has an Articula too, which shares the hub (ARTICULA). */
+async function fixture(t: TestContext, execute: boolean, articula = false) {
   execFileSync("scripts/sandbox.sh", ["--check"]);
+  if (articula) {
+    const app = path.join(process.env.PAPERBOAT_HOME!, "apps/articula");
+    assert.ok(!fs.existsSync(app), "the sandbox has an Articula of its own");
+    t.after(() => fs.rmSync(app, { recursive: true, force: true }));
+    fs.mkdirSync(path.join(app, "share"), { recursive: true });
+    fs.writeFileSync(path.join(app, "share/gateway.mjs"), ARTICULA);
+  }
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "hub-"));
   const hub = crypto.randomUUID();
   const here = (file: string) => path.join(root, file);
@@ -1116,6 +1138,22 @@ test("one hub opens notes, flows and scripts with the ordinary switcher", option
     await a.waitForURL(`${w.base}/${app}/`);
   }
   await a.locator(".ed .cm-content").waitFor();
+});
+
+test("a .mo file opens in Articula where that shares the hub too, never in Julix", options, async (t) => {
+  const model = "model Tank\n  Real h;\nend Tank;\n";
+  const beside = await fixture(t, false, true);
+  fs.writeFileSync(beside.here("Tank.mo"), model);
+  const { page: a, sockets } = await beside.signIn("Rae");
+  assert.equal(await post(a, "join", { window: windowOf(sockets), path: "Tank.mo" }), 404);
+  // its address in Julix opens nothing here, and a click on it goes to Articula
+  await a.goto(`${beside.url}?open=Tank.mo`);
+  await a.getByText("The requested file is unavailable or not shared. Choose an available file from Files.").waitFor();
+  assert.equal(await a.locator(".cm-content").count(), 0);
+  await a.locator(".filesp").getByText("Tank.mo", { exact: true }).click();
+  await a.waitForURL(`${beside.base}/articula/?open=Tank.mo`);
+  assert.equal(await a.title(), "Articula");
+  assert.equal(fs.readFileSync(beside.here("Tank.mo"), "utf8"), model);
 });
 
 test("shared Run cell executes just its saved cell and keeps the ordinary editor toolbar", options, async (t) => {

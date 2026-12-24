@@ -6,6 +6,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { ChangeSet } from "@codemirror/state";
 import { Folder } from "../server/folder.ts";
+import { leaves, mountShared } from "../server/gateway.ts";
 import { destination, liveDocument } from "../server/liveDocument.ts";
 import { lister, serveShared } from "../server/shared.ts";
 import { fileText } from "@paperboatlab/collab/text";
@@ -216,4 +217,63 @@ test("a file that another program moved is found, also right after it was writte
   fs.mkdirSync(at(".private"));
   fs.renameSync(at("Else.md"), at(".private/Else.md"));
   assert.deepEqual(await moved("Else.md"), {});
+});
+
+test("a file type the share leaves to another app has no live text here, also after a rename to it", async (t) => {
+  const model = "model Tank\n  Real h;\nend Tank;\n",
+    name = ".paperboat/hub.toml";
+  const folder = hub(t, { [name]: 'id = "h_furuta"\nschema = 3\n', "main.jl": "k = 1\n", "Tank.mo": model });
+  const at = (file: string) => path.join(folder.root, file);
+  const person = { actor: "rae", name: "Rae", color: 1, session: "s" };
+  /** The hub as `paperboat share` mounts it, and a window in it that opens `file`. */
+  async function share(leave?: string[]) {
+    const mount = await mountShared(folder.root, { execute: false, leave }, () => person);
+    const base = `http://127.0.0.1:${mount.port}`,
+      window = crypto.randomUUID(),
+      stop = new AbortController();
+    t.after(() => {
+      stop.abort();
+      mount.close();
+    });
+    const events: Record<string, unknown>[] = [];
+    const stream = await fetch(`${base}/events?window=${window}&actor=rae`, { signal: stop.signal });
+    void (async () => {
+      for await (const chunk of stream.body!.pipeThrough(new TextDecoderStream()))
+        for (const line of chunk.split("\n")) if (line.startsWith("data: ")) events.push(JSON.parse(line.slice(6)));
+    })().catch(() => {});
+    const post = async (route: string, body: object) => {
+      const r = await fetch(`${base}/${route}`, {
+        method: "POST",
+        headers: { origin: base },
+        body: JSON.stringify({ window, ...body }),
+      });
+      return { status: r.status, body: await r.json().catch(() => null) };
+    };
+    const live = async () => (await (await fetch(`${base}/tree`)).json()).live as string[];
+    return { post, live, events, tree: async () => JSON.stringify((await (await fetch(`${base}/tree`)).json()).tree) };
+  }
+  // no other app has it (Articula isn't shared): Julix edits it, as any text of the hub
+  const alone = await share();
+  assert.deepEqual((await alone.live()).sort(), ["Tank.mo", "main.jl"]);
+  assert.equal((await alone.post("join", { path: "Tank.mo" })).status, 200);
+
+  assert.equal(leaves, true, "what the share asks before it shares Articula beside this Julix");
+  const beside = await share(["mo"]);
+  assert.deepEqual(await beside.live(), ["main.jl"]);
+  assert.match(await beside.tree(), /"Tank\.mo"/, "listed: a click opens it in its app");
+  for (const path of ["Tank.mo", "tank.MO"]) assert.equal((await beside.post("join", { path })).status, 404, path);
+  // a script open here becomes a model: its text is let go, and nothing typed here reaches the file any more
+  const open = await beside.post("join", { path: "main.jl" });
+  assert.equal(open.status, 200);
+  fs.renameSync(at("main.jl"), at("Valve.mo"));
+  for (let i = 0; i < 100 && !beside.events.some((e) => e.type === "file" && e.lost); i++)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(beside.events.some((e) => e.type === "file" && e.lost));
+  const { session, epoch, version } = open.body;
+  const steps = [ChangeSet.of({ from: 0, insert: "x" }, 6).toJSON()];
+  const late = await beside.post("steps", { path: "main.jl", session, epoch, version, steps });
+  assert.notEqual(late.status, 200);
+  assert.equal(fs.readFileSync(at("Valve.mo"), "utf8"), "k = 1\n");
+  assert.ok(!fs.existsSync(at("main.jl")));
+  assert.equal((await beside.post("join", { path: "Valve.mo" })).status, 404);
 });
