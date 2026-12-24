@@ -24,7 +24,8 @@ function preview(stage: HTMLElement): string | null {
   return w ? stagePng(stage, Math.min(1, 216 / w), true) : null;
 }
 
-/** A figure that throws while drawn (a 3D axis with no WebGL context) fails here, alone: the page stays. */
+/** A figure that throws while it is drawn fails here, alone: the page stays. (A 3D axis without WebGL doesn't throw: the
+ *  kit's SceneView says so in its place, and the figure's other axes draw.) */
 export class FigureBoundary extends Component<{ children: ReactNode }, { error: string }> {
   state = { error: "" };
   static getDerivedStateFromError(e: unknown) {

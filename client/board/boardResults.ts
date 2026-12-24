@@ -8,20 +8,18 @@ import { arrange } from "@paperboatlab/ui/board";
 import type { Plot2DLayer } from "@paperboatlab/ui/plot";
 import {
   csvLine,
+  EVENTS_COLUMNS,
   formatDouble,
   type PbrWritten,
   pathProblem,
   readPbr,
-  rewritePbr,
-  type TomlTable,
-} from "@paperboatlab/ui/pbr";
-import {
-  EVENTS_COLUMNS,
-  signalColumns,
   RESULTS_LAYOUT,
   ResultsWriter,
   type ResultsValue,
-} from "@paperboatlab/ui/results";
+  rewritePbr,
+  signalColumns,
+  type TomlTable,
+} from "@paperboatlab/ui/pbr/node";
 import {
   type Board,
   type BoardCard,
