@@ -11,6 +11,7 @@ import {
   type Command,
   type Example,
   type HelpProvider,
+  type Picked,
   type SearchItem,
   type useToasts,
 } from "@paperboatlab/ui";
@@ -65,6 +66,7 @@ export function WindowDialogs({
   search,
   setSearch,
   searchItems,
+  picked,
   examples,
   ask,
   setAsk,
@@ -112,6 +114,8 @@ export function WindowDialogs({
   search: boolean;
   setSearch: (on: boolean) => void;
   searchItems: SearchItem[];
+  /** The files chosen in Files, for the search's first rows. */
+  picked?: Picked;
   examples: Example[];
   ask: Ask | null;
   setAsk: (a: Ask | null) => void;
@@ -171,6 +175,8 @@ export function WindowDialogs({
         <HelpScope id={HELP.search}>
           <Search
             items={searchItems}
+            app="julix"
+            picked={picked}
             footer={(sel) => exampleFooter(examples, sel)}
             start={firstSteps(searchItems)}
             onClose={() => setSearch(false)}

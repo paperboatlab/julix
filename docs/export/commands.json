@@ -627,6 +627,9 @@
         "bundle",
         "zip",
         "distribute"
+      ],
+      "on": [
+        "file"
       ]
     },
     {

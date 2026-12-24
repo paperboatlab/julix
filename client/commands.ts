@@ -348,6 +348,7 @@ export function julixCommands(c: CommandsOf): Command[] {
       menu: "files",
       group: "files",
       icon: "package",
+      on: ["file"],
       enabled: !!c.ws && c.chosen > 0,
       why: c.ws ? describe(MAKE_WHY) : "no folder open",
       when: "files are chosen in Files",
