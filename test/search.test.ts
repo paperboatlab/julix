@@ -6,18 +6,20 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { skip, startApp } from "./browser.ts";
-import { tempDir } from "./helpers.ts";
+import { quietCli, tempDir } from "./helpers.ts";
 
 test("Ctrl K starts with what can run, finds a command by another word, and says why one can't run", {
   skip,
   timeout: 90_000,
 }, async () => {
   const tmp = tempDir("julix-search-");
-  const hub = path.join(tmp, "hub");
+  const hub = path.join(tmp, "hub"),
+    cli = path.join(tmp, "paperboat");
   fs.mkdirSync(path.join(hub, ".paperboat"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".paperboat", "hub.toml"), 'id = "h_search"\nname = "Furuta Lab"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "swing_up.jl"), "## Plot\nθ = range(0, 2π; length = 200)\n");
-  const app = await startApp(hub, { tmp });
+  quietCli(cli);
+  const app = await startApp(hub, { tmp, bin: cli });
   const shots = process.env.PB_SHOTS;
   try {
     const page = await app.page({ viewport: { width: 1200, height: 800 } });
