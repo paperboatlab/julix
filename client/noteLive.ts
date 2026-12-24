@@ -1,6 +1,7 @@
 // A note in a shared hub is Malachite's, so this page edits Malachite's copy of it. Each change is written on top of the
 // text last read (PUT /api/note's `base`), what others typed meanwhile is merged in first, so nothing of theirs is
-// written over, and their Malachite windows take the change in. Malachite's events say when to read it again.
+// written over, and their Malachite windows take the change in. Malachite's events say when to read it again. A note that
+// is renamed or moved is followed by Malachite's log; one that is nowhere is looked for again, ever less often.
 import { type ChangeSet, Text, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { sha256Hex } from "@paperboatlab/ui/pbr/node";
@@ -12,14 +13,19 @@ const MALACHITE = "../malachite/";
 /** How long after the last key a change is written, and after a lost connection tried again. */
 const PAUSE = 300,
   AGAIN = 2000;
+/** How long until a note that is nowhere is looked for again: twice as long each time, up to the second. */
+const SEEK = 1000,
+  SEEK_MAX = 15000;
 
-type Answer = { status: number; ok: boolean; body: unknown };
+/** `at`: when Malachite answered, by its own clock. */
+type Answer = { status: number; ok: boolean; body: unknown; at?: number };
 type Note = { text: string; sealed?: boolean };
 /** One request to Malachite; status 0: no answer. */
 async function ask(route: string, init?: RequestInit): Promise<Answer> {
   try {
     const r = await fetch(MALACHITE + route, { ...init, signal: AbortSignal.timeout(15000) });
-    return { status: r.status, ok: r.ok, body: await r.json().catch(() => ({})) };
+    const at = Date.parse(r.headers.get("date") ?? "") || undefined;
+    return { status: r.status, ok: r.ok, body: await r.json().catch(() => ({})), at };
   } catch {
     return { status: 0, ok: false, body: {} };
   }
@@ -42,18 +48,22 @@ export class NoteSession {
   private turn: Promise<unknown> = Promise.resolve();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
+  /** Nothing is at its name: what is typed waits here till it is found, or back. */
+  private absent = false;
   private heard = new Set<() => void>();
   private watched = new Set<() => void>();
   /** The view the others' changes go in (`followView`). */
   view?: () => EditorView | null;
 
   readonly path: string;
-  /** `at`: the note's path now; `missing`: nothing is there; `found`: it was read; `written`: a write was made. */
+  /** `at`: the note's path now; `missing`: nothing is there, answered with whether it has another path now; `found`: it
+   *  was read, at that time of Malachite's clock; `replaced`: its file is another one, by a write of this page's or of
+   *  somebody else's. */
   private readonly o: {
     at: () => string;
-    missing: () => Promise<void>;
-    found: () => void;
-    written: () => void;
+    missing: () => Promise<boolean>;
+    found: (at?: number) => void;
+    replaced: () => void;
     revoked: () => void;
   };
 
@@ -100,7 +110,7 @@ export class NoteSession {
   edit(changes: ChangeSet) {
     this.state = { editor: { doc: changes.apply(this.doc) }, delta: null };
     this.failed = undefined;
-    this.later(PAUSE);
+    if (!this.absent) this.later(PAUSE);
     this.tell();
   }
 
@@ -135,16 +145,23 @@ export class NoteSession {
     return done;
   }
 
-  private async read() {
+  private async read(): Promise<boolean> {
     const r = await ask(`api/note?path=${encodeURIComponent(this.o.at())}`);
     if (r.status === 401) this.o.revoked();
-    else if (r.status === 404) await this.o.missing();
-    else if (!r.ok && r.status) this.failed = why(r.body, "Could not read it");
+    else if (r.status === 404) {
+      if (await this.o.missing()) return this.read();
+      this.absent = true;
+    } else if (!r.ok && r.status) this.failed = why(r.body, "Could not read it");
     if (!r.ok) return false;
-    const note = r.body as Note;
+    const note = r.body as Note,
+      before = this.held;
     this.sealed = !!note.sealed;
     this.take(note.text);
-    this.o.found();
+    this.o.found(r.at);
+    if (this.held !== before) this.o.replaced();
+    // what was typed while it was nowhere, joined with what is there now, is written like any typing
+    if (this.absent && this.pending) this.later(PAUSE);
+    this.absent = false;
     return true;
   }
 
@@ -192,14 +209,14 @@ export class NoteSession {
       if (r.ok) {
         this.saved = sent;
         this.held = text;
-        this.o.written();
+        this.o.replaced();
       } else if (r.status === 401) this.o.revoked();
       else if (r.status) this.failed = why(r.body, "Could not save");
       else this.unanswered = sent;
       break;
     }
     // typed meanwhile, or not written for want of an answer
-    if (this.pending && !this.failed) this.later(this.unanswered ? AGAIN : PAUSE);
+    if (this.pending && !this.failed && !this.absent) this.later(this.unanswered ? AGAIN : PAUSE);
   }
 }
 
@@ -219,28 +236,77 @@ export function connectNote(path: string, revoked: () => void) {
     lost = gone;
     for (const listener of listeners) listener();
   }
-  // moved: the hub's list knows the name it has now (server/shared.ts); else it is in the trash, or gone
-  async function missing() {
-    const moved = await fetch(`tree?${new URLSearchParams({ tab: at })}`)
+  let since = Number.POSITIVE_INFINITY,
+    pause = SEEK,
+    seeking: ReturnType<typeof setTimeout> | undefined;
+  /** Its path now by Malachite's log, from the moves since it was last read at the path it had. */
+  async function logged() {
+    const r = await ask("api/log?limit=500");
+    if (!r.ok || !Array.isArray(r.body)) return;
+    let to = at,
+      last = since;
+    // the newest first; a line that couldn't be read has none of these
+    for (const e of (r.body as { time?: string; action?: string; target?: string; details?: { from?: unknown } }[])
+      .slice()
+      .reverse()) {
+      const time = Date.parse(e.time ?? ""),
+        from = e.details?.from;
+      if (e.action !== "file.moved" || !(time >= since) || !e.target || typeof from !== "string") continue;
+      if (to !== from && !to.startsWith(`${from}/`)) continue; // it, or a folder it is in
+      to = e.target + to.slice(from.length);
+      last = time;
+    }
+    // a hidden name isn't one a shared hub's page hears of: the note is no longer there
+    if (to === at || to.split("/").some((part) => part.startsWith("."))) return;
+    since = last;
+    return to;
+  }
+  /** Its path now by the hub's list, which knows a file that another program moved (server/shared.ts). */
+  const listed = () =>
+    fetch(`tree?${new URLSearchParams({ tab: at })}`)
       .then((r) => r.json())
       .then(
         (found) => found.moved?.[at] as string | undefined,
         () => undefined,
       );
-    if (moved) {
-      file(moved);
-      return void session.pull();
+  /** Nothing is at its path. Whether it has another now, which is taken; else it is in the trash, or nowhere. */
+  async function missing() {
+    const from = at;
+    const to = (await logged()) ?? (await listed());
+    if (at !== from) return true; // this page moved it meanwhile
+    if (to) {
+      file(to);
+      return true;
     }
     const r = await ask("api/trash");
-    if (!r.ok) return;
-    const entry = (r.body as { id: string; path: string }[]).find((e) => at === e.path || at.startsWith(`${e.path}/`));
-    file(at, entry?.id, !entry);
+    const entry = r.ok
+      ? (r.body as { id: string; path: string }[]).find((e) => at === e.path || at.startsWith(`${e.path}/`))
+      : undefined;
+    if (r.ok) file(at, entry?.id, !entry);
+    if (!entry) seek();
+    return false;
+  }
+  /** Looks for it again in a while, and goes on so while it is nowhere, whatever a look is answered. */
+  function seek() {
+    clearTimeout(seeking);
+    if (closed) return;
+    const look = setTimeout(async () => {
+      await session.pull();
+      if (seeking === look && lost) seek();
+    }, pause);
+    seeking = look;
+    pause = Math.min(2 * pause, SEEK_MAX);
   }
   const session = new NoteSession(path, {
     at: () => at,
     missing,
-    found: () => file(at),
-    written: () => void fetch(`note?${new URLSearchParams({ path: at })}`).catch(() => {}),
+    found: (when) => {
+      since = when ?? Number.POSITIVE_INFINITY;
+      clearTimeout(seeking);
+      pause = SEEK;
+      file(at);
+    },
+    replaced: () => void fetch(`note?${new URLSearchParams({ path: at })}`).catch(() => {}),
     revoked,
   });
   function listen() {
@@ -293,6 +359,7 @@ export function connectNote(path: string, revoked: () => void) {
     close() {
       closed = true;
       clearTimeout(retry);
+      clearTimeout(seeking);
       stream.close();
       session.stop();
     },
