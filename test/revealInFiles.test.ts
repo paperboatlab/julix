@@ -76,7 +76,7 @@ test("an .html file offers the browser: the bar above its source, the menu, and 
     await bar.getByRole("button", { name: "Open in browser" }).click();
     const opened = await popup;
     await opened.waitForLoadState();
-    assert.match(opened.url().slice(a.url.length), /^page\/~[\w-]{32}\/site\/index\.html$/); // the folder's key, which its links keep
+    assert.equal(opened.url(), `${a.url}page/site/index.html`);
     assert.equal(await opened.locator("h1").evaluate((h) => getComputedStyle(h).color), "rgb(255, 0, 0)");
     await opened.close();
     await row("index.html").click({ button: "right" });

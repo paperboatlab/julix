@@ -324,8 +324,8 @@ export function serve(
         return send(res, 421, refusal(say("julix.msg.bad-request", { why: "wrong host" })));
       if (req.method !== "GET" && req.headers.origin && !hosts().some((h) => req.headers.origin === `http://${h}`))
         return send(res, 403, refusal(say("julix.msg.bad-request", { why: "wrong origin" })));
-      // a web page in the folder, for the user's browser (the kit's Open in browser): sandboxed, its files beside it. Its
-      // scripts run, and read the folder, only in a hub the user trusts: any other folder can hold somebody else's page
+      // a web page in the folder, for the user's browser (the kit's Open in browser): sandboxed. Its scripts run, and read
+      // the folder's files only in a hub the user trusts: any other folder can hold somebody else's page
       if (url.pathname.startsWith(PAGE_ROUTE))
         return servePage(req, res, folder?.root, url.pathname, { scripts: !!folder && trusted(folder.root) });
       // the page opened on a file of the folder this server was started on: `paperboat app open julix <folder>`'s url
