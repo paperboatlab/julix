@@ -1,56 +1,54 @@
 # Troubleshooting
 
-A symptom, its cause and the fix. Every message's own meaning is in [Messages](reference/messages.md).
+What goes wrong most often in Julix, and what to do. When Julix shows a message, press **Learn more** on it, or look for its words in [[reference/messages|Messages]].
 
-## Julia does not start
+## Julia and runs
 
-**Cause:** no Julia runtime, `paperboatd` not running, no container engine, or a folder's packages that fail to install. **Fix:** read the notification, fix the cause and press **Retry**. See [Julia didn't start](reference/messages.md#julix.msg.julia-not-started). On a Mac, make podman's machine with `paperboat runtime machine init`, or start it.
+| Problem | Cause and fix |
+| --- | --- |
+| *Julia didn't start* | The notification says why. Often Podman or Docker, which run Julia in a container, isn't installed or doesn't work. Put that right, and press **Retry**. [The message](reference/messages.md#julix.msg.julia-not-started) has the other causes. |
+| On a Mac, nothing is there that runs Julia | Podman needs a virtual machine. Press **Make the machine** on the notification, or run `paperboat runtime machine init` in a terminal. It is a download of 936 MB, once. |
+| Julia doesn't start when you open a folder | In a folder that is new on this computer, or whose package files have changed, it waits for your first run. Press {kbd}`F5`. [[concepts/folder-and-session#when-julia-starts\|When Julia starts]] says why. |
+| The first run takes minutes | Julia installs the packages of the folder and compiles them. This happens once. Your run begins by itself when Julia is ready. |
+| A run doesn't end | Press **Interrupt** in the run controls. When Julia doesn't answer within three seconds, Julix restarts it, and your variables are gone. |
+| **Run** is grey | The open file isn't a `.jl` script. |
+| The result isn't what the script says | A variable of an earlier run is still there. [[guides/run/stop-or-restart\|Restart Julia]], or begin the script with [[reference/functions/clear-clc\|clear()]]. |
+| A script can't find a file | Its path starts in the folder of the script. A file outside the open folder can't be reached at all: copy it into the folder, or open the folder above. |
 
-## Julia waits for a first run
+## Packages
 
-**Cause:** the folder is new on this computer, or its package files changed, or it loads code from a folder inside it. **Fix:** press {kbd}`F5` or type in the REPL. See [The folder and its session](concepts/folder-and-session.md).
+| Problem | Cause and fix |
+| --- | --- |
+| *Package … not found in current path* | The package isn't installed. `Pkg.add` in a script can't help, because the session has no network. [[guides/run/use-a-package\|Add it with Paperboat]]. |
+| *`simulate` not defined*, or *`Series` not defined* | These functions are in the package JulixBase. [[guides/run/install-julixbase\|Install it]], and begin the script with `using JulixBase`. |
+| A package is still the old one after an update | Julia keeps what it has loaded. [[guides/run/stop-or-restart\|Restart Julia]]. |
 
-## The first run takes minutes
+## Scripts and files
 
-**Cause:** Julia installs the folder's packages and compiles JulixPlot the first time. **Fix:** wait. Runs you start queue.
+| Problem | Cause and fix |
+| --- | --- |
+| You can't type in a script | The folder is an example, which can't be changed. Press **Copy** in the line above the script: [[guides/organise/open-an-example\|Open an example]]. |
+| *Couldn't save tank.jl* | The folder was moved, the disk is full, or you may not write there. What you typed is still in the editor, and Julix tries again after your next pause. |
+| The window says that your changes aren't saved | All Julix windows show the same folder, and another window opened a different one. [[reference/interface#another-folder-is-open\|Go back to yours]], or discard the changes. |
+| *… isn't UTF-8 text* | Julix edits UTF-8 text only. Save the file as UTF-8 in the program that made it. |
+| A file isn't in **Files** | Names that begin with a dot aren't shown. |
+| On a Mac, a folder is refused | Podman's virtual machine sees your home folder only. Keep your work there. |
 
-## A run does not stop
+## Figures and Boards
 
-**Cause:** code that does not answer an interrupt. **Fix:** Julix restarts Julia after 3 seconds; the variables are lost.
+| Problem | Cause and fix |
+| --- | --- |
+| No figure appears | A run shows the figure in its last line. For any other, call `display(fig)`: [[concepts/figures#when-a-figure-appears\|When a figure appears]]. |
+| A figure saves as PNG only | The session keeps the newest figures to draw them as SVG. Run the script again. |
+| A card on a Board is grey | Its variable or its figure isn't there, for example after a restart. Run the script, and the card fills again. |
 
-## `using` cannot find a package
+## If nothing helps
 
-**Cause:** it is not installed. The session has no network, so `Pkg.add` in a script fails. **Fix:** [add it with Paperboat](guides/run/use-a-package.md).
-
-## A package update does not take effect
-
-**Cause:** Julia keeps the version it loaded. **Fix:** restart the session.
-
-## The run key is greyed
-
-**Cause:** the open file is not a `.jl` script, or it is not UTF-8 text. **Fix:** open a script.
-
-## Nothing can be typed or saved
-
-**Cause:** the folder is an example. **Fix:** [copy it](guides/organise/open-an-example.md).
-
-## A window says the changes aren't saved
-
-**Cause:** another Julix window opened another folder or hub; all windows share one. **Fix:** go back to your folder, or discard. See [Interface](reference/interface.md#another-folder-is-open).
-
-## A figure does not save as SVG
-
-**Cause:** only the newest figures of the running session can be drawn as SVG. **Fix:** run the script again, or save the PNG.
-
-## A Board card is greyed
-
-**Cause:** its variable or figure is not there. **Fix:** run the script.
-
-## A folder outside your home folder is refused (Mac)
-
-**Cause:** podman's machine does not share it. **Fix:** the message says how to share it.
+1. Restart Julia with {menu}`Kernel > Restart the Julia session`. When the window itself doesn't react, start Julix again from the Launcher. Your files stay as they are.
+2. Look at what Julix wrote while it ran: `paperboat session list` in a terminal names the sessions, and `paperboat session logs` shows the log of one.
+3. For a report, choose {menu}`Help > About Julix` and press **Copy version info**. **report an issue** in the same window leads to the place where we read it.
 
 ## See also
 
-- [Messages](reference/messages.md)
-- [Paperboat's troubleshooting](pb:paperboat/troubleshooting)
+- **Topics:** [[guides/run/stop-or-restart|Stop a run or restart Julia]], [[guides/run/use-a-package|Use a Julia package]]
+- **Reference:** [[reference/messages|Messages]], [System requirements](pb:paperboat/reference/requirements), [Troubleshooting for all of Paperboat](pb:paperboat/troubleshooting)
