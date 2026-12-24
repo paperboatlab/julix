@@ -189,7 +189,7 @@ export function ScriptPanel({
             <p className="empty-state">Not a text file: Julix opens only UTF-8 text.</p>
           ) : (
             <>
-              {isWebPage(doc.path) && <WebPageBar path={doc.path} />}
+              {isWebPage(doc.path) && !guest && <WebPageBar path={doc.path} />}
               <Code
                 key={guest?.connection?.id ?? doc.path}
                 connection={guest?.connection}
