@@ -8,13 +8,13 @@ show them as `julix-<page>-<what>-light.webp` and `-dark.webp`: a page embeds th
 `-dark` twin in the dark theme. The scenes live here, outside the hub, so that their folders aren't pages of the docs.
 The legend under a labelled picture is written by hand in the page.
 
-| Scene | Folder | Shown in |
+| Scene | Folder | For the page |
 | --- | --- | --- |
-| `getting-started-window` | `02-notebook` | Getting started: the whole window, labelled |
-| `run-controls` | `02-notebook` | Guides › Run a script, a cell or a line |
-| `debug` | `02-notebook` | Guides › Debug a script |
-| `variable` | `02-notebook` | Guides › Look at and change a variable |
-| `figure` | `03-julixplot` | Guides › Look at a figure |
+| `getting-started-window` | `02-notebook` | Getting started with Julix: the whole window, labelled |
+| `run-controls` | `02-notebook` | Run scripts › Run a script, a cell or a line |
+| `debug` | `02-notebook` | Run scripts › Debug a script |
+| `variable` | `02-notebook` | See results › Look at and change a variable |
+| `figure` | `03-julixplot` | See results › Look at a figure |
 | `start` | none | Reference › Interface › Start |
 
 The folders are copies of Julix's examples 02 Notebook and 03 JulixPlot as Paperboat 0.5.0 ships them
