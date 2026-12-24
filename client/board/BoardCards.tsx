@@ -27,7 +27,7 @@ function RunTime({ time, pinned }: { time: string; pinned?: boolean }) {
   if (!pinned) return t || null;
   return (
     <span className="board-pinned" title={`Pinned to the run of ${new Date(time).toLocaleString()}`}>
-      <Icon name="pin" size={11} />
+      <Icon name="pin" />
       {t}
     </span>
   );
