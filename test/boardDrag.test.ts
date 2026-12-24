@@ -4,7 +4,7 @@
 // the card will take lit under the pointer. Passing over a Board's tab shows that Board; "New board" an empty one, kept
 // only on a drop. Letting go adds the card to the Board's file and goes back to the script, with a note to Show it (it
 // lands in its place, its outline fading) or Undo. Esc, or letting go over the strip, adds nothing and goes back. A
-// drag over a 30-card Board keeps every frame under 50 ms. No Julia: the variables and figures are the news and files a
+// drag over a 30-card Board draws no figure again, its work counted and not timed. No Julia: the variables and figures are the news and files a
 // session leaves. Needs the built page (npm run build) and a Chrome or Chromium: set CHROME, or have one where Linux or macOS
 // keeps it. Skipped without either. PB_SHOTS=<dir> saves screenshots.
 import assert from "node:assert/strict";
@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { skip, startApp } from "./browser.ts";
+import { skip, startApp, workOf } from "./browser.ts";
 import {
   boardOnDisk,
   cell,
@@ -40,7 +40,7 @@ import {
   workspace,
 } from "./boardPage.ts";
 import { figuresTab, hearServer, seedFigures } from "./figurePage.ts";
-import { calmRound, tempDir } from "./helpers.ts";
+import { tempDir } from "./helpers.ts";
 
 const VARS = [
   { name: "c", type: "Float64", summary: "0.1" },
@@ -427,7 +427,7 @@ test("with reduced motion: the switch during a drag and the landing at once (0 m
   }),
 );
 
-test("a drag over a 30-card Board: no frame over 50 ms", { skip, timeout: 180_000 }, () =>
+test("a drag over a 30-card Board draws no figure again, and with little work", { skip, timeout: 180_000 }, () =>
   withApp(
     "30",
     async (page) => {
@@ -436,66 +436,26 @@ test("a drag over a 30-card Board: no frame over 50 ms", { skip, timeout: 180_00
         () => document.querySelectorAll(".board-layer-board .figure-interactive-stage").length === 10,
       );
       await page.waitForTimeout(1500);
-      // the browser's long tasks (a frame held over 50 ms), and the gaps between frames, from here on
-      await page.evaluate(() => {
-        const w = window as unknown as { __long: number[]; __gaps: number[] };
-        w.__long = [];
-        w.__gaps = [];
-        new PerformanceObserver((l) => {
-          for (const e of l.getEntries()) w.__long.push(Math.round(e.duration));
-        }).observe({ type: "longtask" });
-        let last = performance.now();
-        const frame = (t: number) => {
-          w.__gaps.push(t - last);
-          last = t;
-          requestAnimationFrame(frame);
-        };
-        requestAnimationFrame(frame);
+      const { calls, draws } = await workOf(page, async () => {
+        await out(page, row(page, "θ"));
+        // across the Board, cell by cell, and back
+        for (const [c, r] of [
+          [0, 0],
+          [4, 0],
+          [4, 3],
+          [0, 3],
+          [2, 1],
+          [5, 5],
+        ] as const)
+          await moveTo(page, await cell(page, c, r), 12);
+        await page.keyboard.press("Escape");
+        await page.mouse.up();
+        await page.waitForTimeout(GLIDE);
       });
-      const measured = () =>
-        page.evaluate(() => {
-          const w = window as unknown as { __long: number[]; __gaps: number[] };
-          const out = { long: [...w.__long], gap: Math.round(Math.max(0, ...w.__gaps)) };
-          w.__long = [];
-          w.__gaps = [];
-          return out;
-        });
-      // the observer hears a task that holds the page 80 ms: an empty list below means none happened
-      await page.evaluate(() =>
-        setTimeout(() => {
-          const t = performance.now();
-          while (performance.now() - t < 80);
-        }, 0),
-      );
-      await page.waitForTimeout(300);
-      assert.ok((await measured()).long.length > 0, "a long task is heard");
-      const rounds = await calmRound(3, async () => {
-        for (let i = 0; i < 2; i++) {
-          await out(page, row(page, "θ"));
-          // across the Board, cell by cell, and back
-          for (const [c, r] of [
-            [0, 0],
-            [4, 0],
-            [4, 3],
-            [0, 3],
-            [2, 1],
-            [5, 5],
-          ] as const)
-            await moveTo(page, await cell(page, c, r), 12);
-          await page.keyboard.press("Escape");
-          await page.mouse.up();
-          await page.waitForTimeout(GLIDE);
-        }
-        const { long, gap } = await measured();
-        // the plan's measure is the browser's long tasks; the frames' gaps are said for the record
-        console.log(`30 cards, dragged over twice: long tasks ${JSON.stringify(long)}, longest frame ${gap} ms`);
-        return long;
-      });
-      // a busy runner holds one round; a slowdown in the code holds every round
-      assert.ok(
-        rounds.at(-1)?.length === 0,
-        `no long task (no frame over 50 ms) while dragging: ${JSON.stringify(rounds)}`,
-      );
+      console.log(`30 cards, dragged over: ${calls} calls, ${draws} draws`);
+      assert.equal(draws, 0, "no figure is drawn again");
+      // with its figure cards made again at each step it is 1,975,000
+      assert.ok(calls < 1_200_000, `${calls} calls: about 783,000 when this was written`);
     },
     thirty,
   ),

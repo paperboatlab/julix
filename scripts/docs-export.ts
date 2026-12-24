@@ -24,12 +24,7 @@ const commands = julixCommands({
   editor: { keymap: "standard" }, setEditor: none, shown: () => true, focus: { on: false, onToggle: none }, board: { on: false, onToggle: none }, figure: { shown: true, onClear: none }, theme: "system",
   running: false, debugging: false, chosen: 0, examples: [], on,
 }); // docsExport adds the kit's own (Screenshot and annotate's), as App.tsx gets them
-const made = docsExport({ app: APP, version, commands: [...commands, ...EDITOR_KEYS], menus: MENUS, ids: [...INTERFACE],
-  messages: [...MESSAGES], kitMessages: KIT_MESSAGES, pages: { julix: "Julix" } });
-// a command under a group's heading has the heading in its menu path, as the bar shows it (View › Theme › Light)
-const titled = new Map(commands.filter((c) => GROUP_TITLES[c.group]).map((c) => [c.id, GROUP_TITLES[c.group]]));
-const listed = JSON.parse(made["commands.json"]);
-for (const c of listed.commands) if (titled.has(c.id) && c.menu.length) c.menu = [...c.menu, titled.get(c.id)];
-export const files = { ...made, "commands.json": \`\${JSON.stringify(listed, null, 2)}\\n\` };
+export const files = docsExport({ app: APP, version, commands: [...commands, ...EDITOR_KEYS], menus: MENUS, groupTitles: GROUP_TITLES,
+  ids: [...INTERFACE], messages: [...MESSAGES], kitMessages: KIT_MESSAGES, pages: { julix: "Julix" } });
 `;
 process.exit(await runDocsExport({ root, entry }));
