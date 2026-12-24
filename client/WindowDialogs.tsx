@@ -203,6 +203,7 @@ export function WindowDialogs({
             paths={making}
             root={ws.root}
             hub={ws.kind === "hub" && !readOnly ? ws.name : undefined}
+            home={home}
             show={show}
             pickFolder={pickFolder}
             onMade={() => {

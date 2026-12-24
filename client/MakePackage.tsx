@@ -16,7 +16,7 @@ const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** The kit's MakeCalls over Julix's server (/api/make…). */
 export const julixMake: MakeCalls = {
   make: async ({ name, files, dry, to, license }) => {
-    if (dry) return api.makeDry(name, files);
+    if (dry) return api.makeDry(name, files, to);
     const made = await api.makePackage({
       name,
       files,
@@ -36,6 +36,7 @@ export function MakePackage({
   paths,
   root,
   hub,
+  home,
   show,
   pickFolder,
   onMade,
@@ -47,6 +48,8 @@ export function MakePackage({
   root: string;
   /** The hub's name when Julix works in one (and may write there): Where offers its packages/ first. */
   hub?: string;
+  /** The home folder, said as ~. */
+  home?: string;
   show: Show;
   /** A folder: the window's dialog, or one typed in a browser. */
   pickFolder: (title: string) => Promise<string | null>;
@@ -72,6 +75,7 @@ export function MakePackage({
       paths={files}
       root={root}
       hub={hub}
+      home={home}
       lead={makeLead}
       licenceHint={licenceHint}
       calls={julixMake}

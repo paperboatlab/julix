@@ -2,7 +2,8 @@
 // in Files (a click, then Ctrl click), the command search's item and the menu's ("2 files") open the kit's Make dialog
 // with them; it says what they become (a Julia package), Where is the hub; Make package makes it there, installs it for
 // you, and the toast says so with Show in Packages. The dialog is the kit's MakePackage (julix#126): a name you have a
-// package of already is warned of, and Add files… offers the folder's other files something takes, unticked. Needs the
+// package of already is warned of, and so is a folder of that name in the place you chose, said from ~; Add files…
+// offers the folder's other files something takes, unticked. Needs the
 // built page (npm run build) and a Chrome, as fileMenu.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -31,12 +32,13 @@ test("Make a package from these…: two scripts chosen in Files, made in the hub
 const fs = require("node:fs"), path = require("node:path"), args = process.argv.slice(2).filter((x) => x !== "--json");
 fs.appendFileSync(${JSON.stringify(said)}, args.join(" ") + "\\n");
 const [a, b] = args, opt = (k) => args[args.indexOf(k) + 1];
+const at = () => path.join(args.includes("--to") ? opt("--to") : path.join(opt("--hub"), "packages"), args[2]);
 const files = args.slice(3).filter((x, i, all) => !x.startsWith("--") && !(all[i - 1] ?? "").startsWith("--"));
 if (a === "hub" && b === "list") console.log(JSON.stringify([{ id: "h_pump", name: "Pump study", path: ${JSON.stringify(hub)} }]));
 else if (a === "settings") console.log("{}");
 else if (a === "addon" && b === "kinds") console.log(JSON.stringify([{ kind: "julia-package", by: "runtime julia", label: "Julia package", make: [".jl"] }]));
 else if (a === "package" && b === "make" && args.includes("--dry-run"))
-  console.log(JSON.stringify({ name: args[2], folder: "x", there: false, files: files.map((f) => ({ file: f, kind: "julia-package", label: "Julia package", by: "runtime julia" })),
+  console.log(JSON.stringify({ name: args[2], folder: at(), there: fs.existsSync(at()), files: files.map((f) => ({ file: f, kind: "julia-package", label: "Julia package", by: "runtime julia" })),
     installed: args[2] === "control" ? { name: "control", version: "0.3.1", source: "index:paperboat-index" } : null,
     addons: [{ kind: "julia-package", name: "Mytools", files }] }));
 else if (a === "package" && b === "make") console.log(JSON.stringify({ name: args[2], version: "0.2.0", folder: path.join(opt("--hub"), "packages", args[2]), files: files.length, hub: "Pump study" }));
@@ -46,7 +48,9 @@ else console.log("[]");
 `,
     { mode: 0o755 },
   );
-  const app = await startApp(hub, { tmp, bin: cli });
+  const me = path.join(tmp, "me");
+  fs.mkdirSync(path.join(me, "Packages", "mytools"), { recursive: true });
+  const app = await startApp(hub, { tmp, bin: cli, env: { HOME: me } });
   try {
     const page = await app.page();
     const row = (n: string) => page.getByRole("treeitem", { name: new RegExp(`^${n.replace(".", "\\.")}`) });
@@ -92,6 +96,17 @@ else console.log("[]");
     assert.match((await dlg.locator(".make-taken").textContent()) ?? "", /from paperboat-index/);
     await dlg.getByRole("textbox", { name: "Name" }).fill("mytools");
     await dlg.locator(".make-taken").waitFor({ state: "detached" });
+    // a folder outside the hub that has a mytools: said from ~, warned of, and Make is off until the place changes
+    const make = dlg.getByRole("button", { name: "Make package" });
+    await dlg.getByRole("button", { name: "Choose…" }).click();
+    await page.getByRole("textbox", { name: "The folder's path" }).fill("~/Packages");
+    await page.keyboard.press("Enter");
+    await dlg.getByText("~/Packages/mytools").waitFor({ timeout: 5000 });
+    await dlg.getByText("mytools is already in this folder.").waitFor({ timeout: 5000 });
+    assert.equal(await make.isDisabled(), true);
+    await dlg.getByRole("radio", { name: /In this hub/ }).check();
+    await dlg.locator(".make-taken").waitFor({ state: "detached" });
+    assert.equal(await make.isDisabled(), false);
     // Add files…: the folder's other files something takes (util.jl), unticked; notes.txt nothing takes, not offered
     await dlg.getByRole("button", { name: "Add files…" }).click();
     const util = dlg.getByRole("group", { name: "Files" }).locator(".choice-row", { hasText: "util.jl" });
