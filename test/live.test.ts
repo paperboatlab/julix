@@ -325,24 +325,90 @@ test("Ctrl S saves a shared script once, with the focus in the script and in Fil
   await saved("in Files", () => a.keyboard.press("ControlOrMeta+s"));
 });
 
-test("leaving a script waits once to say that what was just typed can't be saved", { skip }, async (t) => {
+/** `text` pasted into the script; with `then`, that is clicked at once, before the server can have answered. */
+const paste = (page: import("playwright-core").Page, text: string, then?: string) =>
+  page.evaluate(
+    ([text, then]) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", text as string);
+      document
+        .querySelector(".cm-content")!
+        .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+      const rows = [...document.querySelectorAll<HTMLElement>(".filesp *")];
+      if (then) rows.find((row) => !row.children.length && row.textContent === then)!.click();
+    },
+    [text, then],
+  );
+
+test("what can't be saved is said above the script, and leaving it at once waits for that", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const page = await w.open("Sam", 2);
+  const bar = page.locator("header"),
+    strip = page.locator(".ed .body > [role=status]");
+  await bar.getByText("saved", { exact: true }).waitFor();
+  const words = await bar.innerText();
+  assert.match(words, /File\s+Edit/);
+  await paste(page, "a\0b", "other.jl");
+  await strip.waitFor();
+  assert.equal(
+    await strip.textContent(),
+    "What you typed can't be saved in this file: it has a character that a text file can't hold. A copy without it is kept.",
+  );
+  await bar.getByText("saved", { exact: true }).waitFor();
+  assert.equal(await bar.innerText(), words, "the top bar and its menus stay as they were");
+  assert.match(await page.locator(".cm-content").innerText(), /^x = 1/);
+  assert.equal(w.folder.read(file), start);
+  await chooseFile(page, "other.jl");
+  await page.locator(".cm-line").filter({ hasText: "a = 3" }).waitFor();
+  assert.equal(await strip.count(), 0);
+});
+
+test("a copy that the hub can't take stays with the page, and is asked about once when the script is left", {
+  skip,
+}, async (t) => {
   const w = await windows();
   t.after(() => w.close());
   const page = await w.open("Rae", 1);
+  await page.route("**/keep", (route) => route.abort());
   await page.getByText("saved", { exact: true }).waitFor();
-  const other = page.locator(".filesp").getByText("other.jl", { exact: true }).first();
-  // in one go, so that the server's answer can't come between the two
-  await other.evaluate((row: HTMLElement) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", "a\0b");
-    document.querySelector(".cm-content")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true }));
-    row.click();
+  await page.locator(".cm-content").focus();
+  await paste(page, "x".repeat(9 << 20));
+  await page.getByText(/larger than 8 MB\. Download a copy to keep it\.$/).waitFor();
+  await page.getByText("saved", { exact: true }).waitFor();
+  await page.keyboard.type("b");
+  for (let i = 0; i < 100 && w.folder.read(file) === start; i++) await page.waitForTimeout(50);
+  assert.equal(w.folder.read(file), start.replace("x", "bx"));
+  await page.getByRole("button", { name: "Download recovery 1" }).waitFor();
+
+  const box = page.getByRole("dialog", { name: "Leave with unsaved text?" });
+  await chooseFile(page, "other.jl");
+  await box.getByRole("button", { name: /^Cancel/ }).click();
+  await page.getByRole("button", { name: "Download recovery 1" }).waitFor();
+  assert.equal(await page.locator(".cm-line").first().textContent(), "bx = 1");
+  // the browser's own question, for a page that closes or goes elsewhere: not on top of this one
+  const closes = () => page.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  assert.equal(await closes(), false);
+  await chooseFile(page, "other.jl");
+  let leave: (() => void) | undefined;
+  await page.route("**/leave", async (route) => {
+    await new Promise<void>((done) => {
+      leave = done;
+    });
+    await route.continue();
   });
-  await page.getByText(/^What you typed can't be saved in this file: .* A copy without it is kept\.$/).waitFor();
-  assert.match(await page.locator(".cm-content").innerText(), /^x = 1/);
-  assert.equal(w.folder.read(file), start);
-  await other.click();
+  await box.getByRole("button", { name: /^Leave/ }).click();
+  for (let i = 0; i < 100 && !leave; i++) await page.waitForTimeout(50);
+  assert.equal(await closes(), true);
+  leave?.();
+  await page.unroute("**/leave");
   await page.locator(".cm-line").filter({ hasText: "a = 3" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Download recovery 1" }).count(), 0);
+  await chooseFile(page, file);
+  await page.locator(".cm-line").filter({ hasText: "bx = 1" }).waitFor();
+  await chooseFile(page, "other.jl");
+  await page.locator(".cm-line").filter({ hasText: "a = 3" }).waitFor();
+  assert.equal(await box.count(), 0);
 });
 
 for (const outcome of ["success", "retry", "newer"])

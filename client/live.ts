@@ -82,7 +82,7 @@ export function connect(path: string, revoked: () => void, actor?: string) {
     onEvent: (e) => session.event(e),
     recover: () => session.again(),
   });
-  const options: LiveOptions = { path, window: id, ask: socket.ask, connected: online, text: "" };
+  const options: LiveOptions = { path, window: id, ask: socket.ask, connected: online, text: "", unkept: remember };
   const session = new FileTextSession(options);
   const message = (e: MessageEvent) => {
     const event = JSON.parse(e.data);
@@ -145,7 +145,6 @@ export function connect(path: string, revoked: () => void, actor?: string) {
       };
     },
     async depart() {
-      const { why } = session.status();
       await session.part();
       const status = session.status();
       if (
@@ -155,9 +154,7 @@ export function connect(path: string, revoked: () => void, actor?: string) {
         !status.off &&
         !status.gone &&
         !session.pending &&
-        status.head === "saved" &&
-        // what couldn't be saved just now is told here first
-        (!status.why || status.why === why)
+        status.head === "saved"
       ) {
         await session.close();
         return !closed;
