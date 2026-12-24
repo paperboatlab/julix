@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 776 172" width="776" height="172">
+<title>Scripts and the REPL go to the Julia session, which reads and writes the open folder. Other folders and the network are out of its reach.</title>
 <style>
 .s{fill:#ffffff;stroke:#45524d;stroke-width:1.5}
 .label .s{fill:none;stroke:none}

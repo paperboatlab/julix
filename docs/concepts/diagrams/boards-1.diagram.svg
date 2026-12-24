@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 576 172" width="576" height="172">
+<title>One script, run twice. The pinned card keeps the first run, and the live card shows the latest run.</title>
 <style>
 .s{fill:#ffffff;stroke:#45524d;stroke-width:1.5}
 .label .s{fill:none;stroke:none}

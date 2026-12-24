@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 656 220" width="656" height="220">
+<title>A run draws a figure. You can look at it in the Figure panel, follow it on a Board, or save it as an SVG or PNG file.</title>
 <style>
 .s{fill:#ffffff;stroke:#45524d;stroke-width:1.5}
 .label .s{fill:none;stroke:none}

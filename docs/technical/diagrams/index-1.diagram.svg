@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 840 188" width="840" height="188">
+<title>The window talks to the server, the server to paperboatd, and paperboatd runs the Julia session. The server also reads and writes your folder.</title>
 <style>
 .s{fill:#ffffff;stroke:#45524d;stroke-width:1.5}
 .label .s{fill:none;stroke:none}
