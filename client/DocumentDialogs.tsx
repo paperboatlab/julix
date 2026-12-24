@@ -1,7 +1,7 @@
 // The script's two questions: unsaved changes before one closes (alone, or with its folder or hub), and a change
 // on disk from elsewhere while it has unsaved typing (useDraft.ts: useTheirs).
-import { Dialog, HelpScope, Key } from "@paperboatlab/ui";
-import { Unsaved, baseName } from "@paperboatlab/ui/workspace";
+import { HelpScope } from "@paperboatlab/ui";
+import { ChangedOnDisk, Unsaved, baseName } from "@paperboatlab/ui/workspace";
 import type { RefObject } from "react";
 import { HELP } from "./help.ts";
 import type { Doc } from "./useDraft.ts";
@@ -58,52 +58,26 @@ export function DocumentDialogs({
         </HelpScope>
       )}
       {theirs && (
-        <Dialog
+        <ChangedOnDisk
           help={HELP["changed-on-disk"]}
-          title={`${baseName(theirs.path)} changed on disk`}
-          wait
-          onClose={() => {
+          name={baseName(theirs.path)}
+          onLoad={() => {
+            putDraft(null);
+            fromDisk(theirs);
+            setTheirs(null);
+          }}
+          onKeep={() => {
+            setTheirs(null);
+            keepMine(theirs);
+          }}
+          onNotNow={() => {
             setTheirs(null);
             held.current = theirs;
           }}
-          actions={
-            <>
-              <Key
-                onClick={() => {
-                  putDraft(null);
-                  fromDisk(theirs);
-                  setTheirs(null);
-                }}
-              >
-                Load from disk
-              </Key>
-              <Key
-                onClick={() => {
-                  setTheirs(null);
-                  keepMine(theirs);
-                }}
-              >
-                Keep mine
-              </Key>
-              {/* focused, not the kit's first key: it opens as someone types, and Enter or Space must lose nothing */}
-              <Key
-                shortcut="Esc"
-                autoFocus
-                onClick={() => {
-                  setTheirs(null);
-                  held.current = theirs;
-                }}
-              >
-                Not now
-              </Key>
-            </>
-          }
         >
-          <p>
-            It was changed outside Julix while it has unsaved changes here. Load from disk drops yours; Keep mine saves
-            yours over it. Not now saves neither: Julix asks again when you save or run.
-          </p>
-        </Dialog>
+          It was changed outside Julix while it has unsaved changes here. Load from disk drops yours; Keep mine saves
+          yours over it. Not now saves neither: Julix asks again when you save or run.
+        </ChangedOnDisk>
       )}
     </>
   );

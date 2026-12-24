@@ -1,6 +1,6 @@
 // Save (the Figure panel's key): the system's dialog (a whole path typed, in a browser), in the folder opened or,
 // for an example, the documents folder; SVG or PNG as the figure offers; Julix's server writes it.
-import type { Ask, useToasts } from "@paperboatlab/ui";
+import { type Ask, download, type useToasts } from "@paperboatlab/ui";
 import { baseName, type PickSave, tilde } from "@paperboatlab/ui/workspace";
 import { say } from "../../shared/messages.ts";
 import { FIGURE } from "../../shared/types.ts";
@@ -20,17 +20,15 @@ function pageDrawing(f: Figure, format: FigureFormat, formats: FigureFormat[]) {
 }
 
 // A shared hub's page downloads a figure (a path of the computer is the host's): in the format picked, where it has two.
-async function download(f: Figure, ask: (a: Ask) => void, fail: Toasts["fail"]) {
+async function downloadFigure(f: Figure, ask: (a: Ask) => void, fail: Toasts["fail"]) {
   const { formats } = await api.figureFormats(f.run, f.n);
   const get = async (format: FigureFormat) => {
     const { data } = await api.figureData(f.run, f.n, format, pageDrawing(f, format, formats));
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const url = URL.createObjectURL(new Blob([bytes], { type: format === "svg" ? "image/svg+xml" : "image/png" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${figureStem(f.source, f.n)}.${format}`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    download(
+      `${figureStem(f.source, f.n)}.${format}`,
+      new Blob([bytes], { type: format === "svg" ? "image/svg+xml" : "image/png" }),
+    );
   };
   if (formats.length === 1) return get(formats[0]);
   ask({
@@ -65,7 +63,7 @@ export async function saveFigure(
   },
 ) {
   try {
-    if (guestMode) return await download(f, ask, fail);
+    if (guestMode) return await downloadFigure(f, ask, fail);
     const { formats, why } = await api.figureFormats(f.run, f.n);
     const dir = saveFolder(ws, documents ?? (home ? `${home}/Documents` : ""));
     const suggested = `${dir.replace(/[\\/]+$/, "")}/${figureStem(f.source, f.n)}.${formats[0]}`;

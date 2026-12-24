@@ -1050,3 +1050,27 @@ test("a guest who may only edit is told why once: Edit only in the dock, one lin
     ["Files", "REPL"],
   );
 });
+
+test("what a guest picks in Settings is still there after a reload", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const page = await w.open("Rae", 1);
+  await page.locator(".cm-content").waitFor();
+  const looks = () =>
+    page.waitForFunction(() => {
+      const root = document.documentElement;
+      return root.dataset.theme === "dark" && getComputedStyle(root).zoom === "1.25";
+    });
+  await page.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
+  await page
+    .getByRole("menu")
+    .getByRole("menuitem", { name: /^Settings…/ })
+    .click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("radio", { name: "Dark" }).click();
+  await settings.getByRole("radio", { name: "Large" }).click();
+  await looks();
+  await page.reload();
+  await page.locator(".cm-content").waitFor();
+  await looks();
+});
