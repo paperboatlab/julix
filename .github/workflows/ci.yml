@@ -135,7 +135,7 @@ jobs:
   # test/e2e.test.ts, which npm test skips here (no paperboatd): a real Julia session per test in a lease, a script's
   # output, figures, variables and errors at their line, an example run read-only, a fresh deps volume, figures saved
   # as SVG and PNG, an eager session. It once went stale for a release and nothing said so (QA julix 0.4.1). This job
-  # fails if it skips. The paperboat release is the one scripts/fetch-handoff.sh pins.
+  # fails if it skips. The paperboat release is the one scripts/releases.sh pins.
   e2e:
     if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
     runs-on: ubuntu-24.04
@@ -159,7 +159,7 @@ jobs:
 
   # test/gateway.test.ts, Julix in a shared hub, which npm test skips here (no Paperboat gateway): the gateway
   # (paperboat's apps/share) with this checkout's Julix, Malachite and Simplicial as the hub's apps, and a real Julia
-  # session for what the guests run, in a sandbox. scripts/fetch-gateway.sh pins them. This job fails if a test skips
+  # session for what the guests run, in a sandbox. scripts/releases.sh pins them. This job fails if a test skips
   # or none ran.
   gateway:
     if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
