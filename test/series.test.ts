@@ -349,3 +349,57 @@ test("loaded results say which file of the folder they are, and a results file's
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+/** A guide page's `julia` blocks in their order, each with the output the page shows after it; of its section `of`
+ *  alone, where one is named. */
+function pageCode(page: string, of?: string) {
+  const text = fs.readFileSync(new URL(`../docs/${page}`, import.meta.url), "utf8");
+  const part = of === undefined ? text : text.split(/^## /m).find((s) => s.startsWith(`${of}\n`));
+  assert.ok(part, `${page} has its section ${of}`);
+  return [...part.matchAll(/```julia\n([\s\S]*?)```\n(?:\n```text\n([\s\S]*?)```)?/g)].map((m) => ({
+    code: m[1],
+    says: m[2]?.trim(),
+  }));
+}
+
+test("the guide's script saves its results files and reads them back as the page says", {
+  skip: !project && "set JULIX_SERIES_PROJECT to the instantiated test/series project",
+  timeout: 120_000,
+}, () => {
+  const tmp = tempDir("julix-guide-");
+  const blocks = [
+    ...pageCode("guides/share/save-results.md"),
+    ...pageCode("guides/see-results/inspect-a-time-series.md", "Look at a results file"),
+  ];
+  assert.equal(blocks.length, 4);
+  // each block as a cell of a new script: what it is worth is shown as the REPL shows it
+  const input = `cd(${JSON.stringify(tmp)})
+ shown = []
+ for code in ${JSON.stringify(blocks.map((b) => b.code)).replaceAll("$", "\\$")}
+   value = include_string(Main, code)
+   push!(shown, sprint(show, MIME"text/plain"(), value))
+ end
+ ${julia("series-info", { VARIABLES: "tank" })}
+ join(stdout, ("|||" * s for s in shown))
+ print("|||", join(keys(tank), " "), "|||")
+ fit_read = load_results("fit.pbr")
+ print(fit_read["level"].unit, " ", join((p.name * "=" * p.value * p.unit for p in fit_read.parameters), " "))`;
+  try {
+    const printed = execFileSync("julia", ["--startup-file=no", `--project=${project}`, "-"], {
+      input,
+      encoding: "utf8",
+      env: { ...process.env, PAPERBOAT_PBR: "", PAPERBOAT_PROJECT: tmp },
+    });
+    const [rows, ...said] = printed.split("|||");
+    assert.equal(rows.trim(), '1\t{"results":"tank.pbr"}', "Julix lists the file's signals under `tank`");
+    assert.deepEqual(
+      blocks.map((b, i) => b.says && said[i]),
+      blocks.map((b) => b.says),
+    );
+    assert.ok(blocks.some((b) => b.says));
+    assert.deepEqual(said.slice(blocks.length), ["level flow", "cm K=4.97cm tau=1.42s"]);
+    assert.deepEqual(fs.readdirSync(tmp).sort(), ["fit.pbr", "tank.pbr"]);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
