@@ -1,0 +1,188 @@
+{
+  "paperboat": 1,
+  "station": {
+    "name": "02-cart-pole-cpp",
+    "version": "0.2.0"
+  },
+  "flow": {
+    "nodes": [
+      {
+        "id": "cart-pole-1",
+        "type": "cart-pole",
+        "params": {},
+        "pos": [
+          0,
+          120
+        ]
+      },
+      {
+        "id": "pid-theta",
+        "type": "pid",
+        "params": {
+          "kp": {
+            "var": "kp_theta"
+          },
+          "ki": 0,
+          "kd": {
+            "var": "kd_theta"
+          },
+          "n": 50,
+          "u_min": 0,
+          "u_max": 0,
+          "anti_windup": "clamp",
+          "kt": 1
+        },
+        "pos": [
+          300,
+          50
+        ]
+      },
+      {
+        "id": "pid-x",
+        "type": "pid",
+        "params": {
+          "kp": {
+            "var": "kp_x"
+          },
+          "ki": 0,
+          "kd": {
+            "var": "kd_x"
+          },
+          "n": 50,
+          "u_min": 0,
+          "u_max": 0,
+          "anti_windup": "clamp",
+          "kt": 1
+        },
+        "pos": [
+          300,
+          200
+        ]
+      },
+      {
+        "id": "sum-1",
+        "type": "sum",
+        "params": {
+          "signs": "+++"
+        },
+        "pos": [
+          480,
+          120
+        ]
+      },
+      {
+        "id": "push",
+        "type": "from_series",
+        "params": {},
+        "pos": [
+          300,
+          310
+        ]
+      },
+      {
+        "id": "record-theta",
+        "type": "to_series",
+        "params": {
+          "name": "theta"
+        },
+        "pos": [
+          480,
+          0
+        ]
+      },
+      {
+        "id": "record-x",
+        "type": "to_series",
+        "params": {
+          "name": "x"
+        },
+        "pos": [
+          480,
+          280
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": [
+          "cart-pole-1",
+          "theta"
+        ],
+        "to": [
+          "pid-theta",
+          "e"
+        ]
+      },
+      {
+        "from": [
+          "cart-pole-1",
+          "x"
+        ],
+        "to": [
+          "pid-x",
+          "e"
+        ]
+      },
+      {
+        "from": [
+          "pid-theta",
+          "u"
+        ],
+        "to": [
+          "sum-1",
+          "a"
+        ]
+      },
+      {
+        "from": [
+          "pid-x",
+          "u"
+        ],
+        "to": [
+          "sum-1",
+          "b"
+        ]
+      },
+      {
+        "from": [
+          "sum-1",
+          "y"
+        ],
+        "to": [
+          "cart-pole-1",
+          "force"
+        ]
+      },
+      {
+        "from": [
+          "push",
+          "y"
+        ],
+        "to": [
+          "sum-1",
+          "c"
+        ]
+      },
+      {
+        "from": [
+          "cart-pole-1",
+          "theta"
+        ],
+        "to": [
+          "record-theta",
+          "u"
+        ]
+      },
+      {
+        "from": [
+          "cart-pole-1",
+          "x"
+        ],
+        "to": [
+          "record-x",
+          "u"
+        ]
+      }
+    ]
+  }
+}

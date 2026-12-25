@@ -1,29 +1,90 @@
 # Settings
 
-{menu}`File > Settings…` ({kbd}`Ctrl ,`) opens one window: **General**, **Julix**, **Editor**, **Hub** (while Julix works in a hub) and **Shortcuts**. A change applies at once; there is no Save.
+{menu}`File > Settings…` ({kbd}`Ctrl ,`) opens the settings. A change takes effect at once, in every open window, and there is nothing to save.
+
+| Page | What it has |
+| --- | --- |
+| **General** | The theme, the size of everything in the window, and how other apps open |
+| **Julix** | The Julia that runs your code |
+| **Editor** | How a script looks, and how typing works |
+| **Hub** | The hub that you work in |
+| **Shortcuts** | Every key |
+
+All Paperboat apps share what you choose on **General** and **Editor**: the theme that you set in Julix is also the theme of Malachite. The page **General** is explained in [Settings in every app](pb:paperboat/reference/settings). **Hub** is there only while a hub is open, and a guest in a [[concepts/shared-hubs|shared hub]] sees neither **Julix** nor **Hub**. What a guest chooses stays in their own browser and changes nothing for the host.
+
+## Editor
+
+| Setting | Choices | At first |
+| --- | --- | --- |
+| **Theme** | Follow the app, Fleet, Paperboat, or one of your own | Fleet |
+| **Font** | IBM Plex Mono, System mono, Serif | IBM Plex Mono |
+| **Size** | 11, 12, 12.5, 13, 14, 15 or 16 px | 12.5 px |
+| **Line height** | 20, 22, 24, 26 or 28 px | 20 px |
+| **Keys** | Standard, Vim, Helix | Standard |
+| **Tab size** | 2, 4 or 8 spaces | 4 |
+| **Wrap lines** | On, off | Off |
+| **Autocomplete** | On, off | On |
+| **Close brackets** | On, off | On |
+| **Lint** | On, off | On |
+| **Preview tabs** | On, off | On |
+
+**Theme** is about the colours of the code. The theme of the window is on **General**.
+
+With the **Keys** of Vim or Helix, the mode and the `:` line show below the script, and `:w` saves. The keys that run your code stay the same.
+
+**Lint** marks what Julia can't read, such as a missing bracket, while you type.
+
+With **Preview tabs**, all scripts that you only look at share one tab in italics. Turn it off, and each of them opens in a tab that stays.
+
+## Julix
+
+This page shows what Julix works with:
+
+| Row | What it shows |
+| --- | --- |
+| **Runtime** | The version of Julia, and what runs it |
+| **Project** | Your folder. The files `Project.toml` and `Manifest.toml` in it say which packages your scripts use |
 
 ```reference settings
 ```
 
-## Julix
-
-The **Julix** page says what Julix runs on; nothing on it changes.
-
-- ****Runtime****: Paperboat's Julia runtime and its version, and where it runs (the backend). Paperboat starts a session for each folder.
-- ****Project****: The folder: it is the Julia project, its `Project.toml` and `Manifest.toml`. Packages are managed in the Paperboat Launcher's {menu}`Runtimes > julia`.
-
 ## Hub
 
-Shown while Julix works in a hub.
+| Row | What it does |
+| --- | --- |
+| **Name** | Says which hub is open. **Switch hub…** opens the list of your hubs |
+| **Folder** | Says where the hub is. The files of a hub in the cloud are in a folder too, which the app of the cloud keeps up to date |
+| **Close hub** | Goes back to the Start page. The hub and its files stay |
 
-- ****Name****: The hub's name, with **Switch hub…**.
-- ****Folder****: Where the hub is: on this computer, or in the cloud and kept in sync by its app.
-- ****Close hub****: Julix goes back to its Start page; the hub and its files stay.
+What belongs to the hub itself, such as how long it keeps old versions, you set in Malachite: [Change a hub's settings](pb:paperboat/guides/hubs/settings).
 
-The hub's own settings (its author, history, what it leaves out) are set in Malachite.
+## In a terminal
 
-## Where they are kept
+`paperboat settings set` changes settings without a window. This gives the editor the keys of Vim and tabs of two spaces:
 
-The settings are kept in `settings.json` in Paperboat's folder, with every app's: a change in any app, the Launcher or by hand shows in Julix at once. Julix 0.1.1 and earlier kept the editor's in `julix.toml`; Julix moves them once and doesn't read it again.
+```sh
+paperboat settings set '{"editor.keymap": "vim", "editor.tabSize": 2}'
+```
 
-Kept in the browser, per Julix window's address: the open tabs, which panels show, the Figure's width, the breakpoints, the watch expressions and the console's history.
+It prints every setting that you have changed so far:
+
+```text
+{
+  "editor.keymap": "vim",
+  "editor.tabSize": 2,
+  "moved.julix.toml": true,
+  "rev": 2,
+  "version": 1
+}
+```
+
+`rev`, `version` and the line with `moved` belong to Paperboat. The Paperboat guide has the [name of each setting](pb:paperboat/reference/settings#editor).
+
+## What the window remembers
+
+The window also remembers how you left it: the panels that show and how wide they are, the open tabs, your breakpoints and watch expressions, and the last 200 lines that you typed in the REPL. The browser keeps this, so another browser starts without it.
+
+## See also
+
+- **Topics:** [[guides/organise/arrange-the-window|Arrange the window]], [[guides/write/edit-a-script|Edit a script]]
+- **Reference:** [[reference/shortcuts|Keyboard shortcuts]], [Settings in every app](pb:paperboat/reference/settings)

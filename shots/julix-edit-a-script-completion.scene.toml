@@ -1,0 +1,36 @@
+version = 1
+app = "julix"
+name = "julix-edit-a-script-completion"
+
+[shots]
+[shots.crop]
+on = [{ lines = [13, 21] }, { css = ".efoot" }, { css = ".cm-tooltip-autocomplete" }]
+pad = 4
+
+[open]
+launch = "julix"
+folder = "tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "tank.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+click = { label = "Hide Figure 1" }
+[[step]]
+click = { lines = 21 }
+[[step]]
+type = "res"
+[[step]]
+wait = { css = ".cm-tooltip-autocomplete" }
+[[step]]
+sleep = 1
+[[step]]
+press = "ArrowUp"
+[[step]]
+sleep = 1
