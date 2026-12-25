@@ -66,3 +66,53 @@ test("a run replaces its lines' results; a failed one clears them; the console h
   );
   assert.equal(applyRun(m, { ...run("4", 1, "q = 1"), kind: "console" }), m);
 });
+
+/** The figure each line of a finished run opens, by line. */
+function opens(code: string, figures: number) {
+  const outputs = Array.from({ length: figures }, (_, i) => ({ type: "figure", n: i + 1 }));
+  const m = applyRun({}, { id: "1", kind: "file", source: "a.jl", line: 1, code, state: "done", outputs });
+  return Object.fromEntries(m["a.jl"].map((e) => [e.r.line, e.fig]));
+}
+
+test("a line opens the figure it drew into, not the run's last one", () => {
+  // each figure shown before the next is made, the last as the run's value
+  assert.deepEqual(
+    opens(
+      ["fig = Figure()", "ax = Axis(fig[1, 1])", "lines!(ax, t, x)", "display(fig)", "fig = Figure()", "fig"].join(
+        "\n",
+      ),
+      2,
+    ),
+    { 1: 1, 2: 1, 3: 1, 5: 2 },
+  );
+  // both made first, then shown
+  assert.deepEqual(
+    opens(
+      [
+        "f1 = Figure(); ",
+        "f2 = Figure()",
+        "a2 = Axis(f2[1, 1])",
+        "lines!(Axis(f1[1, 1]), t, x)",
+        "lines!(a2, t, y)",
+        "display(f1)",
+        "display(f2)",
+      ].join("\n"),
+      2,
+    ),
+    { 1: 1, 2: 2, 3: 2, 4: 1, 5: 2 },
+  );
+  // no name: the plot makes a figure, a ! call draws into the one made last
+  assert.deepEqual(opens(["display(lines(t, x))", "lines(t, y)", "lines!(t, z)", "current_figure()"].join("\n"), 2), {
+    1: 1,
+    2: 2,
+    3: 2,
+  });
+  // a display in a loop: the code's figures don't add up to the run's, so every line opens the last
+  assert.deepEqual(
+    opens(["f = Figure()", "for k in 1:3", "    display(f)", "end", "g = Figure()", "g"].join("\n"), 4),
+    {
+      1: 4,
+      5: 4,
+    },
+  );
+});

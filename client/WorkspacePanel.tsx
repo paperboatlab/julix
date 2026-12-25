@@ -210,7 +210,7 @@ export function WorkspacePanel({
           {figures.length === 0 && (
             <p className="empty-note">
               No figures yet. Anything your code shows as SVG or PNG appears here, by run
-              {guestMode ? "." : "; try the example 03-julixplot."}
+              {guestMode ? "." : "; try the example 03 JulixPlot."}
             </p>
           )}
           {runs.map(([run, fs]) => (
