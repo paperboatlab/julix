@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { FolderTrash, TrashError, stampOf, type Stamp, type TrashEntry } from "@paperboatlab/ui/trash-server";
-import { checkWithin, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
+import { checkWithin, readWithin, WriteError, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
 import type { Entry } from "../shared/types.ts";
 
@@ -236,16 +236,24 @@ export class Folder {
     return this.readOnly || this.locked(path.join(this.root, rel));
   }
 
-  /** A file's text; refused when it isn't UTF-8 text. */
-  read(rel: string): string {
-    return utf8(this.bytes(rel), rel);
+  /** A file's text; refused when it isn't UTF-8 text. `check`: as for `bytes`. */
+  read(rel: string, check?: (at: string) => void): string {
+    return utf8(this.bytes(rel, check), rel);
   }
 
-  private bytes(rel: string): Buffer {
+  /** A file's bytes: it is opened beneath the folder. `check` gets where the opened file is, a workspace path (another
+   *  than `rel` when a link leads there), and what it throws refuses it. */
+  bytes(rel: string, check?: (at: string) => void): Buffer {
     const abs = this.resolve(rel);
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile())
-      throw new FolderError(say("julix.msg.file-not-found", { path: rel }), 404);
-    return fs.readFileSync(abs);
+    const none = () => new FolderError(say("julix.msg.file-not-found", { path: rel }), 404);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw none();
+    try {
+      return readWithin(this.root, abs, { check });
+    } catch (e) {
+      if (!(e instanceof WriteError)) throw e;
+      if (e.reason === "link") throw new FolderError(say("julix.msg.outside-folder"));
+      throw e.status === 404 ? none() : e;
+    }
   }
 
   /** Writes a file whole (the kit's `writeWhole`: a reader never sees half of it, a read-only file is refused). A link

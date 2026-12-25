@@ -524,21 +524,6 @@
       "title": "{file}.toml isn't a Board file ({why}); Julix leaves it as it is"
     },
     {
-      "id": "julix.msg.board-card-removed",
-      "kind": "message",
-      "title": "{card} removed from {board}"
-    },
-    {
-      "id": "julix.msg.board-removed",
-      "kind": "message",
-      "title": "{board} removed"
-    },
-    {
-      "id": "julix.msg.board-card-added",
-      "kind": "message",
-      "title": "{card} added to {board}"
-    },
-    {
       "id": "julix.msg.board-card-split",
       "kind": "message",
       "title": "{card} split into {count} plots"
@@ -572,26 +557,6 @@
       "id": "julix.msg.board-changed",
       "kind": "message",
       "title": "{file} changed since this page read it"
-    },
-    {
-      "id": "julix.msg.board-gone",
-      "kind": "message",
-      "title": "{board} was removed, so this change isn't kept"
-    },
-    {
-      "id": "julix.msg.board-write-failed",
-      "kind": "message",
-      "title": "{board} isn't saved: {why}"
-    },
-    {
-      "id": "julix.msg.board-write-saved",
-      "kind": "message",
-      "title": "{board} is saved"
-    },
-    {
-      "id": "julix.msg.board-card-there",
-      "kind": "message",
-      "title": "{card} is on {board} already"
     },
     {
       "id": "julix.msg.results-file",
@@ -827,6 +792,46 @@
       "id": "kit.msg.retaken-gone",
       "kind": "message",
       "title": "Retaken, with parts gone"
+    },
+    {
+      "id": "kit.msg.board-card-added",
+      "kind": "message",
+      "title": "{card} added to {board}"
+    },
+    {
+      "id": "kit.msg.board-card-there",
+      "kind": "message",
+      "title": "{card} is on {board} already"
+    },
+    {
+      "id": "kit.msg.board-card-removed",
+      "kind": "message",
+      "title": "{card} removed from {board}"
+    },
+    {
+      "id": "kit.msg.board-removed",
+      "kind": "message",
+      "title": "{board} removed"
+    },
+    {
+      "id": "kit.msg.board-gone",
+      "kind": "message",
+      "title": "{board} was removed, so this change isn't kept"
+    },
+    {
+      "id": "kit.msg.board-write-failed",
+      "kind": "message",
+      "title": "{board} isn't saved: {why}"
+    },
+    {
+      "id": "kit.msg.board-write-saved",
+      "kind": "message",
+      "title": "{board} is saved"
+    },
+    {
+      "id": "kit.msg.board-file-bad",
+      "kind": "message",
+      "title": "{file}.toml isn't a Board file ({why}); {app} leaves it as it is"
     },
     {
       "id": "kit.msg.engine-starting",

@@ -349,6 +349,37 @@ test("a debug run goes through clear() and clc(): breakpoints, a step and Stop h
   }
 });
 
+test("Help finds a person's own functions, documented or not", {
+  skip: !daemon && "no paperboatd",
+  timeout: 600_000,
+}, async () => {
+  const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "julix-e2e-")));
+  // as above: nothing to add or instantiate
+  fs.writeFileSync(
+    path.join(folder.root, "Project.toml"),
+    '[deps]\nJulixPlot = "00000000-0000-0000-0000-000000000000"\n',
+  );
+  const s = new JuliaSession(folder, new Control(), () => {});
+  try {
+    const code = '"Twice x."\nzz_twice(x) = 2x\nzz_half(x) = x / 2\nstruct Zz_Point end\nzz_number = 3';
+    const r = await done(s.run("file", "a.jl", code));
+    assert.equal(r.state, "done", JSON.stringify(r.outputs));
+    // its functions and types; its variables are in the Workspace
+    assert.deepEqual(
+      (await s.helpItems("zz_")).map((i) => [i.id, i.kind]),
+      [
+        ["Session.Zz_Point", "type"],
+        ["Session.zz_half", "function"],
+        ["Session.zz_twice", "function"],
+      ],
+    );
+    assert.match(await s.helpPage("Session.zz_twice"), /Twice x\./);
+    assert.match(await s.helpPage("Session.zz_half"), /zz_half/);
+  } finally {
+    s.close();
+  }
+});
+
 test("a fresh deps volume gets JulixPlot before the first session: added to a new folder, a Manifest that pins it instantiated", {
   skip: !daemon && "no paperboatd",
   timeout: 1_200_000,

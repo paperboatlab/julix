@@ -6,9 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import type { Locator, Page } from "playwright-core";
-import { readBoard } from "../shared/boards.ts";
-import type { Board, BoardCard } from "../shared/boards.ts";
-import { parseToml, writeBoard } from "../server/boardToml.ts";
+import { type Board, type BoardCard, BOARDS } from "../shared/boards.ts";
 import { serverSays } from "./figurePage.ts";
 
 /** Where a folder's Boards are: `.paperboat/julix/boards` in a hub (it has `.paperboat/hub.toml`), else `.julix/boards`. */
@@ -21,12 +19,12 @@ export const boardsIn = (ws: string) =>
 export function seedBoard(ws: string, file: string, board: Board) {
   const dir = boardsIn(ws);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `${file}.toml`), writeBoard(board));
+  fs.writeFileSync(path.join(dir, `${file}.toml`), BOARDS.writeBoard(board));
 }
 
 /** A Board's file as it is on disk now, read as a Board. */
 export const boardOnDisk = (ws: string, file: string): Board =>
-  readBoard(parseToml(fs.readFileSync(path.join(boardsIn(ws), `${file}.toml`), "utf8")));
+  BOARDS.parseBoard(fs.readFileSync(path.join(boardsIn(ws), `${file}.toml`), "utf8"));
 
 /** Waits until the Board's file holds what `ok` looks for (the server gathers a burst of changes into one write). */
 export async function onDisk(ws: string, file: string, ok: (b: Board) => boolean, why: string): Promise<Board> {
@@ -68,6 +66,13 @@ export const boardLayer = (page: Page) => page.locator(".board-layer-board");
 export const workLayer = (page: Page) => page.locator(".board-layer-work");
 export const onBoard = (page: Page) =>
   page.locator(".board-switch").evaluate((e) => (e as HTMLElement).dataset.board === "true");
+/** Waits until the switch rests on the Board (`on`) or on the work: its cross-fade over, however long that takes here. */
+export const atRest = (page: Page, on: boolean) =>
+  page.waitForFunction((on) => {
+    const at = document.querySelector<HTMLElement>(".board-switch");
+    const layers = [...document.querySelectorAll(".board-switch > .board-layer")];
+    return !!at && (at.dataset.board === "true") === on && layers.every((l) => !l.getAnimations().length);
+  }, on);
 /** A card on the Board shown, by its name. */
 export const cardOn = (page: Page, name: string) =>
   page.locator(".board-layer-board .board-cell", { has: page.locator("figcaption b", { hasText: name }) });
@@ -81,7 +86,7 @@ export const row = (page: Page, name: string) =>
   workspace(page).locator(".var-row-head", { has: page.locator(".var-row-name b", { hasText: name }) });
 export const figureCard = (page: Page, n: number) =>
   workspace(page)
-    .locator(".frow", { hasText: `Figure ${n}` })
+    .locator(".pb-picture-card-face", { hasText: `Figure ${n}` })
     .first();
 export const tabs = (page: Page) => page.locator(".board-layer-board").getByRole("tablist", { name: "Boards" });
 export const tab = (page: Page, name: string) => tabs(page).getByRole("tab", { name: new RegExp(name) });

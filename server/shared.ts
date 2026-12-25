@@ -48,6 +48,7 @@ const NOTE = /\.md$/i;
 
 /** Whether a path a guest names is, or leads to, something hidden in the hub, `.paperboat/` above all: nobody reads
  *  there by hand. A path outside the hub, or a link that leaves it, is refused by the folder itself. */
+const kept = (at: string) => at.split("/").some((part) => part.startsWith("."));
 function hidden(folder: Folder, file: string) {
   let at = folder.resolve(file);
   try {
@@ -55,10 +56,7 @@ function hidden(folder: Folder, file: string) {
   } catch {
     /* nothing there: told by the route */
   }
-  return path
-    .relative(folder.root, at)
-    .split(path.sep)
-    .some((part) => part.startsWith("."));
+  return kept(path.relative(folder.root, at).split(path.sep).join("/"));
 }
 
 /** What a shared hub holds, for its pages and the other apps'. Read in turns with the typing, one walk at a time
@@ -223,7 +221,7 @@ export function serveShared(
     }
   };
   // the hub's Boards, kept as the desktop keeps them
-  const boards = boardsOf(folder, undefined, true);
+  const boards = boardsOf(folder, true);
   boards.onWrite = (file, name, error) => tell({ type: "board-write", file, name, error });
   const watched = boards.watch(folder.root, (changed) => tell({ type: "boards", changed }));
   // the hub's one Julia session, for the people who may run code; its figures and run records go to the share's own
@@ -372,6 +370,9 @@ export function serveShared(
           if (key === "path" && hidden(folder, value))
             throw new FolderError(say("julix.msg.file-not-found", { path: value }), 404);
           return value;
+        },
+        check: (at) => {
+          if (kept(at)) throw new FolderError(say("julix.msg.file-not-found", { path: at }), 404);
         },
         str: (key) => need(body[key], key),
         permit: () => !!may(true),

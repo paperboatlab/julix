@@ -27,7 +27,7 @@ const onDiskFigures = (ws: string) =>
         .map((f) => `${run}/${f.replace(".svg", "")}`),
     )
     .sort();
-const cardsOf = (page: Page) => page.locator(".workspace-figs .frow, .frow");
+const cardsOf = (page: Page) => page.locator(".workspace-figs .pb-picture-card-face, .pb-picture-card-face");
 const xOf = (page: Page, n: number) => page.getByRole("button", { name: `Delete Figure ${n} of a.jl` });
 const asked = (page: Page, title: string | RegExp) => page.getByRole("dialog", { name: title });
 

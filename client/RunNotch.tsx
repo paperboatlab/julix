@@ -214,7 +214,7 @@ export function RunNotch(p: RunNotchProps) {
           kind="quiet"
           icon="play"
           disabled={!!off}
-          title={off ?? `Run the selection, or the cell at the cursor (${describe("Ctrl Enter")})`}
+          title={off ?? `Run the cell at the cursor (${describe("Ctrl Enter")})`}
           onClick={p.onCell}
         >
           <span className="rn-word">Run cell</span>
