@@ -69,7 +69,7 @@ The folder as a tree, at the left of the window. {kbd}`Ctrl B` shows and hides i
 | The number | How many files the folder has |
 | **New script** ({kbd}`Ctrl N`) | Makes a script beside the open one |
 | **New folder** | Makes a folder |
-| **⋯** | **Collapse all**, undo and redo of what you did in **Files**, and the [trash](#trash) |
+| **⋮** | **Collapse all**, undo and redo of what you did in **Files**, and the [trash](#trash) |
 
 A click on a script shows it in the preview tab, and a double click keeps the tab. A right click opens a menu:
 
@@ -94,7 +94,7 @@ In an example nothing can be changed, so most entries are grey. A guest of a [[g
 
 ![The Files panel with the menu of the script pump.jl.](../shots/julix-manage-files-menu-light.webp)
 
-*Files: **New script** (1), **New folder** (2), the **⋯** menu (3), and the menu of a file (4).*
+*Files: **New script** (1), **New folder** (2), the **⋮** menu (3), and the menu of a file (4).*
 
 ## Script
 
@@ -143,16 +143,16 @@ A page of cards with figures and values. It fills the window: **Files** and the 
 | --- | --- |
 | The name, or tabs | Shows which Board it is. With several Boards each has a tab |
 | **Arrange**, **Done** | Lets you move the cards and change their size, and ends it. Until then **Reset layout** puts them back in order |
-| **⋯** of the Board | **New board**, **Rename…**, **Save board as…**, **Remove board** |
+| **⋮** of the Board | **New board**, **Rename…**, **Save board as…**, **Remove board** |
 | The pin of a card | Keeps this run, while the other cards follow the next one |
-| **⋯** of a card | **Split into separate plots**, **Pin this run** or **Unpin**, **Export…**, **Remove** |
+| **⋮** of a card | **Split into separate plots**, **Pin this run** or **Unpin**, **Export…**, **Remove** |
 | **×** of a card | Takes the card off. {kbd}`Ctrl Z` brings it back |
 
 Tasks: [[guides/see-results/build-a-board|Build a Board of results]], [[guides/see-results/arrange-a-board|Arrange a Board and compare runs]].
 
 ![A Board with a figure, two numbers and a table of values.](../shots/julix-build-a-board-cards-light.webp)
 
-*A Board with the cards of a figure (2), a number (3) and a vector (4). Above them are the button **Board** (1), which goes back to the script, **Arrange** (5) and the **⋯** menu (6).*
+*A Board with the cards of a figure (2), a number (3) and a vector (4). Above them are the button **Board** (1), which goes back to the script, **Arrange** (5) and the **⋮** menu (6).*
 
 ## Run controls
 
@@ -296,7 +296,7 @@ Asks before a folder with more than 100 files moves, because a folder is easily 
 
 ## Trash
 
-What you deleted in **Files**, the newest first, with the folder it was in and the time. It opens from **⋯** in **Files**.
+What you deleted in **Files**, the newest first, with the folder it was in and the time. It opens from **⋮** in **Files**.
 
 | Button | What it does |
 | --- | --- |

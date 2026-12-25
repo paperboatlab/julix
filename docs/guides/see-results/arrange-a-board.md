@@ -30,11 +30,11 @@ With the keyboard, press {kbd}`Tab` until the card is selected, and move it with
 
 ## Show the plots of a figure apart
 
-A figure with several plots makes one card. **Split into separate plots** in the card's **⋯** menu turns it into one card for each plot, each with its own size and place. A notification offers **Undo**.
+A figure with several plots makes one card. **Split into separate plots** in the card's **⋮** menu turns it into one card for each plot, each with its own size and place. A notification offers **Undo**.
 
 ## Give the Board to someone
 
-**Save board as…** in the Board's **⋯** menu writes a results file, `.pbr`, with the numbers behind every card: the lines of the figures, the values of the variables, and the scripts they came from. **Export…** in the menu of one card writes that card alone. The page [[guides/share/save-results|Save results]] says what reads such a file.
+**Save board as…** in the Board's **⋮** menu writes a results file, `.pbr`, with the numbers behind every card: the lines of the figures, the values of the variables, and the scripts they came from. **Export…** in the menu of one card writes that card alone. The page [[guides/share/save-results|Save results]] says what reads such a file.
 
 ## Troubleshooting
 
