@@ -1,0 +1,60 @@
+version = 1
+app = "julix"
+name = "julix-open-a-folder-start"
+size = [760, 800]
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = [{ text = "Open something to work on" }, { text = "Open folder… Ctrl Shift O" }, { label = "/home/mei/Furuta Lab" }]
+pad = 44
+
+[open]
+launch = "julix"
+folder = "hub/Furuta Lab"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+eval = "(setTimeout(async () => { await fetch('/api/workspace', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'folder', path: '/home/mei/plots' }) }); for (const k of ['root', 'tabs', 'current', 'preview', 'pinned']) localStorage.removeItem('julix.' + k); location.reload(); }, 100), 1)"
+[[step]]
+sleep = 6
+[[step]]
+eval = "(setTimeout(async () => { await fetch('/api/workspace', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'folder', path: '/home/mei/cart-pole' }) }); for (const k of ['root', 'tabs', 'current', 'preview', 'pinned']) localStorage.removeItem('julix.' + k); location.reload(); }, 100), 1)"
+[[step]]
+sleep = 6
+[[step]]
+eval = "(setTimeout(async () => { await fetch('/api/workspace', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'folder', path: '/home/mei/tank' }) }); for (const k of ['root', 'tabs', 'current', 'preview', 'pinned']) localStorage.removeItem('julix.' + k); location.reload(); }, 100), 1)"
+[[step]]
+sleep = 6
+[[step]]
+eval = "(setTimeout(async () => { await fetch('/api/workspace', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: null }) }); for (const k of ['root', 'tabs', 'current', 'preview', 'pinned']) localStorage.removeItem('julix.' + k); location.reload(); }, 100), 1)"
+[[step]]
+sleep = 6
+
+[[mark]]
+kind = "number"
+n = 1
+on = { text = "Open folder… Ctrl Shift O" }
+place = "left"
+dx = -6
+
+[[mark]]
+kind = "number"
+n = 2
+on = { text = "Open file… Ctrl O" }
+place = "left"
+dx = -6
+
+[[mark]]
+kind = "number"
+n = 3
+on = { text = "New script Ctrl N" }
+place = "left"
+dx = -6
+
+[[mark]]
+kind = "number"
+n = 4
+on = { label = "/home/mei/tank" }
+place = "left"
+dx = -12

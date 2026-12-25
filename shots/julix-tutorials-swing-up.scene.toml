@@ -1,0 +1,39 @@
+version = 1
+app = "julix"
+size = [1280, 580]
+name = "julix-tutorials-swing-up"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = { help = "julix.panel.figure" }
+pad = 0
+ratio = "16:10"
+
+[open]
+launch = "julix"
+folder = "ex4/04-cart-pole-casadi"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "main.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok, no) => { setTimeout(() => no(new Error('no run')), 1500000); const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 2000); })"
+[[step]]
+sleep = 5
+[[step]]
+click = { label = "Hide Files" }
+[[step]]
+click = { label = "Hide Workspace" }
+[[step]]
+click = { label = "Hide REPL" }
+[[step]]
+click = { label = "Figure width" }
+[[step]]
+press = "Shift+ArrowLeft Shift+ArrowLeft Shift+ArrowLeft Shift+ArrowLeft Shift+ArrowLeft Shift+ArrowLeft"
+[[step]]
+eval = "document.activeElement.blur()"
+[[step]]
+sleep = 3

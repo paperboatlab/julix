@@ -1,0 +1,10 @@
+# Taken by guest/guest.mjs (two browsers); shots only draws the numbers. take.sh runs both.
+version = 1
+app = "julix"
+name = "julix-share-a-hub-guest"
+size = [1000, 700]
+
+# never captured by shots (take.sh only renders it); shots wants an [open] in a scene
+[open]
+launch = "julix"
+folder = "tank"

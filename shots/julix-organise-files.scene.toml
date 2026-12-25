@@ -1,0 +1,22 @@
+version = 1
+app = "julix"
+name = "julix-organise-files"
+size = [820, 540]
+
+[shots]
+date = "2026-12-18T10:00:00"
+[open]
+launch = "julix"
+folder = "hub/Furuta Lab"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "swing-up" }
+[[step]]
+click = { text = "tank" }
+[[step]]
+click = { text = "tank.jl" }
+[[step]]
+click = { label = "Hide REPL" }
+[[step]]
+sleep = 3

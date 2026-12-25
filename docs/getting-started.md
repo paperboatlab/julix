@@ -1,74 +1,168 @@
-# Getting started
+# Getting started with Julix
 
-In this tutorial you install Julix, copy one of its examples into a folder of yours, run it, and change one cell. It takes about fifteen minutes, most of it Julia starting the first time.
+Julix is the Paperboat app for technical computing in Julia. You write a script, run it one part at a time, and see its values and figures beside the code.
 
-You need Paperboat 0.5.0 or later, installed with podman or docker (Julia runs in a container), and a folder of your own to work in, such as `~/work`. In this guide, {kbd}`Ctrl` is {kbd}`Cmd` on a Mac.
+On this page you write a short script that fits a model to a measured step response, run it, change it and save its figure. It takes about 15 minutes, a few of them for the first start of Julia.
 
-## What you make
+![The Julix window with a folder, a script in three cells, a figure of a tank's level, the REPL and the Workspace.](shots/julix-getting-started-window-light.webp)
 
-The 02 Notebook example measures a tank's level after a step, fits a gain and a time constant to it, and draws the fit. At the end you have your own copy of it, run, with one figure you changed.
+*The script of this page after a run: a measured step response, the model fitted to it, and the values the script computed.*
 
-![The Julix window after a run of main.jl: Files at the left, the script in the middle with the Figure beside it, the Console below, the Workspace at the right with the variables.](shots/julix-getting-started-window-light.webp)
+## The Julix window
 
-1. **The menu bar**: File, Edit, View, Kernel and Help.
-2. **The folder's well**: the folder Julix works in. Its menu opens another folder or closes this one.
-3. **Files**: the scripts and files of the folder.
-4. **The script**: the open scripts as tabs, **Run cell**, and the code. A line that starts with `##` opens a cell; the cell the cursor is in is tinted.
-5. **The Figure**: the figure shown, with its **Save** key.
-6. **The run controls**: Run, Run cell, Interrupt and Restart, and how the last run went. They open when you point at them, or with {kbd}`Ctrl .`.
-7. **The Console**: what each run printed, and a line for Julia expressions.
-8. **The Workspace**: the session's variables, the debugger and every figure, by run.
-9. **The runtimes key, the notifications and the panels key**: the Julia session, what Julix told you, and which panels show.
+The numbers are those in the picture.
 
-[Interface](reference/interface.md) describes every part.
+1. **Menus.** Every command, with its key.
+2. **Folder.** The folder or hub you work in. Click it to open another one.
+3. **Files.** What is in the folder.
+4. **Script.** Your code, split into cells.
+5. **Figure.** The figure the script drew last.
+6. **Run controls.** Run and stop, and what Julia is doing.
+7. **REPL.** What a run prints, and a line where you type an expression.
+8. **Workspace.** The variables of the session, the debugger, and the figures of every run.
+9. **Buttons of the bar.** The runtimes, the notifications, the Board, and which panels show.
 
-## 1. Install Julix
+[[reference/interface|Interface]] describes every part of the window.
 
-Install it from the Launcher's **Apps** page, or in a terminal:
+## Install Julix
+
+Install Julix on the **Apps** page of the Paperboat Launcher, or in a terminal:
 
 ```sh
 paperboat app install julix
 ```
 
-Installing Julix pulls the Julia runtime too.
+Julia comes with it, and so do two packages: JulixPlot for figures, and JulixBase for time series and models. Julia runs in a container, so you need Podman or Docker, which [Install on Linux](pb:paperboat/guides/install/linux) and [Install on a Mac](pb:paperboat/guides/install/macos) explain. On a Mac, press {kbd}`Cmd` where this guide says {kbd}`Ctrl`.
 
-## 2. Open Julix
+## Open a folder
 
-Open it from the Launcher's **Apps** page, or with `paperboat app open julix`. With no folder, the window opens on the **Start** page.
+1. Open Julix from the Launcher, or with `paperboat app open julix`. The window shows the **Start** page.
+2. Click **Open folder…** and choose or make a folder for your work, such as `tank`.
 
-## 3. Open the example
+The folder's name stands in the bar, and **Files** lists what is in it.
 
-Press {kbd}`Ctrl K`, type `example`, and choose **Open example: 02 Notebook**.
+## Write a script
 
-The example opens where it is, in a new window. A line at the top says *This example is read-only. Copy it to make changes.*
+1. Click **New script** at the top of **Files** ({kbd}`Ctrl N`), type `tank.jl` and click **Create**.
+2. Replace the text of the new script by this one:
 
-## 4. Copy it into your folder
+```julia
+## Load the measurement
+# The level of a tank in cm, after its valve opens at t = 5 s
+t = collect(0:0.3:60)
+h = @. 4.97 * (1 - exp(-max(t - 5, 0) / 14.2)) + 0.05 * sin(37t + cos(11t))
 
-Click **Copy to a folder…** on that line and choose your folder, `~/work`.
+## Fit a first-order model
+# The gain K and time constant τ with the smallest sum of squared errors
+response(K, τ) = @. K * (1 - exp(-max(t - 5, 0) / τ))
+cost(K, τ) = sum(abs2, h - response(K, τ))
+K, τ = argmin(p -> cost(p...), Iterators.product(4:0.01:6, 10:0.1:20))
+println("K = $K cm, τ = $τ s")
 
-The copy, `~/work/02-notebook`, opens in its own window. It is yours: you can change it, and what it writes lands in it. The **Console** says *Julia is starting*. The first time, Julia gets the folder's packages ready and loads JulixPlot, Julix's figures, which takes a few minutes; later starts take seconds. A run you start meanwhile waits.
+## Compare the model with the measurement
+using JulixPlot
+fig = Figure()
+ax = Axis(fig[1, 1]; title = "Tank level after a step", xlabel = "t (s)", ylabel = "h (cm)")
+scatter!(ax, t, h; label = "measured")
+lines!(ax, t, response(K, τ); label = "fitted")
+axislegend(ax; position = :rb)
+fig
+```
 
-## 5. Run the script
+A line that starts with `##` opens a *cell*, a part of the script you can run alone. This script has three: the first makes the measurement, with a ripple in place of a sensor's noise; the second searches a grid for the best gain and time constant; the third draws both.
 
-Click `main.jl` in **Files**, then press {kbd}`F5`.
+## Run it
 
-The script runs from top to bottom. The **Console** shows what it prints, the **Workspace** lists the variables it made (`K̂` and `τ̂`, the fitted gain and time constant, among them), and a value appears at the right end of each line that assigned one. The two figures the script draws with `display` appear in the **Figure** panel; the last one shows.
+Press {kbd}`F5`. Julix saves the script and runs it from top to bottom.
 
-## 6. Run one cell
+The first time, Julia gets ready, which takes a few minutes. Later starts take seconds. When the run is over you see its result in four places:
 
-Scroll to the cell that starts with `## The fit, as a figure`, click in it, and press {kbd}`Ctrl Enter`.
+- The **Figure** panel shows the measured points and the fitted curve.
+- The **REPL** shows what the script printed:
 
-Only that cell runs. Its last value, a line that draws itself as SVG, becomes a figure, and the **Figure** panel shows the fit with `K` and `τ` in its title.
+  ```text
+  K = 4.97 cm, τ = 14.2 s
+  ```
 
-## 7. Change it and run it again
+- Each line that made a value shows it at its right end, where there is room for it.
+- The **Workspace** lists the variables. Click `h` to see its 201 values.
 
-In the next cell, `## display() makes a figure too`, change `20.0` to `40.0`, then press {kbd}`Ctrl Enter` with the cursor in that cell.
+## Change it and run one cell
 
-Julix saves the script as you pause typing. The cell runs with your change and draws two new figures; the last, titled τ = 40.0 s, shows. The figures of every run stay in the **Workspace**'s **Figures** tab.
+The points hide the curve. In the third cell, make them smaller:
 
-## What you made
+```julia
+scatter!(ax, t, h; label = "measured", markersize = 5)
+```
 
-You have a copy of the example in your own folder, a session that holds its variables, and figures from three runs.
+Press {kbd}`Ctrl Enter`. Only this cell runs. It uses `t`, `h`, `K` and `τ` from the *session*, the running Julia that keeps your variables until you restart it, so nothing is fitted again.
 
-- [Cells and runs](concepts/cells-and-runs.md): what a cell is, and what each run keeps.
-- [Look at a figure](guides/look-at-a-figure.md): pan, zoom and save the figures your code draws.
+## Ask a question in the REPL
+
+A first-order tank reaches 90 % of its final level `τ * log(10)` seconds after its valve opens, and this one opens at 5 s. Click the line after `julia>` at the bottom of the REPL, type this and press {kbd}`Enter`:
+
+```julia
+5 + τ * log(10)
+```
+
+```text
+37.69670832051545
+```
+
+The REPL works in the same session as the script. What you define there, a script can use, and the other way round.
+
+## Save the figure
+
+Click **Save the figure…** above the figure and give it a name, such as `tank.svg`. The script itself needs no saving: Julix writes it to the folder as you pause, and before each run.
+
+## Next steps
+
+| To | Read |
+| --- | --- |
+| Follow a longer example | [[tutorials/index\|Tutorials and examples]] |
+| Learn how cells, runs and the session work together | [[concepts/cells-and-runs\|Cells and runs]] |
+| Find a mistake in a script | [[guides/run/debug-a-script\|Debug a script]] |
+| Draw other kinds of figures | [[guides/see-results/draw-a-figure\|Draw a figure]] |
+| Work with measured signals | [[concepts/time-series\|Time series]] |
+| See what changes when you come from MATLAB | [[concepts/from-matlab\|Julix for MATLAB users]] |
+
+## Contents
+
+### Introduction
+
+```toctree
+[[index]]
+[[tutorials/index]]
+[[concepts/index]]
+```
+
+### Topics
+
+```toctree
+[[guides/write/index]]
+[[guides/run/index]]
+[[guides/see-results/index]]
+[[guides/organise/index]]
+[[guides/share/index]]
+[[with-other-apps]]
+```
+
+### Reference
+
+```toctree
+[[reference/functions/index]]
+[[reference/interface]]
+[[reference/shortcuts]]
+[[reference/commands]]
+[[reference/settings]]
+[[reference/formats]]
+[[reference/messages]]
+[[troubleshooting]]
+[[release-notes]]
+```
+
+### For developers
+
+```toctree
+[[technical/index]]
+```

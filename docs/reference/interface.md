@@ -1,206 +1,373 @@
 ---
-help: ["julix.page.start#start", "julix.panel.files#files", "julix.panel.script#script", "julix.panel.figure#figure", "julix.panel.board#board", "julix.panel.run-notch#run-controls", "julix.panel.console#console", "julix.panel.workspace#workspace", "julix.dialog.search#search-ctrl-k", "julix.dialog.settings#settings", "julix.dialog.help#help", "julix.dialog.about#about-julix", "julix.dialog.server-gone#julix-stopped", "julix.dialog.new-script#new-script", "julix.dialog.new-folder#new-folder", "julix.dialog.rename#rename", "julix.dialog.move-folder#move-a-large-folder", "julix.dialog.trash#trash", "julix.dialog.unsaved#save-changes", "julix.dialog.changed-on-disk#changed-on-disk", "julix.dialog.open-file#open-a-file", "julix.dialog.open-from-hub#open-from-the-hub", "julix.dialog.save-to-hub#save-as-in-the-hub", "julix.dialog.typed-path#type-a-path", "julix.dialog.app-switcher#switch-app", "julix.dialog.example-offer#open-an-example-of-a-package-you-don-t-have", "julix.dialog.make-package#make-a-package-from-these", "julix.dialog.breakpoint-condition#breakpoint-condition", "julix.dialog.save-figure#save-the-figure"]
+help: ["julix.page.start#start", "julix.panel.files#files", "julix.panel.script#script", "julix.panel.figure#figure", "julix.panel.board#board", "julix.panel.run-notch#run-controls", "julix.panel.console#repl", "julix.panel.workspace#workspace", "julix.dialog.search#search-ctrl-k", "julix.dialog.settings#settings", "julix.dialog.help#help", "julix.dialog.about#about-julix", "julix.dialog.server-gone#julix-stopped", "julix.dialog.new-script#new-script", "julix.dialog.new-folder#new-folder", "julix.dialog.rename#rename", "julix.dialog.move-folder#move-a-large-folder", "julix.dialog.trash#trash", "julix.dialog.unsaved#save-changes", "julix.dialog.changed-on-disk#changed-on-disk", "julix.dialog.open-file#open-a-file", "julix.dialog.open-from-hub#open-from-the-hub", "julix.dialog.save-to-hub#save-as-in-the-hub", "julix.dialog.typed-path#type-a-path", "julix.dialog.app-switcher#switch-app", "julix.dialog.example-offer#open-an-example-of-a-package-you-don-t-have", "julix.dialog.make-package#make-a-package-from-these", "julix.dialog.breakpoint-condition#breakpoint-condition", "julix.dialog.save-figure#save-the-figure"]
 ---
 
 # Interface
 
-Every part of the Julix window, in the order you see it, then every dialog. Press {kbd}`F1` with the focus in a panel or dialog to open its section here.
+The window of Julix, part by part, and then its dialogs. {kbd}`F1` opens the section for the panel or the dialog you are in.
+
+Much of the window is the same in every Paperboat app. The [Paperboat guide](pb:paperboat/reference/interface) describes those parts in full. Here they are short, with what Julix adds.
+
+![The Julix window with its parts numbered.](../shots/julix-interface-window-light.webp)
+
+*The parts of the window. The sections below describe each of them.*
 
 ## F1
 
-{kbd}`F1` opens help for where you are:
+What {kbd}`F1` opens depends on where you are:
 
-- **On a panel or a dialog** (the focus in **Files**, the **Console**, **Settings**, the command search…), it opens that part's section on this page, in the docs of the Julix version you run (`next` for a build that isn't a release). A notification's **Learn more** opens its entry in [Messages](messages.md) the same way. This is from 0.4.1: in Julix 0.3.0, {kbd}`F1` always opens Julia's docs.
-- **In the script's text or the Console's line**, or with nothing focused, it opens **Help** with Julia's docs: see [Help](interface.md#help).
+| You are in | You get |
+| --- | --- |
+| A panel or a dialog | Its section on this page |
+| The script, or the line of the REPL | [Help](#help): what Julia and your packages say about a name |
 
-{menu}`Help > Julia's docs` opens **Help** from anywhere.
+A notification has **Learn more**, which opens its entry in [[reference/messages|Messages]].
 
 ## The bar
 
-Across the top, left to right:
+The strip at the top: the menus, the folder or hub you work in, and what is going on.
 
-- **The menu bar**: **File**, **Edit**, **View**, **Kernel** and **Help**. **Kernel** holds the runs and the session: run the script or a cell, debug, the run controls, interrupt, restart, and the runtimes. In a narrow window the menus fold into one key, and the bar's keys show their icons only (from 0.4.1).
-- **The well**: the folder or hub Julix works in. Its **Files** key shows **Files** with the focus in it ({kbd}`Ctrl Shift E`); its menu opens another folder or recent one, connects to a hub, or closes the folder.
-- **The runtimes key**: the folder's Julia session, its version and what it runs now, with **Interrupt** and **Restart**. It says which runtime it is, and that packages are managed in the Launcher.
-- **The notifications**: what Julix told you, newest first.
-- **The panels key**: shows or hides **Files**, the **Figure**, the **Console** and the **Workspace**.
+| Part | What it does |
+| --- | --- |
+| **File**, **Edit**, **View**, **Kernel**, **Help** | The menus. [[reference/commands\|Commands]] lists every entry. A grey one says why you can't use it now |
+| The sign of the folder | Opens a menu: **Open folder…**, **Open recent**, **Connect to a hub…**, **Reveal in file manager**, **Close folder**. The sign of a hub opens the list of your hubs. In a browser, the menu has no hubs and no file manager, and the sign of a hub shows that hub only |
+| The name of the folder | Shows **Files**, as {kbd}`Ctrl Shift E` does |
+| **Runtimes** | The Julia of this folder: its version, what it is doing, and how much memory it uses. A button restarts it |
+| **Notifications** | What happened, the newest first. A red dot means that something failed |
+| **Board** | Shows the [Board](#board) in place of the script, and goes back ({kbd}`Alt B`) |
+| **Panels** | Shows and hides the panels |
 
-The bar, the well and the notifications are the same in every Paperboat app; see [the bar](pb:paperboat/reference/interface#the-bar) in Paperboat's docs.
+In a [[concepts/shared-hubs|shared hub]] a disc stands for each of the others who are in it, with a dashed edge for one who is gone. A click on the discs lists them all with the file that each has open, and says since when somebody is disconnected. In a narrow window the menus fold into one button.
+
+More: [the bar in every app](pb:paperboat/reference/interface#the-bar).
 
 ## Start
 
-What the window shows with no folder open: **Open folder…**, **Open file…**, **New script**, **Connect to a hub…** (with Malachite installed), and the folders, hubs and scripts you opened lately. Drop a folder or a script on it to open it. The Start page is the same in every Paperboat app; see [the Start page](pb:paperboat/reference/interface#start).
+What you see while no folder is open. At the left you begin something; at the right are the folders, hubs and scripts that you had open last.
 
-![The Start page's left column: Open folder…, Open file…, New script, and the place to drop a folder or a file.](../shots/julix-interface-start-light.webp)
+| Button | What you get |
+| --- | --- |
+| **Open folder…** ({kbd}`Ctrl Shift O`) | A folder with everything in it |
+| **Open file…** ({kbd}`Ctrl O`) | A script, together with the hub or the folder it lies in |
+| **New script** ({kbd}`Ctrl N`) | An empty script. You say where to keep it |
+| **Connect to a hub…** | One of your hubs. The button is there when you have a hub, and not in a browser |
+
+You can also drop a folder or a script on the page. Task: [[guides/organise/open-a-folder|Open a folder or a hub]].
+
+![The Start page with buttons to open a folder or a file and to make a script, and the list of recent places.](../shots/julix-open-a-folder-start-light.webp)
+
+*The Start page.*
 
 ## Files
 
-The folder's files, as a tree; the count of files beside its name.
+The folder as a tree, at the left of the window. {kbd}`Ctrl B` shows and hides it.
 
-- **The head's keys**: **New script** ({kbd}`Ctrl N`), **New folder**, **Collapse all** (closes every folder, from 0.4.2), **⋯** (undo and redo the last step, and **Trash**), and the key that hides the panel ({kbd}`Ctrl B`).
-- **A click** on a script opens it in the preview tab; a double click keeps it open.
-- **A row's menu** (right click): for a script, **Open**, **Open to the side**, **Run** ({kbd}`F5`), **Rename…** ({kbd}`F2`), **Duplicate**, **Copy path**, **Reveal in file manager**, **Make a package from these…** and **Move to trash** ({kbd}`Del`); for a folder, **New script here**, **New folder here**, **Rename…**, **Copy path**, **Reveal in file manager** and **Move to trash**. For a file another app opens (a `.mo`, `.pst`, `.psf` or `.md`), the menu also has **Open in** and that app: it opens the file there, as a click on it does. For a web page (a `.html` or `.htm`), the menu also has **Open in browser** (from 0.4.1).
-- **Choosing several:** {kbd}`Ctrl` click, {kbd}`Shift` click, {kbd}`Shift Up`, {kbd}`Shift Down`, {kbd}`Ctrl Space`, {kbd}`Ctrl A`; {kbd}`Escape` lets them go.
-- **The foot**: the folder's path, or *history kept by Malachite* in a hub.
+| At the top | What it does |
+| --- | --- |
+| The number | How many files the folder has |
+| **New script** ({kbd}`Ctrl N`) | Makes a script beside the open one |
+| **New folder** | Makes a folder |
+| **⋯** | **Collapse all**, undo and redo of what you did in **Files**, and the [trash](#trash) |
 
-In an example, the tree only opens files and copies paths, and its head has **Collapse all** and the key that hides the panel. Undo, the trash and choosing several are the same in every app; see [Files](pb:paperboat/reference/interface#files).
+A click on a script shows it in the preview tab, and a double click keeps the tab. A right click opens a menu:
+
+| Entry | What it does |
+| --- | --- |
+| **Open** ({kbd}`Enter`) | Shows the file |
+| **Open to the side** | Opens it in a tab of its own beside the current one |
+| **Open in** an app | For a flow, a note or another app's file |
+| **Open in browser** | For a web page |
+| **Run** ({kbd}`F5`) | Runs the script |
+| **New script here**, **New folder here** | For a folder |
+| **Rename…** ({kbd}`F2`) | Changes the name, or moves the file |
+| **Duplicate** | Makes a copy beside it |
+| **Copy path** | The path inside the folder, for a script |
+| **Reveal in file manager** | Shows the file outside Julix |
+| **Make a package from these…** | [[guides/share/make-a-package\|Makes a package]] from the files you chose |
+| **Move to trash** ({kbd}`Del`) | Takes the file away. Undo brings it back |
+
+Choose several files with {kbd}`Ctrl` or {kbd}`Shift` and a click, or with {kbd}`Shift Up` and {kbd}`Shift Down`. {kbd}`Esc` lets them go. At the foot stands where the folder is, and for a hub *history kept*.
+
+In an example nothing can be changed, so most entries are grey. A guest of a [[guides/share/share-a-hub|shared hub]] has a shorter menu: **Download** saves a file on their own computer, and **Open to the side**, **Open in browser**, **Run**, **Reveal in file manager** and **Make a package from these…** are left out. Task: [[guides/organise/manage-files|Manage files]].
+
+![The Files panel with the menu of the script pump.jl.](../shots/julix-manage-files-menu-light.webp)
+
+*Files with the menu of a file.*
 
 ## Script
 
-The open scripts and the editor.
+The open files in tabs, and below them the text of the one you work on.
 
-- **The tabs**: one per open script. A preview tab, its name in italic, shows a script you only looked at; the next one takes its place. Typing, a run, a double click, **Pin** or **Keep open** keeps it. Up to twelve kept tabs stay open. A running script's tab shows a spinner; an unsaved one, a dot. A tab's menu has **Close**, **Close others**, **Close to the right**, **Close saved**, **Close all**, **Pin**, **Keep open**, **Reveal in Files** (from 0.4.1: shows the script in the tree, opening the folders down to it) and the file's menu.
-- **Run cell**, at the right of the tabs: runs the cell at the cursor ({kbd}`Ctrl Enter`).
-- **The editor**: Julia with its colours, completion and lint from the session. A rule marks each `##` line; the cell at the cursor is tinted. The lines a run takes are outlined, with a spinner. After a run, a line that assigned a value shows it at its right end; **→ figure** shows the figure it drew. Left of the line numbers, the breakpoints; an arrow marks the line a debug run waits at.
-- **The foot**: the line, the column and the cell (*cell 3 of 10*), and the run keys.
+| Part | What it shows and does |
+| --- | --- |
+| A tab in italics | A file you only look at. The next one takes its place, unless you change it, run it or double-click the tab |
+| A dot in a tab | Changes that are not in the file yet. Julix saves when you pause |
+| A turning ring in a tab | The script runs |
+| The menu of a tab | **Close**, **Close others**, **Close to the right**, **Close saved**, **Close all**, **Pin**, **Keep open**, **Reveal in Files**, and the menu of the file |
+| Beside the line numbers | A click sets a [[guides/run/debug-a-script\|breakpoint]], and a right click gives it a condition |
+| A line across the text | The start of a [[guides/write/split-into-cells\|cell]]. The cell with the cursor is tinted |
+| Behind a line, after a run | The value that the line gave its variable, or **→ figure**, which shows the figure that the line drew |
+| The foot | The line, the column and the cell of the cursor, and the keys that run |
 
-Each script keeps its own undo, cursor and scroll while another shows. What you type is saved once you pause. A script changed on disk while it is open comes in as one more step that {kbd}`Ctrl Z` takes back. Preview tabs are the same in every app; see [preview tabs](pb:paperboat/reference/interface#preview-tabs).
+Up to twelve tabs stay open. Every script keeps its own undo, its cursor and its place.
+
+A file of another app shows **Open in** above it, and a web page **Open in browser**, except for a guest of a shared hub. An image, or a file that isn't UTF-8 text, can't be edited here. Tasks: [[guides/write/edit-a-script|Edit a script]], [[guides/run/run-code|Run a script, a cell or a line]].
+
+![A script with three cells, the second one tinted.](../shots/julix-split-into-cells-rules-light.webp)
+
+*A script with three cells.*
 
 ## Figure
 
-The figure shown, beside the script; its head names the figure and its script.
+The figure that the script drew last, beside the script. The panel comes with the first figure of a folder. After that, {kbd}`Ctrl Alt F` hides and shows it.
 
-- **Reset view** (a JulixPlot figure): back to the view the script drew.
-- **Save the figure…**: as SVG or PNG (from 0.3.0). See [Save a figure](../guides/save-a-figure.md).
-- **The figure**: a JulixPlot figure drawn live (2D axes: drag pans, scroll zooms, {kbd}`Ctrl` drag zooms to a box, double-click goes back; 3D axes: drag orbits); an SVG or PNG as an image.
+| Button | What it does |
+| --- | --- |
+| **Reset view** | Goes back to the view that the script drew. For figures of JulixPlot |
+| **Save the figure…** | [Saves](#save-the-figure) it as SVG or PNG |
+| **Clear figure** ({kbd}`Alt Delete`) | Deletes the figure. Cards that show it on a Board stay |
 
-Drag the edge beside the script to resize it. {kbd}`Ctrl Alt F` hides or shows it.
+A figure of JulixPlot has tools inside: you zoom, measure between two points, and turn a plot with three axes. A figure of another package is a picture. Task: [[guides/see-results/look-at-a-figure|Look at a figure]].
+
+![The Figure panel with a plot, its tools and two upright lines that measure between two points.](../shots/julix-look-at-a-figure-cursors-light.webp)
+
+*The Figure panel.*
 
 ## Board
 
-The Board used last in place of the script, the Figure pane and the Console: the **Board** key at the top right, or {kbd}`Alt B`; again, back to them as they were.
+A page of cards with figures and values. It fills the window: **Files** and the **Workspace** fold to the edges, and the run controls stay, so {kbd}`F5` runs your script from here too. {kbd}`Alt B` opens the Board you used last, and goes back to the script.
 
-- **Save board as…**, in its ⋯: every card as it shows now in one results file, `.pbr`, which every Paperboat app opens. In a shared hub you give it a name, and it goes into the hub. A card's ⋯ has **Export…**, the same for that card alone.
-- **Open in Board**: click such a file in **Files**.
+| Part | What it does |
+| --- | --- |
+| The name, or tabs | Shows which Board it is. With several Boards each has a tab |
+| **Arrange**, **Done** | Lets you move the cards and change their size, and ends it. Until then **Reset layout** puts them back in order |
+| **⋯** of the Board | **New board**, **Rename…**, **Save board as…**, **Remove board** |
+| The pin of a card | Keeps this run, while the other cards follow the next one |
+| **⋯** of a card | **Split into separate plots**, **Pin this run** or **Unpin**, **Export…**, **Remove** |
+| **×** of a card | Takes the card off. {kbd}`Ctrl Z` brings it back |
 
-Paperboat writes and reads the file, from Paperboat 0.17.0.
+Tasks: [[guides/see-results/build-a-board|Build a Board of results]], [[guides/see-results/arrange-a-board|Arrange a Board and compare runs]].
+
+![A Board with a figure, two numbers and a table of values.](../shots/julix-build-a-board-cards-light.webp)
+
+*A Board.*
 
 ## Run controls
 
-The notch at the bottom edge of the script. At rest it shows the session: **Run**, a run's time while it goes, *starting* or *precompiling* while Julia starts, the last run's time with ✓, where a stopped run stopped, or the line of an error in red. It opens when you point at it, when a script's run starts, with {kbd}`Ctrl .` or {menu}`Kernel > Run controls`:
+The small bar in the strip below the REPL. It runs and stops your code and says what Julia is doing. {kbd}`Ctrl .` opens and closes it. It also opens when you point at it and when a run begins.
 
-- **Run** and the script's name ({kbd}`F5`), **Run cell** ({kbd}`Ctrl Enter`);
-- **Interrupt**, **Restart the Julia session**;
-- the runtime, `julia` and its version: a click opens the Launcher's **Runtimes**;
-- the last run's time, or its error: a click goes to the line.
+While it is closed, it shows how the last run went:
 
-While a debug run goes: **Continue** (or **Pause**), **Step over**, **Step in**, **Step out**, **Stop debugging**, and the line it waits at with its function.
+| It shows | Meaning |
+| --- | --- |
+| **Run** | Nothing has run yet |
+| A tick and a time | The run was good, and took this long |
+| A red sign and a line | The run failed at this line |
+| A square and a time | The run was stopped |
+| *starting*, *precompiling* | Julia is on its way. Runs wait for it |
 
-## Console
+Open, it has these parts:
 
-What every run printed, returned, drew and threw, in order, with a line for Julia at the bottom.
+| Part | What it does |
+| --- | --- |
+| **Run** ({kbd}`F5`) | Runs the open script |
+| **Run cell** ({kbd}`Ctrl Enter`) | Runs the cell with the cursor |
+| **Interrupt** | Stops the run |
+| **Restart the Julia session** | Starts Julia again, without any variables |
+| **Idle**, **Running**, **Starting**, **Stopped** | What Julia is doing. A click opens **Runtimes** in the Launcher. A guest who may not run code sees **Edit only** |
+| An error in red | A click goes to its line |
 
-- Each run starts with what ran: `run main.jl`, `run main.jl, cell at line 15`, or the expression after `julia>`. Errors show in red, with the trace in your files. **→ figure** shows a figure.
-- **The line**: {kbd}`Enter` runs, {kbd}`Up` and {kbd}`Down` recall, {kbd}`Tab` completes (`\pi` {kbd}`Tab` is `π`), {kbd}`Ctrl C` interrupts, {kbd}`F1` opens Julia's docs ([Help](interface.md#help)), as in the script.
+In a [[guides/run/debug-a-script|debug run]] there are **Continue** ({kbd}`F5`) or **Pause** ({kbd}`F6`), **Step over** ({kbd}`F10`), **Step in** ({kbd}`F11`), **Step out** ({kbd}`Shift F11`), **Stop debugging** ({kbd}`Shift F5`), and the line where the run waits.
 
-The head counts the runs. {kbd}`Ctrl J` hides or shows it; hidden, it keeps its head.
+Tasks: [[guides/run/run-code|Run a script, a cell or a line]], [[guides/run/stop-or-restart|Stop a run or restart Julia]].
+
+![The run controls below the REPL, which shows what the script printed.](../shots/julix-run-controls-light.webp)
+
+*The run controls, open.*
+
+## REPL
+
+What your runs printed, returned and drew, and a line where you type Julia. {kbd}`Ctrl J` hides and shows it.
+
+| Part | What it shows and does |
+| --- | --- |
+| `run tank.jl` | The output of a run. A run of one cell also names the line the cell starts at |
+| `julia>` and your line | What you typed, and its answer |
+| **→ figure** and a number | Shows this figure in the **Figure** panel |
+| Red text | An error, and the lines of your files that led to it |
+| The line at the bottom | Takes an expression, and {kbd}`Enter` runs it. {kbd}`Up` and {kbd}`Down` bring back earlier ones, {kbd}`Tab` completes a name |
+
+{kbd}`Ctrl C` interrupts what runs, as long as no text is selected. Task: [[guides/run/use-the-repl|Try an expression in the REPL]].
+
+![The REPL with the output of a run and two expressions with their answers.](../shots/julix-use-the-repl-entry-light.webp)
+
+*The REPL.*
 
 ## Workspace
 
-The session, at the right: its head names the runtime, `julia 1.11.9`. Three tabs:
+What the session holds, at the right of the window. {kbd}`Ctrl Alt B` hides and shows it.
 
-- **Variables**: every variable of the session with its type and value, **Filter variables** above. A row opens to its value, a plot of a vector or a heatmap of a matrix, **Open…** and **Copy value**; a double click opens the editor, which changes numbers in the session.
-- **Debug**: **Start debugging**; while a run waits, the **Call stack**, the frame's **Locals**, **Watch** and every **Breakpoint** (on or off, its condition, remove).
-- **Figures**: every run's figures, newest run first, with the script, the time and the count; **×** closes a run's figures.
+![The Workspace on each of its three tabs.](../shots/julix-interface-workspace-light.webp)
 
-{kbd}`Ctrl Alt B` hides or shows it.
+*The three tabs of the Workspace: the variables of the session (1), the debugger (2), and the figures of every run (3).*
+
+### Variables
+
+Every variable with its name, its type and its value. **Filter variables** finds one by its name.
+
+A click on a row opens it in place: a vector or a matrix shows a table, and a time series its curve. **Open…** or a double click opens the editor, and **Copy value** copies the value. What a run of a flow recorded is listed below the run. You can drag a row to a Board.
+
+Tasks: [[guides/see-results/inspect-a-variable|Look at and change a variable]], [[guides/see-results/inspect-a-time-series|Look at and edit a time series]].
+
+### Debug
+
+| Part | What it shows and does |
+| --- | --- |
+| **Start debugging** ({kbd}`Ctrl F5`) | Runs the open script and stops at each breakpoint |
+| **Call stack** | Where the run waits, and which functions called each other to get there |
+| **Locals** | The variables of the function you chose in the call stack |
+| **Watch** | Expressions that are computed at every stop. Type one into **Add an expression** |
+| **Breakpoints** | All of them, each with a box that turns it off, a field for a condition, and a **×** |
+
+Task: [[guides/run/debug-a-script|Debug a script]].
+
+### Figures
+
+The figures of every run, the newest first, each as a small picture below its script and its time. A click shows a figure, {kbd}`Del` deletes it, and **×** beside a run deletes all of its figures. Task: [[guides/organise/delete-figures|Delete or clear figures]].
 
 ## Search (Ctrl K)
 
-{kbd}`Ctrl K` searches the folder's files, the session's variables, the figures and every command, and runs the one you choose. Its scopes are **All**, **Files**, **Variables**, **Figures**, **Commands** and **Help**. The examples are here as **Open example:** commands. See [Commands](commands.md), and the shared [search](pb:paperboat/user/commands).
+{kbd}`Ctrl K` opens one search for commands, files, variables, figures, examples and Help. You type what you want to do, in your own words: *terminal* finds **REPL**, and *clf* finds **Clear figure**.
+
+| Part | What it does |
+| --- | --- |
+| **For** a file | First of all, what you can do with the files you chose in **Files** |
+| **Lately** | The commands you used last, as long as you haven't typed anything |
+| **First steps** | What most people need first: run the script, make one, open a folder |
+| The headings | What kind of thing the rows below are. {kbd}`Tab` shows only those under the heading of the chosen row, and all of them when you press it again |
+| A grey row | A command that can't be used now, with the reason, and the step that is missing |
+| The foot | What {kbd}`Enter` does with the row |
+
+[The search of every app](pb:paperboat/reference/interface#search) has more. All commands: [[reference/commands|Commands]].
 
 ## Settings
 
-{menu}`File > Settings…` ({kbd}`Ctrl ,`): one window with its pages on the left, **General**, **Julix**, **Editor**, **Hub** (in a hub) and **Shortcuts**. A change applies at once. See [Settings](settings.md).
+{menu}`File > Settings…` ({kbd}`Ctrl ,`) has the pages **General**, **Julix**, **Editor** and **Shortcuts**, and in a hub also **Hub**. A change takes effect at once. All settings: [[reference/settings|Settings]].
 
 ## Help
 
-Julia's docs, from the running session: type a name to find what the session can reach, and read its docstring. It lists the keys Julix answers too. {kbd}`F1` in the script's text or the Console's line, or {menu}`Help > Julia's docs`, opens it.
+{menu}`Help > Julia's docs`, or {kbd}`F1` in the script. Type a name into **Search help**, such as `sin`. The list has the names of Julia, of every package that your session has loaded, and of the functions and types that your scripts have defined in it. Beside it you read the text of the one you choose. The keyboard shortcuts of Julix are in the list too.
 
 ## About Julix
 
-{menu}`Help > About Julix`: Julix's version, Paperboat's, the Julia it runs, and the licences of what it includes.
+{menu}`Help > About Julix` shows the versions of Julix, Paperboat and Julia. **Copy version info** copies them for a report, and **Check for updates** opens the list of releases. Below are the programs and libraries that Julix is built on, each with its licence.
 
 ## Julix stopped
 
-The window's Julix stopped: nothing answers at its address now, or another server does, which knows nothing of what the window shows. The window can't carry on, so it takes nothing else until you choose: **Reload** opens Julix again there once it runs, and in a Paperboat window **Close window** closes it (from 0.4.1).
+The program behind the window doesn't answer any more, so the window can't go on. Start Julix again, for example from the Launcher, and press **Reload**. In a Paperboat window you can also press **Close window**.
+
+## Another folder is open
+
+Two windows or browser tabs with the same address show the same folder or hub. When you open another one in the second while this one has changes that aren't saved, it asks what to do with them.
+
+| Button | What it does |
+| --- | --- |
+| **Go back to** the folder | Opens this window's folder again and saves the changes |
+| **Discard changes** | Drops them, and shows the folder that is open now |
+| **Copy** | Copies the text. The button comes when going back didn't work |
 
 ## New script
 
-The name of the new script, in the folder or the folder chosen; `.jl` is added when you leave it out. With no folder open, the whole path. See [Make a new script](../guides/new-script.md).
+Asks for a name. `.jl` is added when you leave it out. While no folder is open, you choose the place too. Task: [[guides/write/new-script|Make a new script]].
 
 ## New folder
 
-The name of the new folder.
+Asks for the name of the folder and makes it.
 
 ## Rename
 
-The file's or folder's new path in the folder: change the name, or the path to move it.
+Asks for the new path inside the folder. Change the last part to rename the file, or the part before it to move it. Task: [[guides/organise/manage-files|Manage files]].
 
 ## Move a large folder
 
-A drag of a folder that holds more than 100 files asks first, with how many it holds. **Move** moves it; undo brings it back.
+Asks before a folder with more than 100 files moves, because a folder is easily dragged by mistake. **Move** moves it, and {kbd}`Ctrl Z` in **Files** brings it back.
 
 ## Trash
 
-{menu}`Files > ⋯ > Trash`: what went to the trash, newest first, with where it was, when and which app. **Restore** puts it back, as *name (restored)* when the name was taken since. **Delete forever** and **Empty trash** ask first. In a folder it keeps things 30 days; in a hub, as long as the hub says. The trash is the same in every app; see [the trash](pb:paperboat/reference/interface#trash).
+What you deleted in **Files**, the newest first, with the folder it was in and the time. It opens from **⋯** in **Files**.
+
+| Button | What it does |
+| --- | --- |
+| **Restore** | Puts it back. When the name is taken by now, it becomes *name (restored)* |
+| **×**, **Delete forever** | Deletes this one, after a question |
+| **Empty trash…** | Deletes all of them, after a question |
+
+A folder keeps what you delete for 30 days, and a hub as long as its settings say. Task: [Get back what you deleted](pb:paperboat/guides/organise/trash).
 
 ## Save changes?
 
-Closing a script, its folder or its hub with typing not yet saved asks: **Save**, **Don't save** or **Cancel**.
+Asks when you close a script, a folder or a hub before the last changes are in the file. **Save** writes them, **Don't save** drops them, and **Cancel** closes nothing.
 
 ## Changed on disk
 
-The open script was changed outside Julix (another editor, git, a script) while it has typing not yet saved. **Load from disk** drops yours; **Keep mine** saves yours over it; **Not now** saves neither, and Julix asks again when you save or run.
+Another program changed the script while you were typing in it.
+
+| Button | What it does |
+| --- | --- |
+| **Load from disk** | Takes the text of the file. What you typed is lost |
+| **Keep mine** | Writes your text over the file |
+| **Not now** | Changes neither. Julix asks again when you save or run |
+
+When you haven't typed anything, Julix loads the new text without a question. {kbd}`Ctrl Z` takes it back.
 
 ## Open a file
 
-{menu}`File > Open file…` in a folder, when you have hubs: a script on this computer, or one in a hub.
+Asks where the script is when you press {kbd}`Ctrl O` outside a hub: **Open a local file…** or **Connect to a hub…** When you have no hub, the file dialog of your system opens at once. In a browser you type the path of the file.
 
 ## Open from the hub
 
-{menu}`File > Open file…` in a hub: the hub's scripts, with when each changed and its size.
+What {kbd}`Ctrl O` opens in a hub: its scripts, with the date and the size of the one you choose. {kbd}`Enter` opens it.
 
 ## Save as, in the hub
 
-{menu}`File > Save as…` in a hub: where in the hub, and the name (`-v2` added by default).
+What {kbd}`Ctrl Shift S` opens in a hub. Choose a folder and type a name. Julix suggests the old name with `-v2` at its end.
 
 ## Type a path
 
-In a browser, which has no file dialogs, Julix asks for the whole path instead: from `/`, or `~` for your home folder.
-
-## Connect to a hub
-
-{menu}`File > Connect to a hub…`: the hubs on this computer, with how many scripts each holds, and **New hub**. Shown with Malachite installed. See [hubs](pb:paperboat/concepts/hubs).
-
-## New hub
-
-The name of a new hub, which Julix then opens.
+In a browser, Julix can't open the file dialog of your system, so you type where the file or folder is. The path begins with `/` or `~`.
 
 ## Switch app
 
-{menu}`View > Switch app…` ({kbd}`Alt A`): the apps running on this folder or hub, and its recent files. Choose one to go there. See [Switch app](pb:paperboat/reference/interface#switch-app).
+{menu}`View > Switch app…` ({kbd}`Alt A`) lists the other apps that run on this folder or hub, and the files that were open in it last. Task: [Switch to another app](pb:paperboat/guides/organise/switch-app).
 
 ## Open an example of a package you don't have
 
-Opening an example whose package you don't have: what the package adds, and **Install and open**.
+Some examples in the search belong to packages that aren't installed. This dialog says what the package adds. **Install and open** installs it and opens the example. Task: [[guides/organise/open-an-example|Open an example]].
 
 ## Make a package from these
 
-The files chosen, what each becomes, the package's **Name**, **Licence** and **Where**, and **Install it for me now**. See [Make a package from your scripts](../guides/make-a-package.md).
+Makes a package that other people can install from the files you chose in **Files**.
+
+| Part | What it takes |
+| --- | --- |
+| **Name** | The name of the package. Its version begins at 0.1.0 |
+| **Files** | What goes into it. Take away the tick of a file to leave it out, or press **Add files…** for more |
+| **It becomes** | What each file is in the package, and the packages it needs |
+| **Licence** | The licence of your code |
+| **Where** | The folder `packages` of the hub, or a folder that you choose |
+| **Install it for me now** | Installs the package on this computer as well |
+
+Task: [[guides/share/make-a-package|Make a package]].
 
 ## Breakpoint condition
 
-**Stop when (Julia)**: Julia code, read in the frame each time the line comes; the debug run stops when it is true.
-
-## Screenshot
-
-{menu}`View > Screenshot and annotate…` ({kbd}`Alt S`): what to capture (**The window**, **A panel**, **A region**), the **Theme** (**Light**, **Dark**, **Light and dark**), the **Size** (the window's, or the docs' 1440 × 900) and what to **Leave out**; **Capture** ({kbd}`Enter`). Then the browser asks to share the tab. From 0.4.1. See [Take and annotate a screenshot](../guides/take-a-screenshot.md).
-
-## Screenshot and annotate
-
-The capture over the dimmed window: the tools (**Select**, **Focus**, **Number**, **Letter**, **Arrow**, **Box**, **Text**, **Redact**, **Crop**, **Undo**), the **Marks** list, and **New…**, **Retake**, **Copy**, **Save…** and **Close**. **Save…** asks the **Name**, the **Format** (**WebP** or **PNG**) and whether to save the scene beside the images, and writes them into the folder's `screenshots/`. See [Take and annotate a screenshot](../guides/take-a-screenshot.md), and [Take and annotate a screenshot](pb:paperboat/user/screenshots) in Paperboat's docs for every tool.
+The condition of a breakpoint, as Julia code, such as `i > 40`. The run stops at the line only when it is true. Task: [[guides/run/debug-a-script|Debug a script]].
 
 ## Save the figure
 
-In a browser, the whole path to save the figure to; in a Paperboat window, the system's dialog. `.svg` or `.png` chooses the format. See [Save a figure](../guides/save-a-figure.md).
+The file dialog of your system, or in a browser a path to type. The ending `.svg` or `.png` chooses the format. Task: [[guides/share/save-a-figure|Save a figure]].
+
+## See also
+
+- **Topics:** [[guides/organise/arrange-the-window|Arrange the window]]
+- **Reference:** [[reference/shortcuts|Keyboard shortcuts]], [[reference/commands|Commands]], [[reference/settings|Settings]]

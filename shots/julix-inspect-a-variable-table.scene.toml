@@ -1,0 +1,67 @@
+version = 1
+app = "julix"
+name = "julix-inspect-a-variable-table"
+size = [1440, 830]
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = { help = "julix.panel.workspace" }
+pad = 0
+
+[open]
+launch = "julix"
+folder = "tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "tank.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+click = { text = "h", in = { help = "julix.panel.workspace" } }
+[[step]]
+sleep = 2
+
+[[mark]]
+kind = "number"
+n = 1
+on = { label = "Filter variables" }
+place = "right"
+dy = 0
+dx = -125
+
+[[mark]]
+kind = "number"
+n = 2
+on = { text = "201-element Float64" }
+place = "right"
+dy = 0
+dx = -94
+
+[[mark]]
+kind = "number"
+n = 3
+on = { css = ".ivalues" }
+place = "right"
+dy = -64
+dx = -18
+
+[[mark]]
+kind = "number"
+n = 4
+on = { text = "Open…" }
+place = "left"
+dx = -14
+
+[[mark]]
+kind = "number"
+n = 5
+on = { text = "Copy value" }
+place = "right"
+dy = 25
+dx = -42

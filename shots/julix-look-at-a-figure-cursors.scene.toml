@@ -1,0 +1,88 @@
+version = 1
+app = "julix"
+name = "julix-look-at-a-figure-cursors"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = { help = "julix.panel.figure" }
+pad = 0
+
+[open]
+launch = "julix"
+folder = "pump/tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "pump.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+click = { text = "→ figure 1" }
+[[step]]
+click = { label = "Figure width" }
+[[step]]
+press = "ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft"
+[[step]]
+sleep = 1
+[[step]]
+click = { label = "Dual measurement cursors A / B [C]" }
+[[step]]
+sleep = 1
+[[step]]
+eval = "(async () => { const o = document.querySelector('[data-help=\"julix.panel.figure\"] .u-over'); const wait = () => new Promise((r) => setTimeout(r, 300)); for (const [at, q] of [[1 / 3, 14.4], [2 / 3, 21.6]]) { const r = o.getBoundingClientRect(); const y = r.top + r.height / 2; const lo = -1.5, hi = 31.5; const from = r.left + at * r.width, to = r.left + (q - lo) / (hi - lo) * r.width; const ev = (t, x) => o.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: x, clientY: y })); ev('pointerdown', from); await wait(); ev('pointermove', to); await wait(); ev('pointerup', to); await wait(); } })()"
+[[step]]
+hover = { label = "Clear figure (Alt Delete)" }
+[[step]]
+eval = "document.activeElement.blur()"
+[[step]]
+sleep = 2
+
+[[mark]]
+kind = "number"
+n = 1
+on = { text = "pump.jl", in = { help = "julix.panel.figure" } }
+place = "right"
+dy = 0
+dx = 26
+
+[[mark]]
+kind = "number"
+n = 2
+on = { text = "Reset view" }
+place = "left"
+dy = 0
+dx = -10
+
+[[mark]]
+kind = "number"
+n = 3
+on = { label = "Save the figure… (SVG or PNG)" }
+place = "bottom"
+dy = 18
+
+[[mark]]
+kind = "number"
+n = 4
+on = { label = "Clear figure (Alt Delete)" }
+place = "bottom"
+dy = 18
+
+[[mark]]
+kind = "number"
+n = 5
+on = { label = "Dual measurement cursors A / B [C]" }
+place = "top"
+dy = -24
+
+[[mark]]
+kind = "number"
+n = 6
+on = { help = "julix.panel.figure" }
+place = "bottom-right"
+dx = -120
+dy = -102
