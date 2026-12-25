@@ -30,7 +30,7 @@ To compute together with the others, open the address in your browser too, and s
 
 ## Work together
 
-You see what the others type as they type it, and their cursors with their names. In the bar a disc stands for each of them. Click the discs to see who has which file open, and choose a person to go to their file.
+You see what the others type as they type it, and their cursors. A cursor shows its name for a few seconds after it moves. In the bar a disc stands for each of them. Click the discs to see who has which file open, and choose a person to go to their file.
 
 Everybody can make, rename and move files, and change the hub's Boards. To bring a file from your computer into a hub that somebody else shares, drag it into **Files**. To get one out, right-click it and choose **Download**.
 

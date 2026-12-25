@@ -114,12 +114,9 @@ mesh(load("bracket.obj"))
 
 `load` reads the file, and `mesh` draws the part in a plot with three axes, which you [[guides/see-results/look-at-a-figure#turn-a-plot-with-three-axes|turn and zoom]]. Both come with JulixPlot.
 
-> [!note] Picture: julix-draw-a-figure-part
-> **Shows:** the bracket as a 3D figure in the panel Figure after a click on `bracket.obj` in Files, and in the REPL the line that drew it.
-> **State:** a folder `parts` with `bracket.obj` exactly as printed above, nothing else; a click on `bracket.obj` in Files, then **Start Julia** in the question, and wait until the figure shows.
-> **Crop:** Files, the Figure panel and the REPL; the whole window if they can't be joined.
-> **Alt:** An angle bracket drawn in three dimensions, with the line that drew it in the REPL.
-> **Caption:** A click on `bracket.obj` shows the part, and the REPL has the line that drew it.
+![An angle bracket drawn in three dimensions, with the line that drew it in the REPL.](../../shots/julix-draw-a-figure-part-light.webp)
+
+*A click on `bracket.obj` shows the part, and the REPL has the line that drew it.*
 
 To look at a part you need no script: click the file in **Files**, and Julix shows it in the **Figure** panel. The line that it runs stands in the REPL, to copy into a script.
 

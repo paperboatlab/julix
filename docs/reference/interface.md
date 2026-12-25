@@ -30,13 +30,9 @@ You are in a panel once you have pressed a button or a row in it, or clicked its
 
 {kbd}`F1` opens this guide in a window over your work. In a panel or a dialog it opens the section about that part. {kbd}`F1` again closes the window, and so does {kbd}`Esc`. The guide is the one for the Julix you have, and you can read it without a connection.
 
-> [!note] Picture: julix-interface-help
-> **Shows:** a script in the window with the window of the guide over it, which shows the section *Script* of this page; the script itself shows at the left.
-> **State:** the folder `tank` with `tank.jl` (as in `shots/tank`) open and run once with F5; then a click on the tab `tank.jl`, so that the keys are in the panel Script and not in its text, and F1. In a headless browser the window opens at the right. `malachite-interface-help` of Malachite's guide is the model.
-> **Labels:** 1 the window's bar, at its name; 2 **Search**; 3 **Contents**; 4 **×**.
-> **Crop:** the whole window of Julix.
-> **Alt:** A script with the window of the guide over it, which shows the section Script of the page Interface.
-> **Caption:** {kbd}`F1` in the **Script** panel opens its section. Move the window by its bar (1), search the guide (2), show its pages (3), and close it (4).
+![A script with the window of the guide over it, which shows the section Script of the page Interface.](../shots/julix-interface-help-light.webp)
+
+*{kbd}`F1` in the **Script** panel opens its section. Move the window by its bar (1), search the guide (2), show its pages (3), and close it (4).*
 
 | Control | What it does |
 | --- | --- |

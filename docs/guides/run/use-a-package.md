@@ -15,13 +15,9 @@ find_zero(t -> level(t) - 4, 20)
 
 While you don't have Roots, a line above the script says *fill.jl needs 1 package. It can't run without it.* Below that, each missing package has a row with a button.
 
-> [!note] Picture: julix-use-a-package-needs
-> **Shows:** the script `fill.jl` below the line that says it needs one package, with the row of Roots and its button.
-> **State:** a folder `tank` with `fill.jl`, the script printed above; a copy that doesn't have Roots; open `fill.jl` and wait for the line (the first lookup asks Julia's registry, so it needs a connection and can take a while). Don't press Install.
-> **Labels:** 1 the sentence of the line, 2 **Install Roots**, 3 **×**.
-> **Crop:** the panel Script with the line above it.
-> **Alt:** A script that starts with using Roots, below a line that offers to install the package Roots.
-> **Caption:** A script that names a package you don't have says so (1). One press installs it (2), and **×** hides the line (3).
+![A script that starts with using Roots, below a line that offers to install the package Roots.](../../shots/julix-use-a-package-needs-light.webp)
+
+*A script that names a package you don't have says so (1). One press installs it (2), and **×** hides the line (3).*
 
 1. Press **Install Roots**. The row says how far it is, for example *installing: downloading* and then *installing: compiling 4 of 7*, and at the end *installed*. The line then goes.
 2. Press {kbd}`F5`:

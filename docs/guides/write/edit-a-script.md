@@ -8,12 +8,9 @@ Type the first two letters of a name. A list opens with the names that fit: Juli
 
 Each row has a sign for what the name is, such as a function, a variable, a type, a module or a keyword. Beside the name stands the first sentence of its help. A variable of yours shows its type there, and a function of yours that has no help says how many methods it has.
 
-> [!note] Picture: julix-edit-a-script-completion
-> **Shows:** the list of completions below `res`, where every row now has the sign of its kind and a line about the name, and `response` is selected with *1 method* beside it. The old picture has the names only.
-> **State:** as the scene `shots/julix-edit-a-script-completion.scene.toml`: the folder `tank`, `tank.jl` run once with F5, the Figure hidden, `res` typed on a new last line, then Up. It needs Paperboat 0.17.0 or later, or the list shows names only.
-> **Crop:** lines 13 to 21, the foot of the editor and the whole list. The list is much wider than before; no line in it may be cut at the right.
-> **Alt:** A list of names that start with res, each with a sign for its kind and a line of help, with the function response selected.
-> **Caption:** Each row says what the name is and what it does. `response` is the script's own function, and it has no help yet.
+![A list of names that start with res, each with a sign for its kind and a line of help, with the function response selected.](../../shots/julix-edit-a-script-completion-light.webp)
+
+*Each row says what the name is and what it does. `response` is the script's own function, and it has no help yet.*
 
 The list comes from the running [[concepts/folder-and-session|session]], so a variable you have only typed isn't in it until its line has run. {kbd}`Ctrl Space` opens the list by hand.
 
