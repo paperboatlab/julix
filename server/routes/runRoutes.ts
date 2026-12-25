@@ -35,6 +35,13 @@ export const runRoutes: Routes<SessionCtx> = {
       body.debug === true && kind !== "console" ? { breakpoints: breakpoints(body.breakpoints) } : undefined;
     return session.run(kind, source, code, Number(body.line ?? 1) || 1, debug, permit, by);
   },
+  // a results file (.pbr) of the folder, loaded as a variable of the session
+  "POST /api/results/load": async ({ str, folder, session, permit, by }) => {
+    const file = str("path");
+    folder.resolve(file);
+    if (!/\.pbr$/i.test(file)) throw new FolderError(say("julix.msg.bad-request", { why: "path is a .pbr" }));
+    return session.loadResults(file, permit, by);
+  },
   // a mesh file opened in Files: its figure (`figure`) while the file is as it was when Julia drew it, else the run that
   // draws it (`run`), the one that is on its way if there is one (a double click)
   "POST /api/mesh": async ({ str, folder, session, permit, by }) => {

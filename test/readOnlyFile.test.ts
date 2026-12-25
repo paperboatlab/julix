@@ -5,16 +5,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { mock, test } from "node:test";
 import { quietCli, tempDir } from "./helpers.ts";
+import { boardNamed } from "./pbrService.ts";
 import { startServer } from "./server.ts";
 
 const PNG = Buffer.from("89504e470d0a1a0a0102", "hex").toString("base64");
-/** The start of a results file: a zip whose first entry, stored, is manifest.toml. */
-const PBR = () => {
-  const head = Buffer.alloc(30);
-  head.writeUInt32LE(0x04034b50, 0);
-  head.writeUInt16LE("manifest.toml".length, 26);
-  return Buffer.concat([head, Buffer.from("manifest.toml")]).toString("base64");
-};
 const skip = (process.platform === "win32" && "no modes") || (process.getuid?.() === 0 && "root writes anywhere");
 
 async function open() {
@@ -53,7 +47,7 @@ test("a read-only file is refused and stays, with its mode: a script, Save as, a
     const saves: [string, string, unknown][] = [
       ["PUT", "/api/file?path=a.jl", { text: "a = 2\n" }],
       ["POST", "/api/saveas", { path: app.at("a.jl"), text: "a = 2\n" }],
-      ["POST", "/api/boards/save", { path: app.at("r.pbr"), pbr: PBR(), replace: true }],
+      ["POST", "/api/boards/save", { path: app.at("r.pbr"), results: boardNamed("R"), replace: true }],
       ["POST", "/api/screenshots", { files: [{ path: "screenshots/s.png", data: PNG }] }],
     ];
     for (const [method, route, body] of saves) {

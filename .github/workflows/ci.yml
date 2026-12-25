@@ -30,6 +30,8 @@ jobs:
       - run: npm run check # Biome's format check and lint, then the type check: what you run before a commit
       - run: npm run docs:export -- --check # docs/export/ as the code makes it (paperboat-ui docs/export.md)
       - run: npm run build # before the tests: keys.test.ts drives the built page in Chrome
+      - run: scripts/fetch-results-service.sh "$RUNNER_TEMP/pbr" >> "$GITHUB_ENV" # writes and reads the tests' .pbr
+        env: { GH_TOKEN: "${{ github.token }}" }
       - run: npm test
 
   # Exercise the session snippets and reopen Board exports with the pinned Julia consumer.
@@ -46,6 +48,8 @@ jobs:
       - run: julia --project=test/series -e 'using Pkg; Pkg.instantiate()'
         env:
           JULIA_DEPOT_PATH: "${{ runner.temp }}/series:"
+      - run: scripts/fetch-results-service.sh "$RUNNER_TEMP/pbr" >> "$GITHUB_ENV" # writes and reads the tests' .pbr
+        env: { GH_TOKEN: "${{ github.token }}" }
       - run: scripts/sandbox.sh -- node --test test/series.test.ts
         env:
           JULIX_SERIES_PROJECT: ${{ github.workspace }}/test/series

@@ -10,6 +10,7 @@ import { developJulixPlot } from "../server/packages.ts";
 import { seedBoard, variable } from "./boardPage.ts";
 import { skip as noBrowser, startApp } from "./browser.ts";
 import { fakeCli, quietCli, tempDir } from "./helpers.ts";
+import { boardNamed } from "./pbrService.ts";
 import { type Started, startServer } from "./server.ts";
 
 const skip =
@@ -18,13 +19,6 @@ const skip =
 const SAID = /is outside the folder$/;
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const PIN = { kind: "variable", name: "θ", time: "2026-01-02T03:04:05Z", type: "Float64", summary: "1.0" };
-/** The start of a results file: a zip whose first entry, stored, is manifest.toml. */
-const PBR = (() => {
-  const head = Buffer.alloc(30);
-  head.writeUInt32LE(0x04034b50, 0);
-  head.writeUInt16LE("manifest.toml".length, 26);
-  return Buffer.concat([head, Buffer.from("manifest.toml")]).toString("base64");
-})();
 const url = (file: string, tail = "") => `/api/boards/${file}${tail}`;
 const board = (name: string, columns = 4) => ({ name, columns, cards: [] });
 
@@ -341,8 +335,12 @@ for (const when of WHEN)
       const was = tree(out);
       for (const rel of ["lin/b.jl", "lin/new.jl", "lin/deep/er.jl"])
         await refused(s, "POST", "/api/saveas", { path: at(rel), text: "new\n" });
-      await refused(s, "POST", "/api/boards/save", { path: at("lin/a.pbr"), pbr: PBR });
-      await refused(s, "POST", "/api/boards/save", { path: at("lin/deep/a.pbr"), pbr: PBR, replace: true });
+      await refused(s, "POST", "/api/boards/save", { path: at("lin/a.pbr"), results: boardNamed("B") });
+      await refused(s, "POST", "/api/boards/save", {
+        path: at("lin/deep/a.pbr"),
+        results: boardNamed("B"),
+        replace: true,
+      });
       await refused(s, "POST", "/api/figure/save", { run: "r1", n: 1, path: at("lin/a.svg") });
       // the folder reached by another name
       fs.symlinkSync(ws, path.join(tmp, "alias"));

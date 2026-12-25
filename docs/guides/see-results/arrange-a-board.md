@@ -34,7 +34,7 @@ A figure with several plots makes one card. **Split into separate plots** in the
 
 ## Give the Board to someone
 
-**Save board as…** in the Board's **⋮** menu writes a results file, `.pbr`, with the numbers behind every card: the lines of the figures, the values of the variables, and the scripts they came from. **Export…** in the menu of one card writes that card alone. The page [[guides/share/save-results|Save results]] says what reads such a file.
+**Save board as…** in the Board's **⋮** menu writes a results file, `.pbr`, with the numbers behind every card: the lines of the figures, the values of the variables, and the scripts they came from. **Export…** in the menu of one card writes that card alone. In a [[guides/share/share-a-hub|shared hub]] you give the file a name, and it goes into the hub. The page [[guides/share/save-results|Save results]] says what reads such a file.
 
 ## Troubleshooting
 

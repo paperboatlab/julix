@@ -101,6 +101,12 @@ body {
 .needs-line:empty {
   display: none;
 }
+/* under the line the script keeps three lines (useScriptNeeds.tsx says how high that makes its panel): in a window too
+   low for them the console gives up what is missing, to its strip at most */
+.mid > .needs-line:not(:empty) ~ .cons {
+  flex-shrink: 1;
+  min-height: var(--panel-foot-height);
+}
 .needs-line > .needs-notice {
   overflow-y: auto;
 }
@@ -916,6 +922,18 @@ button.drow.on {
 
 .var-recorded {
   margin-left: var(--space-4);
+}
+/* a results file's signals under its variable: a line that says how the file is, and an open signal's plot */
+.var-results-note {
+  margin: 0;
+  padding: 2px 8px;
+  color: var(--text-muted);
+  font-size: var(--size-meta);
+}
+.var-results-plot {
+  display: flex;
+  height: 260px;
+  min-width: 0;
 }
 .series-fields {
   display: grid;

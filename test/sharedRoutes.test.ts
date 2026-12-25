@@ -13,6 +13,8 @@ import { JuliaSession } from "../server/session.ts";
 import { serveShared, type Access } from "../server/shared.ts";
 import { GUEST, guestRoute } from "../server/sharedRoutes.ts";
 import type { ServerEvent } from "../shared/types.ts";
+import { setEnv, tempDir } from "./helpers.ts";
+import { boardNamed, noService, startService, titleOf } from "./pbrService.ts";
 
 test("every route of the desktop is listed for a shared hub, and only the open ones answer there", () => {
   assert.deepEqual(Object.keys(GUEST).sort(), [...ROUTES].sort());
@@ -157,19 +159,99 @@ test("nothing the Boards answer or tell a guest holds where the hub is, also whe
   for (const at of [folder.root, fs.realpathSync(folder.root), os.homedir()]) assert.ok(!said.includes(at), said);
 });
 
-test("a results file a guest names is one the hub shows: nothing under .paperboat/, by name or by a link", async (t) => {
+/** Paperboat's results service for what `shared` answers. */
+async function withService(t: TestContext) {
+  const tmp = tempDir("guest-pbr-"),
+    stop = await startService(path.join(tmp, "run")),
+    back = setEnv({ PAPERBOAT_RUNTIME_DIR: path.join(tmp, "run") });
+  t.after(async () => {
+    back();
+    await stop();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+}
+const SAVE = "POST /api/boards/save";
+const MANIFEST = (file: string) => `GET /__paperboat/pbr/manifest?path=${encodeURIComponent(file)}`;
+
+test("a guest reads the results files the hub shows, for as long as they are let in, and changes none by the service", {
+  skip: noService,
+}, async (t) => {
+  await withService(t);
+  const { asks, folder, signOut } = await shared(t, false);
+  const status = async (route: string, body?: object) => (await asks(route, body)).status;
+  assert.equal(await status(SAVE, { path: "runs/shown.pbr", results: boardNamed("Shown") }), 200);
+  const at = (rel: string) => path.join(folder.root, rel);
+  for (const kept of [".paperboat/trash/1/old.pbr", ".hidden/old.pbr"]) {
+    fs.mkdirSync(path.dirname(at(kept)), { recursive: true });
+    fs.copyFileSync(at("runs/shown.pbr"), at(kept));
+    assert.equal(await status(MANIFEST(kept)), 400, kept);
+    assert.equal(await status(MANIFEST(`x/../${kept}`)), 400, kept);
+  }
+  fs.symlinkSync(at(".hidden/old.pbr"), at("link.pbr"));
+  assert.equal((await status(MANIFEST("link.pbr"))) >= 400, true);
+  assert.equal((await (await asks(MANIFEST("runs/shown.pbr"))).json()).title, "Shown");
+
+  const patch = { app: "julix", title: "Mine" };
+  assert.equal(await status("PATCH /__paperboat/pbr/manifest?path=runs/shown.pbr", patch), 403);
+  assert.equal(await status(MANIFEST("runs/shown.pbr").replace("manifest", "roots")), 403);
+
+  // the news of a folder ends as the person is let in no more
+  const news = await asks("GET /__paperboat/pbr/events?dir=runs");
+  assert.equal(news.status, 200);
+  const reader = (news.body as ReadableStream<Uint8Array>).getReader();
+  t.after(() => reader.cancel().catch(() => {}));
+  signOut();
+  assert.equal(await status(MANIFEST("runs/shown.pbr")), 401);
+  await assert.rejects(async () => {
+    while (!(await reader.read()).done);
+    throw new Error("ended");
+  });
+});
+
+test("a guest saves a Board in the hub: under a name that is free, in what the hub lets them change", {
+  skip: noService || (process.platform === "win32" && "a link takes a right Windows doesn't give"),
+}, async (t) => {
+  await withService(t);
   const { asks, folder } = await shared(t, false);
-  const results = async (file: string) =>
-    (await asks(`GET /api/boards/results?path=${encodeURIComponent(file)}`)).status;
-  const trashed = path.join(folder.root, ".paperboat/trash/1/old.pbr");
-  fs.mkdirSync(path.dirname(trashed), { recursive: true });
-  fs.writeFileSync(trashed, "gone");
-  fs.writeFileSync(path.join(folder.root, "shown.pbr"), "shown");
-  fs.symlinkSync(trashed, path.join(folder.root, "link.pbr"));
-  assert.equal(await results("shown.pbr"), 200);
-  assert.equal(await results(".paperboat/trash/1/old.pbr"), 404);
-  assert.equal(await results("x/../.paperboat/trash/1/old.pbr"), 404);
-  assert.equal(await results("link.pbr"), 404);
+  const at = (rel: string) => path.join(folder.root, rel);
+  fs.appendFileSync(at(".paperboat/hub.toml"), '\n[[package]]\nname = "Tools"\npath = "lib/Tools"\n');
+  fs.mkdirSync(at("inner/.paperboat"), { recursive: true });
+  fs.writeFileSync(at("inner/.paperboat/hub.toml"), "schema = 3\n");
+  const beside = fs.mkdtempSync(path.join(os.tmpdir(), "guest-beside-"));
+  t.after(() => fs.rmSync(beside, { recursive: true, force: true }));
+  fs.symlinkSync(beside, at("out"));
+  const save = async (to: string, title: string, replace?: boolean) => {
+    const r = await asks(SAVE, { path: to, results: boardNamed(title), replace });
+    return { status: r.status, said: await r.json() };
+  };
+  assert.deepEqual(await save("runs/a.pbr", "One"), { status: 200, said: { path: "runs/a.pbr" } });
+  const again = await save("runs/a.pbr", "Two");
+  assert.deepEqual([again.status, again.said.id], [409, "julix.msg.board-pbr-exists"]);
+  assert.equal(titleOf(at("runs/a.pbr")), "One");
+  assert.equal((await save("runs/a.pbr", "Two", true)).status, 200);
+  assert.equal(titleOf(at("runs/a.pbr")), "Two");
+  const before = fs.readdirSync(folder.root, { recursive: true }).sort();
+  for (const to of [
+    ".paperboat/a.pbr",
+    ".Paperboat/a.pbr",
+    "runs/.a.pbr",
+    "../a.pbr",
+    path.join(beside, "a.pbr"),
+    "runs//a.pbr",
+    "runs\\a.pbr",
+    "packages/a.pbr",
+    "lib/Tools/a.pbr",
+    "inner/a.pbr",
+    "inner/runs/a.pbr",
+    "out/a.pbr",
+    "a.toml",
+  ]) {
+    const { status, said } = await save(to, "No", true);
+    assert.ok(status >= 400 && status < 500, `${to}: ${status}`);
+    assert.ok(!JSON.stringify(said).includes(folder.root), JSON.stringify(said));
+  }
+  assert.deepEqual(fs.readdirSync(folder.root, { recursive: true }).sort(), before);
+  assert.deepEqual(fs.readdirSync(beside), []);
 });
 
 test("with the permission, the session's routes answer and the host's stay closed", async (t) => {

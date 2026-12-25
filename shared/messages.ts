@@ -807,6 +807,15 @@ export const MESSAGES = msg([
     fix: "Replace it, or save under another name.",
   },
   {
+    id: "julix.msg.results-service",
+    level: "error",
+    from: "server",
+    title: "Paperboat's results service doesn't answer",
+    meaning:
+      "Save board as… has Paperboat write the results file (.pbr), and the Paperboat on this computer isn't running, couldn't be started, or is older than 0.17.0. Nothing was written.",
+    fix: "Update Paperboat, start it, then save again.",
+  },
+  {
     id: "julix.msg.board-changed",
     level: "error",
     from: "server",
@@ -823,8 +832,8 @@ export const MESSAGES = msg([
     title: "{name} is a results file",
     params: { name: "the file's name" },
     meaning:
-      "A .pbr is a results file (a zip of tables, signals and views), not text, so Julix doesn't open it in the editor. One saved from a Board opens as a Board again.",
-    fix: "Open in Board, where it offers it; else open it in Paperboat's results viewer.",
+      "A .pbr is a results file (a zip of tables, signals and views), not text, so Julix doesn't open it in the editor. While Julia runs, opening it loads it as a variable, and the Workspace lists its signals; before that you are asked, as loading it starts Julia. One saved from a Board opens as a Board again.",
+    fix: "Load as a variable, or Open in Board, where it offers them; else open it in Paperboat's results viewer.",
   },
   {
     id: "julix.msg.board-opened",

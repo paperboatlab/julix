@@ -26,6 +26,7 @@ import { bundled } from "./bundle.ts";
 import { hearServer } from "./figurePage.ts";
 import { tempDir } from "./helpers.ts";
 import type * as Kit from "./pbrKit.ts";
+import { noService } from "./pbrService.ts";
 
 const VARS = [
   { name: "c", type: "Float64", summary: "0.1" },
@@ -59,7 +60,7 @@ async function withApp(name: string, run: (app: App, ws: string, tmp: string) =>
   fs.mkdirSync(ws);
   fs.writeFileSync(path.join(ws, "a.jl"), "x = 1\n");
   seedBoard(ws, "compare-damping", board);
-  const app = await startApp(ws, { tmp, bin: path.join(tmp, "no-paperboat") });
+  const app = await startApp(ws, { tmp, bin: path.join(tmp, "no-paperboat"), results: !noService });
   try {
     await run(app, ws, tmp);
   } finally {
@@ -89,7 +90,7 @@ async function saveTo(page: Page, title: string, to: string) {
 
 test(
   "F12, F13: Ctrl Z takes back a card's removal; a card's ⋯ has Export… and Remove",
-  { skip, timeout: 180_000 },
+  { skip: skip || noService, timeout: 180_000 },
   () =>
     withApp("undo", async (app, ws, tmp) => {
       const page = await pageOn(app);
@@ -144,7 +145,7 @@ test(
 
 test(
   "F15, F6: Save board as… asks before it replaces a file; a .pbr never opens as text, one of a Board opens as one",
-  { skip, timeout: 180_000 },
+  { skip: skip || noService, timeout: 180_000 },
   () =>
     withApp("pbr", async (app, ws) => {
       const page = await pageOn(app);

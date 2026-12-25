@@ -14,7 +14,7 @@ import { Examples, scratchFor } from "./examples.ts";
 import { Folder, FolderError, watchTree } from "./folder.ts";
 import { say } from "../shared/messages.ts";
 import { Installs } from "./needs.ts";
-import { ownUserOnly, PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
+import { ownUserOnly, PAGE_ROUTE, PBR_ROUTE, pbrRelay, serverHello, servePage } from "@paperboatlab/ui/app-server";
 import { examples, halfHub, hubAbove, hubAt, HubLost, HubUnreadable, hubs, trusted } from "./hubs.ts";
 import { bringIntoHub } from "./intoHub.ts";
 import { remember, settings, watchSettings } from "./store.ts";
@@ -80,6 +80,9 @@ const ANY_WORKSPACE = new Set([
   "POST /api/machine",
   "POST /api/launcher",
 ]);
+
+/** The bodies that may be larger than any other's, in characters: a Board's results, every sample of its cards. */
+const BODIES = new Map([["/api/boards/save", 256 << 20]]);
 
 /** How a server runs. Each option left out takes its default: Julix's home port, paperboatd's own control socket, no
  *  share, the examples the CLI knows, not eager. */
@@ -340,6 +343,16 @@ export function serve(
     return [`127.0.0.1:${p}`, `localhost:${p}`];
   };
 
+  /** Whether the request names another folder or hub than the open one (a page's names its own; a picture's address as
+   *  ?workspace=). */
+  const isElsewhere = (req: http.IncomingMessage, url: URL) => {
+    const at = url.searchParams.get("workspace"),
+      named = req.headers[WORKSPACE_HEADER] ?? (at === null ? undefined : workspaceTag(at));
+    return named !== undefined && named !== workspaceTag(folder?.root ?? "");
+  };
+  const otherOpen = (res: http.ServerResponse) =>
+    send(res, 409, { ...refusal(say("julix.msg.other-hub")), workspace: folder?.root ?? "" });
+
   const server = http.createServer(async (req, res) => {
     // `//` and the like are no address: unanswered, its error would end the server
     const url = URL.parse(req.url ?? "/", "http://x");
@@ -358,6 +371,8 @@ export function serve(
       // long ago it moved elsewhere, so it goes back there first; else the file would open in another folder, outside
       // its hub. The page drops ?open= from its address when it moves, so only another app's hand-off brings it.
       if (url.pathname === "/" && dir) await backToStart(url.searchParams.get("open"));
+      // the results files of the open folder, read through Paperboat's service
+      if (url.pathname.startsWith(PBR_ROUTE)) return isElsewhere(req, url) ? otherOpen(res) : void pbr(req, res);
       if (!url.pathname.startsWith("/api/") && url.pathname !== "/events") return file(req, res, url.pathname);
       if (url.pathname === "/events") {
         res.writeHead(200, {
@@ -385,17 +400,14 @@ export function serve(
         if (v === null) throw new FolderError(say("julix.msg.bad-request", { why: `missing ${k}` }));
         return v;
       };
-      const body = req.method === "GET" ? {} : await json(req);
+      const body = req.method === "GET" ? {} : await json(req, BODIES.get(url.pathname));
       const str = (k: string) => {
         const v = body[k];
         if (typeof v !== "string") throw new FolderError(say("julix.msg.bad-request", { why: `missing ${k}` }));
         return v;
       };
       const route = `${req.method} ${url.pathname}`;
-      // the folder or hub the request is for, when it names one (a page's does; a picture's address as ?workspace=)
-      const at = url.searchParams.get("workspace"),
-        named = req.headers[WORKSPACE_HEADER] ?? (at === null ? undefined : workspaceTag(at)),
-        elsewhere = named !== undefined && named !== workspaceTag(folder?.root ?? "");
+      const elsewhere = isElsewhere(req, url);
       const c: Ctx = {
         elsewhere,
         body,
@@ -427,8 +439,7 @@ export function serve(
       };
       // another is open than the page's: nothing is read or written. Looked at here, with the body read and nothing
       // to wait for till the handler has the folder, so a switch can't come between
-      if (elsewhere && !ANY_WORKSPACE.has(route))
-        return send(res, 409, { ...refusal(say("julix.msg.other-hub")), workspace: folder?.root ?? "" });
+      if (elsewhere && !ANY_WORKSPACE.has(route)) return otherOpen(res);
       // what works with no workspace (the Start page); the rest needs a folder open
       const free = WITHOUT_FOLDER.get(route);
       if (free) return respond(res, await free(c));
@@ -443,6 +454,8 @@ export function serve(
   });
   ownUserOnly(server, "Julix");
 
+  // read only: what Julix writes of a .pbr it writes itself, where the person said (server/boardFile.ts)
+  const pbr = pbrRelay(server, { folder: () => folder?.root, write: false });
   // settings.json changed (another app, the Launcher, another window): every page takes it at once
   const unwatch = watchSettings(() => emit({ type: "settings", settings: settings() }));
   server.listen(port, "127.0.0.1");

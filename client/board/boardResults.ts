@@ -3,23 +3,13 @@
 // one `[[results.view]]` (in the order the Board shows them); a variable's number goes to parameters.csv, a vector or
 // a matrix to a table; what signals can't hold (3D, a heatmap, bars, a picture) is the figure's scene in an
 // `extensions/julix/<card>.json` part, which other apps keep and skip. The Board's own layout is
-// `[extensions.julix] board`. Written by the kit's results writer; pure, so test/boardResults.test.ts runs it in Node.
+// `[extensions.julix] board`. Paperboat's results service writes the file (server/boardFile.ts); this says what is in
+// it, and is pure, so test/boardResults.test.ts runs it in Node.
 import { arrange, keptLayout, kitCards } from "@paperboatlab/ui/board";
 import type { Plot2DLayer } from "@paperboatlab/ui/plot";
-import {
-  csvLine,
-  EVENTS_COLUMNS,
-  formatDouble,
-  type PbrWritten,
-  pathProblem,
-  readPbr,
-  RESULTS_LAYOUT,
-  ResultsWriter,
-  type ResultsValue,
-  rewritePbr,
-  signalColumns,
-  type TomlTable,
-} from "@paperboatlab/ui/pbr/node";
+import { csvLine, type TomlTable, tomlDate } from "@paperboatlab/ui/pbr";
+import { type ResultsValue, type SignalType, signalColumns, spell } from "@paperboatlab/ui/results";
+import type { BoardResults, Json } from "../../shared/boardFile.ts";
 import {
   type Board,
   type BoardCard,
@@ -87,7 +77,7 @@ const sameNumbers = (a: readonly number[], b: readonly number[]) =>
 const forward = (x: readonly number[]) => x.every((v, i) => !Number.isNaN(v) && (i === 0 || x[i - 1] <= v));
 
 type Signal = TomlTable & { id: string; table: string };
-type Table = { id: string; entry: TomlTable; columns: string[]; rows: ResultsValue[][] };
+type Table = { id: string; entry: TomlTable; columns: string[]; types: SignalType[]; rows: ResultsValue[][] };
 type View = TomlTable;
 
 /** A line a figure draws through points; any other plot kind is kept as the figure's scene. */
@@ -125,7 +115,7 @@ class Made {
     const entry: TomlTable = { id, kind: fixed ? "fixed" : "variable" };
     if (unit) entry.unit = unit;
     if (fixed) entry.dt = 1;
-    const table: Table = { id, entry, columns: ["t"], rows: t.map((v) => [v]) };
+    const table: Table = { id, entry, columns: ["t"], types: ["f64"], rows: t.map((v) => [v]) };
     this.tables.push(table);
     return table;
   }
@@ -139,6 +129,7 @@ class Made {
     if (width > 1 || (entry.shape as unknown[] | undefined)?.length)
       for (let i = 1; i <= width; i++) table.columns.push(`${id}[${i}]`);
     else table.columns.push(id);
+    while (table.types.length < table.columns.length) table.types.push("f64");
     table.rows.forEach((r, i) => {
       r.push(...(values[i] ?? Array(width).fill(null)));
     });
@@ -310,6 +301,7 @@ function variableCard(m: Made, c: BoardCard, v: PinnedVariable): TomlTable {
     if (a.start) signal.start_date = new Date(a.start);
     m.signals.push(signal);
     table.columns.push(...signalColumns(id, a.shape));
+    while (table.types.length < table.columns.length) table.types.push(a.dtype);
     for (const ch of vals.channels)
       table.rows.forEach((row, i) => {
         const x = ch.values[i];
@@ -393,8 +385,35 @@ function cardTable(c: BoardCard, made: TomlTable): TomlTable {
   return { ...t, ...made };
 }
 
-/** The Board written as a results file: its folder form in memory, and its zip. */
-export async function boardResults(input: BoardResultsInput): Promise<PbrWritten> {
+/** What goes to the service of a table's rows at once, in characters of CSV. */
+const PIECE = 1 << 22;
+
+/** A table's rows as CSV, whole rows in pieces. */
+function csvOf(t: Table): string[] {
+  const pieces: string[] = [];
+  let piece = "";
+  for (const row of t.rows) {
+    piece += csvLine(row.map((v, i) => spell(v, t.types[i])));
+    if (piece.length < PIECE) continue;
+    pieces.push(piece);
+    piece = "";
+  }
+  if (piece) pieces.push(piece);
+  return pieces;
+}
+
+/** A TOML table as the JSON the service reads. */
+const json = (t: TomlTable): Json =>
+  JSON.parse(
+    JSON.stringify(t, function (this: TomlTable, key, v) {
+      const own = this[key]; // a Date is a text already in `v`
+      if (own instanceof Date) return tomlDate(own);
+      return typeof v === "bigint" ? (Number.isSafeInteger(Number(v)) ? Number(v) : String(v)) : v;
+    }),
+  );
+
+/** What a Board's results file holds. */
+export function boardResults(input: BoardResultsInput): BoardResults {
   const { board } = input;
   const m = new Made();
   const cards: TomlTable[] = [];
@@ -419,9 +438,7 @@ export async function boardResults(input: BoardResultsInput): Promise<PbrWritten
     cards.push(cardTable(c, made));
   }
 
-  const sources = (input.sources ?? []).filter((s) => !pathProblem(`sources/${s.path}`));
   const manifest: TomlTable = {
-    ...(m.events.length || m.signals.some((s) => s.labels || s.start_date) ? { kind_version: "1.1" } : {}),
     created: input.created,
     title: board.name,
     origin: {
@@ -429,75 +446,44 @@ export async function boardResults(input: BoardResultsInput): Promise<PbrWritten
       ...(input.version ? { app_version: input.version } : {}),
       ...(input.paperboat ? { paperboat_version: input.paperboat } : {}),
     },
-    ...(sources.length ? { source: sources.map((s) => ({ path: s.path, role: "script" })) } : {}),
-    results: {
-      ...(m.tables.length ? { table: m.tables.map((t) => t.entry) } : {}),
-      ...(m.signals.length ? { signal: m.signals } : {}),
-      ...(m.views.length ? { view: m.views } : {}),
-    },
+    ...(m.views.length ? { results: { view: m.views } } : {}),
     extensions: { julix: { board: { name: board.name, columns: BigInt(board.columns), card: cards } } },
   };
-  const w = new ResultsWriter({ manifest });
-  for (const s of sources) await w.source(s.path, s.text);
-  for (const t of m.tables) {
-    const tw = await w.table(t.id, t.columns);
-    for (const r of t.rows) await tw.row(r);
-  }
-  for (const p of m.parameters) await w.parameter(p);
-  for (const l of m.log) await w.log({ wall: input.created, level: "warning", source: l.source, text: l.text });
-  const done = await w.finish();
-  if (!m.scenes.size && !m.events.length) return done;
-  // the scenes are the extension's own parts: the container's writer adds them to the file as written
-  const zip = new Uint8Array(await new Response(done.zip()).arrayBuffer());
-  const parts = Object.fromEntries(
-    [...m.scenes].map(([id, text]) => [
-      `extensions/julix/${id}.json`,
-      { data: text, info: { type: "application/json", role: "extension" } },
-    ]),
-  );
-  // The kit writes run-wide events. Use its CSV and part writers for the 1.1 signal column.
-  if (m.events.length) {
-    const header = csvLine([...EVENTS_COLUMNS, "signal"]);
-    const rows = m.events
-      .sort((a, b) => num(a.t) - num(b.t))
-      .map((e) => csvLine([formatDouble(num(e.t)), e.kind, e.name, e.value, e.note, e.signal]));
-    parts["events.csv"] = { data: header + rows.join(""), info: { type: "text/csv", role: "events" } };
-  }
-  return rewritePbr(await readPbr(zip), { parts, layout: RESULTS_LAYOUT });
+  const wall = tomlDate(input.created);
+  return {
+    manifest: json(manifest),
+    sources: input.sources ?? [],
+    tables: m.tables.map((t) => ({
+      table: json(t.entry),
+      signals: m.signals.filter((s) => s.table === t.id).map(json),
+      columns: t.columns,
+      rows: csvOf(t),
+    })),
+    signals: m.signals.map(json),
+    parameters: m.parameters.map(({ value, ...p }) => ({ ...p, value: spell(value, p.type) })),
+    events: m.events.map((e) => ({ ...e, t: num(e.t) })).sort((a, b) => a.t - b.t),
+    log: m.log.map((l) => ({ wall, level: "warning", source: l.source, text: l.text })),
+    parts: [...m.scenes].map(([id, text]) => ({ part: `extensions/julix/${id}.json`, text })),
+  };
 }
 
 /** The Board a results file saved from one holds (its `[extensions.julix] board`), or null when it holds none. Each
- *  card follows its script again: what a pin kept isn't in the file. */
-export async function boardOfPbr(bytes: Uint8Array): Promise<Board | null> {
-  let manifest: TomlTable;
-  try {
-    manifest = (await readPbr(bytes)).manifest;
-  } catch {
-    return null;
-  }
-  const table = (v: unknown): v is TomlTable => typeof v === "object" && v !== null && !Array.isArray(v);
+ *  card follows its script again: what a pin kept isn't in the file. `manifest`: as the service gives it. */
+export function boardOf(manifest: Json): Board | null {
+  const table = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
   const ext = manifest.extensions;
   const julix = table(ext) ? ext.julix : undefined;
   const b = table(julix) ? julix.board : undefined;
   if (!table(b)) return null;
-  const plain = JSON.parse(JSON.stringify(b, (_k, v) => (typeof v === "bigint" ? Number(v) : v)));
-  const cards = Array.isArray(plain.card) ? plain.card : [];
+  const cards = Array.isArray(b.card) ? b.card : [];
   try {
     return BOARDS.readBoard({
-      name: plain.name,
-      columns: plain.columns,
+      name: b.name,
+      columns: b.columns,
       // a Console figure keeps its run (`run` in the file is each card's, a script's card follows its script)
-      card: cards.map(({ pinned: _pinned, run, ...c }: Record<string, unknown>) =>
-        c.script === CONSOLE && run ? { ...c, run } : c,
-      ),
+      card: cards.map(({ pinned: _pinned, run, ...c }: Json) => (c.script === CONSOLE && run ? { ...c, run } : c)),
     });
   } catch {
     return null;
   }
-}
-
-/** The Board's results file as one zip. */
-export async function boardPbr(input: BoardResultsInput): Promise<Uint8Array> {
-  const w = await boardResults(input);
-  return new Uint8Array(await new Response(w.zip()).arrayBuffer());
 }

@@ -3,12 +3,15 @@
 // and the trash leave `.julix/boards/` as it is.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import { test } from "node:test";
 import { Examples, scratchFor } from "../server/examples.ts";
 import { Folder } from "../server/folder.ts";
+import { WORKSPACE_HEADER, workspaceTag } from "../shared/workspaceTag.ts";
 import { tempDir } from "./helpers.ts";
 import { seedFigures } from "./figurePage.ts";
+import { boardNamed, noService, openFolders, titleOf } from "./pbrService.ts";
 import { startServer, type Started } from "./server.ts";
 
 const url = (file: string, tail = "") => `/api/boards/${encodeURIComponent(file)}${tail}`;
@@ -324,7 +327,51 @@ test("a pinned card's data: a run's figure copied beside the Board, a variable's
   }
 });
 
-test("Save board as…: the page's results file written to a whole path; a wrong ending, not a .pbr, an example refused", async () => {
+const SAVE = "/api/boards/save";
+
+test("Save board as…: written at a whole path by Paperboat's service, which has that folder open meanwhile only", {
+  skip: noService,
+}, async () => {
+  const tmp = tempDir("julix-boardroutes-");
+  const ws = path.join(tmp, "ws");
+  fs.mkdirSync(ws);
+  const s = await startServer(ws, { tmp, results: true });
+  try {
+    const to = path.join(tmp, "out", "Compare damping.pbr");
+    const saved = await s.call("POST", SAVE, { path: to, results: boardNamed("One") });
+    assert.deepEqual([saved.status, saved.json], [200, { path: to }]);
+    assert.equal(titleOf(to), "One", "its folder made");
+    // a file there already: not written over unless the page says to replace it (it asked)
+    const again = await s.call("POST", SAVE, { path: to, results: boardNamed("Two") });
+    assert.deepEqual([again.status, again.json.id], [409, "julix.msg.board-pbr-exists"]);
+    assert.equal(titleOf(to), "One", "left as it was");
+    assert.equal((await s.call("POST", SAVE, { path: to, results: boardNamed("Two"), replace: true })).status, 200);
+    assert.equal(titleOf(to), "Two", "replaced when asked");
+    // in the folder opened, in one of its own that isn't there yet
+    const within = path.join(ws, "saved", "b.PBR");
+    assert.equal((await s.call("POST", SAVE, { path: within, results: boardNamed("Three") })).status, 400);
+    const mine = path.join(ws, "saved", "b.pbr");
+    assert.equal((await s.call("POST", SAVE, { path: mine, results: boardNamed("Three") })).status, 200);
+    assert.equal(titleOf(mine), "Three");
+
+    // what can't be written leaves the file there as it was, and nothing beside it
+    const bad = { ...boardNamed("Four"), parts: [{ part: "tables/x.csv", text: "t\n" }] };
+    const refused = await s.call("POST", SAVE, { path: to, results: bad, replace: true });
+    assert.deepEqual([refused.status, refused.json.id], [422, "julix.msg.file-not-written"], refused.json.error);
+    assert.equal(titleOf(to), "Two");
+    assert.deepEqual(fs.readdirSync(path.dirname(to)), ["Compare damping.pbr"]);
+    // a script whose name no results file can have is left out, the others are in
+    const named = (p: string) => ({ path: p, text: "x = 1\n" });
+    const scripts = { ...boardNamed("Five"), sources: [named("a.jl"), named("a:b.jl")] };
+    assert.equal((await s.call("POST", SAVE, { path: to, results: scripts, replace: true })).status, 200);
+    assert.deepEqual(fs.readFileSync(to, "latin1").match(/\npath = "a.*"/g), ['\npath = "a.jl"']);
+    assert.deepEqual(await openFolders(path.join(tmp, "run")), []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Save board as… refuses a wrong ending, what is no Board's results and an example, before anything is asked", async () => {
   const tmp = tempDir("julix-boardroutes-");
   const ws = path.join(tmp, "ws");
   fs.mkdirSync(ws);
@@ -332,57 +379,88 @@ test("Save board as…: the page's results file written to a whole path; a wrong
   fs.mkdirSync(ex, { recursive: true });
   const known = new Examples(async () => [], { id: "julix/01-numerics", folder: ex });
   const s = await startServer(ws, { tmp, known });
+  const save = async (to: string, results: unknown) => {
+    const r = await s.call("POST", SAVE, { path: path.join(tmp, to), results });
+    return [r.status, r.json.id];
+  };
   try {
-    // the zip's first entry, manifest.toml, stored: how every .pbr starts
-    const name = Buffer.from("manifest.toml");
-    const head = Buffer.alloc(30);
-    head.writeUInt32LE(0x04034b50, 0);
-    head.writeUInt16LE(name.length, 26);
-    const pbr = Buffer.concat([head, name, Buffer.from('format = "paperboat"\n')]);
-    const to = path.join(tmp, "out", "Compare damping.pbr");
-    const saved = await s.call("POST", "/api/boards/save", { path: to, pbr: pbr.toString("base64") });
-    assert.deepEqual([saved.status, saved.json], [200, { path: to }]);
-    assert.deepEqual(fs.readFileSync(to), pbr, "written as sent, its folder made");
-    assert.deepEqual(fs.readdirSync(path.dirname(to)), ["Compare damping.pbr"], "no temporary file left");
-    // a file there already: not written over unless the page says to replace it (it asked)
-    const other = Buffer.concat([pbr, Buffer.from("# again\n")]);
-    const again = await s.call("POST", "/api/boards/save", { path: to, pbr: other.toString("base64") });
-    assert.deepEqual([again.status, again.json.id], [409, "julix.msg.board-pbr-exists"]);
-    assert.deepEqual(fs.readFileSync(to), pbr, "left as it was");
-    const replaced = await s.call("POST", "/api/boards/save", {
-      path: to,
-      pbr: other.toString("base64"),
-      replace: true,
-    });
-    assert.equal(replaced.status, 200);
-    assert.deepEqual(fs.readFileSync(to), other, "replaced when asked");
-
-    const ending = await s.call("POST", "/api/boards/save", {
-      path: path.join(tmp, "b.zip"),
-      pbr: pbr.toString("base64"),
-    });
-    assert.deepEqual([ending.status, ending.json.id], [400, "julix.msg.board-pbr-ending"]);
-    const deflated = Buffer.from(pbr);
-    deflated.writeUInt16LE(8, 8);
-    for (const bad of [Buffer.from("not a zip"), deflated]) {
-      const r = await s.call("POST", "/api/boards/save", {
-        path: path.join(tmp, "c.pbr"),
-        pbr: bad.toString("base64"),
-      });
-      assert.deepEqual([r.status, r.json.id], [400, "julix.msg.bad-request"]);
-    }
-    const locked = await s.call("POST", "/api/boards/save", {
-      path: path.join(ex, "d.pbr"),
-      pbr: pbr.toString("base64"),
-    });
-    assert.deepEqual([locked.status, locked.json.id], [403, "julix.msg.example-locked"]);
-    assert.deepEqual(fs.existsSync(path.join(tmp, "c.pbr")) || fs.existsSync(path.join(ex, "d.pbr")), false);
+    assert.deepEqual(await save("b.zip", boardNamed("B")), [400, "julix.msg.board-pbr-ending"]);
+    for (const bad of [undefined, "text", {}, { ...boardNamed("B"), tables: 1 }, { ...boardNamed("B"), log: [1] }])
+      assert.deepEqual(await save("c.pbr", bad), [400, "julix.msg.bad-request"]);
+    assert.deepEqual(await save("examples/julix/01-numerics/d.pbr", boardNamed("D")), [
+      403,
+      "julix.msg.example-locked",
+    ]);
+    assert.deepEqual(fs.readdirSync(ex), []);
+    assert.equal(fs.existsSync(path.join(tmp, "c.pbr")), false);
   } finally {
     await s.close();
   }
 });
 
-test("a change made on an old revision is answered 409 with the Board now; a results file in the folder is read; a failed write is an event", async () => {
+test("without Paperboat's results service, or with one of before 0.17, a save says so and writes nothing", async () => {
+  const tmp = tempDir("julix-boardroutes-");
+  const ws = path.join(tmp, "ws");
+  fs.mkdirSync(ws);
+  // no paperboatd to start
+  const s = await startServer(ws, { tmp, env: { PATH: path.join(tmp, "bin"), PAPERBOATD: undefined } });
+  const save = async () => {
+    const r = await s.call("POST", SAVE, { path: path.join(ws, "b.pbr"), results: boardNamed("B") });
+    return [r.status, r.json.id];
+  };
+  const run = path.join(tmp, "run");
+  fs.mkdirSync(run);
+  const asked: string[] = [];
+  const earlier = http.createServer((req, res) => {
+    asked.push(`${req.method} ${req.url?.split("?")[0]}`);
+    res.end(JSON.stringify(req.url?.includes("/hello") ? { features: ["export"] } : { root: "r1" }));
+  });
+  try {
+    assert.deepEqual(await save(), [502, "julix.msg.results-service"]);
+    await new Promise<void>((r) => earlier.listen(path.join(run, "pbr.sock"), () => r()));
+    assert.deepEqual(await save(), [502, "julix.msg.results-service"]);
+    assert.deepEqual(asked, ["POST /pbr/0/roots", "GET /pbr/0/hello", "DELETE /pbr/0/roots/r1"]);
+    assert.deepEqual(
+      fs.readdirSync(ws).filter((f) => f !== ".julix"),
+      [],
+    );
+  } finally {
+    earlier.closeAllConnections();
+    earlier.close();
+    await s.close();
+  }
+});
+
+test("the page reads the open folder's results files through the service, and writes none itself", {
+  skip: noService,
+}, async () => {
+  const tmp = tempDir("julix-boardroutes-");
+  const ws = path.join(tmp, "ws");
+  fs.mkdirSync(ws);
+  const s = await startServer(ws, { tmp, results: true });
+  const ask = async (route: string, o: RequestInit = {}) => {
+    const r = await fetch(`${s.url}__paperboat/pbr/${route}`, o);
+    return { status: r.status, said: await r.json() };
+  };
+  try {
+    const save = { path: path.join(ws, "r.pbr"), results: boardNamed("Read") };
+    assert.equal((await s.call("POST", SAVE, save)).status, 200);
+    const read = await ask("manifest?path=r.pbr");
+    assert.deepEqual([read.status, read.said.title], [200, "Read"]);
+    assert.equal((await ask("manifest?path=none.pbr")).status, 404);
+    assert.equal((await ask(`manifest?path=${encodeURIComponent("../x.pbr")}`)).status, 400);
+    const headers = { "content-type": "application/json", "paperboat-pbr": "0" };
+    const body = JSON.stringify({ kind: "results", path: "w.pbr", manifest: boardNamed("W").manifest });
+    assert.equal((await ask("write", { method: "POST", headers, body })).status, 403);
+    // a page of another folder than the open one is told, and gets nothing
+    const other = await ask("manifest?path=r.pbr", { headers: { [WORKSPACE_HEADER]: workspaceTag("/elsewhere") } });
+    assert.deepEqual([other.status, other.said.id, other.said.workspace], [409, "julix.msg.other-hub", ws]);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a change made on an old revision is answered 409 with the Board now; a failed write is an event", async () => {
   const tmp = tempDir("julix-boardroutes-");
   const ws = path.join(tmp, "ws");
   fs.mkdirSync(ws);
@@ -401,15 +479,6 @@ test("a change made on an old revision is answered 409 with the Board now; a res
     );
     const fresh = await s.call("PUT", url("b"), { board: board("B"), rev: null });
     assert.deepEqual([fresh.status, fresh.json.conflict], [409, true], "a new Board where one is now");
-
-    // a results file of the folder's, as bytes; nothing else
-    fs.writeFileSync(path.join(ws, "r.pbr"), Buffer.from([1, 2, 3]));
-    fs.writeFileSync(path.join(ws, "r.txt"), "x");
-    const r = await s.call("GET", "/api/boards/results?path=r.pbr");
-    assert.deepEqual(r.json, { pbr: Buffer.from([1, 2, 3]).toString("base64") });
-    assert.equal((await s.call("GET", "/api/boards/results?path=r.txt")).status, 400);
-    assert.equal((await s.call("GET", "/api/boards/results?path=none.pbr")).status, 404);
-    assert.equal((await s.call("GET", `/api/boards/results?path=${encodeURIComponent("../x.pbr")}`)).status, 400);
 
     // a write that fails: an event says it, the Board stays the server's, an event says when it is written
     const blocker = path.join(ws, ".julix", "boards", `c.toml.${process.pid}.tmp`);

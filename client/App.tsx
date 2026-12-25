@@ -63,6 +63,7 @@ import {
   guestMode,
   kept,
   listenEngine,
+  resultsFiles,
   settingsIO,
   type Breakpoint,
   type Entry,
@@ -86,7 +87,7 @@ import { FILES_W, ROW_FIXED, SCRIPT_MIN, WORKSPACE_W, isHidden } from "./panelLa
 import { FigurePanel } from "./FigurePanel.tsx";
 import { useFigureRemoval } from "./figure/useFigureRemoval.ts";
 import type { FigureRef } from "./state/figures.ts";
-import type { How } from "./state/tabs.ts";
+import { type How, isResults } from "./state/tabs.ts";
 import { APP, GUIDE_ITEMS, HELP, docsAt, docsWindow, openDocs, toast } from "./help.ts";
 import { SETTING_PAGES } from "./SettingsDialog.tsx";
 import { saveFigure } from "./figure/saveFigure.ts";
@@ -107,7 +108,7 @@ import { running as isRunning } from "./state/session.ts";
 import { julixCommands, type PanelId } from "./commands.ts";
 import { BoardView } from "./board/BoardView.tsx";
 import { saveBoard } from "./board/saveBoard.ts";
-import { boardOfPbr } from "./board/boardResults.ts";
+import { boardOf } from "./board/boardResults.ts";
 import { useBoards } from "./board/useBoards.ts";
 import { isMesh } from "../shared/meshes.ts";
 
@@ -388,16 +389,30 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       onOpenChange={on ? setDockOpen : undefined}
     />
   );
-  // a results file (.pbr) isn't text: it says so, and one saved from a Board opens as a Board again (once: opened
-  // again, the Board it made is shown while it is there)
+  // a results file (.pbr) isn't text: it is loaded as a variable of the session, whose signals the Workspace lists. With
+  // no Julia running it is offered first, as loading it runs code; and one saved from a Board opens as a Board again
+  // (once: opened again, the Board it made is shown while it is there)
   const adopted = useRef(new Map<string, string>());
+  const loadResults = (p: string) =>
+    api.loadResults(p).then(() => {
+      setWorkspaceTab("vars");
+      setHidden((h) => (h.r ? { ...h, r: false } : h));
+    }, fail);
+  const reading = useRef(new Set<string>()); // a double click opens it once
   const openResults = (p: string) => {
+    if (reading.current.has(p)) return;
+    reading.current.add(p);
     const name = baseName(p);
-    api
-      .results(p)
-      .then((r) => boardOfPbr(Uint8Array.from(atob(r.pbr), (ch) => ch.charCodeAt(0))))
-      .catch(() => null)
-      .then((board) =>
+    const load = { label: "Load as a variable", run: () => void loadResults(p) };
+    resultsFiles
+      .open(p)
+      .manifest()
+      .then(
+        ({ manifest }) => ({ board: boardOf(manifest), loads: !blocked && manifest.kind === "results" }),
+        () => ({ board: null, loads: false }),
+      )
+      .then(async ({ board, loads }) => {
+        if (loads && !board && page.session.state !== "stopped") return loadResults(p);
         show({
           ...toast("julix.msg.results-file", { name }),
           actions: board
@@ -415,10 +430,14 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     show(toast("julix.msg.board-opened", { name, board: made.name }));
                   },
                 },
+                ...(loads ? [load] : []),
               ]
-            : [],
-        }),
-      );
+            : loads
+              ? [{ ...load, primary: true }]
+              : [],
+        });
+      })
+      .finally(() => reading.current.delete(p));
   };
   // a mesh file is the figure of itself, which Julia draws (the run's end shows it): opening one runs code, so where
   // Julia waits for a person's first run it is asked first, and it is said to who may not run any
@@ -437,8 +456,13 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     });
   };
   const { open, keep } = useOpen(editor.previewTabs, openResults, openMesh);
-  /** A file opened by its name on a shared hub's page. */
-  const guestOpen = (p: string) => (isMesh(p) ? openMesh(p) : void guest?.open(p));
+  /** A file opened by its name on a shared hub's page: a mesh, and a results file where its reader may run code, as on
+   *  the desktop; any other in the hub's own way (its app shows it). */
+  const guestOpen = (p: string) => {
+    if (isMesh(p)) openMesh(p);
+    else if (isResults(p) && !blocked) openResults(p);
+    else void guest?.open(p);
+  };
   // a script shown for a run (where it failed or stopped): in a shared hub by its own way of showing one
   const showScript = useCallback(
     (p: string, how?: How) => {
@@ -1085,6 +1109,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                           version: info?.version,
                           pickSave: pickSave.pick,
                           ask: setAsk,
+                          saved: guest?.work.relist,
                           show,
                           fail,
                         })

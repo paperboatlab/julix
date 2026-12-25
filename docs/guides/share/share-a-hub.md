@@ -43,7 +43,7 @@ With permission to run code you share the Julia session. A variable that Mei's r
 | See variables and figures of the session | yes | no |
 | Set breakpoints, add packages, manage runtimes, make a package, look at a web page with **Open in browser** | only on the computer that shares | only on the computer that shares |
 
-What you save, such as a figure or a Board's results, your browser downloads.
+A figure you save, your browser downloads. A Board's results go into the hub, as a file you name there.
 
 ## Start from an example
 
