@@ -68,6 +68,7 @@ const ANY_WORKSPACE = new Set([
   "POST /api/examples/install",
   // this computer's: the other apps, what runs, the engine, the Launcher
   "GET /api/apps",
+  "GET /api/list",
   "GET /api/sessions",
   "GET /api/runtimes",
   "GET /api/paperboat",
@@ -138,6 +139,8 @@ export function serve(
     // the variables changed (a run ended, a session started or ended): the stations take them as they are now
     if (e.type === "variables") share?.changed(() => (session ? session.shared() : Promise.resolve([])));
   };
+
+  control.onEvent = (event) => emit({ type: "runtime", event }); // until a folder's session takes them
 
   // the tree follows the files: whoever changed them (this server, another editor, git)
   let pending = new Set<string>(),

@@ -1,7 +1,6 @@
 // What people search Julix's commands by: other words for each (4 to 8, of at most 24 letters) and one sentence that
 // says what it does. The commands the kit makes (File, Editor keys, Focus mode, screenshots) have the kit's words.
 // test/searchWords.test.ts holds the words people typed in a study, each with the row it must find.
-import type { Command } from "@paperboatlab/ui";
 
 type Words = { description: string; alias: string[] };
 const words = (description: string, ...alias: string[]): Words => ({ description, alias });
@@ -129,10 +128,3 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
   ),
   "help.about": words("The version, the license and the people.", "version", "license", "credits", "info"),
 };
-
-/** The commands with their words; the words a command came with go after them. */
-export const withWords = (commands: Command[]): Command[] =>
-  commands.map((c) => {
-    const w = COMMAND_WORDS[c.id];
-    return w ? { ...c, alias: [...w.alias, ...(c.alias ?? [])], description: w.description } : c;
-  });

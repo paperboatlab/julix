@@ -211,15 +211,21 @@ export const api = {
   packPackage: (folder: string, to: string) => call<{ file?: string }>("POST", "/api/make/pack", { folder, to }),
   /** Show in Packages: the Launcher on its Packages page. */
   showPackages: () => call("POST", "/api/launcher", { page: "packages" }),
+  /** The Launcher on its Apps page, where an app is installed. */
+  showApps: () => call("POST", "/api/launcher", { page: "apps" }),
+  /** Paperboat's list (`paperboat list`): what the manifests offer, installed or not; null from an older Paperboat. */
+  list: () => call<unknown>("GET", "/api/list"),
+  /** Another app's page on this workspace, else on its Start page. */
+  appPage: (app: string) => call<{ url: string }>("POST", "/api/apps/page", { app }),
   /** The examples for Ctrl K (`paperboat example list`); [] without Paperboat. A shared hub's are the host's
    *  installed ones. */
   examples: () => (guestMode ? send<Example[]>("GET", "examples") : call<Example[]>("GET", "/api/examples")),
   /** Open example: the CLI opens it where it is, in a new window with the example banner; its Copy goes to `to`, else this folder. */
   openExample: (id: string, to?: string | null) =>
     call("POST", "/api/examples/open", to === undefined ? { id } : { id, to }),
-  /** What installing an example's package would add (`package install --dry-run`), for the kit's ExampleOffer (paperboat#296). */
+  /** What installing a package would add (`package install --dry-run`), for the kit's offers (paperboat#296). */
   examplePlan: (pkg: string) => call<unknown>("POST", "/api/examples/plan", { package: pkg }),
-  /** Installs an example's package; the examples as they are then. */
+  /** Installs a package; the examples as they are then. */
   installExamplePackage: (pkg: string) => call<Example[]>("POST", "/api/examples/install", { package: pkg }),
   /** The example banner's Copy: into `to`, the copy opened in a new window. */
   copyExample: (id: string, to: string) => call<{ path: string }>("POST", "/api/examples/copy", { id, to }),
@@ -260,6 +266,8 @@ export const api = {
     kind: Kind,
     args: { path?: string; code?: string; line?: number; debug?: boolean; breakpoints?: Breakpoint[] },
   ) => own<Run>("POST", "/api/run", { kind, ...args }),
+  /** A mesh file's figure, or the run that draws it (its end shows it). */
+  mesh: (path: string) => own<{ figure?: { run: string; n: number }; run?: Run }>("POST", "/api/mesh", { path }),
   paused: () => own<{ paused: Paused | null }>("GET", "/api/debug"),
   debug: (command: DebugCommand) => own<{ running: boolean }>("POST", "/api/debug", { command }),
   setBreakpoints: (file: string, breakpoints: Breakpoint[]) =>

@@ -7,6 +7,7 @@ import * as esbuild from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { guidePages } from "@paperboatlab/ui/guide-pages";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -44,6 +45,7 @@ const options: esbuild.BuildOptions = {
   loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" },
   assetNames: "fonts/[name]-[hash]",
   logLevel: "warning",
+  define: { __GUIDE__: JSON.stringify(guidePages(path.join(root, "docs"))) }, // client/help.ts
 };
 /** index.html for a build: its entry's script and stylesheet, as esbuild named them. */
 function index(meta: esbuild.Metafile) {
