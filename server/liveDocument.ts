@@ -22,6 +22,12 @@ export const others = (folder: Folder, file: string) =>
 /** The largest file, in bytes: what every change is held to. */
 export const LIMIT = 8 << 20;
 
+/** A path as this system tells files apart: a Mac's and Windows's disks take `A` and `a` for one name. */
+const named = (file: string) => {
+  const name = file.normalize("NFC");
+  return process.platform === "linux" ? name : name.toLowerCase();
+};
+
 /** Where a file of a shared hub that Julix may edit live is on disk; an Error that names the file when it may not: a
  *  file of the hub that is no link, not hidden, not another app's, in no hub of its own and none of the hub's packages.
  *  Whether it is text is seen when it is read. */
@@ -117,7 +123,10 @@ export function liveDocument(
       const now = nodeOf(destination(folder, at));
       // a new file at a trashed one's place is another document
       if (trashed && now !== node) throw new Error("Trashed");
-      const text = folder.read(at);
+      // the file that was read is the one at this path, which no link leads to
+      const text = folder.read(at, (is) => {
+        if (named(is) !== named(at)) throw new Error(`Invalid file: ${at}`);
+      });
       node = now;
       return text;
     };
