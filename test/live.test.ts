@@ -348,12 +348,16 @@ test("what can't be saved is said above the script, and leaving it at once waits
   await bar.getByText("saved", { exact: true }).waitFor();
   const words = await bar.innerText();
   assert.match(words, /File\s+Edit/);
+  // the copy takes a moment, as on a loaded computer: the notice's second sentence comes when the server has it
+  await page.route("**/keep", async (route) => {
+    await new Promise((r) => setTimeout(r, 1000));
+    await route.continue();
+  });
   await paste(page, "a\0b", "other.jl");
-  await strip.waitFor();
-  assert.equal(
-    await strip.textContent(),
-    "What you typed can't be saved in this file: it has a character that a text file can't hold. A copy without it is kept.",
-  );
+  const said =
+    "What you typed can't be saved in this file: it has a character that a text file can't hold. A copy without it is kept.";
+  await strip.filter({ hasText: said }).waitFor();
+  assert.equal(await strip.textContent(), said);
   await bar.getByText("saved", { exact: true }).waitFor();
   assert.equal(await bar.innerText(), words, "the top bar and its menus stay as they were");
   assert.match(await page.locator(".cm-content").innerText(), /^x = 1/);
