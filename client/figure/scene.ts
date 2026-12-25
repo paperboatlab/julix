@@ -683,11 +683,14 @@ export function axis2dToPlotProps(ax: SceneAxis2D, twinx?: SceneAxis2D): { layer
   return { layers, axes };
 }
 
-/** Convert Julia `(azimuth, elevation)` spherical camera to Three.js Y-up `eye`/`target`/`fov`/`projection`. */
+/** Room round an axis's box for the numbers and names on its edges, in the box's own units (axis3ToSceneData). */
+const LABEL_ROOM = 0.15;
+
+/** Convert Julia `(azimuth, elevation)` spherical camera to Three.js Y-up `eye`/`target`/`fov`/`projection`: far enough
+ *  for the whole box and its labels to stand in a frame of this aspect (its width over its height). */
 export function axis3CameraFor(
   ax: SceneAxis3D,
-  az = ax.azimuth,
-  el = ax.elevation,
+  aspect = 1.5,
 ): {
   fov: number;
   eye: [number, number, number];
@@ -695,16 +698,27 @@ export function axis3CameraFor(
   projection: "persp" | "iso";
 } {
   const [hx, hy, hz] = ax.half;
-  const radius = Math.hypot(hx, hy, hz);
   const persp = ax.perspectiveness ?? 0.5;
   const fov = persp > 0.05 ? Math.max(22, Math.min(60, Math.round(20 + 35 * persp))) : 40;
-  const dist = Math.max(1.95, radius * 2.18);
-  const ce = Math.cos(el);
+  const projection = persp <= 0.05 ? "iso" : "persp";
+  const [sa, ca] = [Math.sin(ax.azimuth), Math.cos(ax.azimuth)];
+  const [se, ce] = [Math.sin(ax.elevation), Math.cos(ax.elevation)];
+  const slope = Math.tan((fov * Math.PI) / 360); // half the frame's height, one unit away
+  let dist = Math.max(1.95, Math.hypot(hx, hy, hz) * 2.18);
+  for (const x of [-hx - LABEL_ROOM, hx + LABEL_ROOM])
+    for (const y of [-hz - LABEL_ROOM, hz + LABEL_ROOM])
+      for (const z of [-hy - LABEL_ROOM, hy + LABEL_ROOM]) {
+        // the corner as the camera sees it: how far to the side, how far up, how much nearer than the middle
+        const side = Math.abs(sa * x + ca * z);
+        const up = Math.abs(ce * y - se * (ca * x - sa * z));
+        const near = se * y + ce * (ca * x - sa * z);
+        dist = Math.max(dist, Math.max(up, side / aspect) / slope + (projection === "persp" ? near : 0));
+      }
   return {
     fov,
-    eye: [dist * ce * Math.cos(az), dist * Math.sin(el), -dist * ce * Math.sin(az)],
+    eye: [dist * ce * ca, dist * se, -dist * ce * sa],
     target: [0, 0, 0],
-    projection: persp <= 0.05 ? "iso" : "persp",
+    projection,
   };
 }
 
