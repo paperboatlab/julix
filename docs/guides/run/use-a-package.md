@@ -16,6 +16,8 @@ paperboat addon add julia-package Roots
 
 A notification in Julix says when the package is ready. The open session can use it at once, and the editor completes its names.
 
+Some Julia packages come in a Paperboat package, together with other things. `optimization` has JulixOptim, with `quadprog`, `linprog` and `fmincon`, and it has blocks for Simplicial. [Install a Paperboat package](pb:paperboat/guides/packages/install) says how to get one.
+
 ## Load it in a script
 
 Write `using` and the package's name at the top of the script. Roots finds where a function is zero. Here it finds the time when a filling tank passes 4 cm:

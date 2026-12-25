@@ -39,9 +39,9 @@ With permission to run code you share the Julia session. A variable that Mei's r
 | | With `--run-code` | Without |
 | --- | --- | --- |
 | Edit scripts and Boards, manage files | yes | yes |
-| Run code, use the REPL, debug | yes | no |
+| Run code, use the REPL | yes | no |
 | See variables and figures of the session | yes | no |
-| Add packages, manage runtimes, make a package, look at a web page with **Open in browser** | only on the computer that shares | only on the computer that shares |
+| Set breakpoints, add packages, manage runtimes, make a package, look at a web page with **Open in browser** | only on the computer that shares | only on the computer that shares |
 
 What you save, such as a figure or a Board's results, your browser downloads.
 

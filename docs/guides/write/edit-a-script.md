@@ -35,6 +35,7 @@ These keys save the most typing:
 
 | Key | What it does |
 | --- | --- |
+| {kbd}`Ctrl D` | Selects the word, and with each further press its next match. What you type replaces them all |
 | {kbd}`Ctrl /` | Turns the selected lines into comments, or back |
 | {kbd}`Alt Up`, {kbd}`Alt Down` | Moves the line up or down |
 | {kbd}`Shift Alt Down` | Copies the line below itself |
