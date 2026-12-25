@@ -94,6 +94,7 @@ export class Control {
   // biome-ignore lint/suspicious/noExplicitAny: a reply is whatever the op answers; `call<T>` names it for the caller
   private wait = new Map<number, { resolve: (r: any) => void; reject: (e: Error) => void }>();
   private opening?: Promise<void>;
+  private closed = false;
   onEvent: (e: Record<string, unknown>) => void = () => {};
   onClose: () => void = () => {};
   /** How many times the connection to paperboatd has closed: what it said before the last close may no longer hold. */
@@ -148,6 +149,10 @@ export class Control {
           }),
         );
     }
+    if (this.closed) {
+      s.destroy(); // closed while it opened
+      throw new ControlError(say("julix.msg.paperboatd-went-away"));
+    }
     s.setEncoding("utf8");
     s.on("data", (d: string) => this.data(d));
     s.on("close", () => {
@@ -189,6 +194,7 @@ export class Control {
 
   /** Connects and subscribes now, so paperboatd's events are heard from here on; starts it as a call would. */
   async connect(): Promise<void> {
+    if (this.closed) throw new ControlError(say("julix.msg.paperboatd-went-away"));
     if (this.sock && !this.opening) return;
     this.opening ??= this.open().finally(() => {
       this.opening = undefined;
@@ -208,7 +214,9 @@ export class Control {
     });
   }
 
+  /** For good: a start of Julia that is still under way may ask for more, and no new connection is opened for it. */
   close() {
+    this.closed = true;
     this.sock?.end();
   }
 }
