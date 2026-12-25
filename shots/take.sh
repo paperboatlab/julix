@@ -17,4 +17,13 @@ for n in "${names[@]}"; do
     failed+=("$n"); echo "$n FAILED after ${SECONDS}s"
   fi
 done
+# One picture of three takes of the Workspace, side by side (the page "Interface")
+out=$here/../docs/shots w=julix-interface-workspace
+for t in light dark; do
+  parts=("$out/$w-variables-$t.webp" "$out/$w-debug-$t.webp" "$out/$w-figures-$t.webp")
+  if [ -f "${parts[0]}" ] && [ -f "${parts[1]}" ] && [ -f "${parts[2]}" ]; then
+    magick "${parts[0]}" \( -size 32x1 xc:none \) "${parts[1]}" \( -size 32x1 xc:none \) "${parts[2]}" -background none +append \
+      -quality 82 "$out/$w-$t.webp" && rm "${parts[@]}"
+  fi
+done
 [ ${#failed[@]} -eq 0 ] || { echo "failed: ${failed[*]}"; exit 1; }
