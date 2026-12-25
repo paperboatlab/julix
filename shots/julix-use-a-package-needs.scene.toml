@@ -1,13 +1,13 @@
 version = 1
 app = "julix"
 name = "julix-use-a-package-needs"
-size = [1200, 700]
+size = [1200, 640]
 
 [shots]
 date = "2026-12-18T10:00:00"
 [shots.crop]
 on = [{ css = ".needs-line" }, { help = "julix.panel.script" }]
-pad = 0
+pad = 8
 
 [open]
 launch = "julix"
@@ -28,7 +28,7 @@ n = 1
 on = { label = "fill.jl needs 1 package." }
 place = "top-left"
 dx = 320
-dy = 13
+dy = 18
 
 [[mark]]
 kind = "number"
@@ -36,11 +36,11 @@ n = 3
 on = { label = "fill.jl needs 1 package." }
 place = "top-right"
 dx = -52
-dy = 13
+dy = 18
 
 [[mark]]
 kind = "number"
 n = 2
 on = { text = "Install Roots" }
 place = "left"
-dx = -6
+dx = -18

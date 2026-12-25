@@ -23,3 +23,27 @@ sleep = 5
 click = { label = "Hide Workspace" }
 [[step]]
 sleep = 2
+# a click in the plot, then + brings the part closer
+[[step]]
+click = { css = "[data-help=\"julix.panel.figure\"] canvas" }
+[[step]]
+press = "+"
+[[step]]
+press = "+"
+[[step]]
+press = "+"
+# the part is the picture: the Figure panel takes half of the room beside Files
+[[step]]
+click = { label = "Figure width" }
+[[step]]
+press = "Shift+ArrowLeft"
+[[step]]
+press = "Shift+ArrowLeft"
+[[step]]
+press = "Shift+ArrowLeft"
+[[step]]
+eval = "document.activeElement.blur()"
+[[step]]
+hover = { help = "julix.panel.console" }
+[[step]]
+sleep = 2
