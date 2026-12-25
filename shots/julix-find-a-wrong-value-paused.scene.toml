@@ -58,8 +58,8 @@ kind = "number"
 n = 1
 on = { lines = 13 }
 place = "right"
-dy = 0
-dx = -502
+dy = 4
+dx = -494
 
 [[mark]]
 kind = "number"

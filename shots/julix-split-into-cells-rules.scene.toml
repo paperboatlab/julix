@@ -33,7 +33,7 @@ kind = "number"
 n = 1
 on = { lines = 6 }
 place = "top-right"
-dy = -89
+dy = -92
 dx = -589
 
 [[mark]]
@@ -41,7 +41,7 @@ kind = "number"
 n = 2
 on = { lines = 12 }
 place = "right"
-dy = -119
+dy = -124
 dx = -566
 
 [[mark]]

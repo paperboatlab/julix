@@ -35,8 +35,8 @@ kind = "number"
 n = 1
 on = { text = "r", in = { help = "julix.panel.workspace" } }
 place = "top"
-dx = -79
-dy = 17
+dx = -38
+dy = 6
 
 [[mark]]
 kind = "number"

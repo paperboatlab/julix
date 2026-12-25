@@ -76,7 +76,7 @@ for (const theme of ["light", "dark"]) {
     const who = await mei.getByText("run tank.jl · Tomas").first().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right; });
     const marks = [
       [1, disc.x - 18, disc.y + disc.height / 2],
-      [2, caret.x + 90, caret.y + caret.height / 2],
+      [2, caret.x + 36, caret.y + caret.height / 2 + 20],
       [3, who + 60, ran.y + ran.height / 2],
     ].map(([n, x, y]) => ({ kind: "number", n: String(n), at: [x, y] }));
     await mei.screenshot({ path: path.join(here, "..", `${name}-${theme}.raw.png`) });

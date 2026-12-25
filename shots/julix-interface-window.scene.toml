@@ -54,7 +54,7 @@ n = 3
 on = { label = "Runtimes" }
 place = "bottom"
 dx = 0
-dy = 12
+dy = 10
 
 [[mark]]
 kind = "number"
@@ -62,7 +62,7 @@ n = 4
 on = { label = "Notifications: 1 unseen" }
 place = "bottom"
 dx = 0
-dy = 12
+dy = 10
 
 [[mark]]
 kind = "number"
@@ -70,7 +70,7 @@ n = 5
 on = { label = "Board (Alt B)" }
 place = "bottom"
 dx = 0
-dy = 12
+dy = 10
 
 [[mark]]
 kind = "number"
@@ -78,7 +78,7 @@ n = 6
 on = { label = "Panels: show or hide" }
 place = "bottom"
 dx = -6
-dy = 12
+dy = 10
 
 [[mark]]
 kind = "number"
