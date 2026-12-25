@@ -35,7 +35,7 @@ power = pipe.(flow) .* flow ./ 0.6
 barplot(1:3, power; axis = (ylabel = "P (W)", xticks = (1:3, ["$n/min" for n in speed])))
 ```
 
-The panel shows the last figure of a run. For the first one, click **→ figure 1** in the REPL, which lists the figures of the run below the script's name.
+The panel shows the last figure of a run. For the first one, click **→ figure** at the end of a line that drew it, or **→ figure 1** in the REPL, which lists the figures of the run below the script's name.
 
 1. Hold {kbd}`Ctrl` and drag a box around the place where the dashed curve crosses the one for 1500 turns per minute. The plot zooms to the box.
 2. Click on the crossing. The nearest sample stays marked, and its values stand below the plot: `x=18.000` and `y=1.620`. The pump moves 18 litres a minute, against 1.62 bar.

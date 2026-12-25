@@ -57,7 +57,7 @@ An update of Julix brings the versions that belong to it, and when you remove Ju
 
 ### After an install without a connection
 
-Both packages come over the network. Without a connection Julix is installed without them, and it tries again when you open a folder. If that fails too, a notification says *JulixBase isn't installed*. Scripts run, but not those that load it. As soon as you are online, run this in a terminal, and then the script again:
+Both packages come over the network. Without a connection Julix is installed without them, and it tries again when Julia starts. If that fails too, a notification says *JulixBase isn't installed*. Scripts run, but not those that load it. As soon as you are online, run this in a terminal, and then the script again:
 
 ```sh
 paperboat package doctor --fix
@@ -70,6 +70,8 @@ If you added JulixBase from its address before it came with Julix, your copy sta
 ```sh
 paperboat addon remove julia-package JulixBase
 ```
+
+If you have updated Julix already and the command refuses, remove Julix, run the command, and install Julix again. Your folders stay as they are.
 
 ## Use the versions a folder asks for
 

@@ -55,13 +55,13 @@ events(level)
  Event(32.0, "leak found")
 ```
 
-A plot of the series marks each event with a short line at the bottom:
+A plot of the series marks each event with a short line at the bottom, and a legend says which is which:
 
 ```julia
 lines(level)
 ```
 
-![The level of a tank, which rises and then falls slowly, with two short marks on the time axis at 20 and 32 seconds](../../../shots/julix-events-marks-light.webp)
+![The level of a tank, which rises and then falls slowly, with two short marks on the time axis at 20 and 32 seconds, named in a legend](../../../shots/julix-events-marks-light.webp)
 
 ### Go to an event
 

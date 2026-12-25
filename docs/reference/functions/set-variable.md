@@ -37,15 +37,19 @@ maximum(abs, r["graph-x"].value)
 With a gain of 80 N/rad the cart rolls 42 cm. With 45, the value of the station, it was 34 cm. A flow file is text, and the new value stands in it:
 
 ```julia
-for line in eachline("try.psf")
-    contains(line, "kp_theta") && println(strip(line))
-end
+text = readlines("try.psf")
+i = findfirst(contains("\"kp_theta\": "), text)
+foreach(println, text[i:i+3])
 ```
 
 ```text
-"var": "kp_theta"
-"kp_theta": 80
+      "kp_theta": {
+        "value": 80,
+        "expr": null
+      }
 ```
+
+`expr` is the place of a formula, which a plain value doesn't have.
 
 ### Give the gains of a controller to a flow
 

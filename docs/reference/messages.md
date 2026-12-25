@@ -21,7 +21,7 @@ Names in braces, such as `{name}`, stand for what the message fills in. These ar
 | Your files | [Couldn't save](messages.md#julix.msg.save-failed), [changed on disk](messages.md#julix.msg.changed-on-disk), [is an example](messages.md#julix.msg.example-locked) |
 | Figures | [Not saved as JPG](messages.md#julix.msg.figure-format-refused), [only the newest figures save as SVG](messages.md#julix.msg.figure-svg-not-kept) |
 | Boards | [isn't a Board file](messages.md#julix.msg.board-file-bad), [another file has the name](messages.md#julix.msg.board-pbr-exists) |
-| Packages | [the package of an example wasn't installed](messages.md#julix.msg.example-package-failed) |
+| Packages | [JulixBase isn't installed](messages.md#julix.msg.comes-missing), [the package of an example wasn't installed](messages.md#julix.msg.example-package-failed) |
 
 ## All messages
 

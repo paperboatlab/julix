@@ -233,7 +233,7 @@ Task: [[guides/run/debug-a-script|Debug a script]].
 
 ### Figures
 
-The figures of every run, the newest first, each with its script and its time. A click shows a figure, {kbd}`Del` deletes it, and **×** beside a run deletes all of its figures. Task: [[guides/organise/delete-figures|Delete or clear figures]].
+The figures of every run, the newest first, each as a small picture below its script and its time. A click shows a figure, {kbd}`Del` deletes it, and **×** beside a run deletes all of its figures. Task: [[guides/organise/delete-figures|Delete or clear figures]].
 
 ## Search (Ctrl K)
 
