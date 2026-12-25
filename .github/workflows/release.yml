@@ -98,7 +98,7 @@ jobs:
           v=$(node -p 'require("./package.json").version')
           scripts/sandbox.sh -- python3 .paperboat/scripts/index_entry.py "$PWD/index-entry" \
             "linux-x86_64=$PWD/archives/julix-$v.tar.gz" "darwin-arm64=$PWD/archives/julix-$v-darwin-arm64.tar.gz" \
-            --repo "https://github.com/$GITHUB_REPOSITORY" --license GPL-3.0-only --requires ">=0.9.0" \
+            --repo "https://github.com/$GITHUB_REPOSITORY" --license GPL-3.0-only --requires ">=0.13.1" \
             --paperboat "$RUNNER_TEMP/deps/pb/usr/bin/paperboat"
           tar -czf "index-entry-julix-$v.tar.gz" -C index-entry "$(ls index-entry)"  # the folder the script writes: packages-2
       - uses: actions/upload-artifact@v4
@@ -110,8 +110,8 @@ jobs:
     needs: tarball
     if: github.event_name != 'pull_request'
     permissions: { contents: read }
-    uses: paperboatlab/paperboat/.github/workflows/journeys.yml@f1b1f02d5e774c593e12610e857c6725b7ac4a00
-    with: { app: julix, artifacts: release, ref: f1b1f02d5e774c593e12610e857c6725b7ac4a00 } # the same pin: the specs that go with the workflow
+    uses: paperboatlab/paperboat/.github/workflows/journeys.yml@03637a331171d5ec3d03f455a9d89e9365bf91b0
+    with: { app: julix, artifacts: release, ref: 03637a331171d5ec3d03f455a9d89e9365bf91b0 } # the same pin: the specs that go with the workflow
 
   publish:
     needs: [journeys, macos-arm, index-entry]
