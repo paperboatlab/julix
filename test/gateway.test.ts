@@ -30,9 +30,9 @@ test("the private mount checks file boundaries and never exposes a desktop route
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, script), start);
   fs.mkdirSync(path.join(root, ".paperboat"));
-  fs.writeFileSync(path.join(root, ".paperboat", "hub.toml"), 'id = "h_private"\nschema = 3');
+  fs.writeFileSync(path.join(root, ".paperboat", "hub.toml"), "schema = 3");
   fs.mkdirSync(path.join(root, "nested", ".paperboat"), { recursive: true });
-  fs.writeFileSync(path.join(root, "nested", ".paperboat", "hub.toml"), 'id = "h_nested"\nschema = 3');
+  fs.writeFileSync(path.join(root, "nested", ".paperboat", "hub.toml"), "schema = 3");
   fs.writeFileSync(path.join(root, "nested", script), start);
   const grant = { execute: false };
   const person = { actor: "current", name: "Rae", color: 1, session: crypto.randomUUID() };

@@ -7,7 +7,7 @@ import { writeWhole } from "@paperboatlab/ui/write-server";
 import { say } from "../../shared/messages.ts";
 import { paperboatVersion } from "../control.ts";
 import { exampleLocked, FolderError, textAt } from "../folder.ts";
-import { cliFailed, hubAt, HubLost, workspaceApps, paperboat } from "../hubs.ts";
+import { cliFailed, halfHub, workspaceApps, paperboat } from "../hubs.ts";
 import { juliaState } from "../peek.ts";
 import { absolute, documents, real, throughLink } from "../paths.ts";
 import { forget, readConfigFile, recent, remember, settings } from "../store.ts";
@@ -37,7 +37,7 @@ export const workspaceRoutes: Routes<Ctx> = {
     };
   },
   // { kind: "folder", path } | { kind: "hub", id } | { kind: null }: Close
-  "POST /api/workspace": async ({ body, str, openFolder, workIn, userHubs, workspace }) => {
+  "POST /api/workspace": async ({ body, str, openFolder, workIn, userHubs, workspace, isHub }) => {
     if (body.kind === "folder") return await openFolder(str("path"));
     if (body.kind !== "hub") return workIn(null);
     const h = (await userHubs()).find((x) => x.id === str("id"));
@@ -45,10 +45,11 @@ export const workspaceRoutes: Routes<Ctx> = {
     // `missing` alone: the folder is gone. With `notHub` or `problem` it is there, and is read for itself
     if (h.missing && !h.notHub && !h.problem)
       throw new FolderError(say("julix.msg.hub-missing", { name: h.name, path: h.shown }), 410);
-    if (!h.notHub || hubAt(h.path, h.name)) return workIn(h.path, h);
-    // no hub.toml to read: the hub that is open stays as it is, another is not opened
+    const why = isHub(h.path) === false ? halfHub(h.path, h) : undefined;
+    if (!why) return workIn(h.path, h);
+    // the hub that is open stays as it is, another is not opened
     if (workspace()?.root === real(h.path)) return workspace();
-    throw new HubLost(h.name);
+    throw why;
   },
   // a file by its whole path (the shell's, or typed)
   "POST /api/open": async ({ str, openFile }) => await openFile(str("path")),

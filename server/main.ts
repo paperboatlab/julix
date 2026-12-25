@@ -14,7 +14,7 @@ import { Examples, scratchFor } from "./examples.ts";
 import { Folder, FolderError, watchTree } from "./folder.ts";
 import { say } from "../shared/messages.ts";
 import { ownUserOnly, PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
-import { examples, hubAbove, hubAt, HubLost, HubUnreadable, hubs, trusted } from "./hubs.ts";
+import { examples, halfHub, hubAbove, hubAt, HubLost, HubUnreadable, hubs, trusted } from "./hubs.ts";
 import { bringIntoHub } from "./intoHub.ts";
 import { remember, settings, watchSettings } from "./store.ts";
 import { JuliaSession } from "./session.ts";
@@ -22,7 +22,7 @@ import type { ServerEvent, Workspace } from "../shared/types.ts";
 import { WORKSPACE_HEADER, workspaceTag } from "../shared/workspaceTag.ts";
 import { Share } from "./share.ts";
 import { failed, file, json, refusal, respond, send } from "./responses.ts";
-import { above, absolute, real, within } from "./paths.ts";
+import { absolute, real, within } from "./paths.ts";
 import { type Ctx, type FolderCtx, type Handler, Router, type Routes } from "./routes/context.ts";
 import { boardRoutes, boardSaveRoutes } from "./routes/boardRoutes.ts";
 import { figureRoutes, figureSaveRoutes } from "./routes/figureRoutes.ts";
@@ -238,27 +238,29 @@ export function serve(
     return b.watch(floor, (changed) => emit({ type: "boards", changed }));
   };
   /** The hubs Malachite knows, less the examples' (an example hub opened in place is no hub of the user's). */
-  const userHubs = async () => {
+  const userHubs = async (limit?: number) => {
     await known.ready;
-    return (await hubs()).filter((h) => !known.locked(h.path));
+    return (await hubs(limit)).filter((h) => !known.locked(h.path));
   };
-  /** The hub the list has at one of `dirs`, whose folder has no `.paperboat/hub.toml`. The list is asked only about
-   *  folders without the file and outside the examples, so one that is slow or fails holds up no hub. */
-  const lost = async (dirs: string[]) => {
-    if (dirs.some((d) => known.locked(d) || fs.existsSync(path.join(d, ".paperboat", "hub.toml")))) return undefined;
-    return (await userHubs()).find((h) => h.notHub && dirs.includes(real(h.path)));
+  /** Why `dir` is not opened as the plain folder it would be: the hub list has it, as a hub whose hub.toml has not come
+   *  or names no id (halfHub). Asked only about a folder that is no hub by its own file, and not for long: a list that
+   *  is slow or fails holds nothing up, and the folder opens. */
+  const refused = async (dir: string) => {
+    if (known.locked(dir) || isHub(dir) !== false) return undefined; // one that can't be read is said by who opens it
+    const h = (await userHubs(2_000)).find((h) => real(h.path) === dir);
+    return h && halfHub(dir, h);
   };
-  /** A folder: a hub when it has its own `.paperboat/hub.toml` (hubAt), else a plain folder; one the hub list has as a
-   *  hub and which has no such file is not opened (HubLost), and the one that is open stays as it is. */
+  /** A folder: a hub when it has its own `.paperboat/hub.toml` (hubAt), else a plain folder; one the hub list has and
+   *  which is no hub by that file is not opened (refused), and the one that is open stays as it is. */
   const openFolder = async (p: string) => {
     const abs = real(absolute(p));
     if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory())
       throw new FolderError(say("julix.msg.no-folder", { path: p }), 404);
     await known.ready; // whether it is an example's (read-only) is known before it opens
-    const gone = await lost([abs]);
-    if (!gone) return workIn(abs);
+    const why = await refused(abs);
+    if (!why) return workIn(abs);
     if (abs === folder?.root) return ws;
-    throw new HubLost(gone.name);
+    throw why;
   };
   /** A file from anywhere: inside the workspace it just opens; from outside, the workspace switches to its
    *  hub (the nearest folder holding it that is a hub by its own hub.toml) or its folder. Returns its path in the
@@ -269,9 +271,9 @@ export function serve(
       throw new FolderError(say("julix.msg.no-file", { path: p }), 404);
     if (!folder || !within(folder.root, abs)) {
       await known.ready;
+      const why = await refused(path.dirname(abs)); // the file's own folder, as when the folder is opened
+      if (why) throw why;
       const h = hubAbove(abs, (d) => known.locked(d));
-      const gone = h ? undefined : await lost(above(abs));
-      if (gone) throw new HubLost(gone.name);
       workIn(h ? h.path : path.dirname(abs), h);
     }
     if (!known.locked(abs)) remember({ kind: "file", path: abs, hub: ws?.hub });
@@ -409,6 +411,7 @@ export function serve(
         boards: () => boards,
         params: {},
         workIn,
+        isHub,
         openFolder,
         openFile,
         userHubs,

@@ -62,9 +62,9 @@ export const cli = (timeout: number) => (args: string[]) =>
     throw cliFailed(e);
   });
 
-/** A hub's own file can't be read just now (the system said no, it is busy, the file is empty or has no id): the folder
- *  may be a hub on a cloud or network drive that has not loaded it yet. A 503 naming the hub and why; never a plain
- *  folder. */
+/** A hub's own file can't be read just now (the system said no, it is busy, the file is empty; or, in a folder the hub
+ *  list has, it names no id): the folder may be a hub on a cloud or network drive that has not loaded it yet. A 503
+ *  naming the hub and why; never a plain folder. */
 export class HubUnreadable extends FolderError {
   readonly dir: string;
   constructor(dir: string, name: string, why: string) {
@@ -81,17 +81,23 @@ export class HubLost extends FolderError {
   }
 }
 
+/** Why a folder the hub list has, and in which hubAt finds no hub, is not opened: its hub.toml is there and names no id
+ *  (HubUnreadable), or the list too says it has none (HubLost). Else undefined: it opens as a plain folder, as does
+ *  every folder the list hasn't got. */
+export const halfHub = (dir: string, listed: HubInfo) => {
+  if (hubToml(dir) !== undefined) return new HubUnreadable(dir, listed.name, "the file has no id");
+  return listed.notHub ? new HubLost(listed.name) : undefined;
+};
+
 /** The hub a folder is by its own `.paperboat/hub.toml`, as every app reads it (the kit's hubAt, paperboat#751), in three
- *  answers: a hub; `undefined` when the file is not there; unreadable, or with no id in it, a thrown `HubUnreadable`
- *  naming the hub (`name`, else the folder's) and why. Never a plain folder for a hub that can't be read.
- *  Read from the folder, never from `hub list`: a list that is slow, fails or calls the hub missing (a hub on a synced
- *  drive, its files busy) must not turn the hub into a plain folder, and a list never makes a hub of a folder without
- *  the file (a folder with only `.malachite/` is a plain folder). */
+ *  answers: a hub; `undefined` when the file is not there, or names no id (a folder of notes with its own settings is no
+ *  hub); unreadable, a thrown `HubUnreadable` naming the hub (`name`, else the folder's) and why.
+ *  Never a plain folder for a hub that can't be read. Read from the folder, never from `hub list`: a list that is slow,
+ *  fails or calls the hub missing (a hub on a synced drive, its files busy) must not turn the hub into a plain folder,
+ *  and a list never makes a hub of a folder without the file (a folder with only `.malachite/` is a plain folder). */
 export function hubAt(dir: string, name = path.basename(dir)): { id: string; name: string; path: string } | undefined {
   try {
-    const hub = ownHubAt(dir);
-    if (!hub && hubToml(dir) !== undefined) throw new HubUnreadable(dir, name, "the file has no id");
-    return hub;
+    return ownHubAt(dir);
   } catch (e) {
     throw e instanceof Unread ? new HubUnreadable(dir, name, e.why) : e;
   }
@@ -117,9 +123,9 @@ export function hubAbove(p: string, skip: (dir: string) => boolean = () => false
   }
 }
 
-/** The hubs this machine knows, or [] without Malachite. */
-export async function hubs(): Promise<HubInfo[]> {
-  const list = await paperboat(["hub", "list"]).catch(() => null);
+/** The hubs this machine knows, or [] without Malachite, or when the list takes longer than `within`. */
+export async function hubs(within?: number): Promise<HubInfo[]> {
+  const list = await paperboat(["hub", "list"], within).catch(() => null);
   if (!Array.isArray(list)) return [];
   return list
     .filter((h) => h && typeof h.id === "string" && typeof h.path === "string")

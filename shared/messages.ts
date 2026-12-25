@@ -577,8 +577,8 @@ export const MESSAGES = msg([
     title: "can't read {name}'s settings ({why})",
     params: { name: "the hub", why: "what the system said, or that the file is empty or has no id" },
     meaning:
-      "The hub's own file, .paperboat/hub.toml, can't be read just now: a folder on a cloud or network drive can be busy or still loading, and the file is then unreadable, empty or without the hub's id. A hub is known by that file, so Julix does not open the folder as a plain folder: its Boards and trash would go to .julix/, where the hub does not show them. Nothing is opened or written.",
-    fix: "Try again in a moment. If it stays, check that the drive has finished loading the folder and that the file is there and readable, or open the hub in Malachite.",
+      "The hub's own file, .paperboat/hub.toml, can't be read just now: a folder on a cloud or network drive can be busy or still loading, and the file is then unreadable or empty, or, in a folder on the hub list, without the hub's id. A hub is known by that file, so Julix does not open the folder as a plain folder: its Boards and trash would go to .julix/, where the hub does not show them. Nothing is opened or written.",
+    fix: "Try again in a moment. If it stays, check that the drive has finished loading the folder and that the file is there and readable, or open the hub in Malachite. A folder that is meant to be a plain one now is taken off the hub list with paperboat hub remove.",
   },
   {
     id: "julix.msg.app-not-installed",

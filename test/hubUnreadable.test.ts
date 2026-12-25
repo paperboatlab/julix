@@ -1,6 +1,6 @@
 // A hub whose own file, `.paperboat/hub.toml`, can't be read for a moment (a cloud or network drive still fetching it:
-// no access, busy, an empty placeholder or a file with no id), or isn't there at all while the hub list has the folder
-// (the drive has not brought it yet), is not a plain folder. On every way in the person is told which hub and why and
+// no access, busy, an empty placeholder), is not a plain folder; nor is a folder the hub list has whose file has no id,
+// or isn't there at all (the drive has not brought it yet). On every way in the person is told which hub and why and
 // nothing is opened or written; a hub that is open stays open as it is; what is no hub is still a plain folder.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -77,15 +77,17 @@ for (const how of NOW)
       spoil(lab, how);
       const was = (await call("GET", "/api/workspace")).json.workspace;
       const recent = (await call("GET", "/api/recent")).json;
-      // a folder the list has no file to go by is named as the list names it
-      const lab_ = how === "not there" ? /Furuta Lab/ : /lab/;
+      // a folder refused for being on the list is named as the list names it
+      const listed = how === "not there" || how === "without an id";
+      const lab_ = listed ? /Furuta Lab/ : /lab/;
       const ways = [
         ["by a folder", lab_, () => call("POST", "/api/workspace", { kind: "folder", path: lab })],
         ["by an id", /Furuta Lab/, () => call("POST", "/api/workspace", { kind: "hub", id: "h_furuta" })],
         ["by a file in it", lab_, () => call("POST", "/api/open", { path: path.join(lab, "sub", "fit.jl") })],
         ["by a file at its top", lab_, () => call("POST", "/api/open", { path: path.join(lab, "gone.jl") })],
       ] as const;
-      for (const [way, who, go] of ways) {
+      // the list's entry stands for its folder and the files directly in it; a file that can't be read, for all of it
+      for (const [way, who, go] of ways.filter(([way]) => !listed || way !== "by a file in it")) {
         const r = await go();
         assert.equal(r.status, HOW[how].status, way);
         assert.equal(r.json.id, HOW[how].id, way);
@@ -258,7 +260,7 @@ for (const how of NOW)
       const said = (await call("GET", "/api/workspace")).json;
       assert.equal(said.workspace, null, "no workspace: the Start page");
       assert.equal(said.refused?.id, HOW[how].id);
-      assert.match(said.refused.error, how === "not there" ? /Furuta Lab/ : /lab/);
+      assert.match(said.refused.error, how === "not there" || how === "without an id" ? /Furuta Lab/ : /lab/);
       assert.match(said.refused.error, HOW[how].why);
       nothingPlain(lab);
       // a reload or a second page is told too
@@ -279,8 +281,8 @@ for (const how of NOW)
     }
   });
 
-// Paperboat shares a hub it has on its list: one whose file is not there is the hub still, never a plain folder
-for (const how of NOW.filter((how) => how !== "not there"))
+// Paperboat shares a hub it has on its list: a share asks no list, and takes one with no file or no id as it is
+for (const how of ["unreadable", "empty"] as const)
   test(`a shared session does not start on a hub whose hub.toml is ${how}, and names the hub and why`, {
     skip: HOW[how].skip,
   }, async () => {
@@ -307,20 +309,71 @@ for (const how of NOW.filter((how) => how !== "not there"))
     }
   });
 
-test("what is no hub stays a plain folder: no hub.toml, and the list has no hub there", THEN, async () => {
+test("what the list hasn't got stays a plain folder: no hub.toml, or one with no id", THEN, async () => {
   const tmp = tempDir("julix-nohub-");
   const none = path.join(tmp, "none"),
+    docs = path.join(tmp, "docs"),
     other = path.join(tmp, "other"),
     lab = path.join(tmp, "lab");
   put(none, "a.jl", "1\n");
+  put(docs, ".paperboat/hub.toml", 'name = "Docs"\n');
+  put(docs, "guide/a.jl", "1\n");
   fs.mkdirSync(other);
   makeHub(lab);
   const { call, close } = await startServer(other, { tmp, home: path.join(tmp, "pbhome"), bin: listing(tmp, lab) });
   try {
-    const w = (await call("POST", "/api/workspace", { kind: "folder", path: none })).json;
-    assert.equal(w.kind, "folder");
-    assert.equal((await list(call)).dir, path.join(none, ".julix", "boards"));
-    assert.equal((await call("POST", "/api/open", { path: path.join(none, "a.jl") })).status, 200);
+    for (const dir of [none, docs]) {
+      const w = (await call("POST", "/api/workspace", { kind: "folder", path: dir })).json;
+      assert.equal(w.kind, "folder", dir);
+      assert.equal((await list(call)).dir, path.join(dir, ".julix", "boards"), dir);
+    }
+    await call("POST", "/api/workspace", { kind: null });
+    const opened = await call("POST", "/api/open", { path: path.join(docs, "guide", "a.jl") });
+    assert.deepEqual([opened.status, opened.json.workspace.root], [200, path.join(docs, "guide")]);
+  } finally {
+    await close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("a stale entry refuses its folder and the files directly in it, nothing further down", THEN, async () => {
+  const tmp = tempDir("julix-stale-");
+  const outer = path.join(tmp, "outer"),
+    stale = path.join(outer, "stale"),
+    other = path.join(tmp, "other");
+  makeHub(outer);
+  put(stale, "a.jl", "1\n");
+  put(stale, "sub/deep/b.jl", "2\n");
+  fs.mkdirSync(other);
+  const { call, close } = await startServer(other, { tmp, home: path.join(tmp, "pbhome"), bin: listing(tmp, stale) });
+  const open = (file: string) => call("POST", "/api/open", { path: path.join(stale, file) });
+  const folder = (dir: string) => call("POST", "/api/workspace", { kind: "folder", path: dir });
+  try {
+    for (const r of [await folder(stale), await open("a.jl")]) assert.equal(r.json.id, "julix.msg.not-a-hub");
+    // further down it is as any folder: opened by itself a plain one, a file in it under the hub that holds it
+    assert.equal((await folder(path.join(stale, "sub"))).json.kind, "folder");
+    await call("POST", "/api/workspace", { kind: null });
+    assert.equal((await open("sub/deep/b.jl")).json.workspace.root, outer);
+  } finally {
+    await close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("a hub list that doesn't answer holds a folder two seconds, and it opens as a plain one", THEN, async () => {
+  const tmp = tempDir("julix-slowlist-");
+  const plain = path.join(tmp, "plain");
+  put(plain, "a.jl", "1\n");
+  const bin = fakeCli(
+    path.join(tmp, "paperboat"),
+    `#!/bin/sh\ncase "$1 $2" in\n  "hub list") exec sleep 30 ;;\n  *) echo '[]' ;;\nesac\n`,
+  );
+  const started = Date.now();
+  const { call, close } = await startServer(plain, { tmp, home: path.join(tmp, "pbhome"), bin });
+  try {
+    assert.equal((await call("GET", "/api/workspace")).json.workspace.kind, "folder");
+    const took = Date.now() - started;
+    assert.ok(took >= 2000 && took < 8000, `${took} ms`);
   } finally {
     await close();
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -333,15 +386,15 @@ test("hubAt answers a hub, none, or unreadable (thrown, naming the hub it is giv
     const hub = path.join(tmp, "lab");
     makeHub(hub);
     assert.deepEqual(hubAt(hub), { id: "h_furuta", name: "Furuta Lab", path: hub });
-    // none: no file, no folder, a file where the folder would be
+    // none: no file, no folder, a file where the folder would be, a file with no id
     assert.equal(hubAt(path.join(tmp, "nothing")), undefined);
     put(tmp, "plain/a.jl", "1\n");
     assert.equal(hubAt(path.join(tmp, "plain")), undefined);
     put(tmp, "blocked/.paperboat", "a file, not a folder\n");
     assert.equal(hubAt(path.join(tmp, "blocked")), undefined);
-    // unreadable: no id, empty, and an error that is not "not there" (a folder where the file is)
     put(tmp, "docs/.paperboat/hub.toml", 'name = "Docs"\n');
-    assert.throws(() => hubAt(path.join(tmp, "docs")), /docs's settings \(the file has no id\)/);
+    assert.equal(hubAt(path.join(tmp, "docs")), undefined);
+    // unreadable: empty, and an error that is not "not there" (a folder where the file is)
     fs.writeFileSync(file(hub), " \n");
     assert.throws(
       () => hubAt(hub),
