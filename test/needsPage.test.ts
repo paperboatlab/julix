@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import type { Page } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { Folder } from "../server/folder.ts";
@@ -125,6 +126,29 @@ test("the line says what a script needs, installs one and all, says a refusal, a
   }
 });
 
+/** What `measure` gives once it gives the same twice in a row, so that nothing is read half way, however slow the
+ *  machine: after the side panels' slides have ended, and frames apart, as the line's height is worked out after a
+ *  layout (by its ResizeObserver). */
+async function settled<T>(page: Page, measure: () => Promise<T>): Promise<T> {
+  const still = () =>
+    page.evaluate(async () => {
+      const frame = () => new Promise((next) => requestAnimationFrame(next));
+      await frame();
+      const slides = document.getAnimations().filter((a) => a instanceof CSSTransition);
+      await Promise.allSettled(slides.map((a) => a.finished));
+      await frame();
+    });
+  await still();
+  let last = await measure();
+  for (let tries = 0; tries < 100; tries++) {
+    await still();
+    const now = await measure();
+    if (isDeepStrictEqual(now, last)) break;
+    last = now;
+  }
+  return last;
+}
+
 /** Where the caret's line stands on screen. */
 const caretAt = (page: Page) =>
   page.locator(".cm-content .cm-activeLine").evaluate((l) => l.getBoundingClientRect().top);
@@ -155,22 +179,22 @@ test("the line comes up when the caret leaves a using line, or a run starts, and
     assert.equal(asked, 0);
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => !document.querySelector(".cm-activeLine")?.textContent);
-    const before = await caretAt(page);
+    const before = await settled(page, () => caretAt(page));
     assert.equal(await page.locator(".needs-notice").count(), 0);
     fs.writeFileSync(path.join(tmp, "go-info-Extra"), "");
     await page.getByText("type.jl needs 1 package.").waitFor();
-    await page.waitForTimeout(300);
-    assert.ok(Math.abs((await caretAt(page)) - before) <= 2, `${before} → ${await caretAt(page)}`);
+    const up = await settled(page, () => caretAt(page));
+    assert.ok(Math.abs(up - before) <= 2, `${before} → ${up}`);
     // the using line goes: the line does, and the caret's stays where it was
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Home");
     await page.keyboard.press("Shift+End");
     await page.keyboard.press("Backspace");
     await page.keyboard.press("ArrowDown");
-    const here = await caretAt(page);
+    const here = await settled(page, () => caretAt(page));
     await page.locator(".needs-notice").waitFor({ state: "detached" });
-    await page.waitForTimeout(300);
-    assert.ok(Math.abs((await caretAt(page)) - here) <= 2, `${here} → ${await caretAt(page)}`);
+    const down = await settled(page, () => caretAt(page));
+    assert.ok(Math.abs(down - here) <= 2, `${here} → ${down}`);
 
     // typed and run at once, on the same line: the run looks it up
     await page.getByRole("treeitem", { name: /run\.jl/ }).click();
@@ -326,7 +350,7 @@ test("many packages scroll under a third of the panel, and from one script to an
         };
       });
     // two or three rows here, and the rest by scrolling
-    const mid = await size();
+    const mid = await settled(page, size);
     assert.ok(mid.rows >= 1.9 && mid.rows < 3.9 && mid.scrolls, JSON.stringify(mid));
     assert.ok(mid.notice <= mid.third + 1 && mid.editor > mid.notice, JSON.stringify(mid));
     // the head with Install all stays in view over the last row
@@ -350,8 +374,7 @@ test("many packages scroll under a third of the panel, and from one script to an
     // four where there is room, on a low window one, and where one would leave the script under three lines, none
     const at = async (height: number) => {
       await page.setViewportSize({ width: 1280, height });
-      await page.waitForTimeout(300);
-      return size();
+      return settled(page, size);
     };
     const tall = await at(1200);
     assert.ok(tall.rows > 3.9 && tall.rows <= 4.1 && tall.scrolls, JSON.stringify(tall));
@@ -406,16 +429,17 @@ test("in a low window the script keeps three lines: the rows go first, then the 
     await page.getByText(`${script} needs 12 packages.`).waitFor();
     const at = async (width: number, height: number) => {
       await page.setViewportSize({ width, height });
-      await page.waitForTimeout(400);
-      return page.evaluate(() => {
-        const one = (s: string) => document.querySelector<HTMLElement>(s);
-        return {
-          script: one(".ed .cm-scroller")?.clientHeight ?? 0,
-          rows: one(".needs-rows")?.offsetHeight ?? 0,
-          head: one(".needs-head")?.offsetHeight ?? 0,
-          console: one(".mid > .cons")?.offsetHeight ?? 0,
-        };
-      });
+      return settled(page, () =>
+        page.evaluate(() => {
+          const one = (s: string) => document.querySelector<HTMLElement>(s);
+          return {
+            script: one(".ed .cm-scroller")?.clientHeight ?? 0,
+            rows: one(".needs-rows")?.offsetHeight ?? 0,
+            head: one(".needs-head")?.offsetHeight ?? 0,
+            console: one(".mid > .cons")?.offsetHeight ?? 0,
+          };
+        }),
+      );
     };
     const whole = (await at(1280, 760)).console;
     // the head alone is enough here, and the console stays as it is
