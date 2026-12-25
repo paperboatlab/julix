@@ -2,7 +2,7 @@
 // id; F1 with the focus in one opens its page in the docs' Interface reference, and a message's Learn more its entry in
 // Messages, both at the docs of the version running (`next` for a build that isn't a release: the server's `docs`).
 // `npm run docs:export` writes INTERFACE and the catalogue (shared/messages.ts) to docs/export/help-ids.json.
-import { appDocs } from "@paperboatlab/ui";
+import { appDocs, type GuidePage, guideItems } from "@paperboatlab/ui";
 import type { HelpEntry } from "@paperboatlab/ui/export";
 import { MESSAGES } from "../shared/messages.ts";
 
@@ -49,12 +49,9 @@ export const keepsF1 = (el: Element) => !!el.closest(".cm-editor, .cin");
 /** The ids by name (`HELP.files`), the docs at the server's version (`setDocsVersion`: a release's own, else "next"),
  *  and a catalogue message as a toast with Learn more (`failed` for what went wrong: the first line of its words, and
  *  Details for all of them): the kit's appDocs, from Julix's ids and messages. */
-export const {
-  HELP,
-  docsAt,
-  docsUrl,
-  setVersion: setDocsVersion,
-  toast,
-  failed,
-  f1,
-} = appDocs({ app: APP, ids: INTERFACE, messages: MESSAGES, keep: keepsF1 });
+const docs = appDocs({ app: APP, ids: INTERFACE, messages: MESSAGES, keep: keepsF1 });
+export const { HELP, docsAt, docsUrl, setVersion: setDocsVersion, toast, failed, f1 } = docs;
+
+declare const __GUIDE__: GuidePage[]; // scripts/build.ts: the pages in docs/
+/** Ctrl K's rows for the guide's pages. */
+export const GUIDE_ITEMS = guideItems(typeof __GUIDE__ === "object" ? __GUIDE__ : [], docs.openPage);

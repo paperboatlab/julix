@@ -25,7 +25,7 @@ const lone = (c: Connection) => c.recovery.size > (agreed.get(c) ?? 0);
 /** Text of a live file the hub hasn't saved, or a draft of it still in this page. */
 const unsent = (c: Connection) => lone(c) || (c.session.status().joined && c.session.status().head !== "saved");
 /** The hub this page is served under: what it holds, and its sign-out. */
-const hubPage = sharedHubPage("../");
+export const hubPage = sharedHubPage("../");
 function readRecent() {
   try {
     return parseRecent(JSON.parse(localStorage.getItem(RECENT()) ?? "null"));

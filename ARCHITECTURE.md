@@ -108,6 +108,7 @@ flowchart LR
 | `client/help.ts` | Help ids for every panel, page and dialog (`INTERFACE`), and F1 and Learn more into the docs. |
 | `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image), `FigureView.tsx`, `Axis3Cell.tsx` (one 3D axis on the stage: its view's state, the stage, its foot) and `axis3.ts` (the view it reports, pure), `layout.ts` (where each block of a figure goes in its grid) and `scene.ts` (drawing a JulixPlot scene, 2D and 3D; `scene.ts`'s `PLOT2D` unpacks each 2D plot kind, tested on real figures in `test/fixtures/scenes/`), `save.ts` and `saveFigure.ts` (the Figure panel's Save: where, as SVG or PNG, and the dialog; both load with the page, not with the figure code). |
 | `shared/messages.ts` | The message catalogue: every toast the page shows and every error the server sends, each with an id, what it means and what to do. |
+| `shared/meshes.ts` | Which files are meshes, and the line of Julia that shows one: a click on one is that line's figure (`POST /api/mesh` in `server/routes/runRoutes.ts`), kept until the file changes. |
 | `shared/types.ts` | What the server sends the page, declared once: the workspace, the tree, runs and their output, variables, figures (and `FIGURE`, a JulixPlot figure's MIME), breakpoints, hubs and made packages, and every event on `/events` (`ServerEvent`). `client/api.ts` re-exports them. |
 
 ## A run, end to end

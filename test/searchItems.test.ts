@@ -2,12 +2,12 @@
 // Ctrl K lists, in which group, and what choosing each does; what it starts with.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Command, Example } from "@paperboatlab/ui";
+import type { Command } from "@paperboatlab/ui";
 import { bundled } from "./bundle.ts";
 
 type SearchModule = typeof import("../client/state/search.ts");
-const { exampleFooter, firstSteps, pickedFiles, searchItems } = await bundled<SearchModule>("client/state/search.ts");
-const { EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL } = await bundled<typeof import("@paperboatlab/ui")>(
+const { FIRST, pickedFiles, searchItems } = await bundled<SearchModule>("client/state/search.ts");
+const { EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, firstSteps } = await bundled<typeof import("@paperboatlab/ui")>(
   "node_modules/@paperboatlab/ui/src/index.ts",
 );
 
@@ -63,22 +63,13 @@ test("files, variables, figures and commands, each in its group; choosing one do
 test("what Ctrl K starts with: the ways to begin that can run now", () => {
   const item = (id: string, disabled = false) => ({ id, label: id, group: "Commands", disabled, run: () => {} });
   const all = ["help.docs", "view.board", "file.new", "file.openFolder", "kernel.cell"].map((id) => item(id));
-  assert.deepEqual(firstSteps([...all, item("kernel.run", true)]), [
+  assert.deepEqual(firstSteps(FIRST, [...all, item("kernel.run", true)]), [
     "file.new",
     "view.board",
     "file.openFolder",
     "help.docs",
   ]);
-  assert.equal(firstSteps([...all, item("kernel.run")])[0], "kernel.run");
-});
-
-test("Ctrl K's footer: what Enter does for an example of a package you don't have, and nothing else", () => {
-  const ex = { id: "pkg/plots", name: "Plots", source: "index", package: "Plots", version: "1.0" } as Example;
-  const sel = { id: "example:pkg/plots", label: "Plots", group: EXAMPLES_TO_INSTALL_LABEL, run: () => {} };
-  assert.ok(exampleFooter([ex], sel));
-  assert.equal(exampleFooter([ex], { ...sel, group: "Commands" }), undefined);
-  assert.equal(exampleFooter([{ ...ex, source: "local" } as Example], sel), undefined);
-  assert.equal(exampleFooter([ex], undefined), undefined);
+  assert.equal(firstSteps(FIRST, [...all, item("kernel.run")])[0], "kernel.run");
 });
 
 test("the files chosen in Files are named for the first heading: one by its name, more by how many", () => {
