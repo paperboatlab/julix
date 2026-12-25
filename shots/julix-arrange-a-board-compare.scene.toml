@@ -5,7 +5,7 @@ name = "julix-arrange-a-board-compare"
 [shots]
 date = "2026-12-18T10:00:00"
 [shots.crop]
-on = { help = "julix.panel.board" }
+on = [{ help = "julix.panel.board" }, { help = "julix.panel.run-notch" }]
 pad = 0
 
 [open]
@@ -52,9 +52,12 @@ press = "Alt+b"
 [[step]]
 sleep = 3
 [[step]]
-eval = "(async () => { const r = await (await fetch('/api/boards')).json(); const b = r.boards[0]; b.board.cards.push({ id: 'figure-2', kind: 'figure', script: 'spring.jl', figure: 1, size: 'L', at: [3, 0], span: [3, 3] }, { id: 'overshoot-2', kind: 'variable', name: 'overshoot', show: 'number', size: 'S', at: [3, 3], span: [3, 1] }, { id: 'settled-2', kind: 'variable', name: 'settled', show: 'number', size: 'S', at: [3, 4], span: [3, 1] }); await fetch('/api/boards/' + encodeURIComponent(b.file), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ board: b.board, rev: b.rev }) }); })()"
+# the cards of the second run; again when Julix saves the Board at the same moment, and an error if they don't show
+eval = "(async () => { for (let n = 0; n < 40; n++) { const b = (await (await fetch('/api/boards')).json()).boards[0]; if (b.board.cards.length < 6) { b.board.cards.push({ id: 'figure-2', kind: 'figure', script: 'spring.jl', figure: 1, size: 'L', at: [3, 0], span: [3, 3] }, { id: 'overshoot-2', kind: 'variable', name: 'overshoot', show: 'number', size: 'S', at: [3, 3], span: [3, 1] }, { id: 'settled-2', kind: 'variable', name: 'settled', show: 'number', size: 'S', at: [3, 4], span: [3, 1] }); await fetch('/api/boards/' + encodeURIComponent(b.file), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ board: b.board, rev: b.rev }) }); } else if (document.querySelectorAll('.board-pin').length > 5) return; await new Promise((ok) => setTimeout(ok, 1000)); } throw new Error('the second run is not on the Board'); })()"
 [[step]]
 sleep = 4
+[[step]]
+eval = "document.querySelectorAll('.board-pin').length > 5 || Promise.reject(new Error('the second run left the Board'))"
 [[step]]
 click = { text = "Arrange" }
 [[step]]
@@ -65,7 +68,7 @@ kind = "number"
 n = 1
 on = { text = "Done" }
 place = "left"
-dx = -12
+dx = -18
 
 [[mark]]
 kind = "number"

@@ -15,7 +15,7 @@ After each step a notification says what was done and offers **Undo**. You can a
 
 ![The Files panel with the menu of the script pump.jl.](../../shots/julix-manage-files-menu-light.webp)
 
-*Files. Two buttons at the top make a script (1) and a folder (2). The ⋯ menu (3) has undo, redo and the trash. A right click on a file shows what you can do with it (4).*
+*Files. Two buttons at the top make a script (1) and a folder (2). The ⋮ menu (3) has undo, redo and the trash. A right click on a file shows what you can do with it (4).*
 
 A script that reads a file has to know its new place. After step 2, `readdlm("level.csv")` in your script becomes `readdlm("data/level.csv")`.
 
@@ -25,7 +25,7 @@ Click the first file, and then the others with {kbd}`Ctrl` held down, or the las
 
 ## Get a file back
 
-The trash keeps deleted files. Choose **Trash** in the **⋯** menu of **Files**, and press **Restore** on the file. It goes back to where it was.
+The trash keeps deleted files. Choose **Trash** in the **⋮** menu of **Files**, and press **Restore** on the file. It goes back to where it was.
 
 A folder keeps its trash for 30 days, a hub as long as its settings say. [Get back what you deleted](pb:paperboat/guides/organise/trash) in the Paperboat guide says more; the trash is the same in every app.
 

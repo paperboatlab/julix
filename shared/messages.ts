@@ -566,18 +566,19 @@ export const MESSAGES = msg([
     from: "server",
     title: "{name} isn't a hub",
     params: { name: "the folder" },
-    meaning: "The hub's folder is there, but it has no .paperboat/hub.toml.",
-    fix: "Open it with Open folder…, or connect to another hub.",
+    meaning:
+      "The folder is on the hub list, but it has no .paperboat/hub.toml to read: a folder on a cloud or network drive may not have loaded it yet. Julix does not open it as a plain folder: its Boards and trash would go to .julix/, where the hub does not show them. Nothing is opened or written.",
+    fix: "If the drive is still loading the folder, try again in a moment. If it is a plain folder now, take it off the hub list (paperboat hub remove) and open it again.",
   },
   {
     id: "julix.msg.hub-unreadable",
     level: "error",
     from: "server",
     title: "can't read {name}'s settings ({why})",
-    params: { name: "the hub", why: "what the system said, or that the file is empty" },
+    params: { name: "the hub", why: "what the system said, or that the file is empty or has no id" },
     meaning:
-      "The hub's own file, .paperboat/hub.toml, can't be read just now: a folder on a cloud or network drive can be busy or still loading, and the file is then unreadable or empty. A hub is known by that file, so Julix does not open the folder as a plain folder: its Boards and trash would go to .julix/, where the hub does not show them. Nothing is opened or written.",
-    fix: "Try again in a moment. If it stays, check that the drive has finished loading the folder and that the file is there and readable, or open the hub in Malachite.",
+      "The hub's own file, .paperboat/hub.toml, can't be read just now: a folder on a cloud or network drive can be busy or still loading, and the file is then unreadable or empty, or, in a folder on the hub list, without the hub's id. A hub is known by that file, so Julix does not open the folder as a plain folder: its Boards and trash would go to .julix/, where the hub does not show them. Nothing is opened or written.",
+    fix: "Try again in a moment. If it stays, check that the drive has finished loading the folder and that the file is there and readable, or open the hub in Malachite. A folder that is meant to be a plain one now is taken off the hub list with paperboat hub remove.",
   },
   {
     id: "julix.msg.app-not-installed",
@@ -754,7 +755,7 @@ export const MESSAGES = msg([
     title: "{card} split into {count} plots",
     params: { card: "the figure's card's name (Figure n)", count: "how many plots it has" },
     meaning:
-      "A figure's card on a Board (its ⋯ › Split into separate plots) was replaced by one card per plot of the figure, in its place. Each follows the script as the figure did; if the figure's card was pinned, each plot keeps the same run.",
+      "A figure's card on a Board (its ⋮ › Split into separate plots) was replaced by one card per plot of the figure, in its place. Each follows the script as the figure did; if the figure's card was pinned, each plot keeps the same run.",
     fix: "Undo puts the figure's card back. Remove the plots you don't need with their ×.",
   },
   {
@@ -785,7 +786,7 @@ export const MESSAGES = msg([
     detail: "{where}",
     params: { board: "the Board's name", name: "the results file", where: "the folder it went to" },
     meaning:
-      "The Board's ⋯ › Save board as… wrote a results file (.pbr) of every card as it showed: a figure's lines as signals, a number as a parameter, a vector or a matrix as a table, one view per card. Every Paperboat app opens it.",
+      "The Board's ⋮ › Save board as… wrote a results file (.pbr) of every card as it showed: a figure's lines as signals, a number as a parameter, a vector or a matrix as a table, one view per card. Every Paperboat app opens it.",
     fix: "Nothing to do. The Board itself is unchanged, and goes on following each run.",
   },
   {

@@ -55,12 +55,14 @@ jobs:
     # the Mac of a tag's push is the one MAC_RELEASE_RUNNER names (arm64, macOS 15), where it is set; any other run's is
     # GitHub's. It needs no more than Xcode and node
     runs-on: ${{ github.event_name == 'push' && github.ref_type == 'tag' && vars.MAC_RELEASE_RUNNER || 'macos-15' }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with: { node-version: 22 } # no cache: from a Mac outside GitHub it takes longer to save than npm to download
       - run: npm ci && npm run build
+      # what only a Mac answers: whose a connection is (a second user is made with sudo, which GitHub's Macs let)
+      - run: scripts/sandbox.sh -- node --test test/connection.test.ts
       - name: Pack
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
@@ -98,7 +100,7 @@ jobs:
           v=$(node -p 'require("./package.json").version')
           scripts/sandbox.sh -- python3 .paperboat/scripts/index_entry.py "$PWD/index-entry" \
             "linux-x86_64=$PWD/archives/julix-$v.tar.gz" "darwin-arm64=$PWD/archives/julix-$v-darwin-arm64.tar.gz" \
-            --repo "https://github.com/$GITHUB_REPOSITORY" --license GPL-3.0-only --requires ">=0.13.1" \
+            --repo "https://github.com/$GITHUB_REPOSITORY" --license GPL-3.0-only --requires ">=0.17.0" \
             --paperboat "$RUNNER_TEMP/deps/pb/usr/bin/paperboat"
           tar -czf "index-entry-julix-$v.tar.gz" -C index-entry "$(ls index-entry)"  # the folder the script writes: packages-2
       - uses: actions/upload-artifact@v4
@@ -110,8 +112,8 @@ jobs:
     needs: tarball
     if: github.event_name != 'pull_request'
     permissions: { contents: read }
-    uses: paperboatlab/paperboat/.github/workflows/journeys.yml@b6b42bf29d736658d869012b444d5fca562faf0a
-    with: { app: julix, artifacts: release, ref: b6b42bf29d736658d869012b444d5fca562faf0a } # the same pin: the specs that go with the workflow
+    uses: paperboatlab/paperboat/.github/workflows/journeys.yml@3ab12a05b93788b9918848397ddb8128029737b3
+    with: { app: julix, artifacts: release, ref: 3ab12a05b93788b9918848397ddb8128029737b3 } # the same pin: the specs that go with the workflow
 
   publish:
     needs: [journeys, macos-arm, index-entry]

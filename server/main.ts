@@ -1,7 +1,7 @@
 // The Julix app server: `julix [<folder>] [--port N]`. Serves the page (dist/), a JSON API over the
 // workspace and its Julia session, and Server-Sent Events for what changes (files, runs, variables, the
-// session). It listens on 127.0.0.1 only and answers only requests addressed to it (Host) from its own
-// page (Origin), so a web page elsewhere can't drive it.
+// session). It listens on 127.0.0.1 only and answers only the programs of the user it runs as, and of these only
+// requests addressed to it (Host) from its own page (Origin), so a web page elsewhere can't drive it.
 import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -13,8 +13,10 @@ import { EngineState } from "./engineState.ts";
 import { Examples, scratchFor } from "./examples.ts";
 import { Folder, FolderError, watchTree } from "./folder.ts";
 import { say } from "../shared/messages.ts";
-import { PAGE_ROUTE, PBR_ROUTE, pbrRelay, serverHello, servePage } from "@paperboatlab/ui/app-server";
-import { examples, hubAbove, hubAt, HubUnreadable, hubs, trusted } from "./hubs.ts";
+import { Installs } from "./needs.ts";
+import { ownUserOnly, PAGE_ROUTE, PBR_ROUTE, pbrRelay, serverHello, servePage } from "@paperboatlab/ui/app-server";
+import { examples, halfHub, hubAbove, hubAt, HubLost, HubUnreadable, hubs, trusted } from "./hubs.ts";
+import { bringIntoHub } from "./intoHub.ts";
 import { remember, settings, watchSettings } from "./store.ts";
 import { JuliaSession } from "./session.ts";
 import type { ServerEvent, Workspace } from "../shared/types.ts";
@@ -29,6 +31,7 @@ import { fileRoutes } from "./routes/fileRoutes.ts";
 import { exampleRoutes } from "./routes/exampleRoutes.ts";
 import { hubRoutes } from "./routes/hubRoutes.ts";
 import { makeRoutes, packRoutes } from "./routes/makeRoutes.ts";
+import { installRoutes, needsRoutes } from "./routes/needsRoutes.ts";
 import { runRoutes } from "./routes/runRoutes.ts";
 import { workspaceRoutes } from "./routes/workspaceRoutes.ts";
 
@@ -40,6 +43,8 @@ const WITHOUT_FOLDER = new Map(
 const inFolder: Routes<FolderCtx> = {
   ...fileRoutes,
   ...runRoutes,
+  ...needsRoutes,
+  ...installRoutes,
   ...figureRoutes,
   ...figureSaveRoutes,
   ...boardRoutes,
@@ -141,6 +146,8 @@ export function serve(
   };
 
   control.onEvent = (event) => emit({ type: "runtime", event }); // until a folder's session takes them
+  // one for the server: what is installed is for every folder, and goes on when another is opened
+  const installs = new Installs(control, emit);
 
   // the tree follows the files: whoever changed them (this server, another editor, git)
   let pending = new Set<string>(),
@@ -172,7 +179,8 @@ export function serve(
       throw e;
     }
   };
-  /** The folder Julix was started on couldn't be read and nothing has been opened since: a page that loads tries it. */
+  /** The folder Julix was started on couldn't be opened as the hub it is and nothing has been opened since: a page that
+   *  loads tries it. */
   let unread = false;
   // the workspace, switched at runtime: a new folder is a new Folder, a new Julia session (the old one is
   // released) and a new watcher; null is no workspace (Start). What opens goes first in recent.json.
@@ -204,6 +212,7 @@ export function serve(
       clearTimeout(timer);
       pending = new Set();
       folder = r ? new Folder(r, { locked: (p) => known.locked(p), scratch: scratchFor, hub: !!hub }) : null;
+      if (folder) bringIntoHub(folder); // the Boards and the rest it kept in `.julix/` before it was a hub
       try {
         folder?.clearTrash();
       } catch (e) {
@@ -238,18 +247,29 @@ export function serve(
     return b.watch(floor, (changed) => emit({ type: "boards", changed }));
   };
   /** The hubs Malachite knows, less the examples' (an example hub opened in place is no hub of the user's). */
-  const userHubs = async () => {
+  const userHubs = async (limit?: number) => {
     await known.ready;
-    return (await hubs()).filter((h) => !known.locked(h.path));
+    return (await hubs(limit)).filter((h) => !known.locked(h.path));
   };
-  /** A folder: a hub when it has its own `.paperboat/hub.toml` (hubAt), else a plain folder. The hub list is not asked,
-   *  so one that is slow or fails never opens a hub as a plain folder. */
+  /** Why `dir` is not opened as the plain folder it would be: the hub list has it, as a hub whose hub.toml has not come
+   *  or names no id (halfHub). Asked only about a folder that is no hub by its own file, and not for long: a list that
+   *  is slow or fails holds nothing up, and the folder opens. */
+  const refused = async (dir: string) => {
+    if (known.locked(dir) || isHub(dir) !== false) return undefined; // one that can't be read is said by who opens it
+    const h = (await userHubs(2_000)).find((h) => real(h.path) === dir);
+    return h && halfHub(dir, h);
+  };
+  /** A folder: a hub when it has its own `.paperboat/hub.toml` (hubAt), else a plain folder; one the hub list has and
+   *  which is no hub by that file is not opened (refused), and the one that is open stays as it is. */
   const openFolder = async (p: string) => {
     const abs = real(absolute(p));
     if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory())
       throw new FolderError(say("julix.msg.no-folder", { path: p }), 404);
     await known.ready; // whether it is an example's (read-only) is known before it opens
-    return workIn(abs);
+    const why = await refused(abs);
+    if (!why) return workIn(abs);
+    if (abs === folder?.root) return ws;
+    throw why;
   };
   /** A file from anywhere: inside the workspace it just opens; from outside, the workspace switches to its
    *  hub (the nearest folder holding it that is a hub by its own hub.toml) or its folder. Returns its path in the
@@ -260,6 +280,8 @@ export function serve(
       throw new FolderError(say("julix.msg.no-file", { path: p }), 404);
     if (!folder || !within(folder.root, abs)) {
       await known.ready;
+      const why = await refused(path.dirname(abs)); // the file's own folder, as when the folder is opened
+      if (why) throw why;
       const h = hubAbove(abs, (d) => known.locked(d));
       workIn(h ? h.path : path.dirname(abs), h);
     }
@@ -288,7 +310,7 @@ export function serve(
   const ready = dir
     ? openFolder(dir).catch((e) => {
         tell(e);
-        unread = e instanceof HubUnreadable;
+        unread = e instanceof HubUnreadable || e instanceof HubLost;
         return null;
       })
     : Promise.resolve(null);
@@ -397,6 +419,7 @@ export function serve(
         route,
         emit,
         control,
+        installs,
         known,
         ready,
         takeNotice,
@@ -407,6 +430,7 @@ export function serve(
         boards: () => boards,
         params: {},
         workIn,
+        isHub,
         openFolder,
         openFile,
         userHubs,
@@ -428,6 +452,7 @@ export function serve(
       return failed(res, e);
     }
   });
+  ownUserOnly(server, "Julix");
 
   // read only: what Julix writes of a .pbr it writes itself, where the person said (server/boardFile.ts)
   const pbr = pbrRelay(server, { folder: () => folder?.root, write: false });
@@ -438,6 +463,7 @@ export function serve(
     clients.clear(); // their connections are gone: the news of the session closing goes to nobody
     unwatch();
     share?.close();
+    installs.close();
     watcher?.close();
     boardsWatcher?.close();
     boards?.close();

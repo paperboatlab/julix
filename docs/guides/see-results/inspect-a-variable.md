@@ -10,7 +10,7 @@ Click the row of a variable in the **Variables** tab. The row opens. A vector or
 
 *The vector `h` open in **Variables**: its size (2) and its values (3). **Open…** (4) shows them in an editor of their own.*
 
-To find a variable in a long list, type part of its name in **Filter variables**. **Copy value** puts the value on the clipboard as text.
+To find a variable in a long list, type part of its name in **Filter variables** (1). **Copy value** (5) puts the value on the clipboard as text.
 
 ## Change a value
 
@@ -43,7 +43,7 @@ With a tenth of the damping the system swings. The REPL, and every cell you run 
 
 ![A 2 by 2 matrix in an editor with one of its values being changed.](../../shots/julix-inspect-a-variable-editor-light.webp)
 
-*A matrix in the editor. The tag (2) says that a change goes to the session.*
+*A matrix in the editor. The tag **edits the session** says that a change goes to the session, and not into the script.*
 
 The script stays as it is. Run it again, and `A` has its old values. When you like what you tried, write it into the script.
 

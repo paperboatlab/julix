@@ -7,6 +7,7 @@ import type { Control } from "../control.ts";
 import type { Boards } from "../boards.ts";
 import type { Examples } from "../examples.ts";
 import type { Folder } from "../folder.ts";
+import type { Installs } from "../needs.ts";
 import type { JuliaSession } from "../session.ts";
 
 /** A route's request, and the server's state it may read or change. */
@@ -33,6 +34,8 @@ export type Ctx = {
   /** Sends an event to every page on `/events`. */
   emit: (e: ServerEvent) => void;
   control: Control;
+  /** The packages being installed for scripts that name them. */
+  installs: Installs;
   /** Which folders are examples (read-only). */
   known: Examples;
   /** The folder given at the start, open (or failed to). */
@@ -50,6 +53,8 @@ export type Ctx = {
    *  `.paperboat/hub.toml`, whatever a hub list says; `listed` is how the list names it. A hub whose file can't be read
    *  now is refused (HubUnreadable), never opened as a plain folder; the folder already open stays as it is. */
   workIn: (root: string | null, listed?: { id: string; name: string }) => Workspace | null;
+  /** Whether a folder is a hub by its own hub.toml now; undefined while that file can't be read. */
+  isHub: (root: string) => boolean | undefined;
   /** A folder by its whole path: a hub when it has its own `.paperboat/hub.toml`, else a plain folder. */
   openFolder: (p: string) => Promise<Workspace | null>;
   /** A file by its whole path: from outside the workspace, the workspace switches to its hub or folder first. */

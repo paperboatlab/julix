@@ -5,7 +5,7 @@ name = "julix-look-at-a-figure-list"
 [shots]
 date = "2026-12-18T10:00:00"
 [shots.crop]
-on = [{ label = "Hide Workspace" }, { text = "Variables 10 Debug Figures 4" }, { css = ".fcard", nth = 4 }]
+on = [{ label = "Hide Workspace" }, { text = "Variables 10 Debug Figures 4" }, { css = ".pb-picture-card", nth = 4 }]
 pad = 8
 
 [open]
@@ -49,17 +49,17 @@ sleep = 1
 [[mark]]
 kind = "number"
 n = 1
-on = { css = ".frun", nth = 3 }
+on = { css = ".pb-picture-group", nth = 3 }
 place = "center"
 dx = -20
 
 [[mark]]
 kind = "number"
 n = 2
-on = { css = ".fcard", nth = 4 }
+on = { css = ".pb-picture-card", nth = 4 }
 place = "center"
 dx = 2
-dy = -8
+dy = -13
 
 [[mark]]
 kind = "number"

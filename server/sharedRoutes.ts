@@ -5,6 +5,7 @@
 import { boardRoutes, hubSaveRoutes } from "./routes/boardRoutes.ts";
 import { type BoardCtx, Router, type Routes, type SessionCtx } from "./routes/context.ts";
 import { figureRoutes } from "./routes/figureRoutes.ts";
+import { needsRoutes } from "./routes/needsRoutes.ts";
 import { runRoutes } from "./routes/runRoutes.ts";
 import type { ServerEvent } from "../shared/types.ts";
 
@@ -31,6 +32,9 @@ export const GUEST: Record<string, "hub" | "julia" | "closed"> = {
   "PUT /api/series": "julia",
   "GET /api/help": "julia",
   "GET /api/help/page": "julia",
+  // what a script misses; installing it changes the host's computer
+  "POST /api/needs": "julia",
+  "POST /api/needs/install": "closed",
   // the figures of the session's runs; saving one to a path of the computer is the host's (a guest downloads it)
   "GET /api/figures": "julia",
   "GET /api/figure": "julia",
@@ -102,7 +106,7 @@ export const GUEST: Record<string, "hub" | "julia" | "closed"> = {
 };
 
 type GuestCtx = SessionCtx & BoardCtx;
-const routes: Routes<GuestCtx> = { ...runRoutes, ...figureRoutes, ...boardRoutes, ...hubSaveRoutes };
+const routes: Routes<GuestCtx> = { ...runRoutes, ...needsRoutes, ...figureRoutes, ...boardRoutes, ...hubSaveRoutes };
 const of = (need: "hub" | "julia") =>
   new Router(Object.fromEntries(Object.entries(routes).filter(([name]) => GUEST[name] === need)));
 const hubs = of("hub"),

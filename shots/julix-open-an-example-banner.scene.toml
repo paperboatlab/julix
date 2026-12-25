@@ -1,7 +1,7 @@
 version = 1
 app = "julix"
 name = "julix-open-an-example-banner"
-size = [1200, 640]
+size = [1440, 640]
 
 [shots]
 date = "2026-12-18T10:00:00"
@@ -36,11 +36,11 @@ kind = "number"
 n = 1
 on = { label = "02 Notebook: an example" }
 place = "bottom"
-dy = 12
+dy = -21
 
 [[mark]]
 kind = "number"
 n = 2
 on = { label = "Copy 02 Notebook to a folder and open the copy" }
-place = "bottom"
-dy = 20
+place = "left"
+dx = -18

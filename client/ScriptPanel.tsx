@@ -195,6 +195,7 @@ export function ScriptPanel({
               <Code
                 key={guest?.connection?.id ?? doc.path}
                 connection={guest?.connection}
+                noDebug={!!guest?.blocked}
                 onPeople={guest ? setPeople : undefined}
                 states={docStates}
                 path={doc.path}

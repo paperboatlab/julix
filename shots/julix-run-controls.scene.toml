@@ -39,7 +39,7 @@ dy = -50
 [[mark]]
 kind = "number"
 n = 2
-on = { label = "Run the selection, or the cell at the cursor (Ctrl Enter)" }
+on = { label = "Run the cell at the cursor (Ctrl Enter)" }
 place = "top"
 dx = 0
 dy = -50

@@ -31,7 +31,8 @@ async function write(dir: string, file: string, results: BoardResults, readonlyP
           body: s.text,
           type: "text/plain",
         }).catch((e: Refused) => {
-          if (e.reason !== "path") throw e; // a name no file in a .pbr can have: that script is left out
+          // a name no file in a .pbr can have (the released service calls it `invalid`): that script is left out
+          if (e.reason !== "path" && e.reason !== "invalid") throw e;
         });
       for (const { table, signals, columns, rows } of tables) {
         await ask("POST", to("results/table"), { body: { table, signals, columns } });

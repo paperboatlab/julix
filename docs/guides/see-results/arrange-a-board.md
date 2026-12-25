@@ -23,18 +23,18 @@ Every further run changes only the cards that aren't pinned, so you can go on tr
 Press **Arrange** at the top of the Board. Now you can:
 
 - drag a card to another cell. The other cards make room for it.
-- choose its size: **S** is one cell, **M** two side by side, **L** two by two, and **XL** three by three.
+- choose its size (2): **S** is one cell, **M** two side by side, **L** two by two, and **XL** three by three.
 - drag its lower right corner, for any size between them.
 
-With the keyboard, press {kbd}`Tab` until the card is selected, and move it with the arrow keys. **Reset layout** puts all cards back in the order in which they came. **Done** ends arranging.
+With the keyboard, press {kbd}`Tab` until the card is selected, and move it with the arrow keys. **Reset layout** puts all cards back in the order in which they came. **Done** (1) ends arranging.
 
 ## Show the plots of a figure apart
 
-A figure with several plots makes one card. **Split into separate plots** in the card's **⋯** menu turns it into one card for each plot, each with its own size and place. A notification offers **Undo**.
+A figure with several plots makes one card. **Split into separate plots** in the card's **⋮** menu turns it into one card for each plot, each with its own size and place. A notification offers **Undo**.
 
 ## Give the Board to someone
 
-**Save board as…** in the Board's **⋯** menu writes a results file, `.pbr`, with the numbers behind every card: the lines of the figures, the values of the variables, and the scripts they came from. **Export…** in the menu of one card writes that card alone. In a [[guides/share/share-a-hub|shared hub]] you give the file a name, and it goes into the hub. The page [[guides/share/save-results|Save results]] says what reads such a file.
+**Save board as…** in the Board's **⋮** menu writes a results file, `.pbr`, with the numbers behind every card: the lines of the figures, the values of the variables, and the scripts they came from. **Export…** in the menu of one card writes that card alone. In a [[guides/share/share-a-hub|shared hub]] you give the file a name, and it goes into the hub. The page [[guides/share/save-results|Save results]] says what reads such a file.
 
 ## Troubleshooting
 

@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-messages/1",
   "app": "julix",
-  "version": "0.11.1",
+  "version": "0.12.0",
   "messages": [
     {
       "id": "julix.msg.julia-starting",
@@ -630,8 +630,8 @@
       "params": {
         "name": "the folder"
       },
-      "meaning": "The hub's folder is there, but it has no .paperboat/hub.toml.",
-      "fix": "Open it with Open folder…, or connect to another hub."
+      "meaning": "The folder is on the hub list, but it has no .paperboat/hub.toml to read: a folder on a cloud or network drive may not have loaded it yet. Julix does not open it as a plain folder: its Boards and trash would go to .julix/, where the hub does not show them. Nothing is opened or written.",
+      "fix": "If the drive is still loading the folder, try again in a moment. If it is a plain folder now, take it off the hub list (paperboat hub remove) and open it again."
     },
     {
       "id": "julix.msg.hub-unreadable",
@@ -640,10 +640,10 @@
       "title": "can't read {name}'s settings ({why})",
       "params": {
         "name": "the hub",
-        "why": "what the system said, or that the file is empty"
+        "why": "what the system said, or that the file is empty or has no id"
       },
-      "meaning": "The hub's own file, .paperboat/hub.toml, can't be read just now: a folder on a cloud or network drive can be busy or still loading, and the file is then unreadable or empty. A hub is known by that file, so Julix does not open the folder as a plain folder: its Boards and trash would go to .julix/, where the hub does not show them. Nothing is opened or written.",
-      "fix": "Try again in a moment. If it stays, check that the drive has finished loading the folder and that the file is there and readable, or open the hub in Malachite."
+      "meaning": "The hub's own file, .paperboat/hub.toml, can't be read just now: a folder on a cloud or network drive can be busy or still loading, and the file is then unreadable or empty, or, in a folder on the hub list, without the hub's id. A hub is known by that file, so Julix does not open the folder as a plain folder: its Boards and trash would go to .julix/, where the hub does not show them. Nothing is opened or written.",
+      "fix": "Try again in a moment. If it stays, check that the drive has finished loading the folder and that the file is there and readable, or open the hub in Malachite. A folder that is meant to be a plain one now is taken off the hub list with paperboat hub remove."
     },
     {
       "id": "julix.msg.app-not-installed",
@@ -837,7 +837,7 @@
         "card": "the figure's card's name (Figure n)",
         "count": "how many plots it has"
       },
-      "meaning": "A figure's card on a Board (its ⋯ › Split into separate plots) was replaced by one card per plot of the figure, in its place. Each follows the script as the figure did; if the figure's card was pinned, each plot keeps the same run.",
+      "meaning": "A figure's card on a Board (its ⋮ › Split into separate plots) was replaced by one card per plot of the figure, in its place. Each follows the script as the figure did; if the figure's card was pinned, each plot keeps the same run.",
       "fix": "Undo puts the figure's card back. Remove the plots you don't need with their ×."
     },
     {
@@ -873,7 +873,7 @@
         "name": "the results file",
         "where": "the folder it went to"
       },
-      "meaning": "The Board's ⋯ › Save board as… wrote a results file (.pbr) of every card as it showed: a figure's lines as signals, a number as a parameter, a vector or a matrix as a table, one view per card. Every Paperboat app opens it.",
+      "meaning": "The Board's ⋮ › Save board as… wrote a results file (.pbr) of every card as it showed: a figure's lines as signals, a number as a parameter, a vector or a matrix as a table, one view per card. Every Paperboat app opens it.",
       "fix": "Nothing to do. The Board itself is unchanged, and goes on following each run."
     },
     {
@@ -1502,6 +1502,18 @@
       "fix": "Nothing to do. To have it twice, pin the card there and drop it again."
     },
     {
+      "id": "kit.msg.board-cards-there",
+      "level": "done",
+      "from": "kit",
+      "title": "{card} are on {board} already",
+      "params": {
+        "card": "what was dragged, several things",
+        "board": "the Board's name"
+      },
+      "meaning": "The several things dragged to the Board have a card there already that shows the same, so no second one is added. Show goes to the card there.",
+      "fix": "Nothing to do. To have it twice, pin the card there and drop it again."
+    },
+    {
       "id": "kit.msg.board-card-removed",
       "level": "done",
       "from": "kit",
@@ -1521,7 +1533,7 @@
       "params": {
         "board": "the Board's name"
       },
-      "meaning": "The Board was removed (its ⋯ › Remove board), and its file with it.",
+      "meaning": "The Board was removed (its ⋮ › Remove board), and its file with it.",
       "fix": "Undo brings the Board back, with every card on it."
     },
     {
@@ -1572,6 +1584,79 @@
       },
       "meaning": "A file where the folder's Boards are kept doesn't read as a Board (it was edited by hand, or by another version). It isn't changed or replaced, so nothing in it is lost.",
       "fix": "Correct the file, or remove it; the Board's file is a plain TOML file."
+    },
+    {
+      "id": "kit.msg.hub-joined",
+      "level": "done",
+      "from": "kit",
+      "title": "{name} has joined",
+      "params": {
+        "name": "the name they gave"
+      },
+      "meaning": "Somebody new is in this hub: they opened the link of an invitation and joined.",
+      "fix": "Nothing to do. People, in the hub's window, lists who is here, and the host can remove somebody there."
+    },
+    {
+      "id": "kit.msg.hub-invitation-not-made",
+      "level": "error",
+      "from": "kit",
+      "title": "Couldn't make the invitation",
+      "detail": "{error}",
+      "params": {
+        "error": "why"
+      },
+      "meaning": "Invite… got no link from the hub, so nobody was invited.",
+      "fix": "Read the reason, then try again."
+    },
+    {
+      "id": "kit.msg.hub-invitation-not-changed",
+      "level": "error",
+      "from": "kit",
+      "title": "Couldn't change the invitation",
+      "detail": "{error}",
+      "params": {
+        "error": "why"
+      },
+      "meaning": "The invitation is as it was: for how many people, what they may do and until when.",
+      "fix": "Read the reason, then choose again."
+    },
+    {
+      "id": "kit.msg.hub-invitation-not-taken-back",
+      "level": "error",
+      "from": "kit",
+      "title": "Couldn't take the invitation back",
+      "detail": "{error}",
+      "params": {
+        "error": "why"
+      },
+      "meaning": "The invitation's link still works.",
+      "fix": "Read the reason, then use Take back under People, in Invitations."
+    },
+    {
+      "id": "kit.msg.hub-access-not-changed",
+      "level": "error",
+      "from": "kit",
+      "title": "Couldn't change what {name} may do",
+      "detail": "{error}",
+      "params": {
+        "name": "who",
+        "error": "why"
+      },
+      "meaning": "That person may do what they could before.",
+      "fix": "Read the reason, then choose again under People."
+    },
+    {
+      "id": "kit.msg.hub-not-removed",
+      "level": "error",
+      "from": "kit",
+      "title": "Couldn't remove {name}",
+      "detail": "{error}",
+      "params": {
+        "name": "who",
+        "error": "why"
+      },
+      "meaning": "That person is still in the hub.",
+      "fix": "Read the reason, then use Remove… under People again."
     },
     {
       "id": "kit.msg.engine-starting",

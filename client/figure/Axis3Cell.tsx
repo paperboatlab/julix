@@ -288,6 +288,8 @@ export function Axis3Cell({
               view={viewSpec}
               grid={grid}
               projection={projection}
+              // the data's z is up, so the cube names the scene's axes as the figure has them (scene.ts)
+              up="z"
               cube="compact"
               floorGrid={false}
               axes={false}

@@ -48,7 +48,7 @@ The result of [[reference/functions/simulate|simulate]] saves in one line, `save
 
 ## Save a Board
 
-No code is needed for the cards of a [[guides/see-results/build-a-board|Board]]. **Save board as…** in the Board's **⋯** menu writes the numbers behind all its cards to a results file, and **Export…** in a card's menu those of one card.
+No code is needed for the cards of a [[guides/see-results/build-a-board|Board]]. **Save board as…** in the Board's **⋮** menu writes the numbers behind all its cards to a results file, and **Export…** in a card's menu those of one card.
 
 ## Use the file elsewhere
 
@@ -56,6 +56,7 @@ No code is needed for the cards of a [[guides/see-results/build-a-board|Board]].
 | --- | --- |
 | Julix | [[reference/functions/load-results\|load_results]] reads any results file. A click on it in **Files** does the same, and [[guides/see-results/inspect-a-time-series#look-at-a-results-file\|lists its signals]] in the Workspace. One that was saved from a Board opens as a Board again: click it, and press **Open in Board**. |
 | [Simplicial](pb:simplicial/index) | The block **From series** plays a signal of the file in a flow. |
+| [Malachite](pb:malachite/index) | The line `![[tank.pbr]]` in a note draws the signals as a plot, in which you can zoom and measure: [Show a results file](pb:malachite/guides/see-results/show-a-results-file). |
 | Python | `paperboat.results` reads and writes it: [Results in Python and C++](pb:paperboat/develop/results). |
 | A terminal | `paperboat pbr inspect tank.pbr` tells what is in it: [Work with results files](pb:paperboat/guides/terminal/check-results). |
 | Any other program | The file is a zip. Inside, each table is a CSV file. |

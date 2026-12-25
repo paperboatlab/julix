@@ -15,6 +15,7 @@ import type {
   Entry,
   Figure,
   HubInfo,
+  Install,
   Kind,
   Made,
   MakeFile,
@@ -60,6 +61,8 @@ export type Peek = {
   why?: string;
 };
 
+/** Told apart from the server's other windows where it matters (the lookups of missing packages). */
+const THIS_WINDOW = Math.random().toString(36).slice(2);
 export const guestMode = typeof document !== "undefined" && document.documentElement.hasAttribute("data-shared");
 async function send<T>(method: string, url: string, body?: unknown, raw?: Blob | string): Promise<T> {
   const r = await fetch(url, {
@@ -283,6 +286,16 @@ export const api = {
   /** A results file of the folder as a variable of the session, as a run of the Console. */
   loadResults: (path: string) => own<Run>("POST", "/api/results/load", { path }),
   runs: () => own<Run[]>("GET", "/api/runs"),
+  /** Of the packages a script names, those to offer and their installs on their way (server/needs.ts). One lookup
+   *  runs at a time for each script of this window. */
+  needs: (names: string[], script: string) =>
+    own<{ missing: string[]; installs: Record<string, Install> }>("POST", "/api/needs", {
+      names,
+      script,
+      window: THIS_WINDOW,
+    }),
+  /** Installs them on this computer, one after the other; how far each is comes as `install` events. */
+  installNeeds: (names: string[]) => call("POST", "/api/needs/install", { names }),
   values: (name: string, full = false, recorded?: string) =>
     own<Values | null>(
       "GET",

@@ -31,6 +31,8 @@ import { AboutJulix } from "./AboutJulix.tsx";
 import { api, type Workspace } from "./api.ts";
 import { HELP } from "./help.ts";
 import { MakePackage } from "./MakePackage.tsx";
+import { EDITOR_KEYS } from "./commands.ts";
+import { offered } from "./guest.tsx";
 import { SettingsDialog } from "./SettingsDialog.tsx";
 import { FIRST } from "./state/search.ts";
 import type { OfferState } from "./useWorkspace.ts";
@@ -245,6 +247,7 @@ export function WindowDialogs({
             home={home}
             julia={julia}
             commands={commands}
+            keys={EDITOR_KEYS.filter(offered(guest))}
             onSwitchHub={
               connect &&
               (() => {

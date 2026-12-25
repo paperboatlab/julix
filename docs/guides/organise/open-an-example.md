@@ -10,7 +10,7 @@ Julix comes with [[tutorials/index#examples|examples]]: finished scripts that yo
 
 ![The script of an example below a line that says it is read-only.](../../shots/julix-open-an-example-banner-light.webp)
 
-*An example runs where it is. The button at the end of the line (2) makes a copy you can change.*
+*An example runs where it is. The line above the script (1) says that it is read-only, and the button at its end (2) makes a copy you can change.*
 
 Everything that doesn't change the example works as in a folder of your own: you run it and its cells, use the REPL, look at the variables, and put results on a Board. The script runs in a temporary copy, so the files it writes don't end up in the example.
 

@@ -21,13 +21,13 @@ Click the row `raw` in the **Variables** tab. The **Graph** tab draws the series
 
 ![A time series in the Workspace with its name, its unit, and a graph with one spike.](../../shots/julix-inspect-a-time-series-graph-light.webp)
 
-*A series open in **Variables**. The graph (4) shows the wrong reading. The name, the unit (1) and the way to read between the samples (2) can be changed here.*
+*A series open in **Variables**. The graph shows the wrong reading (4). The name, the unit (1) and the way to read between the samples (2) can be changed here.*
 
 Drag in the graph to move it, and scroll to zoom. A double click brings the whole series back.
 
 ## Correct a sample
 
-1. Open the **Samples** tab. It lists the times and values, 100 at a time.
+1. In the row of tabs above the graph (3), open **Samples**. It lists the times and values, 100 at a time.
 2. In row 6, change 19.0 to `2.2` and press {kbd}`Enter`.
 3. Go back to **Graph**. The spike is gone.
 
