@@ -3,7 +3,7 @@
 // into a figure. Lines inside a block (indented) are skipped: their names are locals, not the session's.
 
 export type LineResult = { line: number; text: string; names: string[]; fn: boolean; plot: boolean };
-/** A line's result from one run, and the run's last figure (a drawing line's chip opens it). */
+/** A line's result from one run, and the figure its chip opens (figureLines). */
 export type Result = { r: LineResult; run: string; fig?: number };
 type Run = {
   id: string;
@@ -12,19 +12,25 @@ type Run = {
   line: number;
   code: string;
   state: string;
-  outputs: { type: string }[];
+  outputs: { type: string; n?: number }[];
 };
 
 /** Per file, what its lines made when they last ran: a finished run replaces its lines' results (a failed one clears them). */
 export function applyRun(m: Record<string, Result[]>, r: Run): Record<string, Result[]> {
   if (r.kind === "console" || (r.state !== "done" && r.state !== "failed")) return m;
   const end = r.line + r.code.split("\n").length - 1,
-    fig = (r.outputs.filter((o) => o.type === "figure").at(-1) as { n?: number } | undefined)?.n;
+    figureOf = figureLines(
+      r.code,
+      r.line,
+      r.outputs.flatMap((o) => (o.type === "figure" && o.n ? [o.n] : [])),
+    );
   const kept = (m[r.source] ?? []).filter((e) => e.r.line < r.line || e.r.line > end);
   return {
     ...m,
     [r.source]:
-      r.state === "done" ? [...kept, ...resultsOf(r.code, r.line).map((x) => ({ r: x, run: r.id, fig }))] : kept,
+      r.state === "done"
+        ? [...kept, ...resultsOf(r.code, r.line).map((x) => ({ r: x, run: r.id, fig: figureOf(x.line) }))]
+        : kept,
   };
 }
 
@@ -56,6 +62,54 @@ const KEYWORDS = new Set([
   "macro",
   "do",
 ]);
+
+/** A call that makes a figure of its own: not the `!` form, and not into a place (`lines(fig[1, 2], …)`). */
+const MAKES = new RegExp(
+  String.raw`\b(?:Figure|lines|scatter|scatterlines|heatmap|surface|contourf?|barplot|hist|stem|stairs|band|hlines|vlines|mesh|wireframe|image|series|text)\s*\((?!\s*${ID}\[)`,
+  "u",
+);
+const WORD = new RegExp(String.raw`(?<![.:\p{L}\p{N}_])${ID}`, "gu");
+const SHOW = new RegExp(String.raw`\bdisplay\(\s*(${ID})\s*(\()?`, "gu");
+
+/** Which of a run's `figures` (their numbers, as shown) each line of its `code` drew into. A line draws into the
+ *  figure it names (`lines!(ax, …)`: the one `ax` was made in), else one of its own or the one made last; its
+ *  figure is shown by a `display` of it, or as the run's value at the end. Julia doesn't say which line showed a
+ *  figure, so this reads the code: where the figures it shows don't add up to the run's (a `display` in a loop or
+ *  a function), and for a line it can't place, the run's last figure. */
+function figureLines(code: string, first: number, figures: number[]): (line: number) => number | undefined {
+  const holds = new Map<string, number>(); // a name → its figure, counted as the code makes them
+  const drew = new Map<number, number>(); // line → figure
+  const shows: { line: number; fig?: number }[] = [];
+  let made = 0;
+  let last: (typeof shows)[number] = { line: first };
+  code.split("\n").forEach((text, i) => {
+    const t = text.replace(/#.*$/, "");
+    if (!/^[^\s)\]}]/u.test(t)) return; // blank, inside a block, or a statement's next line
+    const line = first + i;
+    const m = ASSIGN.exec(t);
+    const rhs = m ? t.slice(m[0].length) : t;
+    let fig = rhs.match(WORD)?.flatMap((w) => holds.get(w) ?? [])[0];
+    if (!fig && MAKES.test(rhs)) fig = ++made;
+    if (!fig && (PLOT.test(t) || t.includes("current_figure("))) fig = made || undefined;
+    for (const name of m?.[1].split(",") ?? [])
+      if (fig) holds.set(name.trim(), fig);
+      else holds.delete(name.trim());
+    if (fig) drew.set(line, fig);
+    for (const [, name, call] of t.matchAll(SHOW)) {
+      const shown = call ? fig : holds.get(name);
+      if (shown) shows.push({ line, fig: shown });
+    }
+    last = { line, fig };
+  });
+  const rest = figures.length - shows.length;
+  if (rest === 1) shows.push(last);
+  return (line) => {
+    const fig = drew.get(line);
+    let i = shows.findIndex((s) => s.fig === fig && s.line >= line);
+    if (i < 0) i = shows.findIndex((s) => s.fig === fig);
+    return (rest === 0 || rest === 1 ? figures[i] : undefined) ?? figures.at(-1);
+  };
+}
 
 /** The results of `code` run from line `first` (1-based). */
 export function resultsOf(code: string, first: number): LineResult[] {
