@@ -659,7 +659,7 @@ export const MESSAGES = msg([
     level: "error",
     from: "server",
     title: "no such figure",
-    meaning: "The figure is gone: a restart or a newer run cleared it.",
+    meaning: "The figure is gone: somebody deleted it, or its files are no longer in Julix's folder.",
     fix: "Run the script again.",
   },
   {

@@ -12,6 +12,7 @@ import type { Waits } from "../shared/types.ts";
 import { waitsLine } from "./waits.ts";
 import { ours } from "./traceback.ts";
 import { completed } from "./complete.ts";
+import { errorText } from "./errorText.ts";
 import { HELP } from "./help.ts";
 
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -75,10 +76,7 @@ const RunLines = memo(function RunLines({
           );
         return (
           <div key={i}>
-            <pre className="er">
-              {o.error.type ? `${o.error.type}: ` : ""}
-              {o.error.message}
-            </pre>
+            <pre className="er">{errorText(o.error)}</pre>
             {o.error.traceback && <pre className="tb">{ours(o.error.traceback)}</pre>}
           </div>
         );

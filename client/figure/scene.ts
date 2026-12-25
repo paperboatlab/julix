@@ -677,7 +677,8 @@ export function axis2dToPlotProps(ax: SceneAxis2D, twinx?: SceneAxis2D): { layer
           location: lg.position,
           entries: toPlotLegendEntries(lg),
         } as PlotAxes["legend"] & { location?: string })
-      : undefined,
+      : // as in Makie, only axislegend or a Legend makes one: the plot's own, from the lines' labels, would be a second
+        { show: false },
     interpreter: "tex",
   };
   return { layers, axes };

@@ -59,6 +59,13 @@ test("a 2D axis: its plots in order, each with its own data, and the axis's labe
   assert.ok(axes, "the plot's axes");
 });
 
+test("a legend only where the script asks for one, as in Makie: a line's label alone makes none", () => {
+  const [ax] = axes2d(read("lines"));
+  assert.equal(axis2dToPlotProps(ax).axes.legend?.show, true, "axislegend(ax) asked");
+  // no axislegend: the labels wait for a Legend beside the plot, or for nothing
+  assert.deepEqual(axis2dToPlotProps({ ...ax, legends: [] }).axes.legend, { show: false });
+});
+
 test("bars, bands, lines across the axis, text and an annotation", () => {
   const kinds = axes2d(read("bars"))[0].plots.map((p) => p.kind);
   for (const k of [

@@ -66,6 +66,13 @@ export const boardLayer = (page: Page) => page.locator(".board-layer-board");
 export const workLayer = (page: Page) => page.locator(".board-layer-work");
 export const onBoard = (page: Page) =>
   page.locator(".board-switch").evaluate((e) => (e as HTMLElement).dataset.board === "true");
+/** Waits until the switch rests on the Board (`on`) or on the work: its cross-fade over, however long that takes here. */
+export const atRest = (page: Page, on: boolean) =>
+  page.waitForFunction((on) => {
+    const at = document.querySelector<HTMLElement>(".board-switch");
+    const layers = [...document.querySelectorAll(".board-switch > .board-layer")];
+    return !!at && (at.dataset.board === "true") === on && layers.every((l) => !l.getAnimations().length);
+  }, on);
 /** A card on the Board shown, by its name. */
 export const cardOn = (page: Page, name: string) =>
   page.locator(".board-layer-board .board-cell", { has: page.locator("figcaption b", { hasText: name }) });

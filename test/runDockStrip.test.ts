@@ -116,7 +116,7 @@ test("no Run key in the editor; the dock says Run, its tooltip the script and F5
     assert.equal(await runKey(page).getAttribute("title"), "Run a.jl (F5)");
     assert.equal(await runKey(page).isEnabled(), true);
     const cell = dock(page).getByRole("button", { name: /Run cell/ });
-    assert.match((await cell.getAttribute("title"))!, /Run the selection, or the cell at the cursor \(.*Enter\)/);
+    assert.match((await cell.getAttribute("title"))!, /Run the cell at the cursor \(.*Enter\)/);
 
     // a file that is no script in front: both run keys are off and say why; F5 sends nothing
     for (const [name, why] of [
