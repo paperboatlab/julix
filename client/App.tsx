@@ -96,6 +96,7 @@ import { Console } from "./Console.tsx";
 import { RunNotch } from "./RunNotch.tsx";
 import { WorkspacePanel, type WorkspaceTab } from "./WorkspacePanel.tsx";
 import { useServerEvents } from "./useServerEvents.ts";
+import { useScriptNeeds } from "./useScriptNeeds.tsx";
 import { OtherPlace } from "./OtherPlace.tsx";
 import { waitsShort } from "./waits.ts";
 import { isAway, isOtherPlace, onPlace } from "./place.ts";
@@ -556,8 +557,16 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const unsavedAt = guest
     ? (p: string) => guest.doc?.path === p && guest.connection?.session.status().head !== "saved"
     : localUnsaved;
+  // the line over a script that names packages you don't have
+  const needs = useScriptNeeds({
+    path: !blocked && doc && !doc.notText && extOf(doc.path) === "jl" ? doc.path : null,
+    text: textNow,
+    guest: !!guest,
+    fail,
+  });
   // live: files (anyone's changes), runs, the variables, the session
   useServerEvents({
+    needs: needs.heard,
     dispatch,
     current: currentRef,
     starting,
@@ -1129,6 +1138,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     onCopy={copyExample}
                   />
                 )}
+                {needs.line}
                 <Split
                   className={`top${laid.f || !figureOpen ? " fig-hidden" : ""}${figureOpen ? "" : " fig-away"}`}
                   sized="end"
