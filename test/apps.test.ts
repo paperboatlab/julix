@@ -50,3 +50,47 @@ esac
     await close();
   }
 });
+
+test("Ctrl K's list is Paperboat's, null from one that has none; another app's page is on the folder, else its Start page", {
+  skip: process.platform === "win32",
+}, async () => {
+  const tmp = tempDir("julix-list-"),
+    seen = path.join(tmp, "args"),
+    dir = path.join(tmp, "work");
+  fs.mkdirSync(dir);
+  const cli = (list: string) =>
+    fakeCli(
+      path.join(tmp, "paperboat"),
+      `#!/bin/sh
+echo "$*" >> ${seen}
+case "$1 $2" in
+  "app list") echo '[{"name":"malachite","label":"Malachite","installed":{},"opens":["md"]},{"name":"articula","label":"Articula","installed":null,"opens":["mo"]}]' ;;
+  "app open") echo '{"url":"http://127.0.0.1:30474"}' ;;
+  "list --json") ${list} ;;
+  *) echo '{}' ;;
+esac
+`,
+    );
+  const rows = [{ id: "app:malachite", kind: "app", label: "Malachite", installed: true }];
+  const { call, close } = await startServer(dir, { tmp, bin: cli(`echo '${JSON.stringify(rows)}'`) });
+  try {
+    assert.deepEqual((await call("GET", "/api/list")).json, rows);
+    assert.deepEqual((await call("POST", "/api/apps/page", { app: "malachite" })).json, {
+      url: "http://127.0.0.1:30474/",
+    });
+    await call("POST", "/api/launcher", { page: "apps" });
+    const said = () => fs.readFileSync(seen, "utf8").split("\n");
+    assert.ok(said().includes(`app open malachite ${dir} --no-open --json`));
+    assert.ok(said().includes("launcher --page apps --json"));
+    assert.equal((await call("POST", "/api/apps/page", { app: "articula" })).status, 409, "not installed");
+    assert.equal((await call("POST", "/api/apps/page", { app: "--help" })).status, 409, "no app");
+    // 0.15's answer to a command it doesn't know
+    cli(`echo '{"error":"no command","msg":"paperboat.msg.no-command"}'; exit 2`);
+    assert.equal((await call("GET", "/api/list")).json, null);
+    await call("POST", "/api/workspace", { kind: null });
+    await call("POST", "/api/apps/page", { app: "malachite" });
+    assert.ok(said().includes("app open malachite --start --no-open --json"));
+  } finally {
+    await close();
+  }
+});

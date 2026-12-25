@@ -8,6 +8,8 @@ import {
   download,
   AskDialog,
   HelpScope,
+  settingItems,
+  usePaperboatRows,
   Panel,
   SLIM_WIDTH,
   Split,
@@ -36,6 +38,7 @@ import { extOf, fileStepMenu, trashMenuItem } from "@paperboatlab/ui/files";
 import { type ShotFile, useScreenshot } from "@paperboatlab/ui/annotate";
 import {
   Morph,
+  openInApp,
   ServerGone,
   useSettings,
   Start,
@@ -52,8 +55,18 @@ import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { type Access, guestCommand, signOutCommands, useGuest } from "./guest.tsx";
-import { api, guestMode, kept, listenEngine, settingsIO, type Breakpoint, type Entry, type Workspace } from "./api.ts";
+import { type Access, guestCommand, hubPage, signOutCommands, useGuest } from "./guest.tsx";
+import {
+  api,
+  events,
+  guestMode,
+  kept,
+  listenEngine,
+  settingsIO,
+  type Breakpoint,
+  type Entry,
+  type Workspace,
+} from "./api.ts";
 import { cells } from "../shared/cells.ts";
 import { DocumentDialogs } from "./DocumentDialogs.tsx";
 import { WindowDialogs } from "./WindowDialogs.tsx";
@@ -73,7 +86,8 @@ import { FigurePanel } from "./FigurePanel.tsx";
 import { useFigureRemoval } from "./figure/useFigureRemoval.ts";
 import type { FigureRef } from "./state/figures.ts";
 import type { How } from "./state/tabs.ts";
-import { HELP, docsAt, toast } from "./help.ts";
+import { APP, GUIDE_ITEMS, HELP, docsAt, toast } from "./help.ts";
+import { SETTING_PAGES } from "./SettingsDialog.tsx";
 import { saveFigure } from "./figure/saveFigure.ts";
 import { ScriptPanel } from "./ScriptPanel.tsx";
 import { store } from "./store.ts";
@@ -1028,7 +1042,30 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     };
   });
   useShortcuts(commands);
-  const searchItems = searchItemsOf({
+  // what other apps offer and what isn't installed, from Paperboat's list
+  const fromPaperboat = usePaperboatRows({
+    app: APP,
+    read: guest ? hubPage.list : api.list,
+    listen: events,
+    searching: search,
+    plan: api.examplePlan,
+    install: async (pkg) => setExamples(await api.installExamplePackage(pkg)),
+    show,
+    guest: guest ? { apps: guest.hub?.targets.map((t) => t.app) ?? [] } : undefined,
+    openApp: (app) => {
+      const theirs = guest?.hub?.targets.find((t) => t.app === app);
+      if (guest) return void (theirs && guest.navigate(theirs.url));
+      openInApp({ app, label: appLabels[app] ?? app }, () => api.appPage(app), {
+        mode: shared.open,
+        before: settle,
+        path: "",
+      }).catch(fail);
+    },
+    showApps: () => void api.showApps().catch(fail),
+    openExample: (id) => void openExample(id),
+    offerExample,
+  });
+  const ownItems = searchItemsOf({
     files: files(tree.files),
     variables,
     figures,
@@ -1040,6 +1077,12 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     },
     showFigure,
   });
+  const searchItems = [
+    ...ownItems,
+    ...fromPaperboat.items,
+    ...settingItems(SETTING_PAGES, (page) => settings(page)),
+    ...GUIDE_ITEMS,
+  ];
   // the hubs are read again as anything that shows them opens
   useEffect(() => {
     if (!guestMode && (search || dialog === "settings")) readHubs();
@@ -1400,6 +1443,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           setTrashVersion={setTrashVersion}
           version={info?.version ?? ""}
         />
+        {fromPaperboat.offer && <HelpScope id={HELP["example-offer"]}>{fromPaperboat.offer}</HelpScope>}
         {!guest && (
           <>
             {pickSave.element}

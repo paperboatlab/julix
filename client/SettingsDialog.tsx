@@ -18,6 +18,12 @@ import { EDITOR_KEYS, MENUS, PACKAGES } from "./commands.ts";
 
 type General = ComponentProps<typeof GeneralSettings>;
 
+/** The pages with settings of their own, for Ctrl K (the kit's settingItems). */
+export const SETTING_PAGES = [
+  { id: "general", label: "General" },
+  { id: "editor", label: "Editor" },
+];
+
 export function SettingsDialog({
   localOnly,
   page,
@@ -61,7 +67,7 @@ export function SettingsDialog({
           id: "general",
           label: "General",
           icon: "a-settings",
-          body: <GeneralSettings settings={shared} set={set} preview />,
+          body: <GeneralSettings settings={shared} set={set} />,
         },
         ...(localOnly
           ? []

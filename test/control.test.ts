@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { Control } from "../server/control.ts";
@@ -21,6 +22,45 @@ test("a $PAPERBOATD that isn't there fails at once and says so, and the process 
     });
     assert.ok(Date.now() - t0 < 2000, "not the 20 s wait");
   } finally {
+    restore();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("follow hears a paperboatd that runs, and one that starts later, and starts none", {
+  skip: process.platform === "win32" && "a Unix socket",
+}, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-follow-")),
+    sock = path.join(dir, "control.sock"),
+    started = path.join(dir, "started"),
+    daemon = path.join(dir, "paperboatd"),
+    restore = setEnv({ PAPERBOATD: daemon });
+  fs.writeFileSync(daemon, `#!/bin/sh\ntouch '${started}'\n`, { mode: 0o755 });
+  const control = new Control(sock),
+    heard: unknown[] = [];
+  control.onEvent = (e) => heard.push(e.event);
+  const conns = new Set<net.Socket>();
+  const server = net.createServer((c) => {
+    conns.add(c.on("error", () => {}));
+    c.on("data", (d) => {
+      const { id, op } = JSON.parse(String(d));
+      c.write(`${JSON.stringify({ id, ok: true, result: {} })}\n`);
+      if (op === "subscribe") c.write(`${JSON.stringify({ event: "list.changed" })}\n`);
+    });
+  });
+  try {
+    await control.follow(20); // none runs: no error
+    assert.equal(control.connected, false);
+    await new Promise<void>((up) => server.listen(sock, up));
+    for (let i = 0; i < 100 && !heard.length; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(heard, ["list.changed"]);
+    await control.follow(20);
+    assert.equal(conns.size, 1, "one connection");
+    assert.equal(fs.existsSync(started), false, "follow starts no paperboatd");
+  } finally {
+    control.close();
+    for (const c of conns) c.destroy();
+    server.close();
     restore();
     fs.rmSync(dir, { recursive: true, force: true });
   }

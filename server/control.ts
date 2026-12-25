@@ -94,6 +94,7 @@ export class Control {
   // biome-ignore lint/suspicious/noExplicitAny: a reply is whatever the op answers; `call<T>` names it for the caller
   private wait = new Map<number, { resolve: (r: any) => void; reject: (e: Error) => void }>();
   private opening?: Promise<void>;
+  private following?: NodeJS.Timeout;
   onEvent: (e: Record<string, unknown>) => void = () => {};
   onClose: () => void = () => {};
   /** How many times the connection to paperboatd has closed: what it said before the last close may no longer hold. */
@@ -148,6 +149,11 @@ export class Control {
           }),
         );
     }
+    await this.take(s);
+  }
+
+  /** The connection from here on, told every event. */
+  private async take(s: net.Socket) {
     s.setEncoding("utf8");
     s.on("data", (d: string) => this.data(d));
     s.on("close", () => {
@@ -208,7 +214,19 @@ export class Control {
     });
   }
 
+  /** paperboatd's events are heard from here on, now or once one runs: it starts none, and looks again every 5 s. */
+  async follow(everyMs = 5000): Promise<void> {
+    this.following ??= setInterval(() => void this.follow(), everyMs).unref();
+    if (this.sock || this.opening) return;
+    const s = await connect(this.path).catch(() => undefined);
+    if (this.sock || this.opening || !this.following)
+      s?.destroy(); // a call connected meanwhile, or the server ends
+    else if (s) await this.take(s).catch(() => {});
+  }
+
   close() {
+    clearInterval(this.following);
+    this.following = undefined;
     this.sock?.end();
   }
 }
