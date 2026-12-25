@@ -240,6 +240,36 @@ test("a script has one lookup at a time, and a newer one takes the waiting one's
   assert.equal(await next, "4");
 });
 
+test("two windows on one script are each answered for the text they hold", async (t) => {
+  const { s, go } = await julix(t, { general: ["Slow", "Example", "Compat"], slow: ["Slow"] });
+  const ask = async (window: string, name: string) =>
+    (await s.call("POST", "/api/needs", { names: [name], script: "a.jl", window })).json.missing;
+  const going = ask("one", "Slow");
+  await delay(200);
+  // each window asks for its own text while that goes on
+  const one = ask("one", "Example");
+  await delay(200);
+  const two = ask("two", "Compat");
+  await delay(200);
+  go("info-Slow");
+  assert.deepEqual(await Promise.all([going, one, two]), [["Slow"], ["Example"], ["Compat"]]);
+});
+
+test("a registry that can't be asked offers nothing, and the server's log says why, once", async (t) => {
+  const why = "could not read the General registry: GitHub's limit for this address is used up";
+  const tmp = tempDir("julix-down-");
+  const restore = setEnv({ PAPERBOAT_BIN: standIn(tmp, { general: ["Ask1", "Ask2", "Ask3"], down: why }) });
+  t.after(restore);
+  const log = t.mock.method(console, "error", () => {});
+  const session = busy as unknown as JuliaSession;
+  assert.deepEqual(await missingPackages(tmp, session, ["Ask1", "Ask2"]), []);
+  assert.deepEqual(await missingPackages(tmp, session, ["Ask3"]), []);
+  assert.deepEqual(
+    log.mock.calls.map((c) => c.arguments),
+    [[`julix: missing packages aren't offered, Julia's General registry couldn't be asked: ${why}`]],
+  );
+});
+
 test("an install whose log gets no new line is stopped, says why, and can be tried again", async (t) => {
   const tmp = tempDir("julix-hang-");
   const restore = setEnv({ PAPERBOAT_BIN: standIn(tmp, { general: [] }) });

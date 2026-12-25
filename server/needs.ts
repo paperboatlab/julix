@@ -79,6 +79,15 @@ async function installed(): Promise<Set<string>> {
 type Refused = Error & { extra?: { msg?: unknown } };
 
 const general = new Map<string, { yes: boolean; until: number }>();
+const said = new Set<unknown>();
+/** The page says nothing when the registry can't be asked (no network, GitHub's limit used up): the server's log says
+ *  why, once for each reason. */
+function couldNotAsk(name: string, e: Refused) {
+  const reason = e.extra?.msg ?? e.message.replaceAll(name, "…");
+  if (said.has(reason)) return;
+  said.add(reason);
+  console.error(`julix: missing packages aren't offered, Julia's General registry couldn't be asked: ${e.message}`);
+}
 /** Whether Julia's General registry has a package of just this name. Paperboat keeps what it fetched for a day, and so
  *  does Julix, a "no such package" too; with no connection and nothing kept: no. */
 async function inGeneral(name: string): Promise<boolean> {
@@ -89,7 +98,10 @@ async function inGeneral(name: string): Promise<boolean> {
     const info = (await paperboat(["package", "info", "julia", name], 30_000)) as { name?: unknown };
     yes = info?.name === name; // it answers another spelling's package too
   } catch (e) {
-    if ((e as Refused).extra?.msg !== "paperboat.msg.no-registry-package") return false;
+    if ((e as Refused).extra?.msg !== "paperboat.msg.no-registry-package") {
+      couldNotAsk(name, e as Refused);
+      return false;
+    }
   }
   general.set(name, { yes, until: Date.now() + 24 * 3600_000 });
   return yes;
@@ -129,29 +141,29 @@ export async function missingPackages(
   return want.filter((n) => missing.has(n));
 }
 
-/** One lookup at a time for each script: one asked for meanwhile waits, and a newer one takes its place (both are
- *  answered with what the newer finds). */
+/** One lookup at a time for each asker (a script in a window): one asked for meanwhile waits, and a newer one takes its
+ *  place (both are answered with what the newer finds). */
 export class OneAtATime<T> {
-  private scripts = new Map<string, { answer: Promise<T>; next?: { look: () => Promise<T>; answer: Promise<T> } }>();
+  private askers = new Map<string, { answer: Promise<T>; next?: { look: () => Promise<T>; answer: Promise<T> } }>();
 
-  run(script: string, look: () => Promise<T>): Promise<T> {
-    const going = this.scripts.get(script);
-    if (!going) return this.start(script, look);
+  run(asker: string, look: () => Promise<T>): Promise<T> {
+    const going = this.askers.get(asker);
+    if (!going) return this.start(asker, look);
     if (going.next) going.next.look = look;
     else {
       const next = { look } as { look: () => Promise<T>; answer: Promise<T> };
-      const then = () => this.start(script, next.look);
+      const then = () => this.start(asker, next.look);
       next.answer = going.answer.then(then, then);
       going.next = next;
     }
     return going.next.answer;
   }
 
-  private start(script: string, look: () => Promise<T>): Promise<T> {
+  private start(asker: string, look: () => Promise<T>): Promise<T> {
     const entry: { answer: Promise<T>; next?: { look: () => Promise<T>; answer: Promise<T> } } = { answer: look() };
-    this.scripts.set(script, entry);
+    this.askers.set(asker, entry);
     const over = () => {
-      if (this.scripts.get(script) === entry && !entry.next) this.scripts.delete(script);
+      if (this.askers.get(asker) === entry && !entry.next) this.askers.delete(asker);
     };
     entry.answer.then(over, over);
     return entry.answer;

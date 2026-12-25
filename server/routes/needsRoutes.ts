@@ -12,13 +12,16 @@ const names = (v: unknown) => {
 
 const lookups = new OneAtATime<string[]>();
 
+const text = (v: unknown) => (typeof v === "string" ? v : "");
+
 /** Of the names the script uses: those to offer, and the installs of them that are on their way. A shared hub has this
- *  for its guests too; `installs` is the host's own server's. One lookup runs at a time for each `script`. */
+ *  for its guests too; `installs` is the host's own server's. One lookup runs at a time for each `script` and `window`:
+ *  two windows on one script may hold different text, and each is answered for its own. */
 export const needsRoutes: Routes<SessionCtx & { installs?: Installs }> = {
   "POST /api/needs": async ({ body, folder, session, installs }) => {
     const want = names(body.names);
-    const script = `${folder.root}\0${typeof body.script === "string" ? body.script : ""}`;
-    const missing = await lookups.run(script, () => missingPackages(folder.root, session, want));
+    const asker = `${folder.root}\0${text(body.script)}\0${text(body.window)}`;
+    const missing = await lookups.run(asker, () => missingPackages(folder.root, session, want));
     return { missing, installs: installs?.state(offerable(want)) ?? {} };
   },
 };

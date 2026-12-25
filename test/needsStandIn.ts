@@ -6,10 +6,10 @@ import { fakeCli } from "./helpers.ts";
 /** A paperboat that records `installed` add-ons and knows the packages of `general`. `addon add X` writes its name to
  *  `adds`, waits for the file `go-X`, then installs it, or fails with `fails.X`; `busy` times it is refused first, as
  *  while another command changes something. `package info` of a name in `slow` writes it to `infos` and waits for
- *  `go-info-<name>`. */
+ *  `go-info-<name>`; with `down`, it can't read the registry and says so in those words. */
 export function standIn(
   tmp: string,
-  state: { general: string[]; fails?: Record<string, string>; busy?: number; slow?: string[] },
+  state: { general: string[]; fails?: Record<string, string>; busy?: number; slow?: string[]; down?: string },
 ) {
   const file = path.join(tmp, "state.json");
   fs.writeFileSync(file, JSON.stringify({ installed: ["Polynomials"], fails: {}, busy: 0, slow: [], ...state }));
@@ -27,6 +27,7 @@ if (line === "addon list julia-package")
 else if (line.startsWith("package info julia")) {
   const answer = () => {
     if (s.slow.includes(name) && !fs.existsSync(dir + "/go-info-" + name)) return setTimeout(answer, 20);
+    if (s.down) return say({ error: s.down, msg: "paperboat.msg.registry-limit" }, 1);
     s.general.includes(name) ? say({ name })
       : say({ error: "no package named " + name, msg: "paperboat.msg.no-registry-package" }, 2);
   };
