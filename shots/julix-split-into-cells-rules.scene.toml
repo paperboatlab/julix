@@ -1,0 +1,49 @@
+version = 1
+app = "julix"
+name = "julix-split-into-cells-rules"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = { help = "julix.panel.script" }
+pad = 0
+
+[open]
+launch = "julix"
+folder = "tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "tank.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+click = { label = "Hide Figure 1" }
+[[step]]
+click = { lines = 10 }
+[[step]]
+sleep = 1
+
+[[mark]]
+kind = "number"
+n = 1
+on = { lines = 6 }
+place = "top-right"
+dx = -60
+
+[[mark]]
+kind = "number"
+n = 2
+on = { lines = 12 }
+place = "right"
+dx = -60
+
+[[mark]]
+kind = "number"
+n = 3
+on = { css = ".efoot" }
+place = "center"

@@ -1,0 +1,96 @@
+version = 1
+app = "julix"
+name = "julix-getting-started-window"
+
+[shots]
+date = "2026-12-18T10:00:00"
+
+[open]
+launch = "julix"
+folder = "tank"
+wait = { text = "tank.jl" }
+
+[[step]]
+click = { text = "tank.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+click = { label = "Julia expression" }
+[[step]]
+type = "5 + τ * log(10)"
+[[step]]
+press = "Enter"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(() => { if (document.body.innerText.includes('37.6967')) { clearInterval(t); ok(1); } }, 500); })"
+[[step]]
+sleep = 1
+[[step]]
+click = { label = "Run controls (Ctrl .)" }
+[[step]]
+sleep = 1
+
+[[mark]]
+kind = "number"
+n = 1
+on = { text = "Help" }
+place = "bottom"
+dy = 6
+
+[[mark]]
+kind = "number"
+n = 2
+on = { label = "Folder: tank · switch or close" }
+place = "right"
+dx = 80
+
+[[mark]]
+kind = "number"
+n = 3
+on = { help = "julix.panel.files" }
+place = "center"
+
+[[mark]]
+kind = "number"
+n = 4
+on = { lines = 21 }
+place = "center"
+dx = 60
+
+[[mark]]
+kind = "number"
+n = 5
+on = { help = "julix.panel.figure" }
+place = "top"
+dx = -30
+dy = 19
+
+[[mark]]
+kind = "number"
+n = 6
+on = { label = "Run tank.jl (F5)" }
+place = "left"
+dx = -8
+
+[[mark]]
+kind = "number"
+n = 7
+on = { help = "julix.panel.console" }
+place = "right"
+dx = -30
+
+[[mark]]
+kind = "number"
+n = 8
+on = { help = "julix.panel.workspace" }
+place = "center"
+
+[[mark]]
+kind = "number"
+n = 9
+on = { label = "Runtimes" }
+place = "left"
+dx = -12

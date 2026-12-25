@@ -1,0 +1,72 @@
+version = 1
+app = "julix"
+name = "julix-build-a-board-cards"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = [{ text = "Julix" }, { help = "julix.panel.board" }, { label = "Back to the script (Alt B)" }, { label = "Panels: show or hide" }]
+pad = 0
+
+[open]
+launch = "julix"
+folder = "spring/tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "spring.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+press = "Alt+b"
+[[step]]
+sleep = 3
+[[step]]
+sleep = 3
+
+[[mark]]
+kind = "number"
+n = 1
+on = { label = "Back to the script (Alt B)" }
+place = "left"
+dx = -6
+
+[[mark]]
+kind = "number"
+n = 2
+on = { label = "Figure 1 of spring.jl" }
+place = "bottom-right"
+dx = -40
+dy = -70
+
+[[mark]]
+kind = "number"
+n = 3
+on = { text = "52.7" }
+place = "right"
+dx = 20
+
+[[mark]]
+kind = "number"
+n = 4
+on = { text = "2001-element Float64" }
+place = "left"
+dx = -10
+
+[[mark]]
+kind = "number"
+n = 5
+on = { label = "Move, size and remove the cards; add decorations and tabs" }
+place = "left"
+dx = -10
+
+[[mark]]
+kind = "number"
+n = 6
+on = { label = "More on this Board" }
+place = "bottom"
+dy = 10

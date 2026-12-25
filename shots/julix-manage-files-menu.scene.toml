@@ -1,0 +1,52 @@
+version = 1
+app = "julix"
+name = "julix-manage-files-menu"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = [{ text = "Files" }, { css = "[role=menu]" }, { label = "Hide Files" }]
+pad = 10
+
+[open]
+launch = "julix"
+folder = "files/tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "tank.jl" }
+[[step]]
+eval = "(() => { const el = [...document.querySelectorAll('[data-help=\"julix.panel.files\"] *')].find((e) => !e.children.length && e.textContent === 'pump.jl'); const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.right, clientY: r.top + r.height / 2, button: 2 })); })()"
+[[step]]
+sleep = 2
+
+[[mark]]
+kind = "number"
+n = 1
+on = { label = "New script (Ctrl N)" }
+place = "bottom"
+dx = -6
+dy = 4
+
+[[mark]]
+kind = "number"
+n = 2
+on = { label = "New folder" }
+place = "bottom"
+dx = 6
+dy = 4
+
+[[mark]]
+kind = "number"
+n = 3
+on = { label = "More in Files" }
+place = "bottom"
+dx = 8
+dy = 4
+
+[[mark]]
+kind = "number"
+n = 4
+on = { css = "[role=menu]" }
+place = "right"
+dx = -30

@@ -1,0 +1,54 @@
+version = 1
+app = "julix"
+name = "julix-stop-or-restart-controls"
+
+[shots]
+[shots.crop]
+on = [{ help = "julix.panel.console" }, { help = "julix.panel.run-notch" }]
+pad = 0
+
+[open]
+launch = "julix"
+folder = "stop/tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "slow.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok, no) => { setTimeout(() => no(new Error('text τ = 10 s never showed')), 240000); const t = setInterval(() => { if (document.body.innerText.includes('τ = 10 s')) { clearInterval(t); ok(1); } }, 500); })"
+[[step]]
+click = { label = "Run controls (Ctrl .)" }
+[[step]]
+hover = { text = "REPL" }
+[[step]]
+eval = "new Promise((ok, no) => { setTimeout(() => no(new Error('text τ = 15 s never showed')), 240000); const t = setInterval(() => { if (document.body.innerText.includes('τ = 15 s')) { clearInterval(t); ok(1); } }, 500); })"
+
+[[mark]]
+kind = "number"
+n = 1
+on = { css = ".run-notch button[aria-label^=\"Interrupt\"], .run-notch button.key:not(.round)" }
+place = "top"
+dy = -62
+
+[[mark]]
+kind = "number"
+n = 2
+on = { css = ".run-notch .rn-time" }
+place = "top"
+dy = -62
+
+[[mark]]
+kind = "number"
+n = 3
+on = { label = "Restart the Julia session" }
+place = "top"
+dy = -62
+
+[[mark]]
+kind = "number"
+n = 4
+on = { css = ".rn-rt" }
+place = "top"
+dy = -62

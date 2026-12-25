@@ -1,0 +1,54 @@
+version = 1
+app = "julix"
+name = "julix-run-a-flow-workspace"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = { help = "julix.panel.workspace" }
+pad = 0
+
+[open]
+launch = "julix"
+folder = "flow/cart-pole"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "push.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+click = { text = "r", in = { help = "julix.panel.workspace" } }
+[[step]]
+sleep = 2
+[[step]]
+click = { text = "theta", in = { help = "julix.panel.workspace" } }
+[[step]]
+sleep = 3
+
+[[mark]]
+kind = "number"
+n = 1
+on = { text = "r", in = { help = "julix.panel.workspace" } }
+place = "top"
+dx = 20
+dy = 8
+
+[[mark]]
+kind = "number"
+n = 2
+on = { text = "x", in = { help = "julix.panel.workspace" } }
+place = "center"
+dx = 20
+
+[[mark]]
+kind = "number"
+n = 3
+on = { css = "[data-help=\"julix.panel.workspace\"] .iplot" }
+place = "top-right"
+dx = -6
+dy = -6

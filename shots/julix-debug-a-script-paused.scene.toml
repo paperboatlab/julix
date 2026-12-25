@@ -1,0 +1,87 @@
+version = 1
+app = "julix"
+name = "julix-debug-a-script-paused"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = [{ help = "julix.panel.script" }, { help = "julix.panel.console" }, { help = "julix.panel.run-notch" }, { help = "julix.panel.workspace" }]
+pad = 0
+
+[open]
+launch = "julix"
+folder = "debug/tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "mean_level.jl" }
+[[step]]
+click = { label = "Hide Files" }
+[[step]]
+click = { lines = 7 }
+[[step]]
+press = "F9"
+[[step]]
+press = "Control+F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(() => { const x = document.querySelector('[data-help=\"julix.panel.workspace\"]').innerText; if (/\\nn\\s+Int64\\s+0\\b/.test(x)) { clearInterval(t); ok(1); } }, 500); })"
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(() => { const x = document.querySelector('[data-help=\"julix.panel.workspace\"]').innerText; if (/\\nn\\s+Int64\\s+1\\b/.test(x)) { clearInterval(t); ok(1); } }, 500); })"
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(() => { const x = document.querySelector('[data-help=\"julix.panel.workspace\"]').innerText; if (/\\nn\\s+Int64\\s+2\\b/.test(x)) { clearInterval(t); ok(1); } }, 500); })"
+[[step]]
+sleep = 1
+[[step]]
+click = { css = ".dbg .dadd input" }
+[[step]]
+type = "total / n"
+[[step]]
+press = "Enter"
+[[step]]
+sleep = 2
+
+[[mark]]
+kind = "number"
+n = 1
+on = { lines = 7 }
+place = "right"
+dx = -830
+
+[[mark]]
+kind = "number"
+n = 2
+on = { help = "julix.panel.run-notch" }
+place = "center"
+dx = -130
+
+[[mark]]
+kind = "number"
+n = 3
+on = { css = ".dbg .dhead", nth = 1 }
+place = "right"
+dx = -120
+
+[[mark]]
+kind = "number"
+n = 4
+on = { css = ".dbg .dhead", nth = 2 }
+place = "right"
+dx = -120
+
+[[mark]]
+kind = "number"
+n = 5
+on = { css = ".dbg .dhead", nth = 3 }
+place = "right"
+dx = -120
+
+[[mark]]
+kind = "number"
+n = 6
+on = { css = ".dbg .dhead", nth = 4 }
+place = "right"
+dx = -120

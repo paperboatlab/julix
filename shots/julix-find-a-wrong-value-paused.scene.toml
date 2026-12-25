@@ -1,0 +1,76 @@
+version = 1
+app = "julix"
+size = [1280, 720]
+name = "julix-find-a-wrong-value-paused"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = [{ help = "julix.panel.script" }, { help = "julix.panel.workspace" }]
+pad = 0
+
+[open]
+launch = "julix"
+folder = "ship/ship"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "compass.jl" }
+[[step]]
+click = { label = "Hide Files" }
+[[step]]
+click = { label = "Hide REPL" }
+[[step]]
+click = { label = "Workspace width" }
+[[step]]
+press = "ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft"
+[[step]]
+click = { lines = 13 }
+[[step]]
+press = "F9"
+[[step]]
+click = { text = "Debug" }
+[[step]]
+click = { css = ".dbg input[placeholder=\"condition\"]" }
+[[step]]
+type = "abs(gap) > 180"
+[[step]]
+press = "Enter"
+[[step]]
+sleep = 1
+[[step]]
+press = "Control+F5"
+[[step]]
+eval = "new Promise((ok, no) => { setTimeout(() => no(new Error('no stop')), 120000); const t = setInterval(() => { if (document.querySelector('[data-help=\"julix.panel.workspace\"]').innerText.toLowerCase().includes('locals')) { clearInterval(t); ok(1); } }, 500); })"
+[[step]]
+sleep = 4
+[[step]]
+click = { css = ".dbg .dadd input" }
+[[step]]
+type = "rem(gap, 360, RoundNearest)"
+[[step]]
+press = "Enter"
+[[step]]
+sleep = 2
+
+[[mark]]
+kind = "number"
+n = 1
+on = { lines = 13 }
+place = "right"
+dx = -600
+
+[[mark]]
+kind = "number"
+n = 2
+on = { text = "gap", nth = 3 }
+place = "right"
+dx = 150
+
+[[mark]]
+kind = "number"
+n = 3
+on = { text = "rem(gap, 360, RoundNearest)" }
+place = "top"
+dx = 20
+dy = 3
