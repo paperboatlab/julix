@@ -1,24 +1,23 @@
-// Save board as… (julix#224 stage 8, client/board/boardResults.ts): a Board written as a results .pbr on the kit's
-// results writer, read back with the kit's readResults as every app reads one (views, signals, parameters, the
-// extension's parts and layout); held to the checks the pbr conformance fixtures are (paperboat docs/pbr/conformance:
-// the folder byte for byte against test/fixtures/board-pbr/, the zip's layout, unzip -t, every part's hash and size,
-// the canonical manifest, the folder and zip forms the same); and its first view drawn by the kit's resultsSvg, the
-// static form Malachite's .pbr embed draws (hub "Results format", stage 14).
+// Save board as… (julix#224 stage 8): a Board described by the page (client/board/boardResults.ts) and written as a
+// results .pbr by Paperboat's service (server/boardFile.ts), read back with the kit's readResults as every app reads one
+// (views, signals, parameters, the extension's parts and layout), its parts byte for byte test/fixtures/board-pbr/; and
+// its first view drawn by the kit's resultsSvg, the static form Malachite's .pbr embed draws.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { Readable } from "node:stream";
 import { test } from "node:test";
 import type * as Results from "../client/board/boardResults.ts";
 import type { Board } from "../shared/boards.ts";
 import { bundled } from "./bundle.ts";
-import { tempDir } from "./helpers.ts";
 import type * as Kit from "./pbrKit.ts";
+import { noService, written } from "./pbrService.ts";
 
-const { boardResults, boardPbr, boardOfPbr, shownOrder } =
-  await bundled<typeof Results>("client/board/boardResults.ts");
+const { boardResults, boardOf, shownOrder } = await bundled<typeof Results>("client/board/boardResults.ts");
 const kit = await bundled<typeof Kit>("test/pbrKit.ts");
+
+/** The results file of a Board, as it is saved. */
+const saved = async (input: Results.BoardResultsInput) => (await written(boardResults(input))).bytes;
+const skip = noService;
 
 const FIGURE = "application/vnd.paperboat.figure+json";
 const SCENES = path.join(import.meta.dirname, "fixtures/scenes");
@@ -70,7 +69,7 @@ const BOARD: Board = {
     { id: "c10", kind: "variable", name: "gone", size: "S", at: [5, 4] },
   ],
 };
-const INPUT: Parameters<typeof boardResults>[0] = {
+const INPUT: Results.BoardResultsInput = {
   board: BOARD,
   created: new Date("2026-12-14T15:00:00Z"),
   version: "0.4.2",
@@ -96,8 +95,6 @@ const INPUT: Parameters<typeof boardResults>[0] = {
   },
 };
 
-const zipOf = async (w: Awaited<ReturnType<typeof boardResults>>) =>
-  new Uint8Array(await new Response(w.zip()).arrayBuffer());
 /** A column of doubles, as numbers. */
 const column = (c: { values: unknown }) => Array.from(c.values as Float64Array);
 
@@ -114,8 +111,10 @@ test("the order a Board shows its cards in: by row, then column", () => {
   );
 });
 
-test("a saved Board read back with the kit's readResults: views, signals, parameters, the extension", async () => {
-  const r = await kit.readResults(await boardPbr(INPUT));
+test("a saved Board read back with the kit's readResults: views, signals, parameters, the extension", {
+  skip,
+}, async () => {
+  const r = await kit.readResults(await saved(INPUT));
   assert.equal(r.opens, "kind");
   assert.deepEqual(r.unknown, [], "nothing a results 1.0 reader doesn't know");
   for (const p of r.pbr.parts) assert.equal(await r.pbr.check(p.path), "ok", p.path);
@@ -240,61 +239,30 @@ function filesOf(root: string, dir = ""): Map<string, Buffer> {
   }
   return out;
 }
-const HAS_UNZIP = spawnSync("unzip", ["-v"]).status === 0;
 
-test("the fixtures' checks: the folder byte for byte, the zip's layout, unzip -t, hashes, both forms the same", async () => {
-  const w = await boardResults(INPUT);
-  const store = w.store as unknown as { files: Map<string, Uint8Array[]>; bytes(p: string): Uint8Array };
-  // the folder form, byte for byte as kept (PB_BOARD_PBR=1 writes it again, after a change meant to change it)
+test("the saved Board's parts and manifest are byte for byte the fixture's, and read as they do in a folder", {
+  skip,
+}, async () => {
+  const zip = await saved(INPUT);
+  const pbr = await kit.readPbr(zip);
+  const got = new Map([["manifest.toml", Buffer.from(pbr.manifestText)]]);
+  for (const p of pbr.parts) got.set(p.path, Buffer.from(await pbr.bytes(p.path)));
+  // PB_BOARD_PBR=1 writes the folder again, after a change meant to change it
   const folder = path.join(EXPECTED, "folder");
   if (process.env.PB_BOARD_PBR) {
     fs.rmSync(folder, { recursive: true, force: true });
-    for (const p of store.files.keys()) {
+    for (const [p, bytes] of got) {
       fs.mkdirSync(path.dirname(path.join(folder, p)), { recursive: true });
-      fs.writeFileSync(path.join(folder, p), store.bytes(p));
+      fs.writeFileSync(path.join(folder, p), bytes);
     }
   }
   const want = filesOf(folder);
-  assert.deepEqual([...store.files.keys()].sort(), [...want.keys()].sort());
-  for (const [p, bytes] of want)
-    assert.equal(Buffer.from(store.bytes(p)).toString("latin1"), bytes.toString("latin1"), p);
-  assert.equal(w.manifest, want.get("manifest.toml")?.toString("utf8"));
+  assert.deepEqual([...got.keys()].sort(), [...want.keys()].sort());
+  for (const [p, bytes] of want) assert.equal(got.get(p)?.toString("latin1"), bytes.toString("latin1"), p);
 
-  // the zip: the manifest first and stored, the parts in path order, text deflated, every entry dated 1980-01-01
-  const zip = await zipOf(w);
-  const entries = await kit.readZipDirectory(kit.memoryBytes(zip));
-  assert.deepEqual(
-    entries.map((e) => e.name),
-    ["manifest.toml", ...w.parts.map((p) => p.path)],
-  );
-  const dv = new DataView(zip.buffer, zip.byteOffset);
-  for (const e of entries) {
-    const at = e.offset;
-    assert.equal(dv.getUint32(at, true), 0x04034b50, `${e.name}: a local header`);
-    assert.equal(dv.getUint16(at + 8, true), e.name === "manifest.toml" ? 0 : 8, `${e.name}: stored or deflated`);
-    assert.equal(dv.getUint16(at + 10, true), 0, `${e.name}: 00:00`);
-    assert.equal(dv.getUint16(at + 12, true), (1980 - 1980) * 512 + 1 * 32 + 1, `${e.name}: 1980-01-01`);
-  }
-  if (HAS_UNZIP) {
-    const tmp = tempDir("julix-board-pbr-");
-    fs.writeFileSync(path.join(tmp, "board.pbr"), zip);
-    const t = spawnSync("unzip", ["-t", path.join(tmp, "board.pbr")], { encoding: "utf8" });
-    assert.equal(t.status, 0, t.stdout + t.stderr);
-  }
-
-  // every part's size and hash as its [[part]] says, in either form; the manifest as the canonical writer writes it
-  const pbr = await kit.readPbr(zip);
-  assert.equal(pbr.manifestText, w.manifest);
-  for (const p of w.parts) {
-    assert.equal(await pbr.check(p.path), "ok", p.path);
-    assert.equal(p.bytes, want.get(p.path)?.length, p.path);
-  }
-
-  // the folder form reads as the zip does
   const disk = {
-    list: async () => [...want.keys()].map((p) => ({ path: p, size: want.get(p)?.length ?? 0, link: false })),
-    open: async (p: string) =>
-      Readable.toWeb(fs.createReadStream(path.join(folder, p))) as unknown as ReadableStream<Uint8Array>,
+    list: async () => [...want].map(([p, bytes]) => ({ path: p, size: bytes.length, link: false })),
+    open: async (p: string) => new Blob([new Uint8Array(want.get(p) as Buffer)]).stream(),
   };
   const [a, b] = [await kit.readResults(zip), await kit.readResults(disk)];
   assert.deepEqual(b.unknown, []);
@@ -305,8 +273,10 @@ test("the fixtures' checks: the folder byte for byte, the zip's layout, unzip -t
   for (const t of a.tables) assert.deepEqual(await b.readTable(t.id), await a.readTable(t.id), t.id);
 });
 
-test("Malachite's .pbr embed draws the saved Board's first view: the figure's lines, under the Board's name", async () => {
-  const r = await kit.readResults(await boardPbr(INPUT));
+test("Malachite's .pbr embed draws the saved Board's first view: the figure's lines, under the Board's name", {
+  skip,
+}, async () => {
+  const r = await kit.readResults(await saved(INPUT));
   const svg = await kit.resultsSvg(r, { width: 640, height: 360 });
   assert.equal(svg, await kit.resultsSvg(r, { width: 640, height: 360, view: r.views[0] }), "its first view");
   assert.notEqual(svg, await kit.resultsSvg(r, { width: 640, height: 360, view: r.views[1] }));
@@ -316,19 +286,23 @@ test("Malachite's .pbr embed draws the saved Board's first view: the figure's li
   assert.doesNotMatch(svg, />θ</, "θ is the second view's");
 });
 
-test("an empty Board, and a Board whose cards show nothing, are still results files every app opens", async () => {
+test("an empty Board, and a Board whose cards show nothing, are still results files every app opens", {
+  skip,
+}, async () => {
   for (const board of [
     { name: "Empty", columns: 6, cards: [] },
     { name: "Gone", columns: 4, cards: [{ id: "c1", kind: "variable" as const, name: "x", size: "S" as const }] },
   ]) {
-    const r = await kit.readResults(await boardPbr({ board, shown: {}, created: new Date(0) }));
+    const r = await kit.readResults(await saved({ board, shown: {}, created: new Date(0) }));
     assert.equal(r.opens, "kind", board.name);
     assert.deepEqual([r.unknown, r.views, r.signals], [[], [], []], board.name);
     assert.equal((r.manifest as Record<string, any>).extensions.julix.board.name, board.name);
   }
 });
 
-test("a plot the figure no longer has, or a figure that can't be read, is said in the log and written as nothing", async () => {
+test("a plot the figure no longer has, or a figure that can't be read, is said in the log and written as nothing", {
+  skip,
+}, async () => {
   const board: Board = {
     name: "Gone",
     columns: 6,
@@ -338,7 +312,7 @@ test("a plot the figure no longer has, or a figure that can't be read, is said i
     ],
   };
   const r = await kit.readResults(
-    await boardPbr({
+    await saved({
       board,
       shown: { c1: fig(2, scene("fields")), c2: fig(1, { scene: { layout: 7 } }) },
       created: new Date(0),
@@ -382,10 +356,12 @@ function twoPlots() {
   return s;
 }
 
-test("a figure card of several plots: every plot in a view of its own, its signals named after the plot (F7)", async () => {
+test("a figure card of several plots: every plot in a view of its own, its signals named after the plot (F7)", {
+  skip,
+}, async () => {
   const card = { id: "c4", kind: "figure" as const, script: "pendulum.jl", figure: 1, size: "L" as const };
   const r = await kit.readResults(
-    await boardPbr({
+    await saved({
       board: { name: "Two", columns: 6, cards: [card] },
       shown: { c4: fig(1, twoPlots()) },
       created: new Date("2026-12-14T15:00:00Z"),
@@ -413,8 +389,10 @@ test("a figure card of several plots: every plot in a view of its own, its signa
   assert.deepEqual(m.extensions.julix.board.card[0].signals, ["c4.θ_t", "c4.phase_θ_ω.x", "c4.phase_θ_ω.y"]);
 });
 
-test("a results file saved from a Board reads as that Board again (Open in Board); one of no Board reads as none", async () => {
-  const back = await boardOfPbr(await boardPbr(INPUT));
+test("a results file saved from a Board reads as that Board again (Open in Board); one of no Board reads as none", {
+  skip,
+}, async () => {
+  const back = boardOf((await written(boardResults(INPUT))).manifest);
   assert.ok(back);
   assert.equal(back.name, "Compare damping");
   assert.equal(back.columns, 6);
@@ -427,22 +405,18 @@ test("a results file saved from a Board reads as that Board again (Open in Board
     back.cards.every((c) => c.run === undefined),
     "a script's figure follows the script, whatever run it was saved from",
   );
-  assert.equal(await boardOfPbr(new TextEncoder().encode("not a zip")), null);
+  assert.equal(boardOf({ format: "paperboat", kind: "results" }), null);
 });
 
-test("a Console figure's card keeps its run in the results file, and reads back with it (julix#271)", async () => {
+test("a Console figure's card keeps its run in the results file, and reads back with it (julix#271)", {
+  skip,
+}, async () => {
   const board: Board = {
     name: "Console",
     columns: 6,
     cards: [{ id: "c1", kind: "figure", script: "console", figure: 1, run: "r1", size: "L" }],
   };
-  const back = await boardOfPbr(
-    await boardPbr({
-      ...INPUT,
-      board,
-      sources: undefined,
-      shown: { c1: fig(1, scene("lines"), { source: "console" }) },
-    }),
-  );
+  const shown = { c1: fig(1, scene("lines"), { source: "console" }) };
+  const back = boardOf((await written(boardResults({ ...INPUT, board, sources: undefined, shown }))).manifest);
   assert.deepEqual(back?.cards, board.cards);
 });

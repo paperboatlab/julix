@@ -1,25 +1,18 @@
 // The folder's Boards (server/boards.ts): the list, one Board kept (gathered, written a moment later), renamed (its file
 // too) and removed. The Board's file is named in the path (`:file`, without `.toml`). A pinned card's data beside it
-// (`:id`, the card's id): read, kept as the page sends it, copied from a run's figure, forgotten. Save board as… (stage 8):
-// the results file the page made (client/board/boardResults.ts) written to a whole path.
+// (`:id`, the card's id): read, kept as the page sends it, copied from a run's figure, forgotten. Save board as…: the
+// results file the page describes (client/board/boardResults.ts), written by Paperboat's service (server/boardFile.ts).
 import fs from "node:fs";
 import path from "node:path";
 import type { BoardList } from "@paperboatlab/ui/board/file";
 import { BoardChanged } from "@paperboatlab/ui/boards-server";
 import type { BoardCard, BoardFile, Pinned } from "../../shared/boards.ts";
-import { writeWhole } from "@paperboatlab/ui/write-server";
 import { say } from "../../shared/messages.ts";
 import { exampleLocked, FolderError } from "../folder.ts";
-import { absolute, throughLink } from "../paths.ts";
+import { boardResultsOf, writeBoardAt, writeBoardIn } from "../boardFile.ts";
+import { absolute } from "../paths.ts";
 import { BOARD_IDS, pinFigure } from "../boards.ts";
 import { type BoardCtx, type FolderCtx, Reply, type Routes } from "./context.ts";
-
-/** A zip whose first entry is manifest.toml, stored: how every .pbr starts (paperboat docs/pbr/container.md 1.5). */
-const isPbr = (b: Buffer) =>
-  b.length > 30 &&
-  b.readUInt32LE(0) === 0x04034b50 &&
-  b.readUInt16LE(8) === 0 &&
-  b.subarray(30, 30 + b.readUInt16LE(26)).toString("utf8") === "manifest.toml";
 
 export const boardRoutes: Routes<BoardCtx> = {
   // { boards: [{ file, board }], bad: [{ file, error }] }: a file that isn't a Board is listed in `bad`, and left as it is
@@ -61,29 +54,36 @@ export const boardRoutes: Routes<BoardCtx> = {
     boards.keepPinned(params.file, params.id, undefined);
     return {};
   },
-  // a results file in the folder (?path=), its bytes as base64: the page reads whether it is a Board's (Open in Board)
-  "GET /api/boards/results": async ({ q, folder, check }) => {
-    const rel = q("path");
-    if (path.extname(folder.resolve(rel)).toLowerCase() !== ".pbr")
-      throw new FolderError(say("julix.msg.board-pbr-ending"));
-    return { pbr: folder.bytes(rel, check).toString("base64") };
+};
+
+const ENDS = /\.pbr$/i;
+/** Refuses the name of a results file that doesn't end .pbr, and, unless it is to be replaced, one that is there. */
+function free(name: string, at: string, replace: unknown) {
+  if (!ENDS.test(name)) throw new FolderError(say("julix.msg.board-pbr-ending"));
+  if (replace !== true && fs.lstatSync(at, { throwIfNoEntry: false }))
+    throw new FolderError(say("julix.msg.board-pbr-exists", { name: path.basename(at) }), 409);
+}
+
+/** Save board as… writes to a whole path of the computer: the desktop's. */
+export const boardSaveRoutes: Routes<FolderCtx> = {
+  // { path, results, replace }: a Board (shared/boardFile.ts) saved as a results file; a 409 when a file is there and
+  // `replace` isn't true
+  "POST /api/boards/save": async ({ body, str, known, folder }) => {
+    const abs = absolute(str("path"));
+    await known.ready;
+    if (known.locked(abs)) throw exampleLocked(str("path"));
+    free(abs, abs, body.replace);
+    await writeBoardAt(folder.root, abs, boardResultsOf(body.results));
+    return { path: abs };
   },
 };
 
-/** Writing a results file takes a whole path of the computer: the desktop's alone. */
-export const boardSaveRoutes: Routes<FolderCtx> = {
-  // { path, pbr, replace }: a Board saved as a results file (its zip, base64), written by Julix to a whole path; a 409
-  // when a file is there and `replace` isn't true
-  "POST /api/boards/save": async ({ body, str, known, folder }) => {
-    const abs = absolute(str("path"));
-    if (path.extname(abs).toLowerCase() !== ".pbr") throw new FolderError(say("julix.msg.board-pbr-ending"));
-    await known.ready;
-    if (known.locked(abs)) throw exampleLocked(str("path"));
-    const bytes = Buffer.from(typeof body.pbr === "string" ? body.pbr : "", "base64");
-    if (!isPbr(bytes)) throw new FolderError(say("julix.msg.bad-request", { why: "not a results file" }));
-    if (body.replace !== true && fs.existsSync(abs))
-      throw new FolderError(say("julix.msg.board-pbr-exists", { name: path.basename(abs) }), 409);
-    writeWhole(abs, bytes, throughLink(folder.root, abs));
-    return { path: abs };
+/** And in a shared hub to a path in the hub. */
+export const hubSaveRoutes: Routes<BoardCtx> = {
+  "POST /api/boards/save": async ({ body, str, folder }) => {
+    const file = str("path");
+    free(file, folder.resolve(file), body.replace);
+    await writeBoardIn(folder, file, boardResultsOf(body.results));
+    return { path: file };
   },
 };

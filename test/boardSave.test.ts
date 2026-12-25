@@ -3,22 +3,24 @@
 // shows now, a live figure, a pinned variable and a live one, as a results .pbr; the file is read back with the kit's
 // readResults. No Julia: the variables and runs are the news and files a session leaves (test/figurePage.ts,
 // test/boardPage.ts). Needs the built page (npm run build) and a Chrome or Chromium: set CHROME, or have one where
-// Linux or macOS keeps it. Skipped without either.
+// Linux or macOS keeps it; and Paperboat's results service (test/pbrService.ts). Skipped without one of them.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { skip, startApp } from "./browser.ts";
+import { mountShared } from "../server/gateway.ts";
+import { launch, skip, startApp } from "./browser.ts";
 import { boardKey, figure, seedBoard, variable, variablesSay } from "./boardPage.ts";
 import { bundled } from "./bundle.ts";
 import { hearServer } from "./figurePage.ts";
-import { tempDir } from "./helpers.ts";
+import { setEnv, tempDir } from "./helpers.ts";
 import type * as Kit from "./pbrKit.ts";
+import { noService, startService, titleOf } from "./pbrService.ts";
 
 const R1 = "2026-12-14T09:02:00.000Z";
 
 test("Save board as…: every card as it shows, written as a results file the kit reads back", {
-  skip,
+  skip: skip || noService,
   timeout: 180_000,
 }, async () => {
   const tmp = tempDir("julix-boardsave-");
@@ -53,7 +55,7 @@ test("Save board as…: every card as it shows, written as a results file the ki
       time: R1,
     }),
   );
-  const app = await startApp(ws, { tmp, bin: path.join(tmp, "no-paperboat") });
+  const app = await startApp(ws, { tmp, bin: path.join(tmp, "no-paperboat"), results: true });
   try {
     const page = await app.page({ viewport: { width: 1400, height: 860 }, go: false });
     await hearServer(page);
@@ -116,4 +118,52 @@ test("Save board as…: every card as it shows, written as a results file the ki
   } finally {
     await app.close();
   }
+});
+
+test("Save board as… in a shared hub: the name is asked for, and the file goes into the hub", {
+  skip: skip || noService,
+  timeout: 120_000,
+}, async (t) => {
+  const tmp = tempDir("julix-boardsave-"),
+    hub = path.join(tmp, "hub"),
+    run = path.join(tmp, "run");
+  const back = setEnv({ PAPERBOAT_RUNTIME_DIR: run });
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  t.after(back);
+  t.after(await startService(run));
+  fs.mkdirSync(path.join(hub, ".paperboat"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".paperboat/hub.toml"), 'schema = 3\nname = "Lab"\nid = "h_lab"\n');
+  fs.writeFileSync(path.join(hub, "a.jl"), "x = 1\n");
+  seedBoard(hub, "compare", { name: "Compare", columns: 6, cards: [variable("v1", "c")] });
+  const guest = { actor: "current", name: "Rae", color: 1, session: crypto.randomUUID() };
+  const mount = await mountShared(hub, { execute: false }, () => guest);
+  t.after(() => mount.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
+  await page.goto(`http://127.0.0.1:${mount.port}/`);
+  await boardKey(page).click();
+  const more = page.getByRole("button", { name: "More on this Board" });
+  const save = async (name: string) => {
+    await more.click();
+    await page.getByRole("menuitem", { name: /Save board as…/ }).click();
+    const file = page.getByRole("dialog", { name: "Save the Board as results" }).getByRole("textbox");
+    assert.equal(await file.inputValue(), "compare.pbr", "offered under the Board's file's name");
+    await file.fill(name);
+    await file.press("Enter");
+  };
+  await save("runs/first"); // no ending: .pbr added
+  await page.getByText("Compare saved as first.pbr").waitFor();
+  assert.equal(titleOf(path.join(hub, "runs/first.pbr")), "Compare");
+  fs.writeFileSync(path.join(hub, "runs/first.pbr"), "mine");
+  await save("runs/first.pbr");
+  const replace = page.getByRole("dialog", { name: "Replace first.pbr?" });
+  await replace.getByRole("button", { name: "Cancel" }).click();
+  await replace.waitFor({ state: "detached" });
+  assert.equal(fs.readFileSync(path.join(hub, "runs/first.pbr"), "utf8"), "mine", "kept: not replaced without asking");
+  await save(".paperboat/first.pbr");
+  await page.getByText(/Couldn't save the Board/).waitFor();
+  assert.equal(fs.existsSync(path.join(hub, ".paperboat/first.pbr")), false);
+  await boardKey(page).click(); // back to the work, whose Files have it
+  await page.getByRole("treeitem", { name: /runs/ }).waitFor();
 });

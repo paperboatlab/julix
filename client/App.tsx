@@ -63,6 +63,7 @@ import {
   guestMode,
   kept,
   listenEngine,
+  resultsFiles,
   settingsIO,
   type Breakpoint,
   type Entry,
@@ -107,7 +108,7 @@ import { running as isRunning } from "./state/session.ts";
 import { julixCommands, type PanelId } from "./commands.ts";
 import { BoardView } from "./board/BoardView.tsx";
 import { saveBoard } from "./board/saveBoard.ts";
-import { boardOfPbr } from "./board/boardResults.ts";
+import { boardOf } from "./board/boardResults.ts";
 import { useBoards } from "./board/useBoards.ts";
 import { isMesh } from "../shared/meshes.ts";
 
@@ -393,9 +394,10 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const adopted = useRef(new Map<string, string>());
   const openResults = (p: string) => {
     const name = baseName(p);
-    api
-      .results(p)
-      .then((r) => boardOfPbr(Uint8Array.from(atob(r.pbr), (ch) => ch.charCodeAt(0))))
+    resultsFiles
+      .open(p)
+      .manifest()
+      .then((r) => boardOf(r.manifest))
       .catch(() => null)
       .then((board) =>
         show({
@@ -1078,6 +1080,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                           version: info?.version,
                           pickSave: pickSave.pick,
                           ask: setAsk,
+                          saved: guest?.work.relist,
                           show,
                           fail,
                         })

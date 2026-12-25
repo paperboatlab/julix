@@ -22,6 +22,8 @@ const WHY =
   "Unsatisfiable requirements detected for package CSV";
 const MANY = "Aqua BenchmarkTools CSV DataFrames Example Flux GLM HDF5 IJulia JSON Lux ModelingToolkitStandardLibrary";
 const GENERAL = ["Extra", "Compat", "LinearAlgebra", ...MANY.split(" ")];
+/** A title in the line's head: it stands too in what the kit tells a screen reader. */
+const titled = (page: Page, title: string) => page.locator(".needs-head").getByText(title);
 const came = (name: string) => ({
   event: "packages.changed",
   kinds: ["julia-package"],
@@ -53,7 +55,7 @@ test("the line says what a script needs, installs one and all, says a refusal, a
     await page.goto(`${app.url}?open=lab.jl`);
     const line = page.locator(".mid.bay > .needs-line:first-child > .needs-notice");
     const row = (name: string) => line.locator(`[data-need="${name}"]`);
-    const says = (text: string) => line.getByText(text).waitFor();
+    const says = (text: string) => line.locator(".needs-head").getByText(text).waitFor();
     await says("lab.jl needs 3 packages.");
     await says("It can't run without them.");
     assert.deepEqual(await line.locator("[data-need]").evaluateAll((l) => l.map((e) => e.getAttribute("data-need"))), [
@@ -182,7 +184,7 @@ test("the line comes up when the caret leaves a using line, or a run starts, and
     const before = await settled(page, () => caretAt(page));
     assert.equal(await page.locator(".needs-notice").count(), 0);
     fs.writeFileSync(path.join(tmp, "go-info-Extra"), "");
-    await page.getByText("type.jl needs 1 package.").waitFor();
+    await titled(page, "type.jl needs 1 package.").waitFor();
     const up = await settled(page, () => caretAt(page));
     assert.ok(Math.abs(up - before) <= 2, `${before} → ${up}`);
     // the using line goes: the line does, and the caret's stays where it was
@@ -205,7 +207,7 @@ test("the line comes up when the caret leaves a using line, or a run starts, and
     await page.waitForTimeout(1200);
     assert.equal(await page.locator(".needs-notice").count(), 0);
     await page.keyboard.press("F5");
-    await page.getByText("run.jl needs 1 package.").waitFor();
+    await titled(page, "run.jl needs 1 package.").waitFor();
     assert.deepEqual(errors, []);
   } finally {
     await app.close();
@@ -253,7 +255,7 @@ test("another script's line stays a moment at most, and × is the script's that 
   try {
     const page = await app.page({ go: false });
     await page.goto(`${app.url}?open=a.jl`);
-    await page.getByText("a.jl needs 1 package.").waitFor();
+    await titled(page, "a.jl needs 1 package.").waitFor();
     // × pressed on the line of a.jl as b.jl comes up, before b.jl's own answer
     await page.evaluate(() => {
       new MutationObserver((_, seen) => {
@@ -267,14 +269,14 @@ test("another script's line stays a moment at most, and × is the script's that 
     await page.getByRole("treeitem", { name: "b.jl" }).click();
     await page.locator(".needs-notice").waitFor({ state: "detached" });
     answer("SecondOne");
-    await page.getByText("b.jl needs 1 package.").waitFor();
+    await titled(page, "b.jl needs 1 package.").waitFor();
 
     // a lookup that takes its time: b.jl's line is gone from c.jl soon after
     await page.getByRole("treeitem", { name: "c.jl" }).click();
     await page.locator(".cm-content").getByText("z = 3").waitFor();
     await page.locator(".needs-notice").waitFor({ state: "detached", timeout: 3000 });
     answer("ThirdOne");
-    await page.getByText("c.jl needs 1 package.").waitFor();
+    await titled(page, "c.jl needs 1 package.").waitFor();
   } finally {
     answer("SecondOne");
     answer("ThirdOne");
@@ -296,7 +298,7 @@ test("in a long script with a commented using near its end, a step of the caret 
   try {
     const page = await app.page({ go: false });
     await page.goto(`${app.url}?open=long.jl`);
-    await page.getByText("long.jl needs 1 package.").waitFor();
+    await titled(page, "long.jl needs 1 package.").waitFor();
     await page.locator(".cm-content").getByText("x3 = foo").click();
     await page.keyboard.press("ArrowDown"); // the text's first reading
     await page.waitForTimeout(1000);
@@ -334,7 +336,7 @@ test("many packages scroll under a third of the panel, and from one script to an
   try {
     const page = await app.page({ go: false, viewport: { width: 1280, height: 760 } });
     await page.goto(`${app.url}?open=many.jl`);
-    await page.getByText("many.jl needs 12 packages.").waitFor();
+    await titled(page, "many.jl needs 12 packages.").waitFor();
     const size = () =>
       page.evaluate(() => {
         const notice = document.querySelector<HTMLElement>(".needs-notice") as HTMLElement;
@@ -387,9 +389,9 @@ test("many packages scroll under a third of the panel, and from one script to an
     // two scripts that both need: looked up before, the line is never gone between them
     await page.setViewportSize({ width: 1280, height: 760 });
     await page.getByRole("treeitem", { name: "two.jl" }).click();
-    await page.getByText("two.jl needs 2 packages.").waitFor();
+    await titled(page, "two.jl needs 2 packages.").waitFor();
     await page.getByRole("treeitem", { name: "many.jl" }).click();
-    await page.getByText("many.jl needs 12 packages.").waitFor();
+    await titled(page, "many.jl needs 12 packages.").waitFor();
     await page.evaluate(() => {
       const gone = { n: 0 };
       (window as unknown as { gone: typeof gone }).gone = gone;
@@ -403,7 +405,7 @@ test("many packages scroll under a third of the panel, and from one script to an
       ["two.jl", 2],
     ] as const) {
       await page.getByRole("treeitem", { name: file }).click();
-      await page.getByText(`${file} needs ${n} packages.`).waitFor();
+      await titled(page, `${file} needs ${n} packages.`).waitFor();
     }
     assert.equal(await page.evaluate(() => (window as unknown as { gone: { n: number } }).gone.n), 0);
   } finally {
@@ -426,7 +428,7 @@ test("in a low window the script keeps three lines: the rows go first, then the 
   try {
     const page = await app.page({ go: false, viewport: { width: 1280, height: 760 } });
     await page.goto(`${app.url}?open=${script}`);
-    await page.getByText(`${script} needs 12 packages.`).waitFor();
+    await titled(page, `${script} needs 12 packages.`).waitFor();
     const at = async (width: number, height: number) => {
       await page.setViewportSize({ width, height });
       return settled(page, () =>
@@ -460,7 +462,7 @@ test("in a low window the script keeps three lines: the rows go first, then the 
     assert.equal((await at(640, 480)).console, whole);
     // and the rows come back with the room
     await page.reload();
-    await page.getByText(`${script} needs 12 packages.`).waitFor();
+    await titled(page, `${script} needs 12 packages.`).waitFor();
     const tall = await at(1280, 760);
     assert.ok(tall.rows && tall.console === whole, JSON.stringify(tall));
   } finally {
@@ -510,7 +512,7 @@ test("a shared hub: a guest who may run code sees the line with its keys greyed,
   try {
     const rae = await open("Rae", true);
     const line = rae.page.locator(".needs-notice");
-    await line.getByText("lab.jl needs 2 packages.").waitFor();
+    await line.locator(".needs-head").getByText("lab.jl needs 2 packages.").waitFor();
     await rae.page.getByText("Only the host can install packages.").waitFor();
     for (const name of ["Install Example", "Install Compat", "Install all (2)"])
       assert.ok(await line.getByRole("button", { name }).isDisabled(), name);
@@ -522,13 +524,13 @@ test("a shared hub: a guest who may run code sees the line with its keys greyed,
     const s = JSON.parse(fs.readFileSync(state, "utf8"));
     fs.writeFileSync(state, JSON.stringify({ ...s, installed: [...s.installed, "Example"] }));
     d.tell(came("Example"));
-    await line.getByText("lab.jl needs 1 package.").waitFor();
+    await line.locator(".needs-head").getByText("lab.jl needs 1 package.").waitFor();
     assert.ok(await line.getByRole("button", { name: "Install Compat" }).isDisabled());
 
     // from one script to another the line doesn't go and come, though the next one's text joins a moment later
     const show = async (file: string) => {
       await rae.page.getByRole("treeitem", { name: file }).click();
-      await rae.page.getByText(`${file} needs 1 package.`).waitFor();
+      await titled(rae.page, `${file} needs 1 package.`).waitFor();
       await rae.page
         .locator(".cm-content")
         .getByText(file === "two.jl" ? "y = 2" : "x = 1")
@@ -561,7 +563,7 @@ test("a shared hub: a guest who may run code sees the line with its keys greyed,
 
     // what somebody else types elsewhere looks up nothing for the using line you are still on
     const cy = await open("Cy", true);
-    await cy.page.getByText("lab.jl needs 1 package.").waitFor();
+    await titled(cy.page, "lab.jl needs 1 package.").waitFor();
     await cy.page.locator(".cm-content").getByText("x = 1").click();
     await cy.page.keyboard.press("End");
     await cy.page.keyboard.press("Enter");

@@ -807,6 +807,15 @@ export const MESSAGES = msg([
     fix: "Replace it, or save under another name.",
   },
   {
+    id: "julix.msg.results-service",
+    level: "error",
+    from: "server",
+    title: "Paperboat's results service doesn't answer",
+    meaning:
+      "Save board as… has Paperboat write the results file (.pbr), and the Paperboat on this computer isn't running, couldn't be started, or is older than 0.17.0. Nothing was written.",
+    fix: "Update Paperboat, start it, then save again.",
+  },
+  {
     id: "julix.msg.board-changed",
     level: "error",
     from: "server",

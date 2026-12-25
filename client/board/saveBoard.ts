@@ -1,15 +1,15 @@
-// Save board as… (the Board's ⋯, julix#224 stage 8): every card fixed as it shows now, live or pinned, written as a
-// results .pbr (boardResults.ts, on the kit's results writer) where the system's dialog says (the kit's usePickSave):
-// in the folder opened, or for an example its documents folder. Julix's server writes the file. A shared hub's page
-// downloads it instead: a path of the computer is the host's.
-import { type Ask, download, type useToasts } from "@paperboatlab/ui";
+// Save board as… (the Board's ⋯, julix#224 stage 8): every card fixed as it shows now, live or pinned, as a results .pbr
+// (boardResults.ts) where the system's dialog says (the kit's usePickSave): in the folder opened, or for an example its
+// documents folder. Julix's server has Paperboat's results service write it (server/boardFile.ts). In a shared hub the
+// file goes into the hub, under the name typed: a path of the computer is the host's.
+import type { Ask, useToasts } from "@paperboatlab/ui";
 import { baseName, type PickSave, shell, tilde } from "@paperboatlab/ui/workspace";
 import type { BoardCard, BoardFile, Pinned } from "../../shared/boards.ts";
 import { FIGURE } from "../../shared/types.ts";
 import { api, type Figure, guestMode, rawFile, type Variable, type Workspace } from "../api.ts";
 import { saveFolder } from "../figure/save.ts";
 import { HELP, toast } from "../help.ts";
-import { boardPbr, type Shown } from "./boardResults.ts";
+import { boardResults, type Shown } from "./boardResults.ts";
 import { figureOf, pinFits, pinGone, variablePin } from "./model.ts";
 
 type Toasts = ReturnType<typeof useToasts>;
@@ -81,6 +81,8 @@ export type SaveContext = {
   pickSave: (o: PickSave) => Promise<string | null>;
   /** Asks before a file there is replaced (the typed path's: the system's dialog asks itself). */
   ask: (a: Ask) => void;
+  /** In a shared hub: a file was made, its Files are listed again. */
+  saved?: () => unknown;
   show: Toasts["show"];
   fail: Toasts["fail"];
 };
@@ -98,6 +100,7 @@ export async function saveBoard(
     lastRun,
     pickSave,
     ask,
+    saved,
     show,
     fail,
     name,
@@ -115,12 +118,15 @@ export async function saveBoard(
   try {
     const { board, file } = shown;
     const dir = saveFolder(ws, documents ?? (home ? `${home}/Documents` : ""));
+    const title = "Save the Board as results";
     const chosen = guestMode
-      ? `${name ?? file}.pbr`
+      ? await new Promise<string>((run) =>
+          ask({ title, label: "File", value: `${name ?? file}.pbr`, ok: "Save", help: HELP.board, run }),
+        )
       : await pickSave({
           name: `${dir.replace(/[\\/]+$/, "")}/${name ?? file}.pbr`,
           types: ["pbr"],
-          title: "Save the Board as results",
+          title,
           home,
           help: HELP.board,
         });
@@ -140,7 +146,7 @@ export async function saveBoard(
         ),
       )
     ).filter((s) => s !== null);
-    const bytes = await boardPbr({
+    const results = boardResults({
       board,
       shown: Object.fromEntries(cards),
       sources,
@@ -151,19 +157,20 @@ export async function saveBoard(
         () => null,
       ),
     });
-    if (guestMode) return download(target, new Blob([new Uint8Array(bytes)]));
-    const pbr = base64(bytes);
-    const said = (r: { path: string }) =>
+    const said = (r: { path: string }) => {
+      const folder = r.path.slice(0, r.path.length - baseName(r.path).length).replace(/[\\/]+$/, "");
       show(
         toast("julix.msg.board-saved", {
           board: board.name,
           name: baseName(r.path),
-          where: tilde(r.path.slice(0, r.path.length - baseName(r.path).length).replace(/[\\/]+$/, ""), home),
+          where: guestMode ? folder || (ws?.name ?? "") : tilde(folder, home),
         }),
       );
+      void saved?.();
+    };
     try {
       // the system's dialog asked already before a file there is replaced; the typed path asks here
-      said(await api.saveBoard(target, pbr, !!shell()));
+      said(await api.saveBoard(target, results, !guestMode && !!shell()));
     } catch (e) {
       if ((e as { id?: string }).id !== "julix.msg.board-pbr-exists") throw e;
       ask({
@@ -172,7 +179,7 @@ export async function saveBoard(
         ok: "Replace",
         danger: true,
         help: HELP.board,
-        run: () => api.saveBoard(target, pbr, true).then(said, fail),
+        run: () => api.saveBoard(target, results, true).then(said, fail),
       });
     }
   } catch (e) {
