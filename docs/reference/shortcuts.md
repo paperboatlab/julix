@@ -86,7 +86,7 @@ A few keys do what fits the place where you are.
 ## Tips
 
 - In a browser, {kbd}`Ctrl W`, {kbd}`Ctrl N` and a few others belong to the browser. A Paperboat window has them all.
-- A desktop can have keys of its own. GNOME goes to another workspace with {kbd}`Ctrl Alt Up` and {kbd}`Ctrl Alt Down`, so hold {kbd}`Ctrl` and click there to get another cursor.
+- A desktop can keep keys for itself. GNOME keeps {kbd}`Ctrl Alt Up` and {kbd}`Ctrl Alt Down` for its workspaces. Hold {kbd}`Ctrl` and click in the script instead, and you get another cursor.
 - In an example, the keys that move, select, search and copy work. A key that would change the text says that the file is read-only.
 - The commands for screenshots have no key. Press {kbd}`Ctrl K` and type `screenshot`.
 
