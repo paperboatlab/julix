@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { Control, type Lease } from "../server/control.ts";
 import { Examples, scratchFor } from "../server/examples.ts";
 import { Folder } from "../server/folder.ts";
+import { paperboat } from "../server/hubs.ts";
 import { BUILT_IN, Installs, missingPackages } from "../server/needs.ts";
 import { depsVolumes } from "../server/packages.ts";
 import { JuliaSession } from "../server/session.ts";
@@ -786,6 +787,9 @@ test("what a script names and this session can't load is found, installed for it
       [],
     );
     assert.deepEqual(await s.loadable(names), ["LinearAlgebra"]);
+    // a registry that can't be asked makes nothing missing: it has to answer here, else this says why it didn't
+    const info = (await paperboat(["package", "info", "julia", "Example"], 60_000)) as { name?: string };
+    assert.equal(info.name, "Example");
     assert.deepEqual(await missingPackages(folder.root, s, names), ["Example"]);
     installs.add("Example"); // the sandbox's Paperboat: its home and its depot
     while (!["done", "failed"].includes(steps.at(-1)?.state ?? "")) await new Promise((z) => setTimeout(z, 200));

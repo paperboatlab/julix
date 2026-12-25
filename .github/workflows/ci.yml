@@ -153,6 +153,9 @@ jobs:
         env:
           PAPERBOATD: ${{ runner.temp }}/deps/pb/usr/bin/paperboatd
           PAPERBOAT_BIN: ${{ runner.temp }}/deps/pb/usr/bin/paperboat
+          # a test asks Julia's General registry, which Paperboat reads from GitHub: without a token, a runner's shared
+          # address is soon out of requests
+          GH_TOKEN: ${{ github.token }}
 
   # test/gateway.test.ts, Julix in a shared hub, which npm test skips here (no Paperboat gateway): the gateway
   # (paperboat's apps/share) with this checkout's Julix, Malachite and Simplicial as the hub's apps, and a real Julia
