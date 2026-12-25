@@ -1,0 +1,129 @@
+version = 1
+app = "julix"
+name = "julix-interface-window"
+
+[shots]
+date = "2026-12-18T10:00:00"
+
+[open]
+launch = "julix"
+folder = "hub/Furuta Lab"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "tank" }
+[[step]]
+click = { text = "tank.jl" }
+[[step]]
+eval = "['Show Files', 'Show Workspace'].forEach((l) => document.querySelector(`[aria-label=\"${l}\"]`)?.click()), 1"
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 4
+[[step]]
+click = { label = "Run controls (Ctrl .)" }
+[[step]]
+sleep = 2
+
+[[step]]
+eval = "document.activeElement.blur(), 1"
+[[step]]
+sleep = 2
+
+[[mark]]
+kind = "number"
+n = 1
+on = { text = "Kernel" }
+place = "bottom"
+dx = 0
+dy = 12
+
+[[mark]]
+kind = "number"
+n = 2
+on = { label = "Files (Ctrl Shift E)" }
+place = "right"
+dx = 4
+dy = 0
+
+[[mark]]
+kind = "number"
+n = 3
+on = { label = "Runtimes" }
+place = "bottom"
+dx = 0
+dy = 12
+
+[[mark]]
+kind = "number"
+n = 4
+on = { label = "Notifications: 1 unseen" }
+place = "bottom"
+dx = 0
+dy = 12
+
+[[mark]]
+kind = "number"
+n = 5
+on = { label = "Board (Alt B)" }
+place = "bottom"
+dx = 0
+dy = 12
+
+[[mark]]
+kind = "number"
+n = 6
+on = { label = "Panels: show or hide" }
+place = "bottom"
+dx = -6
+dy = 12
+
+[[mark]]
+kind = "number"
+n = 7
+on = { help = "julix.panel.files" }
+place = "center"
+dx = -18
+dy = -395
+
+[[mark]]
+kind = "number"
+n = 8
+on = { label = "Close tank.jl" }
+place = "right"
+dx = 20
+dy = 0
+
+[[mark]]
+kind = "number"
+n = 9
+on = { label = "Run tank.jl (F5)" }
+place = "left"
+dx = -22
+dy = 0
+
+[[mark]]
+kind = "number"
+n = 10
+on = { label = "Back to the scripted view" }
+place = "left"
+dx = -28
+dy = 0
+
+[[mark]]
+kind = "number"
+n = 11
+on = { text = "REPL" }
+place = "right"
+dx = 22
+dy = 0
+
+[[mark]]
+kind = "number"
+n = 12
+on = { text = "Figures 1" }
+place = "right"
+dx = 34
+dy = 0
