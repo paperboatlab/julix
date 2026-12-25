@@ -232,6 +232,8 @@ export function serveShared(
         control,
         (e) => {
           if (TOLD.has(e.type)) tell(e);
+          // not which packages: only that what a script misses may have changed
+          else if (e.type === "packages") tell({ type: "needs" });
         },
         { guest: true, eager: true, kept: home && path.join(fs.realpathSync(home), "julix") },
       )

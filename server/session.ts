@@ -969,6 +969,15 @@ export class JuliaSession {
     return draw;
   }
 
+  /** Which of `names` this session could load; null when there is none to ask now (stopped, starting or running code,
+   *  which this never waits for): what is recorded says then (server/needs.ts). */
+  async loadable(names: string[]): Promise<string[] | null> {
+    if (this.state !== "running" || this.busy()) return null;
+    const code = julia("loadable", { NAMES: names.map(jl).join(", ") });
+    const lines = (await this.quiet(code, "packages").catch(() => "")).split("\n");
+    return lines.includes("JULIX-DONE") ? lines.filter((l) => names.includes(l)) : null;
+  }
+
   /** A run is waiting or going. */
   busy() {
     return this.runs.some((r) => r.state === "queued" || r.state === "running");

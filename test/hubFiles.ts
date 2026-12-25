@@ -66,5 +66,5 @@ export async function events(s: Started) {
   })();
   const count = (type: string) => heard.filter((e) => e.type === type).length;
   const settle = () => new Promise((r) => setTimeout(r, 250));
-  return { count, settle, stop: () => reader.cancel().then(() => pump) };
+  return { heard, count, settle, stop: () => reader.cancel().then(() => pump) };
 }

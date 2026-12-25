@@ -13,6 +13,7 @@ import { EngineState } from "./engineState.ts";
 import { Examples, scratchFor } from "./examples.ts";
 import { Folder, FolderError, watchTree } from "./folder.ts";
 import { say } from "../shared/messages.ts";
+import { Installs } from "./needs.ts";
 import { ownUserOnly, PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
 import { examples, hubAbove, hubAt, HubUnreadable, hubs, trusted } from "./hubs.ts";
 import { bringIntoHub } from "./intoHub.ts";
@@ -30,6 +31,7 @@ import { fileRoutes } from "./routes/fileRoutes.ts";
 import { exampleRoutes } from "./routes/exampleRoutes.ts";
 import { hubRoutes } from "./routes/hubRoutes.ts";
 import { makeRoutes, packRoutes } from "./routes/makeRoutes.ts";
+import { installRoutes, needsRoutes } from "./routes/needsRoutes.ts";
 import { runRoutes } from "./routes/runRoutes.ts";
 import { workspaceRoutes } from "./routes/workspaceRoutes.ts";
 
@@ -41,6 +43,8 @@ const WITHOUT_FOLDER = new Map(
 const inFolder: Routes<FolderCtx> = {
   ...fileRoutes,
   ...runRoutes,
+  ...needsRoutes,
+  ...installRoutes,
   ...figureRoutes,
   ...figureSaveRoutes,
   ...boardRoutes,
@@ -139,6 +143,8 @@ export function serve(
   };
 
   control.onEvent = (event) => emit({ type: "runtime", event }); // until a folder's session takes them
+  // one for the server: what is installed is for every folder, and goes on when another is opened
+  const installs = new Installs(control, emit);
 
   // the tree follows the files: whoever changed them (this server, another editor, git)
   let pending = new Set<string>(),
@@ -387,6 +393,7 @@ export function serve(
         route,
         emit,
         control,
+        installs,
         known,
         ready,
         takeNotice,
@@ -428,6 +435,7 @@ export function serve(
     clients.clear(); // their connections are gone: the news of the session closing goes to nobody
     unwatch();
     share?.close();
+    installs.close();
     watcher?.close();
     boardsWatcher?.close();
     boards?.close();

@@ -163,6 +163,10 @@ export type SessionState = "stopped" | "starting" | "running";
  *  files that differ from the last start a person asked for. */
 export type Waits = { changed: string[] };
 
+/** An install of a package a script names (server/needs.ts): waiting its turn, going (`step`: where its Julia is),
+ *  done, or refused (`why`: what Paperboat said). */
+export type Install = { state: "waits" | "installing" | "done" | "failed"; step?: string; why?: string };
+
 /** Julia packages that came or went, of the kinds Julix uses (server/changes.ts, from paperboat's `packages.changed`). */
 export type PackageNews = {
   type: "packages";
@@ -209,6 +213,10 @@ export type ServerEvent =
   | { type: "session"; state: SessionState; detail?: string; once?: true; error?: string; log?: string; waits?: Waits }
   /** A package that comes with Julix isn't installed, and installing it failed. */
   | { type: "missing"; name: string }
+  /** How the install of a package a script names stands (server/needs.ts). */
+  | { type: "install"; name: string; install: Install }
+  /** A shared hub's guests: packages came or went on the host, so what a script misses may have changed. */
+  | { type: "needs" }
   /** paperboatd's own event, as it came (the page doesn't use it). */
   | { type: "runtime"; event: Record<string, unknown> }
   /** Packages came or went: the toast that says so, and whether a restart is needed to use them. */
