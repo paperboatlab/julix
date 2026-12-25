@@ -163,13 +163,13 @@ async function fixture(t: TestContext, execute: boolean, articula = false) {
       const path = new URL(r.url()).pathname;
       if (!page.url().startsWith(url) && !r.url().startsWith(url)) return;
       if (path.includes("/api/") || path === "/events") {
-        // (Malachite does a shared hub's file work, the gateway says what the hub holds, the Boards are Julix's for
-        // anybody, and who may run code asks Julix's run routes)
+        // (Malachite does a shared hub's file work, the gateway says what the hub holds and what its people can find, the
+        // Boards are Julix's for anybody, and who may run code asks Julix's run routes)
         const files =
           (execute && path.includes("/julix/api/")) ||
           /\/julix\/api\/(events$|boards(\/|$))/.test(path) ||
           /\/malachite\/api\/(note|log|trash(\/(restore|delete|empty))?|upload|folder|move|raw)$/.test(path) ||
-          path === `${new URL(base).pathname}/api/launcher/overview`;
+          ["overview", "list"].some((name) => path === `${new URL(base).pathname}/api/launcher/${name}`);
         if (!files && (path !== new URL(well).pathname || r.method() !== "GET")) desktop.push(path);
       }
       if (r.method() === "POST") requests.push(path);
