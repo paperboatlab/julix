@@ -319,8 +319,8 @@ export function serveShared(
     const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
     return req.headers.host === host && req.headers.origin === `http://${host}`;
   };
-  /** One of the desktop's requests, as its page makes them: the hub's own for everybody in it, the session's only with
-   *  the host's permission to run code, asked again once the body is in and as a run's turn comes. */
+  /** One of the desktop's requests, as its page makes them: the hub's own for everybody in it, the session's only for who
+   *  may run code, asked again once the body is in and as a run's turn comes. */
   async function desktop(req: http.IncomingMessage, res: http.ServerResponse, url: URL, access: Access) {
     const who = () => {
       const user = authorize(req);
@@ -335,6 +335,8 @@ export function serveShared(
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
       res.write(": connected\n\n");
       const ran = !!may(true);
+      // the page learns it each time it listens: Paperboat ends the streams of a person whose right changes
+      res.write(`data: ${JSON.stringify({ type: "access", execute: ran })}\n\n`);
       consoles.set(res, { who, ran });
       res.on("close", () => consoles.delete(res));
       if (!ran || !kernel) return;
@@ -375,7 +377,8 @@ export function serveShared(
           if (kept(at)) throw new FolderError(say("julix.msg.file-not-found", { path: at }), 404);
         },
         str: (key) => need(body[key], key),
-        permit: () => !!may(true),
+        // a run that waits needs the right still; one that runs already, only the sign-in
+        permit: (running) => !!(running ? who() : may(true)),
         by: { by: user.name, actor: access.actor },
       });
       respond(res, out);
@@ -389,7 +392,11 @@ export function serveShared(
       const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
       if (req.headers.host !== host || (req.method !== "GET" && !local(req))) return send(res, 403, {});
       const access = authorize(req);
-      if (!access) return send(res, 401, {});
+      if (!access) {
+        // Paperboat asks /access from nobody as it mounts this, and reads here that each person's right is known
+        res.setHeader("x-paperboat-rights", "1");
+        return send(res, 401, {});
+      }
       if (url.pathname.startsWith("/api/")) return await desktop(req, res, url, access);
       if (req.method === "GET" && url.pathname === "/access") {
         const execute = !!kernel && !!access.execute;

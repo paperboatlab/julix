@@ -7,12 +7,12 @@ import type { Control } from "../control.ts";
 import type { Boards } from "../boards.ts";
 import type { Examples } from "../examples.ts";
 import type { Folder } from "../folder.ts";
-import type { JuliaSession } from "../session.ts";
+import type { JuliaSession, Permit } from "../session.ts";
 
 /** A route's request, and the server's state it may read or change. */
 export type Ctx = {
   /** A shared hub's guest: whether they may still run code, asked again as a run's turn comes; and who they are. */
-  permit?: () => boolean;
+  permit?: Permit;
   by?: Pick<Run, "by" | "actor">;
   /** The JSON body ({} for a GET). */
   // biome-ignore lint/suspicious/noExplicitAny: the page's JSON, checked by each route as it reads it

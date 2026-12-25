@@ -1126,7 +1126,7 @@ test("a guest who may only edit is told why once: Edit only in the dock, one lin
   t.after(() => w.close());
   const page = await w.open("Rae", 1);
   await page.locator(".cm-content").waitFor();
-  const why = "Running Julia needs host permission.";
+  const why = "The host hasn't let you run code in this hub. Ask the host to allow it.";
   await page.locator(".cons .clines").getByText(why).waitFor();
   assert.equal(await page.evaluate((s) => document.body.innerText.split(s).length - 1, why), 1, "said once");
   const line = page.getByLabel("Julia expression");

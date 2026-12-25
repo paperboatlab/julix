@@ -144,6 +144,11 @@ class Overtaken extends Error {
   }
 }
 
+/** Whether a shared hub's run of theirs may still start; `running`: whether one that runs already may go on. */
+export type Permit = (running?: boolean) => boolean;
+/** Stops a run that may not start, or with `running` not go on, by throwing. */
+type Guard = (running?: boolean) => void;
+
 /** `source`: the file the session last entered (enter), `cell` its absolute path there. */
 type Session = { lease: Lease; rt: Runtime; source?: string; cell?: string };
 /** A Julia string literal: JSON's escapes, and `$` taken literally. */
@@ -608,7 +613,7 @@ export class JuliaSession {
     code: string,
     line = 1,
     debug?: { breakpoints: Breakpoint[] },
-    permit?: () => boolean,
+    permit?: Permit,
     by?: Pick<Run, "by" | "actor">,
   ): Run {
     const run: Run = {
@@ -627,8 +632,8 @@ export class JuliaSession {
     const out = new RunOutput(run, this.emit, this.figures);
     out.send();
     const generation = this.generation;
-    const guard = () => {
-      if (permit && (generation !== this.generation || !permit()))
+    const guard = (running = false) => {
+      if (permit && (generation !== this.generation || !permit(running)))
         throw new Error("Run cancelled or permission withdrawn");
     };
     this.queue = this.queue.then(() => this.execute(run, out, guard, debug));
@@ -637,7 +642,7 @@ export class JuliaSession {
 
   /** A run, its turn come: in the session (started first if need be), in its file's folder, its parts one after
    *  another; then its variables, and the run as it ended. */
-  private async execute(run: Run, out: RunOutput, guard: () => void, debug?: Debugging) {
+  private async execute(run: Run, out: RunOutput, guard: Guard, debug?: Debugging) {
     let state: "done" | "failed";
     let t0 = Date.now();
     try {
@@ -715,10 +720,11 @@ export class JuliaSession {
 
   /** A run's code in parts at its clear() and clc() (splitAt), each at its own lines: after `clear()` the session
    *  starts afresh; after `clc()` the console is cleared. The last part's value, or where a debug run was stopped. */
-  private async evalParts(s: Session, run: Run, out: RunOutput, guard: () => void, debug?: Debugging) {
+  private async evalParts(s: Session, run: Run, out: RunOutput, guard: Guard, debug?: Debugging) {
     let result: EvalResult | undefined;
     for (const part of splitAt(run.code)) {
-      guard();
+      // it runs: a part after its clear() or clc() is the same run
+      guard(true);
       if (debug?.stopped) return { data: null, stopped: true }; // Stop between two parts
       const line = run.line + part.line - 1;
       if (part.code.trim()) {
@@ -728,7 +734,7 @@ export class JuliaSession {
       if (result?.stopped) return result;
       if (part.then) result = undefined; // its value is the last statement's: clear() and clc() have none
       if (part.then === "clear") {
-        guard();
+        guard(true);
         await s.rt.request("reset"); // a fresh namespace: no variables
         s.source = undefined;
         await this.enterFolder(s, run);

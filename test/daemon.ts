@@ -14,7 +14,8 @@ export async function daemon(dir: string) {
     warmups: true[] = [],
     open = new Set<net.Socket>();
   const on: {
-    control?: (op: string, mode?: string) => void;
+    /** A promise holds the answer back till it settles: a lease whose runtime is still starting. */
+    control?: (op: string, mode?: string) => void | Promise<void>;
     warmup?: () => boolean;
     eval?: (code: string, cell: string) => Record<string, string> | Promise<Record<string, string>> | undefined;
   } = {};
@@ -58,7 +59,7 @@ export async function daemon(dir: string) {
       for (const line of d.split("\n").filter(Boolean)) {
         const m = JSON.parse(line);
         if (m.op === "acquire") leases.push(m.args.mode);
-        on.control?.(m.op, m.args?.mode);
+        const held = on.control?.(m.op, m.args?.mode);
         const result =
           {
             acquire: { id: m.args?.mode, state: "running", ipc },
@@ -67,7 +68,9 @@ export async function daemon(dir: string) {
             ps: [],
             logs: { text: "JULIX-DONE\n" },
           }[m.op as string] ?? {};
-        c.write(`${JSON.stringify({ id: m.id, ok: true, result })}\n`);
+        const answer = () => c.write(`${JSON.stringify({ id: m.id, ok: true, result })}\n`);
+        if (held) void held.then(answer);
+        else answer();
       }
     });
   });

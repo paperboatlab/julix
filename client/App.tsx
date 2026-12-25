@@ -497,12 +497,19 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     stopped,
     fail,
   });
+  // the right is gone: what said a session was starting, or didn't, would stay up for good
+  const unsaid = useCallback(() => {
+    if (starting.current !== null) dismiss(starting.current);
+    starting.current = null;
+    cleared();
+  }, [dismiss, cleared]);
   useSharedSession({
     on: !!access && !guest?.ended,
-    may: !!access?.execute,
+    may: !!guest && !guest.blocked,
     actor: access?.actor,
     reloadFigures,
     stopped,
+    unsaid,
   });
 
   const {

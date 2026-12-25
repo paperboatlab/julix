@@ -158,6 +158,6 @@ test("the kernel in the dock: one word, and everything else in its tooltip's lin
   });
   assert.deepEqual(of({ guest: { runs: false } }), {
     word: "Edit only",
-    lines: ["Edit only. Running Julia needs host permission."],
+    lines: ["Edit only. The host hasn't let you run code in this hub. Ask the host to allow it."],
   });
 });
