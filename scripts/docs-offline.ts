@@ -1,6 +1,6 @@
-// node scripts/docs-offline.ts <export>: the docs export Julix ships reads with no connection. Julix serves its docs
-// hub's export (`malachite hub site docs <export> --check`, with no --site, --guides or --version) at /docs/ and F1
-// opens it in Malachite reader, offline: nothing it loads may come from another host.
+// node scripts/docs-offline.ts <export>: the docs export Julix ships reads with no connection. The build exports its
+// docs hub to dist/docs (scripts/build.ts: the kit's docsSite, `hub site docs … --check`, with no --site or --guides),
+// Julix serves it at /docs/ and F1 opens it in the docs window, offline: nothing it loads may come from another host.
 //
 // 1. The files: no page, stylesheet or script loads from another host (a script, a stylesheet, a font, a picture, a
 //    frame, a redirect); help/<id>.html goes on to a page of the export. A link (<a href>) to the web is allowed: the
@@ -16,8 +16,8 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium, type Page } from "playwright-core";
 
-const root = process.argv[2];
-if (!root || !fs.existsSync(path.join(root, "reader/contents.json"))) {
+const root = path.resolve(process.argv[2] ?? "");
+if (!process.argv[2] || !fs.existsSync(path.join(root, "reader/contents.json"))) {
   console.error("usage: node scripts/docs-offline.ts <export> (a folder `malachite hub site` wrote)");
   process.exit(2);
 }
@@ -29,9 +29,11 @@ const ABSOLUTE = /^(?:[a-z][a-z0-9+.-]*:)?\/\//i; // http://, https://, //host
 // what Malachite 0.7.0's export still sends to paperboatlab.org (a gap, listed for malachite; not a regression):
 // the kit's messages (kit.msg.*) are the platform guide's, and their help/<id>.html go on to it
 const KNOWN_REDIRECT = /^help\/kit\.msg\.[^/]+\.html$/;
-// absolute addresses reader.js holds that it never loads: SVG and XML namespaces, React's error text, and the base of
-// a pb: link into another guide (a link, opened in the browser; also in a message's example)
+// absolute addresses reader.js holds that it never loads: SVG and XML namespaces, React's error text, the base of
+// a pb: link into another guide (a link, opened in the browser; also in a message's example), and the base an address
+// is made with where there is no page (the reader always has one)
 const SCRIPT_TEXT = [
+  /^http:\/\/127\.0\.0\.1\/$/,
   /^http:\/\/www\.w3\.org\//,
   /^https:\/\/react\.dev\/errors\//,
   /^https:\/\/paperboatlab\.org\/docs\//,
@@ -102,7 +104,7 @@ const TYPES: Record<string, string> = {
 const server = http.createServer((req, res) => {
   let f = path.join(root, decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname));
   if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, "index.html");
-  if (!f.startsWith(path.resolve(root)) || !fs.existsSync(f)) {
+  if (!f.startsWith(root) || !fs.existsSync(f)) {
     res.writeHead(404).end();
     return;
   }

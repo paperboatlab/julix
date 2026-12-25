@@ -444,6 +444,8 @@ export function serveShared(
       }
       if (req.method === "GET") {
         if (url.pathname === "/") return file(req, res, "/", "shared");
+        // the host's docs, for the docs window; no encoded slash, which would lead out of them
+        if (url.pathname.startsWith("/docs/") && !/%2f|%5c/i.test(url.pathname)) return file(req, res, url.pathname);
         if (
           !/^\/(?:(?:main|chunk|BoardFigure|Figure|katexHtml)-[\w-]+\.(?:js|css)|fonts\/[\w.-]+\.(?:woff2?|ttf)|marks\/julix\/(?:rest|[0-9]{2})\.webp)$/.test(
             url.pathname,

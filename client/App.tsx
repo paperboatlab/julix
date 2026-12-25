@@ -36,6 +36,7 @@ import {
 import { editorOf, editorPatch, type EditorSettings } from "@paperboatlab/ui/editor";
 import { extOf, fileStepMenu, trashMenuItem } from "@paperboatlab/ui/files";
 import { type ShotFile, useScreenshot } from "@paperboatlab/ui/annotate";
+import { DocsWindow } from "@paperboatlab/ui/reader";
 import {
   Morph,
   openInApp,
@@ -86,7 +87,7 @@ import { FigurePanel } from "./FigurePanel.tsx";
 import { useFigureRemoval } from "./figure/useFigureRemoval.ts";
 import type { FigureRef } from "./state/figures.ts";
 import type { How } from "./state/tabs.ts";
-import { APP, GUIDE_ITEMS, HELP, docsAt, toast } from "./help.ts";
+import { APP, GUIDE_ITEMS, HELP, docsAt, docsWindow, openDocs, toast } from "./help.ts";
 import { SETTING_PAGES } from "./SettingsDialog.tsx";
 import { saveFigure } from "./figure/saveFigure.ts";
 import { ScriptPanel } from "./ScriptPanel.tsx";
@@ -878,6 +879,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
         api.manageRuntimes().catch(fail);
       },
       make: () => setMaking(chosenFiles),
+      docs: openDocs,
       help: () => setDialog("help"),
       // Ctrl / in the script is the editor's (comment the lines); everywhere else it opens Settings › Shortcuts
       shortcuts: () => {
@@ -1359,6 +1361,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
             }}
           />
         )}
+        <DocsWindow docs={docsWindow} shortcuts={() => settings("shortcuts")} />
         <Toasts toasts={toasts} onDismiss={dismiss} />
         {!guest && (
           <HelpScope id={HELP["server-gone"]}>
