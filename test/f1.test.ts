@@ -9,6 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { skip, startApp } from "./browser.ts";
+import { hearServer, layoutStill, plotted } from "./figurePage.ts";
 import { tempDir, quietCli } from "./helpers.ts";
 
 const exported = (file: string) =>
@@ -72,6 +73,7 @@ test("F1: the docs window at the focused panel or dialog's page; Learn more, the
         return null;
       }) as typeof window.open;
     });
+    await hearServer(page);
     await page.goto(app.url);
     const pump = page.getByRole("treeitem", { name: /pump\.jl/ });
     await pump.waitFor();
@@ -87,6 +89,15 @@ test("F1: the docs window at the focused panel or dialog's page; Learn more, the
     await pump.focus();
     await page.keyboard.press("F1");
     await stands(page, place("julix.panel.files"));
+    await shut(page);
+
+    // a figure, clicked: a run that plotted (the server's news, no Julia)
+    await plotted(page, ws, "r1", 1, "pump.jl");
+    await page.locator(".panel.figp:not(.away)").waitFor();
+    await layoutStill(page, ".panel.figp");
+    await page.locator(".figp .screen img").click();
+    await page.keyboard.press("F1");
+    await stands(page, place("julix.panel.figure"));
     await shut(page);
 
     // a dialog: Settings (Ctrl ,), over the panel that had the focus; closing the docs gives the dialog its keys back
