@@ -43,7 +43,7 @@ These keys save the most typing:
 
 ## Look up a function
 
-Press {kbd}`F1` in the script and type a name, for example `searchsortedfirst`. Julia's documentation for it opens beside the list of matches, without a browser. The search covers Julia and the packages the session has loaded.
+Press {kbd}`F1` in the script and type a name, for example `searchsortedfirst`. Julia's documentation for it opens beside the list of matches, without a browser. The search covers Julia, the packages the session has loaded, and your own functions once they have run.
 
 ## See mistakes as you type
 

@@ -4,7 +4,7 @@ A [[concepts/time-series|time series]] holds values together with their times, a
 
 ## See it as a graph
 
-Time series come from the JulixBase package: [[guides/run/install-julixbase|install it]] once. Then run this script. It holds the level of a tank, read every half second, and one reading is wrong:
+Time series are in the package JulixBase, which comes with Julix. Run this script. It holds the level of a tank, read every half second, and one reading is wrong:
 
 ```julia
 using JulixBase
@@ -55,7 +55,7 @@ The result of [[reference/functions/simulate|simulate]] opens in the same way, w
 
 | Problem | Cause and fix |
 | --- | --- |
-| *Enter a number or missing* | The text isn't a number. `missing`, for a sample without a value, works in a series that has one already. |
+| *Enter a number or missing* | The text isn't a number. For a sample without a value, type `missing`. |
 | A time is refused | Times never go backwards: a time lies between the one before it and the one after it. |
 | You can't add or remove rows | The Workspace changes samples that are there. To cut or join series, use [[reference/functions/window\|window]] and [[reference/functions/vcat\|vcat]]. |
 

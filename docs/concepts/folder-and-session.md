@@ -43,7 +43,7 @@ So you can open a folder that somebody sent you and run its scripts without putt
 
 A script runs in the folder it is in. `"level.csv"` means the file beside the script, and `include("response.jl")` takes the script beside it, wherever you start the run. The REPL runs in the top folder. In a script, `@__DIR__` gives the script's folder.
 
-Do without `cd` in a script. It stays in force when you run the script again, and a second `cd("data")` then looks for `data` inside `data`. Write the path to the file: `joinpath("data", "level.csv")`.
+A `cd` in a script holds for the rest of the run, and for the cells, lines and expressions that you run after it. The next run of the whole script starts in the script's folder again. A path to the file, such as `joinpath("data", "level.csv")`, works in every case, so it is better than `cd`.
 
 ## Which packages it uses
 

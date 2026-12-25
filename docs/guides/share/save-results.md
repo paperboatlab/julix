@@ -4,7 +4,7 @@ A results file, `.pbr`, keeps signals together with their times, names and units
 
 ## Save series and read them back
 
-The functions come from the package JulixBase: [[guides/run/install-julixbase|install it]] once. This script saves two [[concepts/time-series|time series]] in one file:
+The functions are in the package JulixBase, which comes with Julix. This script saves two [[concepts/time-series|time series]] in one file:
 
 ```julia
 using JulixBase

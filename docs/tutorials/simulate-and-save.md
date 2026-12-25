@@ -8,8 +8,7 @@ A pole stands on a cart and falls over. You take this model from Simplicial as a
 
 ## Before you start
 
-- [[guides/run/install-julixbase|Install JulixBase]], the package that runs stations, once.
-- The model is an example of [Simplicial](pb:simplicial/index), so Simplicial has to be installed. Paperboat compiles the model in a container, and needs Podman or Docker for it.
+The model is an example of [Simplicial](pb:simplicial/index), so Simplicial has to be installed. Paperboat compiles the model in a container, and needs Podman or Docker for it.
 
 ## Get the station
 

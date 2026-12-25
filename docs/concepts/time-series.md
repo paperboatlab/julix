@@ -1,6 +1,6 @@
 # Time series
 
-A time series is a signal with its clock: values, the times they belong to, and a rule for what lies between them. Measurements, the runs of a [[concepts/stations-in-julia|station]] and [[guides/share/save-results|results files]] all come as time series, so you read, draw, combine and save them in the same way. The package [[guides/run/install-julixbase|JulixBase]] brings them to Julia as the type `Series`.
+A time series is a signal with its clock: values, the times they belong to, and a rule for what lies between them. Measurements, the runs of a [[concepts/stations-in-julia|station]] and [[guides/share/save-results|results files]] all come as time series, so you read, draw, combine and save them in the same way. The package JulixBase, which [[guides/run/use-a-package#packages-that-come-with-julix|comes with Julix]], has them as the type `Series`.
 
 ## What a series holds
 

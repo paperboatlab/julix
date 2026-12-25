@@ -2,7 +2,7 @@
 
 A **flow** is a block diagram that Simplicial draws and keeps in a `.psf` file: a station with controllers, sources and graphs around it. Run one from a script when you want to try many values, feed it a signal that you computed, or go on with its results in Julia.
 
-[[guides/run/install-julixbase|Install JulixBase]] once before you start. The examples use the station `cart-pole.pst` and its flow `balance.psf`, in which two controllers keep a pole upright on a cart. [[tutorials/balance-a-cart-pole|Balance a cart-pole from a script]] says how to get both files.
+The examples use the station `cart-pole.pst` and its flow `balance.psf`, in which two controllers keep a pole upright on a cart. [[tutorials/balance-a-cart-pole|Balance a cart-pole from a script]] says how to get both files.
 
 ## Run it
 
@@ -105,9 +105,10 @@ OrderedCollections.OrderedDict{String, Series} with 2 entries:
 
 | Problem | Cause and fix |
 | --- | --- |
-| *the flow file can't be read* | The file isn't in the session's folder, or it isn't a flow. Check the name, or give the whole path. |
+| *there is no flow file at …* | The message says where it looked. Check the name, or give the whole path. |
+| *the flow file can't be read: it isn't a flow* | The file is something else. A flow is a `.psf` file from Simplicial. |
 | *pick a results file (.pbr) and a signal* | A **From series** block has nothing to play. Give it a series with `data`, or choose a file in Simplicial. |
-| The run goes on and on | The length of the flow is 0 in Simplicial, so nothing ends it. Press **Interrupt**, and give `simulate` a `duration`. |
+| *a run needs an end* | The length of the flow is 0 in Simplicial, where it goes on until somebody stops it. Give `simulate` a `duration`. |
 | *the flow has no From series block …* | The name in `data` isn't the name of the block. Simplicial calls the first one that you add `from_series-1` and the next `from_series-2`. A flow shown in a [Malachite](pb:malachite/index) note has the names below its blocks. |
 | *two variables are called …* | You set a variable of the station without `station = true`, so the flow got a second one with this name. Take it out in Simplicial, and set it again with `station = true`. |
 | *… lists no objects* or *… has several object types* | `Station` can't tell which model you mean. Run the flow on the whole station: `simulate(JulixBase.load_station("file.pst"), "flow.psf")`. |

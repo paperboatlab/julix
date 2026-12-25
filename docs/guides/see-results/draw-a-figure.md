@@ -30,7 +30,7 @@ fig
 
 ![A swing that gets smaller, below the dashed line of its envelope](../../shots/julix-draw-a-figure-labels-light.webp)
 
-`Axis(fig[1, 1])` puts a plot, with its axes and labels, in the first row and column of the figure. A function whose name ends in `!` draws into a plot that is there, so every further line is one more `lines!`. `axislegend` makes a legend from the labels.
+`Axis(fig[1, 1])` puts a plot, with its axes and labels, in the first row and column of the figure. A function whose name ends in `!` draws into a plot that is there, so every further line is one more `lines!`. `axislegend` makes a legend from the labels. A label alone doesn't show.
 
 ## Put plots below each other
 

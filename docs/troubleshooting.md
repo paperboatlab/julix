@@ -20,7 +20,8 @@ What goes wrong most often in Julix, and what to do. When Julix shows a message,
 | Problem | Cause and fix |
 | --- | --- |
 | *Package … not found in current path* | The package isn't installed. `Pkg.add` in a script can't help, because the session has no network. [[guides/run/use-a-package\|Add it with Paperboat]]. |
-| *`simulate` not defined*, or *`Series` not defined* | These functions are in the package JulixBase. [[guides/run/install-julixbase\|Install it]], and begin the script with `using JulixBase`. |
+| *`simulate` not defined*, or *`Series` not defined* | These functions are in the package JulixBase. Begin the script with `using JulixBase`. |
+| *JulixBase isn't installed* | It comes with Julix, and there was no connection when Julix was installed. Run `paperboat package doctor --fix` in a terminal while you are online: [[guides/run/use-a-package#after-an-install-without-a-connection\|After an install without a connection]]. |
 | A package is still the old one after an update | Julia keeps what it has loaded. [[guides/run/stop-or-restart\|Restart Julia]]. |
 
 ## Scripts and files

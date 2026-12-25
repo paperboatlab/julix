@@ -8,7 +8,7 @@ An error stops the script, and its message says what to change. When the script 
 
 | Error | Thrown when |
 | --- | --- |
-| `StationError` | A file isn't a [[concepts/stations-in-julia\|station]], or the station refuses what a script asks of it |
+| `StationError` | A file isn't a [[concepts/stations-in-julia\|station]] or a flow, the flow isn't there, or the station refuses what a script asks of it |
 | `PbrRefused` | A file isn't a results file, or it is broken |
 | `PbrError` | A file from another app isn't one with results, a table in it is broken, or data can't be saved as results |
 | `WasmtimeError` | The program that runs the compiled model of a station fails |
@@ -18,7 +18,7 @@ For the rest JulixBase uses Julia's errors:
 | Error | Thrown when |
 | --- | --- |
 | `SystemError` | The file isn't there |
-| `ArgumentError` | An argument has a value that the function doesn't take |
+| `ArgumentError` | An argument has a value that the function doesn't take, such as a parameter that the station doesn't have |
 | `DimensionMismatch` | A vector has the wrong number of values |
 | `KeyError` | A run or a results file has no signal of this name |
 

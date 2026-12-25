@@ -2,7 +2,7 @@
 
 Run a **station**, a compiled model in one `.pst` file, from a script. You choose the inputs and the parameters, and get the outputs as time series. [Simplicial](pb:simplicial/index) and [Articula](pb:articula/index) make stations, and a run in Julix gives the same numbers as one there.
 
-[[guides/run/install-julixbase|Install JulixBase]] once before you start. The examples use `cart-pole.pst`, a cart with a pole that stands on it; [[tutorials/simulate-and-save#get-the-station|Get the station]] says how to make this file.
+The examples use `cart-pole.pst`, a cart with a pole that stands on it; [[tutorials/simulate-and-save#get-the-station|Get the station]] says how to make this file.
 
 ## Load the station
 
@@ -121,7 +121,7 @@ One of the eigenvalues is positive, so the pole doesn't stay up by itself. [[ref
 
 | Problem | Cause and fix |
 | --- | --- |
-| A parameter in `p` has no effect | A name that the station doesn't have is passed over. Compare it with `st.parameters`. |
+| *… has no prop "…"* | The station has no parameter with this name. The message lists those that it has, and so does `st.parameters`. |
 | *It runs an FMU* | JulixBase runs stations that have their own compiled module. Export the model again from Articula, as the message says. |
 | *… has several object types …: give type = …* | The station holds more than one model. Name one: `Station("file.pst"; type = "…")`. |
 | *… isn't a linear system: linearize it* | `matrices` is for linear stations. Use `linearize` for the others. |

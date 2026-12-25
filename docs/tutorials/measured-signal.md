@@ -6,10 +6,6 @@
 
 A sensor measured the level of a tank, with noise, in uneven steps, and with some readings that can't be true. You read them from a CSV file, take out what is wrong, and save the clean signal with its unit. This takes about fifteen minutes.
 
-## Before you start
-
-The time series of this tutorial come from the package JulixBase. [[guides/run/install-julixbase|Install it]] once.
-
 ## Get a measurement
 
 A small script stands in for the sensor. Open an empty folder, press {kbd}`Ctrl N`, type the name `logger.jl`, press **Create**, and replace the text in it with this:
@@ -36,7 +32,7 @@ t,level
 
 ## Read it as a time series
 
-Make a second script, `signal.jl`, and start it with this [[concepts/cells-and-runs|cell]]:
+JulixBase, the package for time series, comes with Julix. Make a second script, `signal.jl`, and start it with this [[concepts/cells-and-runs|cell]]:
 
 ```julia
 ## Read the file

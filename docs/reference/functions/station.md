@@ -103,7 +103,7 @@ theta0      0.05 rad
 
 ## Tips
 
-- A name in `p` that the station doesn't have is passed over without a word. Compare it with `st.parameters`.
+- A name in `p` that the station doesn't have is an error. Its message lists the names that there are.
 - A station without models of its own, or a flow for several of them, runs with `simulate(JulixBase.load_station(path), "flow.psf")`: see [[reference/functions/simulate-flow|simulate (flow)]].
 - A station that runs an FMU can't be loaded. The message has the command that exports the model again from Articula.
 

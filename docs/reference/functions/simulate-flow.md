@@ -120,7 +120,7 @@ lines(r)
 ## Tips
 
 - A **From series** block without `data` reads its results file, from the folder of the flow. A **To series** block that names a file writes it when the run ends.
-- A flow whose length is 0 in Simplicial goes on until somebody stops it, and a script would wait for it without an end. Give such a flow a `duration`.
+- A flow whose length is 0 goes on in Simplicial until somebody stops it. A script needs an end: give such a flow a `duration`.
 - To change a gain between two runs, write it into the flow with [[reference/functions/set-variable|set_variable!]].
 - *the flow has no From series block …* means that no block has this name. Simplicial calls the first one `from_series-1`.
 

@@ -182,6 +182,8 @@ With the result of `simulate` you don't give `units`, `parameters`, `events` or 
 
 - When the numbers come one after the other in a long calculation, write them row by row with a [[reference/functions/results-writer|ResultsWriter]].
 - A single row still needs its square brackets: `parameters = [(name = "K", value = K)]`.
+- When the parameters are in a `Dict` with the name `d`, make rows of it: `parameters = [(name = k, value = v) for (k, v) in d]`.
+- The times of a table never go backwards. Two rows can have the same time, as at a jump.
 
 ## See also
 

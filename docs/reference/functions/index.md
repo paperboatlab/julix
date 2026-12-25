@@ -1,6 +1,6 @@
 # Functions
 
-The functions that you call in a script. `clear` and `clc` belong to Julix itself. All others come from JulixBase, the Julia package for time series, stations and results files: [[guides/run/install-julixbase|install it]] once, and write `using JulixBase` at the top of the script. A name that begins with `JulixBase.` is always written with this prefix.
+The functions that you call in a script. `clear` and `clc` belong to Julix itself. All others come from JulixBase, the Julia package for time series, stations and results files. It [[guides/run/use-a-package#packages-that-come-with-julix|comes with Julix]]: write `using JulixBase` at the top of the script. A name that begins with `JulixBase.` is always written with this prefix.
 
 For the functions of Julia and of other packages press {kbd}`F1` in the script and type the name.
 
@@ -105,5 +105,5 @@ For the functions of Julia and of other packages press {kbd}`F1` in the script a
 ## See also
 
 - **Concepts:** [[concepts/time-series|Time series]], [[concepts/stations-in-julia|Stations in Julia]]
-- **Topics:** [[guides/run/install-julixbase|Install JulixBase]], [[guides/share/save-results|Save results]], [[guides/run/simulate-a-station|Simulate a station]]
+- **Topics:** [[guides/run/use-a-package|Use a Julia package]], [[guides/share/save-results|Save results]], [[guides/run/simulate-a-station|Simulate a station]]
 - **Tutorials:** [[tutorials/measured-signal|Clean a measured signal]], [[tutorials/simulate-and-save|Simulate a station and keep the results]]

@@ -1,6 +1,6 @@
 # Use a Julia package
 
-Julia's packages bring what the language itself doesn't have: tables of data, solvers, optimisation, plots. Add a package once, and the scripts of every folder can load it with `using`.
+Julia's packages bring what the language itself doesn't have: tables of data, solvers, optimisation, plots. Add a package once, and the scripts of every folder can load it with `using`. JulixPlot and JulixBase are there from the start.
 
 ## Add a package
 
@@ -33,7 +33,43 @@ find_zero(t -> level(t) - 4, 20)
 
 The 20 is the time where the search starts. The first `using` of a session takes a moment, because Julia loads the package then.
 
-JulixPlot, which draws the figures, comes with Julix. JulixBase, for time series, stations and results files, is [[guides/run/install-julixbase|installed from its repository]].
+## Packages that come with Julix
+
+Two packages are installed together with Julix, for the scripts of every folder:
+
+| Package | What it is for |
+| --- | --- |
+| JulixPlot | [[guides/see-results/draw-a-figure\|Figures]] |
+| JulixBase | [[concepts/time-series\|Time series]] with units, [[concepts/stations-in-julia\|stations]] and flows, and results files. [[reference/functions/index\|Functions]] lists all that it has. |
+
+You load them like any other package:
+
+```julia
+using JulixBase
+Series([0.0, 1.2, 1.9]; dt = 0.1, name = "speed", unit = "m/s")
+```
+
+```text
+Series(speed: 3 samples, m/s, linear, 0–0.2 s)
+```
+
+An update of Julix brings the versions that belong to it, and when you remove Julix, they go too.
+
+### After an install without a connection
+
+Both packages come over the network. Without a connection Julix is installed without them, and it tries again when you open a folder. If that fails too, a notification says *JulixBase isn't installed*. Scripts run, but not those that load it. As soon as you are online, run this in a terminal, and then the script again:
+
+```sh
+paperboat package doctor --fix
+```
+
+### A JulixBase that you added yourself
+
+If you added JulixBase from its address before it came with Julix, your copy stays: an update of Julix leaves it alone, and your scripts go on using it. To get the one that comes with Julix, remove yours before you update Julix:
+
+```sh
+paperboat addon remove julia-package JulixBase
+```
 
 ## Use the versions a folder asks for
 
@@ -53,5 +89,6 @@ Both are done in the same place of the Launcher. Julia keeps what it has loaded 
 
 ## See also
 
-- **Topics:** [[guides/run/install-julixbase|Install JulixBase]], [Add a Julia package](pb:paperboat/guides/packages/runtime-package)
+- **Topics:** [[guides/run/simulate-a-station|Simulate a station]], [Add a Julia package](pb:paperboat/guides/packages/runtime-package)
 - **Concepts:** [[concepts/folder-and-session|The folder and its session]]
+- **Reference:** [[reference/functions/index|Functions]] of JulixBase

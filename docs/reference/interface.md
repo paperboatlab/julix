@@ -106,7 +106,7 @@ The open files in tabs, and below them the text of the one you work on.
 | The menu of a tab | **Close**, **Close others**, **Close to the right**, **Close saved**, **Close all**, **Pin**, **Keep open**, **Reveal in Files**, and the menu of the file |
 | Beside the line numbers | A click sets a [[guides/run/debug-a-script\|breakpoint]], and a right click gives it a condition |
 | A line across the text | The start of a [[guides/write/split-into-cells\|cell]]. The cell with the cursor is tinted |
-| Behind a line, after a run | The value that the line gave its variable, or **→ figure**, which shows the last figure of the run |
+| Behind a line, after a run | The value that the line gave its variable, or **→ figure**, which shows the figure that the line drew |
 | The foot | The line, the column and the cell of the cursor, and the keys that run |
 
 Up to twelve tabs stay open. Every script keeps its own undo, its cursor and its place.
@@ -256,7 +256,7 @@ The figures of every run, the newest first, each with its script and its time. A
 
 ## Help
 
-{menu}`Help > Julia's docs`, or {kbd}`F1` in the script. Type a name into **Search help**, such as `sin`. The list has the names of Julia and of every package that your session has loaded, and beside it you read the text of the one you choose. The keyboard shortcuts of Julix are in the list too.
+{menu}`Help > Julia's docs`, or {kbd}`F1` in the script. Type a name into **Search help**, such as `sin`. The list has the names of Julia, of every package that your session has loaded, and of the functions and types that your scripts have defined in it. Beside it you read the text of the one you choose. The keyboard shortcuts of Julix are in the list too.
 
 ## About Julix
 

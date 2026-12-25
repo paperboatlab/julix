@@ -56,7 +56,7 @@ K = 5.5 cm
 
 - `clear()` empties everything. To free the memory of one large variable, write `raw = nothing`.
 - Figures, files, Boards and breakpoints stay.
-- A [[guides/run/debug-a-script|debug run]] doesn't know the two. Put a `#` before them while you debug.
+- In a [[guides/run/debug-a-script|debug run]] the two do the same, and breakpoints work on both sides of them.
 - Load your packages after `clear()`, because the names they brought are gone too. The second `using` takes no time.
 
 ## See also

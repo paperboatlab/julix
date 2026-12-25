@@ -2,7 +2,7 @@
 
 Technical computing in Julia, with your scripts, values and figures in one window.
 
-Julix runs plain `.jl` files. You split a script into cells, run them one at a time, and look at the values and figures they leave in the session. For work with measurements and control systems, the JulixBase package adds time series, results files, and stations and flows from [Simplicial](pb:simplicial/index). What you find goes on to the other apps: a fitted parameter to a flow, a figure to a note in [Malachite](pb:malachite/index), a results file to both.
+Julix runs plain `.jl` files. You split a script into cells, run them one at a time, and look at the values and figures they leave in the session. For work with measurements and control systems, it brings the package JulixBase, with time series, results files, and stations and flows from [Simplicial](pb:simplicial/index). What you find goes on to the other apps: a fitted parameter to a flow, a figure to a note in [Malachite](pb:malachite/index), a results file to both.
 
 ![Julix with a script, a figure that holds a 3D surface, and the variables of the run.](shots/julix-overview-window-light.webp)
 

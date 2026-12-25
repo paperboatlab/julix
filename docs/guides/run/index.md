@@ -2,7 +2,7 @@
 
 Run a script, a cell or a single expression, stop it, step through it, and use packages, stations and flows.
 
-Every folder has one *session*: a running Julia that keeps your variables from one run to the next, until you restart it. Runs go one after another. Start with {kbd}`F5` for the whole script and {kbd}`Ctrl Enter` for one cell, and try single expressions in the REPL, the panel below the script. When a result is wrong, the debugger stops where you tell it and shows the values there. You add a package for Julia once, and the scripts of every folder can use it. The package JulixBase adds [[concepts/time-series|time series]] and lets a script run a [station](pb:simplicial/index), a compiled model, and the flows that control it.
+Every folder has one *session*: a running Julia that keeps your variables from one run to the next, until you restart it. Runs go one after another. Start with {kbd}`F5` for the whole script and {kbd}`Ctrl Enter` for one cell, and try single expressions in the REPL, the panel below the script. When a result is wrong, the debugger stops where you tell it and shows the values there. You add a package for Julia once, and the scripts of every folder can use it. The package JulixBase is there from the start: it has [[concepts/time-series|time series]], and it lets a script run a [station](pb:simplicial/index), a compiled model, and the flows that control it.
 
 ![The run controls below the REPL, which shows what the script printed.](../../shots/julix-run-controls-light.webp)
 
@@ -28,11 +28,9 @@ Every folder has one *session*: a running Julia that keeps your variables from o
 
 ```toctree hidden
 [[guides/run/use-a-package]]
-[[guides/run/install-julixbase]]
 ```
 
-- [[guides/run/use-a-package|Use a Julia package]]: get tables, solvers and more, once for all your folders
-- [[guides/run/install-julixbase|Install JulixBase]]: get the library for time series, stations and results files
+- [[guides/run/use-a-package|Use a Julia package]]: get tables, solvers and more, once for all your folders, and see which packages come with Julix
 
 ### Stations and flows
 

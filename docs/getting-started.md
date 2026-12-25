@@ -32,7 +32,7 @@ Install Julix on the **Apps** page of the Paperboat Launcher, or in a terminal:
 paperboat app install julix
 ```
 
-Julia and the plotting package JulixPlot come with it. Julia runs in a container, so you need Podman or Docker, which [Install on Linux](pb:paperboat/guides/install/linux) and [Install on a Mac](pb:paperboat/guides/install/macos) explain. On a Mac, press {kbd}`Cmd` where this guide says {kbd}`Ctrl`.
+Julia comes with it, and so do two packages: JulixPlot for figures, and JulixBase for time series and models. Julia runs in a container, so you need Podman or Docker, which [Install on Linux](pb:paperboat/guides/install/linux) and [Install on a Mac](pb:paperboat/guides/install/macos) explain. On a Mac, press {kbd}`Cmd` where this guide says {kbd}`Ctrl`.
 
 ## Open a folder
 
