@@ -10,7 +10,7 @@ import {
   type EditorSettings,
   type Session,
 } from "@paperboatlab/ui/editor";
-import { Prec, RangeSet, RangeSetBuilder } from "@codemirror/state";
+import { Prec, RangeSet, RangeSetBuilder, type Text } from "@codemirror/state";
 import {
   Decoration,
   EditorView,
@@ -29,6 +29,7 @@ import { useMemo, useRef } from "react";
 import { cellAround, cellAt, isHead } from "../shared/cells.ts";
 import { elementType, showNum } from "../shared/numbers.ts";
 import { api, type Breakpoint, type Variable } from "./api.ts";
+import { followLines } from "./breakpointLines.ts";
 import type { Result } from "./results.ts";
 import { editorText, scriptText } from "./scriptText.ts";
 
@@ -304,6 +305,10 @@ function chips(results: Result[], vars: Variable[], onFigure: (run: string, n: n
   ];
 }
 
+/** The text each file's breakpoint lines were last counted in, kept while another file shows: one read again meanwhile
+ *  is followed too. */
+const counted = new Map<string, Text>();
+
 // The debugger in the editor: breakpoints in a gutter left of the line numbers (the accent; a condition
 // rings it, a disabled one is hollow), toggled by a click or F9, a right click its menu (App); the line a debug run waits at, tinted.
 class Dot extends GutterMarker {
@@ -326,8 +331,12 @@ function debugging(
   stop: number | undefined,
   toggle: (line: number) => void,
   menu: (line: number, x: number, y: number) => void,
+  follow: (text: Text) => void,
 ) {
   return [
+    EditorView.updateListener.of((u) => {
+      if (u.docChanged) follow(u.state.doc);
+    }),
     Prec.high(
       gutter({
         class: "cm-bps",
@@ -420,6 +429,7 @@ export function Code({
   breakpoints,
   onBreakpoint,
   onBreakpointMenu,
+  onBreakpointsMoved,
   stopAt,
   session,
   settings,
@@ -444,6 +454,8 @@ export function Code({
   breakpoints?: Breakpoint[];
   onBreakpoint?: (line: number) => void;
   onBreakpointMenu?: (line: number, x: number, y: number) => void;
+  /** The same breakpoints on their lines' new numbers, after lines were added or removed. */
+  onBreakpointsMoved?: (list: Breakpoint[]) => void;
   stopAt?: number;
   session?: Session;
   settings: EditorSettings;
@@ -542,6 +554,18 @@ export function Code({
   fig.current = onFigure;
   bp.current = onBreakpoint;
   bpMenu.current = onBreakpointMenu;
+  const points = useRef({ list: breakpoints, moved: onBreakpointsMoved });
+  points.current = { list: breakpoints, moved: onBreakpointsMoved };
+  const follow = (now: Text) => {
+    const was = counted.get(path),
+      { list, moved } = points.current;
+    counted.set(path, now);
+    if (!was || !list?.length || was.eq(now)) return;
+    const next = followLines(list, was.toString(), now.toString());
+    if (!next) return;
+    points.current.list = next; // the next change may come before the page draws these
+    moved?.(next);
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: rebuilt when the target of a busy state changes (busy?.to), not on each of its other changes
   const extra = useMemo(
     () => [
@@ -558,6 +582,7 @@ export function Code({
                   stopAt,
                   (l) => bp.current?.(l),
                   (l, x, y) => bpMenu.current?.(l, x, y),
+                  follow,
                 ),
           ]
         : []),
@@ -570,6 +595,7 @@ export function Code({
       value={link.session?.state.editor.doc.toString() ?? value}
       onView={(view) => {
         if (connection) link.view.current = view;
+        else if (view && language.id === "julia") follow(view.state.doc);
       }}
       onPos={onPos}
       language={language}

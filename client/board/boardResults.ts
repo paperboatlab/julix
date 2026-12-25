@@ -4,7 +4,7 @@
 // a matrix to a table; what signals can't hold (3D, a heatmap, bars, a picture) is the figure's scene in an
 // `extensions/julix/<card>.json` part, which other apps keep and skip. The Board's own layout is
 // `[extensions.julix] board`. Written by the kit's results writer; pure, so test/boardResults.test.ts runs it in Node.
-import { arrange } from "@paperboatlab/ui/board";
+import { arrange, keptLayout, kitCards } from "@paperboatlab/ui/board";
 import type { Plot2DLayer } from "@paperboatlab/ui/plot";
 import {
   csvLine,
@@ -26,14 +26,14 @@ import {
   type Pinned,
   type PinnedFigure,
   type PinnedVariable,
-  readBoard,
+  BOARDS,
 } from "../../shared/boards.ts";
 import { seriesWidth } from "../../shared/series.ts";
 import { FIGURE, type SeriesEvent } from "../../shared/types.ts";
 import { plotsOf } from "../figure/layout.ts";
 import { type SceneAxis2D, unpackScene } from "../figure/scene.ts";
 import { toNumber, toNumbers } from "../../shared/numbers.ts";
-import { CONSOLE, cardName, kitCards, layoutOf } from "./model.ts";
+import { CARDS, CONSOLE, cardName } from "./model.ts";
 
 /** What a card shows when the Board is saved: its run's figure or variable (live, or the copy a pinned card keeps, in
  *  the shape a pin keeps it), or why it shows nothing. */
@@ -52,7 +52,7 @@ export type BoardResultsInput = {
 
 /** The order the Board shows its cards in: by row, then column, as the kit lays them out. */
 export function shownOrder(b: Board): BoardCard[] {
-  const placed = arrange(kitCards(b), layoutOf(b), b.columns).instruments;
+  const placed = arrange(kitCards(b, CARDS), keptLayout(b), b.columns).instruments;
   const at = new Map(placed.map((p) => [p.block, p]));
   const key = (c: BoardCard) => at.get(c.id) ?? { row: Number.MAX_SAFE_INTEGER, col: 0 };
   return [...b.cards].sort((x, y) => key(x).row - key(y).row || key(x).col - key(y).col);
@@ -483,7 +483,7 @@ export async function boardOfPbr(bytes: Uint8Array): Promise<Board | null> {
   const plain = JSON.parse(JSON.stringify(b, (_k, v) => (typeof v === "bigint" ? Number(v) : v)));
   const cards = Array.isArray(plain.card) ? plain.card : [];
   try {
-    return readBoard({
+    return BOARDS.readBoard({
       name: plain.name,
       columns: plain.columns,
       // a Console figure keeps its run (`run` in the file is each card's, a script's card follows its script)

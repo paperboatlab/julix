@@ -124,6 +124,11 @@ export function useRuns(o: RunsOf) {
     },
     [debugging],
   );
+  // lines added or removed above them: the page's lines move; a debug run that is going keeps those it started with
+  const moveBreakpoints = useCallback(
+    (path: string, list: Breakpoint[]) => setBreakpointsByFile((m) => ({ ...m, [path]: list })),
+    [setBreakpointsByFile],
+  );
   const toggleBreakpoint = useCallback(
     (path: string, line: number) => {
       const list = breakpointsByFile[path] ?? [];
@@ -192,6 +197,7 @@ export function useRuns(o: RunsOf) {
     notch,
     run,
     setBreakpoints,
+    moveBreakpoints,
     toggleBreakpoint,
     bpItems,
     runConsole,

@@ -2,7 +2,6 @@
 // the runtimes key, the notifications, the Panels key and the window keys.
 import {
   AppMark,
-  Key,
   MenuBar,
   Notifications,
   PanelsKey,
@@ -11,6 +10,7 @@ import {
   type MenuEntry,
   type useToasts,
 } from "@paperboatlab/ui";
+import { BoardKey } from "@paperboatlab/ui/board";
 import { HubPeople, WorkspaceWell, type Opening } from "@paperboatlab/ui/workspace";
 import type { Ref } from "react";
 import type { HubInfo, Workspace } from "./api.ts";
@@ -93,19 +93,7 @@ export function TopBar({
         {guest?.hub && <HubPeople hub={guest.hub} open={guest.open} />}
         <JuliaRuntimes shared={julia} running={running} starting={session === "starting"} version={peekVersion} />
         <Notifications {...notes} />
-        {board && (
-          <Key
-            size="sm"
-            kind="quiet"
-            icon="a-board"
-            className="board-key"
-            aria-pressed={board.on}
-            title={board.on ? `Back to the script (${BOARD_KEYS})` : `Board (${BOARD_KEYS})`}
-            onClick={board.onToggle}
-          >
-            <span className="bar-label">Board</span>
-          </Key>
-        )}
+        {board && <BoardKey {...board} back="the script" keys={BOARD_KEYS} />}
         <PanelsKey
           panels={PANELS.filter((p) => !guest?.blocked || (p.id !== "f" && p.id !== "r")).map((p) => ({
             id: p.id,
