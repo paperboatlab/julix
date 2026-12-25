@@ -19,7 +19,7 @@ The same key hides the panel again. **Files** and the **Workspace** leave a slim
 
 ## Give a panel more room
 
-Drag the edge between the script and a panel. A double click on the edge brings back the usual width. Julix remembers the widths, and which panels show, for the next time.
+Drag the edge between the script and a panel (3 in the picture). A double click on the edge brings back the usual width. Julix remembers the widths, and which panels show, for the next time.
 
 ## See only the script
 
