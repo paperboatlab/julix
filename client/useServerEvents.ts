@@ -75,6 +75,8 @@ export function useServerEvents(on: {
                 ]
               : undefined,
           });
+        else if (e.type === "missing")
+          show({ ...toast("julix.msg.comes-missing", { name: e.name }), state: "warning" });
         else if (e.type === "debug") on.stopped(e.paused);
         else if (e.type === "folder" && !e.now && !on.switching.current) on.moved();
         else if (e.type === "session") {

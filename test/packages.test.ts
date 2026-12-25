@@ -16,6 +16,8 @@ import {
   slug,
   tail,
   userHasJulixPlot,
+  julixBaseFirst,
+  withComes,
 } from "../server/packages.ts";
 
 test("JulixPlot is added when the folder's project doesn't list it", () => {
@@ -118,7 +120,8 @@ test("a fresh deps volume lacks what the Manifest records, JulixPlot included: i
 
 // A stand-in paperboat (PAPERBOAT_BIN): `index` has julixplot in its indexes, `addon` makes its install bring the
 // JulixPlot add-on (a paperboat with pb#260), `planned` makes only its dry run say so, `have`/`brought` are what an
-// install left. It logs what it was asked.
+// install left; `base` has julixbase too, and `byaddress` is a JulixBase the user added by its address. It logs what
+// it was asked.
 async function withPaperboat(states: string[], run: (said: () => string[], dir: string) => Promise<void>) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-pb-")),
     bin = path.join(dir, "paperboat"),
@@ -135,7 +138,14 @@ case "$*" in
     { on addon || on planned; } && st=install || st=skipped; echo '{"name":"julixplot","addons":[{"kind":"julia-package","name":"JulixPlot","state":"'$st'"}]}' ;;
   "package install julixplot --json") on index || { echo '{"error":"no package julixplot in the indexes"}'; exit 2; }
     : > "${dir}/have"; on addon && : > "${dir}/brought"; echo '{"name":"julixplot","installed":[]}' ;;
-  "addon list julia-package --json") on brought && echo '[{"kind":"julia-package","name":"JulixPlot","owner":"julixplot","state":"installed"}]' || echo '[]' ;;
+  "package search julixbase --json") on base && echo '[{"name":"julixbase","version":"0.4.0","shadowed":false,"addons":[{"kind":"julia-package","name":"JulixBase"}]}]' || echo '[]' ;;
+  "package install julixbase --dry-run --json") echo '{"name":"julixbase","addons":[{"kind":"julia-package","name":"JulixBase","state":"install"}]}' ;;
+  "package install julixbase --json") : > "${dir}/broughtbase"; echo '{"name":"julixbase","installed":[]}' ;;
+  "addon list julia-package --json") printf '['; c=
+    on brought && { printf '{"kind":"julia-package","name":"JulixPlot","owner":"julixplot","state":"installed"}'; c=,; }
+    on broughtbase && { printf '%s{"kind":"julia-package","name":"JulixBase","owner":"julixbase","state":"installed"}' "$c"; c=,; }
+    on byaddress && printf '%s{"kind":"julia-package","name":"JulixBase","owner":"loose","state":"installed"}' "$c"
+    echo ']' ;;
   "package list --json") on have && echo '[{"name":"julixplot","version":"0.2.0"}]' || echo '[]' ;;
   *) echo '{"error":"no"}'; exit 2 ;;
 esac
@@ -196,6 +206,37 @@ test("a julixplot package without its JulixPlot add-on isn't JulixPlot (julix#15
       "an install that exits 0 without the add-on: the result is checked, not the exit",
     );
   });
+});
+
+test("JulixBase comes with Julix too: installed before the first session when it is nowhere", async () => {
+  await withPaperboat(["base"], async (said) => {
+    assert.equal(await julixBaseFirst(), null, "installed: nothing to say");
+    assert.ok(said().includes("package install julixbase --json"));
+    assert.equal(await julixBaseFirst(), null);
+    assert.equal(said().filter((l) => l === "package install julixbase --json").length, 1, "once");
+  });
+  await withPaperboat(["base", "byaddress"], async (said) => {
+    assert.equal(await julixBaseFirst(), null, "added by its address: it is there");
+    assert.deepEqual(said(), ["addon list julia-package --json"]);
+  });
+  // offline, or no index has it yet: the page is told, with what puts it right
+  await withPaperboat([], async () => {
+    assert.equal(await julixBaseFirst(), "JulixBase");
+  });
+});
+
+test("a script's `using JulixBase` without it says how to get it, not Julia's Pkg.add", () => {
+  const julia = {
+    type: "ArgumentError",
+    message:
+      'Package JulixBase not found in current path.\n- Run `import Pkg; Pkg.add("JulixBase")` to install the JulixBase package.',
+  };
+  assert.deepEqual(withComes(julia), {
+    type: "ArgumentError",
+    message: "JulixBase isn't installed; it comes with Julix: paperboat package doctor --fix installs it",
+  });
+  const other = { type: "ArgumentError", message: "Package JSON3 not found in current path." };
+  assert.equal(withComes(other), other);
 });
 
 const CAIRO_ARTIFACTS = `[[Cairo]]

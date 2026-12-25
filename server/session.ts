@@ -19,9 +19,12 @@ import {
   developJulixPlot,
   hasJulixPlot,
   installJulixPlotPackage,
+  julixBaseFirst,
+  lists,
   instantiate,
   missing,
   userHasJulixPlot,
+  withComes,
   PackageError,
 } from "./packages.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
@@ -406,9 +409,9 @@ export class JuliaSession {
       await this.control.connect().catch(() => {});
       // the folder's packages before the first session (server/packages.ts): what the Manifest records and the deps
       // volume lacks is instantiated (an example's too: into the deps volume, the project read-only)
-      // JulixPlot comes from the julixplot package, for the user and every folder (paperboat#260; app.toml pins it);
-      // a project gets it itself only with a JulixPlot checkout to develop (JULIXPLOT=<path>; never an example's: it
-      // runs as it is, with the packages it lists)
+      // JulixPlot and JulixBase come from their packages, for the user and every folder (paperboat#260; app.toml pins
+      // them); a project gets JulixPlot itself only with a JulixPlot checkout to develop (JULIXPLOT=<path>; never an
+      // example's: it runs as it is, with the packages it lists)
       const root = this.folder.root,
         step = (detail: string, once?: true) => {
           if (mine === this.starts) {
@@ -423,6 +426,10 @@ export class JuliaSession {
         step("Installing JulixPlot", true);
         await installJulixPlotPackage();
       }
+      const lacks =
+        !this.guest && !this.folder.readOnly && !lists(root, "JulixBase")
+          ? await julixBaseFirst(() => step("Installing JulixBase", true))
+          : null;
       // nobody asked for this start, or it is no longer the folder's: right before anything of the folder loads (an
       // install, a warm-up) it is looked at once more, and if it may no longer start by itself nothing of it loads
       const still = async (up?: { lease: Lease; rt: Runtime }) => {
@@ -516,6 +523,8 @@ export class JuliaSession {
       this.error = undefined;
       this.runtimeInfo = { version: rt.hello?.runtime.version, backend: lease.backend };
       this.set("running");
+      // said once the session is up, when the page hears it
+      if (lacks) this.emit({ type: "missing", name: lacks });
       return { lease, rt };
     })();
     // a session that didn't start says why, once: Retry (POST /api/session/start) or the next run tries again
@@ -641,7 +650,10 @@ export class JuliaSession {
     } catch (e) {
       run.outputs.push({
         type: "error",
-        error: e instanceof RuntimeError ? e.error : { type: "julix", message: String((e as Error).message ?? e) },
+        error:
+          e instanceof RuntimeError
+            ? withComes(e.error)
+            : { type: "julix", message: String((e as Error).message ?? e) },
       });
       state = "failed";
     }
