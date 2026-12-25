@@ -13,13 +13,13 @@ import { FolderError } from "./folder.ts";
 const PLACES = new Set<string>(["local", "google-drive", "onedrive", "dropbox", "icloud"]);
 
 /** `paperboat <args> --json` ($PAPERBOAT_BIN, else on PATH; no shell), its output parsed; rejects on any failure, the
- *  error's `extra` what the CLI said with it (an example's `install`, paperboat#296). */
-export function paperboat(args: string[], timeout = 10_000, input?: string): Promise<unknown> {
+ *  error's `extra` what the CLI said with it (an example's `install`, paperboat#296). `stop` ends it early. */
+export function paperboat(args: string[], timeout = 10_000, input?: string, stop?: AbortSignal): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const p = execFile(
       process.env.PAPERBOAT_BIN || "paperboat",
       [...args, "--json"],
-      { timeout, maxBuffer: 4 << 20 },
+      { timeout, maxBuffer: 4 << 20, signal: stop },
       (err, out, errOut) => {
         if (err) {
           // with --json the CLI says why as {error} on stdout
@@ -44,6 +44,8 @@ export function paperboat(args: string[], timeout = 10_000, input?: string): Pro
         }
       },
     );
+    // one that doesn't end when asked to is killed
+    stop?.addEventListener("abort", () => setTimeout(() => p.kill("SIGKILL"), 5000).unref(), { once: true });
     // a patch of any size on stdin (no argv limit); else nothing to read
     if (input !== undefined) {
       p.stdin?.on("error", () => {});

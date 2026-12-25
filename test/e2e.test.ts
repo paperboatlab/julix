@@ -10,9 +10,10 @@ import { test } from "node:test";
 import { Control, type Lease } from "../server/control.ts";
 import { Examples, scratchFor } from "../server/examples.ts";
 import { Folder } from "../server/folder.ts";
+import { BUILT_IN, Installs, missingPackages } from "../server/needs.ts";
 import { depsVolumes } from "../server/packages.ts";
 import { JuliaSession } from "../server/session.ts";
-import type { Run, ServerEvent } from "../shared/types.ts";
+import type { Install, Run, ServerEvent } from "../shared/types.ts";
 
 const daemon =
   process.env.PAPERBOATD ??
@@ -761,5 +762,40 @@ test("an eager session starts as the folder opens, warmed; a run sent meanwhile 
     assert.equal(s.state, "starting");
   } finally {
     s.close();
+  }
+});
+
+test("what a script names and this session can't load is found, installed for it, and then there without a restart", {
+  skip: !daemon && "no paperboatd",
+  timeout: 600_000,
+}, async () => {
+  const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "julix-e2e-needs-")));
+  const control = new Control();
+  const s = new JuliaSession(folder, control, () => {});
+  const steps: Install[] = [];
+  const installs = new Installs(control, (e) => e.type === "install" && steps.push(e.install));
+  try {
+    const names = ["Example", "LinearAlgebra", "NoSuchPackageAtAll"];
+    assert.equal(await s.loadable(names), null, "no session to ask");
+    const ready = await done(s.run("console", "console", 'println(join(readdir(Sys.STDLIB), " "))'));
+    // none of this Julia's own packages is ever offered: the list holds each of them
+    const own = (ready.outputs[0] as { text: string }).text.trim().split(" ");
+    assert.ok(own.includes("LinearAlgebra"), String(own));
+    assert.deepEqual(
+      own.filter((n) => !BUILT_IN.has(n)),
+      [],
+    );
+    assert.deepEqual(await s.loadable(names), ["LinearAlgebra"]);
+    assert.deepEqual(await missingPackages(folder.root, s, names), ["Example"]);
+    installs.add("Example"); // the sandbox's Paperboat: its home and its depot
+    while (!["done", "failed"].includes(steps.at(-1)?.state ?? "")) await new Promise((z) => setTimeout(z, 200));
+    assert.equal(steps.at(-1)?.state, "done", JSON.stringify(steps));
+    assert.deepEqual(await missingPackages(folder.root, s, names), []);
+    const used = await done(s.run("console", "console", 'using Example; println(hello("there"))'));
+    assert.deepEqual(used.outputs, [{ type: "stream", name: "stdout", text: "Hello, there\n" }]);
+  } finally {
+    installs.close();
+    s.close();
+    fs.rmSync(folder.root, { recursive: true, force: true });
   }
 });

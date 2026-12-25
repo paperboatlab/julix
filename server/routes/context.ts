@@ -7,6 +7,7 @@ import type { Control } from "../control.ts";
 import type { Boards } from "../boards.ts";
 import type { Examples } from "../examples.ts";
 import type { Folder } from "../folder.ts";
+import type { Installs } from "../needs.ts";
 import type { JuliaSession } from "../session.ts";
 
 /** A route's request, and the server's state it may read or change. */
@@ -33,6 +34,8 @@ export type Ctx = {
   /** Sends an event to every page on `/events`. */
   emit: (e: ServerEvent) => void;
   control: Control;
+  /** The packages being installed for scripts that name them. */
+  installs: Installs;
   /** Which folders are examples (read-only). */
   known: Examples;
   /** The folder given at the start, open (or failed to). */
