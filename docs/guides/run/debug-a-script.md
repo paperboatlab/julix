@@ -29,7 +29,7 @@ The run stops before that line, and an arrow takes the place of the dot. The **W
 
 ![A script stopped at a breakpoint, with the values of its variables in the Debug tab.](../../shots/julix-debug-a-script-paused-light.webp)
 
-*A run waits at the line with the arrow (1). The run controls step on (2), and the **Debug** tab shows where the run is and what the variables hold (3 to 6).*
+*The same run at its third stop. It waits at the line with the arrow (1). The run controls step on (2), and the **Debug** tab shows where the run is and what the variables hold (3 to 6).*
 
 ## Follow a value
 

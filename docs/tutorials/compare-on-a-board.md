@@ -2,7 +2,7 @@
 
 ![A Board with two plots side by side. In the left one a curve misses the measured points at the start, in the right one it goes through them. Below each stand two numbers.](../shots/julix-compare-on-a-board-result-light.webp)
 
-*Two tries of a fit on one Board. The first one is pinned (1), the second one shows the last run (2).*
+*Two tries of a fit on one Board. The first one, at the left, is pinned. The second one shows the last run.*
 
 You fit a model to the temperature of an oven, see where the model is wrong, and try a better one. A [[concepts/boards|Board]] keeps both tries side by side, so that you see what the change brought. This takes about fifteen minutes.
 

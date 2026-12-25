@@ -10,7 +10,9 @@ Much of the window is the same in every Paperboat app. The [Paperboat guide](pb:
 
 ![The Julix window with its parts numbered.](../shots/julix-interface-window-light.webp)
 
-*The parts of the window. The sections below describe each of them.*
+*The window after a run.*
+
+At the top is [the bar](#the-bar), with the menus (1), the folder or hub you work in (2), and the buttons **Runtimes** (3), **Notifications** (4), **Board** (5) and **Panels** (6). Below it are [Files](#files) (7), the [script](#script) (8), the [run controls](#run-controls) (9), the [figure](#figure) (10), the [REPL](#repl) (11) and the [Workspace](#workspace) (12).
 
 ## F1
 
@@ -56,7 +58,7 @@ You can also drop a folder or a script on the page. Task: [[guides/organise/open
 
 ![The Start page with buttons to open a folder or a file and to make a script, and the list of recent places.](../shots/julix-open-a-folder-start-light.webp)
 
-*The Start page.*
+*The Start page: **Open folder…** (1), **Open file…** (2), **New script** (3), and what you had open last (4).*
 
 ## Files
 
@@ -92,7 +94,7 @@ In an example nothing can be changed, so most entries are grey. A guest of a [[g
 
 ![The Files panel with the menu of the script pump.jl.](../shots/julix-manage-files-menu-light.webp)
 
-*Files with the menu of a file.*
+*Files: **New script** (1), **New folder** (2), the **⋯** menu (3), and the menu of a file (4).*
 
 ## Script
 
@@ -115,7 +117,7 @@ A file of another app shows **Open in** above it, and a web page **Open in brows
 
 ![A script with three cells, the second one tinted.](../shots/julix-split-into-cells-rules-light.webp)
 
-*A script with three cells.*
+*A script with three cells. A line (1) starts each of them, the tint (2) shows the one with the cursor, and the foot (3) says where the cursor is.*
 
 ## Figure
 
@@ -131,7 +133,7 @@ A figure of JulixPlot has tools inside: you zoom, measure between two points, an
 
 ![The Figure panel with a plot, its tools and two upright lines that measure between two points.](../shots/julix-look-at-a-figure-cursors-light.webp)
 
-*The Figure panel.*
+*The Figure panel: the figure's number and its script (1), **Reset view** (2), **Save the figure…** (3), **Clear figure** (4), the tools of the plot (5), and the values at two points (6).*
 
 ## Board
 
@@ -150,7 +152,7 @@ Tasks: [[guides/see-results/build-a-board|Build a Board of results]], [[guides/s
 
 ![A Board with a figure, two numbers and a table of values.](../shots/julix-build-a-board-cards-light.webp)
 
-*A Board.*
+*A Board with the cards of a figure (2), a number (3) and a vector (4). Above them are the button **Board** (1), which goes back to the script, **Arrange** (5) and the **⋯** menu (6).*
 
 ## Run controls
 
@@ -183,7 +185,7 @@ Tasks: [[guides/run/run-code|Run a script, a cell or a line]], [[guides/run/stop
 
 ![The run controls below the REPL, which shows what the script printed.](../shots/julix-run-controls-light.webp)
 
-*The run controls, open.*
+*The run controls, open: **Run** (1), **Run cell** (2), **Restart the Julia session** (3), and what Julia is doing (4).*
 
 ## REPL
 
@@ -201,7 +203,7 @@ What your runs printed, returned and drew, and a line where you type Julia. {kbd
 
 ![The REPL with the output of a run and two expressions with their answers.](../shots/julix-use-the-repl-entry-light.webp)
 
-*The REPL.*
+*The REPL: the output of a run (1), an expression with its answer (2), and the line where you type (3).*
 
 ## Workspace
 

@@ -31,11 +31,13 @@ fig
 3. Let go over a cell of the Board. You are back at your script, and a notification says *Figure 1 added to Board 1*.
 4. Open the **Variables** tab, and drag the rows `overshoot` and `settled` to the Board in the same way.
 
-Press {kbd}`Alt B`, or **Board** at the top right, to see the Board. The same key brings you back to the script.
+Press {kbd}`Alt B`, or **Board** (1) at the top right, to see the Board. The same key brings you back to the script.
 
 ![A Board with a plot of a swing that dies away, the numbers 52.7 and 9.81, and a table of values.](../../shots/julix-build-a-board-cards-light.webp)
 
-*The results of one script on a Board. With little damping, the mass swings over by 52.7 percent and needs 9.81 seconds to settle.*
+*The results of one script on a Board: the figure (2), the two numbers (3), and the vector `y` as a table (4). With little damping, the mass swings over by 52.7 percent and needs 9.81 seconds to settle.*
+
+To move a card or change its size, press **Arrange** (5).
 
 ## Watch it follow the script
 
@@ -56,7 +58,7 @@ The variable has to be in the **Workspace**: to put a part of a matrix on a Boar
 
 ## Have more than one Board
 
-**New board** in the **⋯** menu at the top of the Board starts another one. With two or more, each has a tab. While you drag something, hold it over a tab to go to that Board, or let go over **New board**.
+**New board** in the **⋯** menu (6) at the top of the Board starts another one. With two or more, each has a tab. While you drag something, hold it over a tab to go to that Board, or let go over **New board**.
 
 The same menu renames a Board and removes it. Boards are files in your folder, so whoever gets the folder gets them too.
 
