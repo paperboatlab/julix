@@ -95,7 +95,7 @@ lines(r; names = ["x", "theta"])
 ## Tips
 
 - A run that was driven by a Julia function says *not guaranteed* in its title. [[concepts/stations-in-julia#when-the-numbers-are-the-same|Stations in Julia]] explains why.
-- `lines` makes no legend. To name the lines of a series with several channels, or its events, draw with `lines!` into an axis and call `axislegend(ax)`.
+- `lines` makes a legend for a series with several channels or with events. For all other plots, call `axislegend(ax)`.
 - To draw plain vectors, call `lines(t, y)` of JulixPlot: see [[guides/see-results/draw-a-figure|Draw a figure]].
 
 ## See also
