@@ -33,13 +33,9 @@ fig
 
 Press {kbd}`Alt B`, or **Board** at the top right, to see the Board. The same key brings you back to the script.
 
-> [!note] Picture: julix-build-a-board-cards
-> **Shows:** a Board with a figure, two numbers and the values of a vector.
-> **State:** the script of this page as `spring.jl` in the folder `tank`, run; the figure, `overshoot`, `settled` and `y` dragged to the Board, the figure large at the left and the other cards beside it.
-> **Labels:** 1 the Board button, 2 the card of a figure, 3 the card of a number, 4 the card of a vector, 5 Arrange, 6 the ⋯ menu of the Board.
-> **Crop:** the Board with the right end of the bar above it.
-> **Alt:** A Board with a plot of a swing that dies away, the numbers 52.7 and 9.81, and a table of values.
-> **Caption:** The results of one script on a Board. With little damping, the mass swings over by 52.7 percent and needs 9.81 seconds to settle.
+![A Board with a plot of a swing that dies away, the numbers 52.7 and 9.81, and a table of values.](../../shots/julix-build-a-board-cards-light.webp)
+
+*The results of one script on a Board. With little damping, the mass swings over by 52.7 percent and needs 9.81 seconds to settle.*
 
 ## Watch it follow the script
 

@@ -4,12 +4,9 @@ Open folders, hubs and examples, manage files, and arrange the window.
 
 Julix works in one place at a time. That is a *folder* on your computer, or a *hub*: a folder that Paperboat knows by name, keeps the history of, and can share with other people. A script finds its data in it and leaves its results there, so one folder for each piece of work keeps things simple. Each folder has its own Julia session. The panels around the script show and hide with a key, so you can give the room to the script, the figure or the values, whichever you are working on.
 
-> [!note] Picture: julix-organise-files
-> **Shows:** the left end of the bar with the hub's name, and Files below it.
-> **State:** the example hub **Furuta Lab** open in Julix, two of its folders open in Files, one script selected.
-> **Crop:** the bar's left end and the Files panel.
-> **Alt:** The Files panel of the hub Furuta Lab with scripts, notes and data in folders.
-> **Caption:** A hub open in Julix. Scripts, notes, flows and data lie side by side.
+![The Files panel of the hub Furuta Lab with scripts, notes and data in folders.](../../shots/julix-organise-files-light.webp)
+
+*A hub open in Julix. Scripts, notes, flows and data lie side by side.*
 
 ## Topics
 

@@ -2,13 +2,9 @@
 
 A *cell* is a part of a script that you can run by itself. Split a long script into cells to work on one step at a time: load the data once, then run the fit again and again while you change it.
 
-> [!note] Picture: julix-split-into-cells-rules
-> **Shows:** a script with three cells, the second one tinted because the cursor is in it.
-> **State:** `tank.jl` from the page *Getting started with Julix*, run once with F5; the cursor in the cell *Fit a first-order model*.
-> **Labels:** 1 the rule above the title of a cell, 2 the tinted cell, 3 the place in the foot of the editor.
-> **Crop:** the Script panel.
-> **Alt:** A script with three cells, the second one tinted.
-> **Caption:** A rule marks the start of each cell (1). The tinted cell is the one the cursor is in (2), and the foot says which it is (3).
+![A script with three cells, the second one tinted.](../../shots/julix-split-into-cells-rules-light.webp)
+
+*A rule marks the start of each cell (1). The tinted cell is the one the cursor is in (2), and the foot says which it is (3).*
 
 ## Start a cell
 

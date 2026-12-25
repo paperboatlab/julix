@@ -4,12 +4,9 @@ Look at variables, time series and figures, and compare runs on a Board.
 
 What a run made stays in the session, and Julix shows it in three places. The **Workspace** lists the variables: you open one to read its values, and change them there. The **Figure** panel shows what your code drew, and you pan, zoom and turn it with the mouse. A *Board* is a page you put together from both: drag figures and variables on it, and they follow your next runs, or pin one to keep it as it is and compare.
 
-> [!note] Picture: julix-see-results-panels
-> **Shows:** the Figure panel and the Workspace side by side.
-> **State:** `tank.jl` from the page *Getting started with Julix*, run with F5; in the Workspace the tab **Variables** with the row `h` open to its values.
-> **Crop:** the Figure panel and the Workspace.
-> **Alt:** A figure of a tank's level, and beside it the list of variables with the vector h open.
-> **Caption:** The figure a script drew, and the variables it left. The row `h` is open to its values.
+![A figure of a tank's level, and beside it the list of variables with the vector h open.](../../shots/julix-see-results-panels-light.webp)
+
+*The figure a script drew, and the variables it left. The row `h` is open to its values.*
 
 ## Topics
 

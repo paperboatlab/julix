@@ -6,13 +6,9 @@ The **Workspace**, at the right of the window, lists the variables that your run
 
 Click the row of a variable in the **Variables** tab. The row opens. A vector or a matrix shows as a table with its size and the type of its numbers, such as *201-element Float64*; the index counts from 1, as Julia does.
 
-> [!note] Picture: julix-inspect-a-variable-table
-> **Shows:** the Variables tab with the row of a vector open to its values.
-> **State:** `tank.jl` from the page *Getting started with Julix*, run; the row `h` open.
-> **Labels:** 1 Filter variables, 2 the size and type, 3 the values, 4 Open…, 5 Copy value.
-> **Crop:** the Workspace panel.
-> **Alt:** The list of variables with the vector h open to a table of its values.
-> **Caption:** The vector `h` open in **Variables**: its size (2) and its values (3). **Open…** (4) shows them in an editor of their own.
+![The list of variables with the vector h open to a table of its values.](../../shots/julix-inspect-a-variable-table-light.webp)
+
+*The vector `h` open in **Variables**: its size (2) and its values (3). **Open…** (4) shows them in an editor of their own.*
 
 To find a variable in a long list, type part of its name in **Filter variables**. **Copy value** puts the value on the clipboard as text.
 
@@ -45,13 +41,9 @@ eigvals(A)
 
 With a tenth of the damping the system swings. The REPL, and every cell you run from now on, sees the new matrix.
 
-> [!note] Picture: julix-inspect-a-variable-editor
-> **Shows:** the editor of a matrix, over the window.
-> **State:** in the folder `tank`, the script of this page run (`A = [0.0 1.0; -2.0 -3.0]`); the row `A` double-clicked in **Variables**; the last cell being changed to `-0.3`.
-> **Labels:** 1 the name of the matrix, 2 the tag *edits the session*, 3 the value you change.
-> **Crop:** the editor.
-> **Alt:** A 2 by 2 matrix in an editor with one of its values being changed.
-> **Caption:** A matrix in the editor. The tag (2) says that a change goes to the session.
+![A 2 by 2 matrix in an editor with one of its values being changed.](../../shots/julix-inspect-a-variable-editor-light.webp)
+
+*A matrix in the editor. The tag (2) says that a change goes to the session.*
 
 The script stays as it is. Run it again, and `A` has its old values. When you like what you tried, write it into the script.
 

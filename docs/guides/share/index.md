@@ -4,12 +4,9 @@ Save figures and results as files, make a package of your scripts, and work toge
 
 What a script makes lies in your folder as ordinary files, so the other apps and other people can use it. A figure saves as SVG or PNG for a report. Signals and tables save as a results file (`.pbr`), which keeps the numbers with their names and units: another script loads it back, and a flow in [Simplicial](pb:simplicial/index) can play its signals. When a script has grown into something others want to call, make a Julia package of it. And when two of you work on the same thing, share the hub: both write in the same script, and see the same values and figures.
 
-> [!note] Picture: julix-share-note
-> **Shows:** a note in Malachite that holds a figure saved from Julix.
-> **State:** the hub **Furuta Lab** open in Malachite, a note *Tank level* with this text: *The tank follows a first-order model with K = 4.97 cm and τ = 14.2 s.*, and below it the figure `tank.svg`, saved in Julix from `tank.jl` of the page *Getting started with Julix*.
-> **Crop:** the note.
-> **Alt:** A note with one sentence and the figure of a tank's level.
-> **Caption:** A figure from Julix in a Malachite note.
+![A note with one sentence and the figure of a tank's level.](../../shots/julix-share-note-light.webp)
+
+*A figure from Julix in a Malachite note.*
 
 ## Topics
 

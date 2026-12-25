@@ -12,13 +12,9 @@ Take the script of the page [[guides/see-results/build-a-board|Build a Board of 
 4. Change the damping to `ζ = 0.5` and run the script.
 5. Drag the new figure, `overshoot` and `settled` to the Board, each below or beside its pinned card.
 
-> [!note] Picture: julix-arrange-a-board-compare
-> **Shows:** a Board with one run pinned and the next one beside it, while it is arranged.
-> **State:** the script of the page *Build a Board of results*, run with `ζ = 0.2`; its figure, `overshoot` and `settled` on the Board and pinned; `ζ = 0.5` in the script, run again, and the same three added again to the right of the pinned ones; **Arrange** on.
-> **Labels:** 1 Done, 2 the sizes of a card, 3 the pin of the first run with its time, 4 the card that follows the script.
-> **Crop:** the Board.
-> **Alt:** Two step responses side by side on a Board, the left one pinned, each with its two numbers below it.
-> **Caption:** Two values of the damping. The pinned cards (3) keep the first run, and the others (4) follow the script: 52.7 percent and 9.81 seconds became 16.3 percent and 4.04 seconds.
+![Two step responses side by side on a Board, the left one pinned, each with its two numbers below it.](../../shots/julix-arrange-a-board-compare-light.webp)
+
+*Two values of the damping. The pinned cards (3) keep the first run, and the others (4) follow the script: 52.7 percent and 9.81 seconds became 16.3 percent and 4.04 seconds.*
 
 Every further run changes only the cards that aren't pinned, so you can go on trying values against the first one. Press the pin again, and the card follows the script again.
 

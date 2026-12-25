@@ -77,13 +77,9 @@ The run goes on and stops once more, at the first gap for which the condition is
 | `reading` | 6.0 |
 | `gap` | −346.2 |
 
-> [!note] Picture: julix-find-a-wrong-value-paused
-> **Shows:** the script waiting in the step where the wrong value appears.
-> **State:** the script `compass.jl` of this page in the folder `ship`, stopped by the breakpoint with the condition `abs(gap) > 180`; `rem(gap, 360, RoundNearest)` added under **Watch**. Files and the Figure panel are closed.
-> **Labels:** 1 the breakpoint with a condition and the arrow, 2 the wrong value in Locals, 3 the watched expression.
-> **Crop:** the script and the Workspace beside it.
-> **Alt:** A script stopped at a breakpoint, with the wrong value in the list of local variables.
-> **Caption:** The run waits where the value goes wrong (1). **Locals** shows the wrong gap (2), and **Watch** the right one (3).
+![A script stopped at a breakpoint, with the wrong value in the list of local variables.](../shots/julix-find-a-wrong-value-paused-light.webp)
+
+*The run waits where the value goes wrong (1). **Locals** shows the wrong gap (2), and **Watch** the right one (3).*
 
 Here is the reason. The ship has gone past north, from 352 to 6 degrees, a turn of 14 degrees to the right. The subtraction knows nothing of the circle and gives 346 degrees to the left. So the heading starts to go all the way round, over west, south and east.
 

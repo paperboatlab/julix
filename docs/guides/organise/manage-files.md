@@ -13,13 +13,9 @@ Suppose the folder `tank` has the scripts `tank.jl`, `pump.jl` and `signal.jl`, 
 
 After each step a notification says what was done and offers **Undo**. You can also press {kbd}`Ctrl Z` while the keyboard is in **Files**: each press takes back one step, and {kbd}`Ctrl Shift Z` does it again.
 
-> [!note] Picture: julix-manage-files-menu
-> **Shows:** Files with the menu of a script open.
-> **State:** the folder `tank` with `tank.jl`, `pump.jl`, `signal.jl`, `level.csv` and a folder `data`; right click on `pump.jl`.
-> **Labels:** 1 New script, 2 New folder, 3 the ⋯ menu, 4 the menu of the file.
-> **Crop:** the Files panel and the menu.
-> **Alt:** The Files panel with the menu of the script pump.jl.
-> **Caption:** Files. Two buttons at the top make a script (1) and a folder (2). The ⋯ menu (3) has undo, redo and the trash. A right click on a file shows what you can do with it (4).
+![The Files panel with the menu of the script pump.jl.](../../shots/julix-manage-files-menu-light.webp)
+
+*Files. Two buttons at the top make a script (1) and a folder (2). The ⋯ menu (3) has undo, redo and the trash. A right click on a file shows what you can do with it (4).*
 
 A script that reads a file has to know its new place. After step 2, `readdlm("level.csv")` in your script becomes `readdlm("data/level.csv")`.
 

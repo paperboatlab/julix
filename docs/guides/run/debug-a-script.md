@@ -27,13 +27,9 @@ mean_level(levels)
 
 The run stops before that line, and an arrow takes the place of the dot. The **Workspace** shows its **Debug** tab. Under **Locals** are the variables of the function at this moment: `level` is 4.0, `total` is 0.0 and `n` is 0.
 
-> [!note] Picture: julix-debug-a-script-paused
-> **Shows:** a run that waits at a breakpoint.
-> **State:** the script `mean_level.jl` of this page in the folder `tank`; a breakpoint on the line `total += level`; started with Ctrl F5 and continued to the third stop; `total / n` added under **Watch**. Files and the Figure panel are closed.
-> **Labels:** 1 the arrow at the line that runs next, 2 the buttons that step, in the run controls, 3 Call stack, 4 Locals, 5 Watch, 6 Breakpoints.
-> **Crop:** the script with the REPL and the run controls below it, and the Workspace beside them.
-> **Alt:** A script stopped at a breakpoint, with the values of its variables in the Debug tab.
-> **Caption:** A run waits at the line with the arrow (1). The run controls step on (2), and the **Debug** tab shows where the run is and what the variables hold (3 to 6).
+![A script stopped at a breakpoint, with the values of its variables in the Debug tab.](../../shots/julix-debug-a-script-paused-light.webp)
+
+*A run waits at the line with the arrow (1). The run controls step on (2), and the **Debug** tab shows where the run is and what the variables hold (3 to 6).*
 
 ## Follow a value
 

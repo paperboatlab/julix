@@ -1,6 +1,7 @@
 version = 1
 app = "julix"
 name = "julix-compare-on-a-board-result"
+size = [1074, 700]
 
 [shots]
 date = "2026-12-18T10:00:00"
@@ -34,6 +35,8 @@ sleep = 3
 press = "Alt+b"
 [[step]]
 sleep = 3
+[[step]]
+scroll = { lines = 23 }
 [[step]]
 click = { lines = 23 }
 [[step]]

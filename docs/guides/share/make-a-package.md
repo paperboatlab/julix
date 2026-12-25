@@ -41,13 +41,9 @@ The text in triple quotes is a function's documentation, which Julix shows in **
 4. Check the **Licence** and choose **Where** the package goes. In a [hub](pb:paperboat/concepts/hubs), a folder that Paperboat keeps as one project, that is the hub's own `packages` folder, and the package travels with the hub. It can also be any other folder.
 5. Leave **Install it for me now** on, and press **Make package**.
 
-> [!note] Picture: julix-make-a-package-dialog
-> **Shows:** the dialog **Make a package** for two scripts.
-> **State:** the hub `tank` with the files `response.jl` and `fit.jl` of this page; both chosen in Files with Ctrl click; the menu's **Make a package from these…** chosen; the name `tank-models` typed; nothing else changed.
-> **Labels:** 1 the name, 2 the files, 3 what they become, 4 the licence, 5 where the package goes, 6 Install it for me now.
-> **Crop:** the dialog.
-> **Alt:** The dialog Make a package with two scripts, the name tank-models, a licence and the place in the hub.
-> **Caption:** Two scripts (2) become one Julia package (3). In a hub, the package goes into the hub's own folder (5).
+![The dialog Make a package with two scripts, the name tank-models, a licence and the place in the hub.](../../shots/julix-make-a-package-dialog-light.webp)
+
+*Two scripts (2) become one Julia package (3). In a hub, the package goes into the hub's own folder (5).*
 
 When the package is installed, a notification says *tank-models 0.1.0 made*. **Save as .pbpkg…** in it writes the package to one file, which others install from their Launcher.
 

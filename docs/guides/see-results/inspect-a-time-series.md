@@ -19,13 +19,9 @@ Series(level: 11 samples, cm, linear, 0–5 s)
 
 Click the row `raw` in the **Variables** tab. The **Graph** tab draws the series over its times, and the wrong reading stands out as a spike at 2.5 s.
 
-> [!note] Picture: julix-inspect-a-time-series-graph
-> **Shows:** a series open in the Variables tab, on its graph.
-> **State:** the script of this page in the folder `tank`, run; the row `raw` open.
-> **Labels:** 1 Name and Unit, 2 Between samples, 3 the tabs Graph, Samples and Time, 4 the graph.
-> **Crop:** the Workspace panel.
-> **Alt:** A time series in the Workspace with its name, its unit, and a graph with one spike.
-> **Caption:** A series open in **Variables**. The graph (4) shows the wrong reading. The name, the unit (1) and the way to read between the samples (2) can be changed here.
+![A time series in the Workspace with its name, its unit, and a graph with one spike.](../../shots/julix-inspect-a-time-series-graph-light.webp)
+
+*A series open in **Variables**. The graph (4) shows the wrong reading. The name, the unit (1) and the way to read between the samples (2) can be changed here.*
 
 Drag in the graph to move it, and scroll to zoom. A double click brings the whole series back.
 

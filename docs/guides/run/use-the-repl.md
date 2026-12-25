@@ -15,13 +15,9 @@ julia> maximum(h)
 
 The first answer is the time when the tank has reached 90 % of its level, and the second its highest reading.
 
-> [!note] Picture: julix-use-the-repl-entry
-> **Shows:** the REPL with a run, two expressions and their answers, and the input line.
-> **State:** `tank.jl` from the page *Getting started with Julix*, run with F5; then `5 + τ * log(10)` and `maximum(h)` entered.
-> **Labels:** 1 the entry of a run, 2 an expression and its answer, 3 the input line.
-> **Crop:** the REPL panel.
-> **Alt:** The REPL with the output of a run and two expressions with their answers.
-> **Caption:** The REPL shows what a run printed (1) and the expressions you typed with their answers (2). You type in the last line (3).
+![The REPL with the output of a run and two expressions with their answers.](../../shots/julix-use-the-repl-entry-light.webp)
+
+*The REPL shows what a run printed (1) and the expressions you typed with their answers (2). You type in the last line (3).*
 
 The answer is also in the variable `ans`, for the next expression. A semicolon at the end hides it.
 

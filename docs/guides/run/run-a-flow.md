@@ -97,13 +97,9 @@ OrderedCollections.OrderedDict{String, Series} with 2 entries:
 
 `r.theta` is one of them. In the **Workspace**, they stand under the run, and a click opens one:
 
-> [!note] Picture: julix-run-a-flow-workspace
-> **Shows:** the result of a flow run in the Variables tab, with the recorded series listed under it.
-> **State:** a script `push.jl` with the cells of the section *Feed it a signal from your script* (with `using JulixBase, JulixPlot` and `st = Station("cart-pole.pst")` before them), in the folder `cart-pole` beside `cart-pole.pst` and `push.psf` (the file is beside this page), run; the row `r` open, and the series `theta` under it open on its graph.
-> **Labels:** 1 the run, 2 its series, 3 the graph of one of them.
-> **Crop:** the Workspace panel.
-> **Alt:** The Variables tab with a flow run and the series it recorded, one of them as a graph.
-> **Caption:** A flow run (1) with the series it recorded (2). A click opens one (3).
+![The Variables tab with a flow run and the series it recorded, one of them as a graph.](../../shots/julix-run-a-flow-workspace-light.webp)
+
+*A flow run (1) with the series it recorded (2). A click opens one (3).*
 
 ## Troubleshooting
 

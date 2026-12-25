@@ -47,13 +47,9 @@ The panel shows the last figure of a run. For the first one, click **→ figure 
 
 Press **A/B** below the plot, or {kbd}`C`. Two upright lines appear. Drag the line A to the first crossing and B to the last one, and read below the plot how far they are apart and what every curve does between them.
 
-> [!note] Picture: julix-look-at-a-figure-cursors
-> **Shows:** the Figure panel while two points of a plot are measured.
-> **State:** the script of this page as `pump.jl` in the folder `tank`, run; Figure 1 shown; **A/B** pressed, the line A dragged to the crossing at Q = 14.4 and B to the one at Q = 21.6.
-> **Labels:** 1 the figure's number and its script, 2 Reset view, 3 Save the figure…, 4 Clear figure, 5 the tools with A/B on, 6 the readings at A and B.
-> **Crop:** the Figure panel.
-> **Alt:** Three falling curves and a rising dashed one, with two upright lines through two of the crossings.
-> **Caption:** Measuring with A and B. From the slowest to the fastest speed the flow grows by 7.2 l/min, and the pressure in the pipe from 1.04 to 2.33 bar (6).
+![Three falling curves and a rising dashed one, with two upright lines through two of the crossings.](../../shots/julix-look-at-a-figure-cursors-light.webp)
+
+*Measuring with A and B. From the slowest to the fastest speed the flow grows by 7.2 l/min, and the pressure in the pipe from 1.04 to 2.33 bar (6).*
 
 `Δx` is the distance from A to B, and `1/Δx` its inverse. When A and B stand on two neighbouring peaks of a swing, `1/Δx` is its frequency.
 
@@ -75,13 +71,9 @@ In a plot such as the surface on the page [[guides/see-results/draw-a-figure#dra
 
 The **Figures** tab of the **Workspace** lists every figure, by the run that drew it, with the newest run first. Click one to show it in the panel. The list outlives the session: the figures of last week are there when you open the folder again, until you [[guides/organise/delete-figures|delete them]].
 
-> [!note] Picture: julix-look-at-a-figure-list
-> **Shows:** the Figures tab with the figures of several runs.
-> **State:** `tank.jl` from the page *Getting started with Julix* run with F5, then its last cell run with Ctrl Enter, then the script of this page run as `pump.jl`; the tab **Figures**, the pointer on a figure of the older run so that its × shows.
-> **Labels:** 1 a run with its time, 2 a figure of it, 3 the × that deletes it.
-> **Crop:** the Workspace panel.
-> **Alt:** The Figures tab with a list of runs and the figures each one drew.
-> **Caption:** The figures of every run, newest first. A click shows a figure again.
+![The Figures tab with a list of runs and the figures each one drew.](../../shots/julix-look-at-a-figure-list-light.webp)
+
+*The figures of every run, newest first. A click shows a figure again.*
 
 {kbd}`Ctrl K` lists them as well, each with its script and the time of the run.
 

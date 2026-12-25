@@ -8,13 +8,9 @@ The window of Julix, part by part, and then its dialogs. {kbd}`F1` opens the sec
 
 Much of the window is the same in every Paperboat app. The [Paperboat guide](pb:paperboat/reference/interface) describes those parts in full. Here they are short, with what Julix adds.
 
-> [!note] Picture: julix-interface-window
-> **Shows:** the whole window with every panel open, in a hub.
-> **State:** the example hub **Furuta Lab** open; a folder `tank` in it with `tank.jl` from the page *Getting started with Julix*, run with F5; the run controls open; a Board exists.
-> **Labels:** 1 the menus, 2 the name of the folder or hub, 3 the Runtimes button, 4 the notifications, 5 the Board button, 6 the Panels button, 7 Files, 8 the script, 9 the run controls, 10 the Figure panel, 11 the REPL, 12 the Workspace.
-> **Crop:** the whole window.
-> **Alt:** The Julix window with its parts numbered.
-> **Caption:** The parts of the window. The sections below describe each of them.
+![The Julix window with its parts numbered.](../shots/julix-interface-window-light.webp)
+
+*The parts of the window. The sections below describe each of them.*
 
 ## F1
 
@@ -58,10 +54,9 @@ What you see while no folder is open. At the left you begin something; at the ri
 
 You can also drop a folder or a script on the page. Task: [[guides/organise/open-a-folder|Open a folder or a hub]].
 
-> [!note] Picture: julix-open-a-folder-start
-> **Shows:** the same picture as on the page *Open a folder or a hub*; use the same files.
-> **Alt:** The Start page with buttons to open a folder or a file and to make a script, and the list of recent places.
-> **Caption:** The Start page.
+![The Start page with buttons to open a folder or a file and to make a script, and the list of recent places.](../shots/julix-open-a-folder-start-light.webp)
+
+*The Start page.*
 
 ## Files
 
@@ -95,10 +90,9 @@ Choose several files with {kbd}`Ctrl` or {kbd}`Shift` and a click, or with {kbd}
 
 In an example nothing can be changed, so most entries are grey. A guest of a [[guides/share/share-a-hub|shared hub]] has a shorter menu: **Download** saves a file on their own computer, and **Open to the side**, **Open in browser**, **Run**, **Reveal in file manager** and **Make a package from these…** are left out. Task: [[guides/organise/manage-files|Manage files]].
 
-> [!note] Picture: julix-manage-files-menu
-> **Shows:** the same picture as on the page *Manage files*; use the same files.
-> **Alt:** The Files panel with the menu of the script pump.jl.
-> **Caption:** Files with the menu of a file.
+![The Files panel with the menu of the script pump.jl.](../shots/julix-manage-files-menu-light.webp)
+
+*Files with the menu of a file.*
 
 ## Script
 
@@ -119,10 +113,9 @@ Up to twelve tabs stay open. Every script keeps its own undo, its cursor and its
 
 A file of another app shows **Open in** above it, and a web page **Open in browser**, except for a guest of a shared hub. An image, or a file that isn't UTF-8 text, can't be edited here. Tasks: [[guides/write/edit-a-script|Edit a script]], [[guides/run/run-code|Run a script, a cell or a line]].
 
-> [!note] Picture: julix-split-into-cells-rules
-> **Shows:** the same picture as on the page *Split a script into cells*; use the same files.
-> **Alt:** A script with three cells, the second one tinted.
-> **Caption:** A script with three cells.
+![A script with three cells, the second one tinted.](../shots/julix-split-into-cells-rules-light.webp)
+
+*A script with three cells.*
 
 ## Figure
 
@@ -136,10 +129,9 @@ The figure that the script drew last, beside the script. The panel comes with th
 
 A figure of JulixPlot has tools inside: you zoom, measure between two points, and turn a plot with three axes. A figure of another package is a picture. Task: [[guides/see-results/look-at-a-figure|Look at a figure]].
 
-> [!note] Picture: julix-look-at-a-figure-cursors
-> **Shows:** the same picture as on the page *Look at a figure*; use the same files.
-> **Alt:** The Figure panel with a plot, its tools and two upright lines that measure between two points.
-> **Caption:** The Figure panel.
+![The Figure panel with a plot, its tools and two upright lines that measure between two points.](../shots/julix-look-at-a-figure-cursors-light.webp)
+
+*The Figure panel.*
 
 ## Board
 
@@ -156,10 +148,9 @@ A page of cards with figures and values. It fills the window: **Files** and the 
 
 Tasks: [[guides/see-results/build-a-board|Build a Board of results]], [[guides/see-results/arrange-a-board|Arrange a Board and compare runs]].
 
-> [!note] Picture: julix-build-a-board-cards
-> **Shows:** the same picture as on the page *Build a Board of results*; use the same files.
-> **Alt:** A Board with a figure, two numbers and a table of values.
-> **Caption:** A Board.
+![A Board with a figure, two numbers and a table of values.](../shots/julix-build-a-board-cards-light.webp)
+
+*A Board.*
 
 ## Run controls
 
@@ -190,10 +181,9 @@ In a [[guides/run/debug-a-script|debug run]] there are **Continue** ({kbd}`F5`) 
 
 Tasks: [[guides/run/run-code|Run a script, a cell or a line]], [[guides/run/stop-or-restart|Stop a run or restart Julia]].
 
-> [!note] Picture: julix-run-controls
-> **Shows:** the same picture as on the page *Run scripts*; use the same files.
-> **Alt:** The run controls below the REPL, which shows what the script printed.
-> **Caption:** The run controls, open.
+![The run controls below the REPL, which shows what the script printed.](../shots/julix-run-controls-light.webp)
+
+*The run controls, open.*
 
 ## REPL
 
@@ -209,22 +199,17 @@ What your runs printed, returned and drew, and a line where you type Julia. {kbd
 
 {kbd}`Ctrl C` interrupts what runs, as long as no text is selected. Task: [[guides/run/use-the-repl|Try an expression in the REPL]].
 
-> [!note] Picture: julix-use-the-repl-entry
-> **Shows:** the same picture as on the page *Try an expression in the REPL*; use the same files.
-> **Alt:** The REPL with the output of a run and two expressions with their answers.
-> **Caption:** The REPL.
+![The REPL with the output of a run and two expressions with their answers.](../shots/julix-use-the-repl-entry-light.webp)
+
+*The REPL.*
 
 ## Workspace
 
 What the session holds, at the right of the window. {kbd}`Ctrl Alt B` hides and shows it.
 
-> [!note] Picture: julix-interface-workspace
-> **Shows:** the three tabs of the Workspace side by side: Variables, Debug, Figures.
-> **State:** Variables and Figures: `tank.jl` from the page *Getting started with Julix*, run twice. Debug: the script `mean_level.jl` of the page *Debug a script*, waiting at its breakpoint. Three pictures of the same panel, put side by side with a small gap.
-> **Labels:** 1 Variables, 2 Debug, 3 Figures.
-> **Crop:** the Workspace panel, three times.
-> **Alt:** The Workspace on each of its three tabs.
-> **Caption:** The three tabs of the Workspace: the variables of the session (1), the debugger (2), and the figures of every run (3).
+![The Workspace on each of its three tabs.](../shots/julix-interface-workspace-light.webp)
+
+*The three tabs of the Workspace: the variables of the session (1), the debugger (2), and the figures of every run (3).*
 
 ### Variables
 

@@ -4,13 +4,9 @@ Julix is the Paperboat app for technical computing in Julia. You write a script,
 
 On this page you write a short script that fits a model to a measured step response, run it, change it and save its figure. It takes about 15 minutes, a few of them for the first start of Julia.
 
-> [!note] Picture: julix-getting-started-window
-> **Shows:** the whole Julix window after a run, with every panel open.
-> **State:** a folder `tank` that holds only `tank.jl`, the script of the section *Write a script* below, with `markersize = 5` added as in *Change it and run one cell*. Run with F5, then `5 + τ * log(10)` entered in the REPL. The run controls are open, the Workspace shows **Variables**, the Figure panel shows the figure with the title *Tank level after a step*.
-> **Labels:** 1 the menus, 2 the folder's name in the bar, 3 Files, 4 the script, 5 the Figure panel, 6 the run controls, 7 the REPL, 8 the Workspace, 9 the buttons at the right end of the bar.
-> **Crop:** the whole window.
-> **Alt:** The Julix window with a folder, a script in three cells, a figure of a tank's level, the REPL and the Workspace.
-> **Caption:** The script of this page after a run: a measured step response, the model fitted to it, and the values the script computed.
+![The Julix window with a folder, a script in three cells, a figure of a tank's level, the REPL and the Workspace.](shots/julix-getting-started-window-light.webp)
+
+*The script of this page after a run: a measured step response, the model fitted to it, and the values the script computed.*
 
 ## The Julix window
 

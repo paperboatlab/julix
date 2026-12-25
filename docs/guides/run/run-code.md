@@ -34,13 +34,9 @@ After a minute: 4.93 cm
 9.704060527839234
 ```
 
-> [!note] Picture: julix-run-code-after-run
-> **Shows:** a script after a run: values at the ends of its lines and the output below.
-> **State:** the script `level.jl` of this page in the folder `tank`, run with F5; the run controls closed, so that they show the time of the run.
-> **Labels:** 1 the value a line made, 2 the entry of the run in the REPL, 3 the time the run took, in the strip below the REPL.
-> **Crop:** the Script and REPL panels, with the strip below them.
-> **Alt:** A script with values at the right end of its lines, and its output in the REPL.
-> **Caption:** After a run each line that made a value shows it (1). The REPL has the output (2), and the strip below it the time the run took (3).
+![A script with values at the right end of its lines, and its output in the REPL.](../../shots/julix-run-code-after-run-light.webp)
+
+*After a run each line that made a value shows it (1). The REPL has the output (2), and the strip below it the time the run took (3).*
 
 In the script, each line that made a value shows it at its right end: its number for `half`, and the first four values, `[0.0, 2.55229, 3.80174, 4.4134, …]`, for `h`. Lines inside a loop or a function show nothing, because their variables end with it.
 

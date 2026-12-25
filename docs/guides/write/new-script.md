@@ -10,13 +10,9 @@ A script is a text file with Julia code, and its name ends in `.jl`. Make one fo
 
 The script opens in its own tab. Its first line names the two most used keys, and its last line starts a [[guides/write/split-into-cells|cell]], a part of the script that you can run by itself.
 
-> [!note] Picture: julix-new-script-first-cell
-> **Shows:** a script just made, with the text every new script starts with.
-> **State:** the folder `tank` open, with `tank.jl` and a subfolder `data`; Ctrl N pressed, `pump.jl` typed, **Create** clicked; `pump.jl` is open in a tab and selected in Files.
-> **Labels:** 1 the New script button in Files, 2 the tab of the new script, 3 the line that starts its first cell.
-> **Crop:** the Files and Script panels, side by side, down to a few lines below the script's text.
-> **Alt:** Files with the new script pump.jl selected, and its first lines in the editor.
-> **Caption:** A new script. The button (1) makes one, it opens in a tab (2), and its last line starts the first cell (3).
+![Files with the new script pump.jl selected, and its first lines in the editor.](../../shots/julix-new-script-first-cell-light.webp)
+
+*A new script. The button (1) makes one, it opens in a tab (2), and its last line starts the first cell (3).*
 
 ## Write and run it
 

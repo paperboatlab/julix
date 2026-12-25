@@ -8,13 +8,9 @@ Julix comes with [[tutorials/index#examples|examples]]: finished scripts that yo
 2. Choose **Open example: 02 Notebook**. It opens in a window of its own.
 3. Press {kbd}`F5`. The script fits a model to the level of a water tank, cell by cell, and draws the result.
 
-> [!note] Picture: julix-open-an-example-banner
-> **Shows:** an example open in place, with the line that says it is read-only.
-> **State:** the example 02 Notebook opened from Ctrl K, and run.
-> **Labels:** 1 the line, 2 its button that copies the example.
-> **Crop:** the Script panel with the line above it.
-> **Alt:** The script of an example below a line that says it is read-only.
-> **Caption:** An example runs where it is. The button at the end of the line (2) makes a copy you can change.
+![The script of an example below a line that says it is read-only.](../../shots/julix-open-an-example-banner-light.webp)
+
+*An example runs where it is. The button at the end of the line (2) makes a copy you can change.*
 
 Everything that doesn't change the example works as in a folder of your own: you run it and its cells, use the REPL, look at the variables, and put results on a Board. The script runs in a temporary copy, so the files it writes don't end up in the example.
 

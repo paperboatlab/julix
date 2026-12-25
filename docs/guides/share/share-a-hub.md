@@ -24,13 +24,9 @@ To compute together with the others, open the address in your browser too, and s
 
 {kbd}`Alt A` goes from one app of the hub to another. The theme and the other settings that you choose there are kept in your browser, and change nothing for the others.
 
-> [!note] Picture: julix-share-a-hub-guest
-> **Shows:** a script that two people have open in a shared hub.
-> **State:** a hub `tank` with the script `tank.jl` of the page *Getting started with Julix*, shared with `--run-code`; Mei and Tomas signed in at the hub's address from two browsers, and `tank.jl` open in Julix in both; the picture is taken in Mei's browser after Tomas ran the script, with the cursor of Tomas at the end of the second cell. Nobody signed in before since the sharing began, because the disc of somebody who left stays.
-> **Labels:** 1 the people in the hub, 2 the cursor of the other person, 3 who ran the script.
-> **Crop:** the bar, the script and the REPL.
-> **Alt:** Julix in a browser with a second person's cursor in the script.
-> **Caption:** A script in a shared hub: the people who are in it (1), the other person's cursor (2), and who started the run (3).
+![Julix in a browser with a second person's cursor in the script.](../../shots/julix-share-a-hub-guest-light.webp)
+
+*A script in a shared hub: the people who are in it (1), the other person's cursor (2), and who started the run (3).*
 
 ## Work together
 

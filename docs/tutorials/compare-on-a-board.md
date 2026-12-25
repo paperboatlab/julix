@@ -1,13 +1,8 @@
 # Fit a step response and compare two tries
 
-> [!note] Picture: julix-compare-on-a-board-result
-> **Shows:** the Board this tutorial ends with: two tries of a fit, each with its figure and two numbers.
-> **State:** the script `fit.jl` of this page in the folder `oven`. After the first run its figure, `τ` and `rms` on the Board and pinned; then the changed last line of the second cell, run again, and the same three on the Board once more. Arranged as the last section says: both figures XL, the first try at the left and the second at the right, `τ` and `rms` of each below its figure.
-> **Labels:** 1 the pinned cards of the first try, 2 the cards of the second try.
-> **Crop:** 16:10, the Board.
-> **Place:** here, at the top. Also in tutorials/index.md, table *Tutorials*, row 1, column 1, and in index.md, table *Featured examples*, column 1.
-> **Alt:** A Board with two plots side by side. In the left one a curve misses the measured points at the start, in the right one it goes through them. Below each stand two numbers.
-> **Caption:** Two tries of a fit on one Board. The first one is pinned (1), the second one shows the last run (2).
+![A Board with two plots side by side. In the left one a curve misses the measured points at the start, in the right one it goes through them. Below each stand two numbers.](../shots/julix-compare-on-a-board-result-light.webp)
+
+*Two tries of a fit on one Board. The first one is pinned (1), the second one shows the last run (2).*
 
 You fit a model to the temperature of an oven, see where the model is wrong, and try a better one. A [[concepts/boards|Board]] keeps both tries side by side, so that you see what the change brought. This takes about fifteen minutes.
 

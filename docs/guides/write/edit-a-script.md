@@ -6,13 +6,9 @@ Click a script in **Files** to open it, and type. The editor helps you while you
 
 Type the first two letters of a name. A list opens with the names that fit: Julia's own, those of the packages you use, and the variables and functions your scripts have made. Press {kbd}`Tab` or {kbd}`Enter` to take the one that is marked, or go on typing.
 
-> [!note] Picture: julix-edit-a-script-completion
-> **Shows:** the editor with the list of completions open.
-> **State:** `tank.jl` from the page *Getting started with Julix*, run once; below its last line `res` typed, the list open with `response` first.
-> **Labels:** 1 the list, 2 the kind of a name and what it is.
-> **Crop:** the lower part of the script with the list, and the foot of the editor.
-> **Alt:** A list of names that start with res below the cursor, the function response first.
-> **Caption:** The function `response` is offered because the script defined it when it ran.
+![A list of names that start with res below the cursor, the function response first.](../../shots/julix-edit-a-script-completion-light.webp)
+
+*The function `response` is offered because the script defined it when it ran.*
 
 The list comes from the running [[concepts/folder-and-session|session]], so a variable you have only typed isn't in it until its line has run. {kbd}`Ctrl Space` opens the list by hand.
 

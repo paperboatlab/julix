@@ -19,13 +19,9 @@ for τ in 5:5:50
 end
 ```
 
-> [!note] Picture: julix-stop-or-restart-controls
-> **Shows:** the run controls while a run goes on.
-> **State:** the script of this page as `slow.jl` in the folder `tank`, running for about four seconds; the run controls opened with Ctrl .
-> **Labels:** 1 Interrupt, 2 the time the run has taken, 3 Restart the Julia session, 4 the word that says what Julia is doing.
-> **Crop:** the REPL panel with the run controls in the strip below it.
-> **Alt:** The run controls with Interrupt, a running time and the word Running.
-> **Caption:** The run controls during a run: **Interrupt** (1), the time so far (2), **Restart the Julia session** (3) and what Julia is doing (4).
+![The run controls with Interrupt, a running time and the word Running.](../../shots/julix-stop-or-restart-controls-light.webp)
+
+*The run controls during a run: **Interrupt** (1), the time so far (2), **Restart the Julia session** (3) and what Julia is doing (4).*
 
 Stopped after three tanks, the script leaves this in the REPL:
 
