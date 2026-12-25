@@ -2,11 +2,14 @@
 // beside the bundle) and index.html. The bundle is split: what only a figure needs (three.js for 3D axes, the
 // figure code) loads when the first figure shows. Its files are named by their content's hash, so the server
 // lets the browser keep them (server/main.ts `file`); index.html names this build's. `--watch` rebuilds on
-// change, with plain names.
+// change, with plain names. Then dist/docs/: docs/ exported as this version's (the kit's docsSite), which the docs window
+// reads with no connection; not with `--watch`, whose copy has no docs.
 import * as esbuild from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { docsSite } from "@paperboatlab/ui/docs-site";
+import { docsVersion } from "@paperboatlab/ui/export/files";
 import { guidePages } from "@paperboatlab/ui/guide-pages";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -62,4 +65,7 @@ if (watch) {
   fs.writeFileSync(path.join(dist, "index.html"), page("main.js", "main.css"));
   await (await esbuild.context(options)).watch();
   console.log("watching client/ → dist/");
-} else index((await esbuild.build(options)).metafile!);
+} else {
+  index((await esbuild.build(options)).metafile!);
+  await docsSite(path.join(root, "docs"), path.join(dist, "docs"), docsVersion(root));
+}

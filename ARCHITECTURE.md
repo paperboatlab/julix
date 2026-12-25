@@ -39,11 +39,11 @@ flowchart LR
 | --- | --- |
 | `bin/julix` | The command: runs `server/main.ts` with Node. `julix [<folder>] [--port N]`. |
 | `server/` | The app server. TypeScript run directly by Node 22: no build step, and no package at run time but a few server modules of the kit (`@paperboatlab/ui/messages-server`, `trash-server`, `app-server`). |
-| `client/` | The page: React on `@paperboatlab/ui`, bundled by `scripts/build.ts` into `dist/`. |
+| `client/` | The page: React on `@paperboatlab/ui`, bundled by `scripts/build.ts` into `dist/`, with `docs/` exported into `dist/docs`. |
 | `client/figure/` | Drawing a figure; a separate bundle, loaded with the first figure shown (it carries three.js). |
 | `shared/` | Code the page and the server both use: the message catalogue and the wire types. The page imports nothing from `server/`, and `shared/` nothing from either side (`test/layers.test.ts`). |
 | `test/` | `node --test` files: unit tests, browser tests and end-to-end tests (see [Tests](#tests)). |
-| `scripts/` | Build, docs export, packing and the test sandbox; [scripts/README.md](scripts/README.md) lists each and when CI runs it. |
+| `scripts/` | Build (the page and its docs), docs export, packing and the test sandbox; [scripts/README.md](scripts/README.md) lists each and when CI runs it. |
 | `docs/` | The user docs: a Malachite hub (Markdown notes, `toctree` blocks for the contents), exported by `malachite hub site` for the [site](https://github.com/paperboatlab/paperboatlab.github.io) and read in Malachite reader. `docs/export/` is generated from the code; `docs/shots/` holds the screenshots; `docs/technical/` is for contributors. |
 | `shots/` | The docs' screenshot scenes, replayed by Shots into `docs/shots/` ([shots/README.md](shots/README.md)). |
 
@@ -53,8 +53,8 @@ flowchart LR
 | --- | --- |
 | `server/main.ts` | The HTTP server: the Host and Origin checks, the `/events` stream, the route tables (those that work with no folder open, then those that need one), and the workspace: `workIn` switches it at runtime (a new `Folder`, `JuliaSession` and file watcher). |
 | `server/routes/` | The API routes, one table of `"METHOD /path"` to a handler per file: `workspaceRoutes.ts` (the workspace, opening, Save as, recent, settings, the other apps), `hubRoutes.ts` (hubs, the Launcher), `exampleRoutes.ts`, `makeRoutes.ts` (Make a package, Save as .pbpkg), and the open folder's: `fileRoutes.ts` (files, the trash, screenshots), `runRoutes.ts` (runs, debugging, variables, Help), `figureRoutes.ts`. `context.ts` says what a handler is given (`Ctx`, or `FolderCtx` with the folder open) and may answer (`Reply`). |
-| `server/responses.ts` | Writing a response: JSON (`send`), a refusal's body, a request's JSON body, and the page's own files from `dist/`. |
-| `server/version.ts` | Julix's version and the docs version F1 opens, from `package.json`. |
+| `server/responses.ts` | Writing a response: JSON (`send`), a refusal's body, a request's JSON body, and the page's own files from `dist/`, the docs in `dist/docs` among them. |
+| `server/version.ts` | Julix's version and the docs version a message's Learn more names, from `package.json`. |
 | `server/paths.ts` | Paths the server is given: a whole path the page typed (`absolute`, `~` the home folder), `real`, `within`, the documents folder. |
 | `server/folder.ts` | `Folder`: every path from the page goes through `resolve` (kept inside the workspace); the tree, read (a file is opened beneath the folder: the kit's `readWithin`), atomic write, create, rename, duplicate, trash (`.julix/trash` in a plain folder, the hub's `.paperboat/trash` in a hub; Julix's own folder, `Folder.data`, is `.julix/`, in a hub `.paperboat/julix/`). A hub is a folder with its own `.paperboat/hub.toml` (`hubAt`: a hub, none, or unreadable), whatever the hub list says; a file that can't be read now (no access, busy, empty) is an error to the person (`HubUnreadable`), never a plain folder. Errors are `FolderError`, with an HTTP status and a message id. |
 | `server/session.ts` | `JuliaSession`: the one Julia session lease of the workspace. Starts and warms it (`WARMUP`), queues runs (a file, a cell, a line or a console expression; `run` queues one, `execute` runs it in parts at its `clear()` and `clc()`), streams output (`RunOutput`; each image a figure, `Figures`), lists variables, interrupts, restarts, and steers a debug run. |
@@ -105,7 +105,7 @@ flowchart LR
 | `client/WorkspacePanel.tsx`, `client/Debug.tsx` | The Workspace card (`WorkspacePanel`): Variables, the Debug tab, Figures. |
 | `client/JuliaRuntimes.tsx` | The runtimes key in the top bar (`JuliaRuntimes`). |
 | `client/MakePackage.tsx`, `client/makeWords.ts` | Make a package: the kit's dialog with Julix's calls and words. |
-| `client/help.ts` | Help ids for every panel, page and dialog (`INTERFACE`), and F1 and Learn more into the docs. |
+| `client/help.ts` | Help ids for every panel, page and dialog (`INTERFACE`), and F1 and Learn more into the docs window, on the docs the build made (`dist/docs`). |
 | `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image), `FigureView.tsx`, `Axis3Cell.tsx` (one 3D axis on the stage: its view's state, the stage, its foot) and `axis3.ts` (the view it reports, pure), `layout.ts` (where each block of a figure goes in its grid) and `scene.ts` (drawing a JulixPlot scene, 2D and 3D; `scene.ts`'s `PLOT2D` unpacks each 2D plot kind, tested on real figures in `test/fixtures/scenes/`), `save.ts` and `saveFigure.ts` (the Figure panel's Save: where, as SVG or PNG, and the dialog; both load with the page, not with the figure code). |
 | `shared/messages.ts` | The message catalogue: every toast the page shows and every error the server sends, each with an id, what it means and what to do. |
 | `shared/meshes.ts` | Which files are meshes, and the line of Julia that shows one: a click on one is that line's figure (`POST /api/mesh` in `server/routes/runRoutes.ts`), kept until the file changes. |

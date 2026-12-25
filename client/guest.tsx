@@ -486,6 +486,7 @@ export function guestCommand(c: Command, guest: Guest): Command {
     c.id.startsWith("example:") ||
     [
       "view.search",
+      "help.docs",
       "hub.files",
       "hub.switch",
       "file.settings",

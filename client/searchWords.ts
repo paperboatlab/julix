@@ -112,11 +112,19 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "dependencies",
   ),
   "help.docs": words(
-    "What a Julia function or type does, from its own docs.",
+    "Julix's guide and reference, in a window over your work.",
     "help",
     "manual",
     "documentation",
     "tutorial",
+    "guide",
+  ),
+  "help.julia": words(
+    "What a Julia function or type does, from its own docs.",
+    "help",
+    "docstring",
+    "documentation",
+    "function reference",
   ),
   "help.shortcuts": words("Every key of this app, in a list.", "hotkeys", "keys", "key bindings", "shortcut list"),
   "help.manual": words(

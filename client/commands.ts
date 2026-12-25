@@ -112,6 +112,7 @@ export type CommandsOf = {
     restart: () => void;
     runtimes: () => void;
     make: () => void;
+    docs: () => void;
     help: () => void;
     shortcuts: () => void;
     manual: () => void;
@@ -369,19 +370,20 @@ export function julixCommands(c: CommandsOf): Command[] {
         when: "never: packages are the Launcher's",
         run: () => {},
       },
-      // F1 is the kit's helpAtFocus with Julia's docs kept for the script and the console line (help.ts keepsF1): its
+      // F1 is the kit's helpAtFocus with Julia's docs kept for the script and the console line (help.ts keepsF1): the
       // entry says both
       {
         id: "help.docs",
-        label: "Julia's docs",
+        label: "Julix docs",
         menu: "help",
         group: "docs",
         shortcut: "F1",
-        icon: "question",
-        run: c.on.help,
+        icon: "book",
+        run: c.on.docs,
         keyDoes:
-          "In the script or the REPL line: Julia's docs. On a panel or dialog: its page in the Interface reference. With nothing focused: Julia's docs",
+          "In the script or the REPL line: Julia's docs. On a panel or dialog: its page in the Interface reference. With nothing focused: shows or hides Julix's docs",
       },
+      { id: "help.julia", label: "Julia's docs", menu: "help", group: "docs", icon: "question", run: c.on.help },
       // Ctrl / in the script is the editor's (comment the lines); everywhere else it opens Settings › Shortcuts
       {
         id: "help.shortcuts",
