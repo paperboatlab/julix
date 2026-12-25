@@ -2,8 +2,10 @@
 // package, Make a package, a typed folder, Settings, the trash, Help and About. Each shows for its own state in App.
 import {
   AskDialog,
+  exampleFooter,
   ExampleOffer,
   type ExampleOfferAdapter,
+  firstSteps,
   HelpScope,
   HelpWindow,
   Search,
@@ -30,7 +32,7 @@ import { api, type Workspace } from "./api.ts";
 import { HELP } from "./help.ts";
 import { MakePackage } from "./MakePackage.tsx";
 import { SettingsDialog } from "./SettingsDialog.tsx";
-import { exampleFooter, firstSteps } from "./state/search.ts";
+import { FIRST } from "./state/search.ts";
 import type { OfferState } from "./useWorkspace.ts";
 
 type Toasts = ReturnType<typeof useToasts>;
@@ -178,7 +180,7 @@ export function WindowDialogs({
             app="julix"
             picked={picked}
             footer={(sel) => exampleFooter(examples, sel)}
-            start={firstSteps(searchItems)}
+            start={firstSteps(FIRST, searchItems)}
             onClose={() => setSearch(false)}
           />
         </HelpScope>

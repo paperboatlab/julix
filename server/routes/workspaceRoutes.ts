@@ -88,6 +88,22 @@ export const workspaceRoutes: Routes<Ctx> = {
   "GET /api/config": async () => readConfigFile(),
   // the apps, their installation status and the file types each opens (apps.toml opens)
   "GET /api/apps": async () => await workspaceApps(),
+  // everything the manifests offer, installed or not, for Ctrl K, and from here on when it changes; null: a Paperboat
+  // before 0.16.1 has no list
+  "GET /api/list": async ({ control }) => {
+    await control.follow();
+    return await paperboat(["list"], 10_000).catch(() => null);
+  },
+  // another app's page on this workspace, else on its Start page
+  "POST /api/apps/page": async ({ str, folder }) => {
+    const app = str("app");
+    if (!(await workspaceApps()).some((a) => a.name === app && a.installed))
+      throw new FolderError(say("julix.msg.app-not-installed", { app }), 409);
+    const s = (await paperboat(["app", "open", app, folder()?.root ?? "--start", "--no-open"], 60_000).catch((e) => {
+      throw cliFailed(e);
+    })) as { url: string };
+    return { url: s.url.replace(/\/?$/, "/") };
+  },
   // what runs now: Switch app… (paperboat-ui#129)
   "GET /api/sessions": async () => await paperboat(["session", "list"]).catch(() => []),
   // a file another app opens: its page on this workspace, at that file (morph mode)
