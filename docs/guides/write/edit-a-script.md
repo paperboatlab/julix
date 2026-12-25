@@ -6,7 +6,7 @@ Click a script in **Files** to open it, and type. The editor helps you while you
 
 Type the first two letters of a name. A list opens with the names that fit: Julia's own, those of the packages you use, and the variables and functions your scripts have made. Press {kbd}`Tab` or {kbd}`Enter` to take the one that is marked, or go on typing.
 
-![A list of names that start with res below the cursor, the function response first.](../../shots/julix-edit-a-script-completion-light.webp)
+![A list of names that start with res below the cursor, with the function response selected.](../../shots/julix-edit-a-script-completion-light.webp)
 
 *The function `response` is offered because the script defined it when it ran.*
 

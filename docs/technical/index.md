@@ -70,7 +70,7 @@ malachite hub site docs /tmp/julix-docs --check
 node scripts/docs-offline.ts /tmp/julix-docs
 ```
 
-The first line writes the guide as a website. It fails when a link or a picture leads nowhere, when a help id has no page, or when a picture has no dark version. The second line opens that website in Chrome without a network, because Julix brings its guide along for computers that aren't online. Set the variable `CHROME` to the program.
+The first line writes the guide as a website. It fails when a link or a picture leads nowhere, when a help id has no page, or when a picture has no dark version. The second line opens that website in Chrome without a network, and fails when a page needs something from another server, such as a font or a script. Set the variable `CHROME` to the program.
 
 ### Repair the guide of a released version
 

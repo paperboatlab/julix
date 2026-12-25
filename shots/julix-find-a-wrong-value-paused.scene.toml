@@ -51,6 +51,8 @@ type = "rem(gap, 360, RoundNearest)"
 [[step]]
 press = "Enter"
 [[step]]
+eval = "document.activeElement.blur()"
+[[step]]
 sleep = 2
 
 [[mark]]

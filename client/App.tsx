@@ -55,7 +55,7 @@ import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { type Access, guestCommand, hubPage, signOutCommands, useGuest } from "./guest.tsx";
+import { type Access, guestCommand, hubPage, offered, signOutCommands, useGuest } from "./guest.tsx";
 import {
   api,
   events,
@@ -900,7 +900,9 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     },
   });
   const commands = (
-    guest ? [...registry.map((c) => guestCommand(c, guest)), ...signOutCommands(guest)] : registry.concat(shot.commands)
+    guest
+      ? [...registry.filter(offered(guest)).map((c) => guestCommand(c, guest)), ...signOutCommands(guest)]
+      : registry.concat(shot.commands)
   ).map((c) => {
     if (!boards.on || c.id !== "edit.undo") return c;
     return {

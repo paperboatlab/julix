@@ -14,7 +14,7 @@ import { tilde } from "@paperboatlab/ui/workspace";
 import { useEffect, useState, type ComponentProps } from "react";
 import { api, type HubInfo, type Run, type Workspace } from "./api.ts";
 import { say } from "../shared/messages.ts";
-import { EDITOR_KEYS, MENUS, PACKAGES } from "./commands.ts";
+import { MENUS, PACKAGES } from "./commands.ts";
 
 type General = ComponentProps<typeof GeneralSettings>;
 
@@ -37,6 +37,7 @@ export function SettingsDialog({
   home,
   julia,
   commands,
+  keys,
   onSwitchHub,
   onCloseHub,
 }: {
@@ -53,6 +54,8 @@ export function SettingsDialog({
   home?: string;
   julia?: Run["runtime"];
   commands: Command[];
+  /** The keys no menu holds that this window answers (commands.ts's EDITOR_KEYS). */
+  keys: Command[];
   /** The Hubs window; undefined where no Launcher can draw it. */
   onSwitchHub?: () => void;
   onCloseHub: () => void;
@@ -135,7 +138,7 @@ export function SettingsDialog({
           id: "shortcuts",
           label: "Shortcuts",
           icon: "keys",
-          body: <ShortcutList commands={[...commands, ...EDITOR_KEYS]} menus={MENUS} />,
+          body: <ShortcutList commands={[...commands, ...keys]} menus={MENUS} />,
         },
       ]}
     />

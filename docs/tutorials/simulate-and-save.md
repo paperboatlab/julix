@@ -108,7 +108,7 @@ theta0 = 0.12 rad
 Series(theta: 58 samples, rad, linear, 0–3 s)
 ```
 
-The run was made with a pole of 1 m, and nobody had to write that down. In [Simplicial](pb:simplicial/index) a flow can play an output of this file, and [Malachite](pb:malachite/index) draws it in a note.
+The run was made with a pole of 1 m, and nobody had to write that down. In [Simplicial](pb:simplicial/index) a flow can play an output of this file, and Malachite [draws it in a note](pb:malachite/guides/see-results/show-a-results-file).
 
 The next tutorial keeps the pole up: [[tutorials/balance-a-cart-pole|Balance a cart-pole from a script]].
 

@@ -159,7 +159,8 @@ and events back when something changes.
    with its file, so Julia's traceback names the line in the editor.
 5. **A figure is data or an image, never a page.** A JulixPlot figure is JSON the page draws; any other figure is
    served with a CSP that allows no script and shown as an image.
-6. **Local only.** The server listens on 127.0.0.1 and answers only its own Host and Origin.
+6. **Local only.** The server listens on 127.0.0.1 and answers only the programs of its own user (the kit's
+   `ownUserOnly`), and of these only its own Host and Origin.
 7. **An example is never written.** Nothing Julix does writes under the examples' folders; only Copy makes a folder
    to change (`test/readonly.test.ts`).
 

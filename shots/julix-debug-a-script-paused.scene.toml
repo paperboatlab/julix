@@ -42,6 +42,8 @@ type = "total / n"
 [[step]]
 press = "Enter"
 [[step]]
+eval = "document.activeElement.blur()"
+[[step]]
 sleep = 2
 
 [[mark]]
