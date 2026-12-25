@@ -17,6 +17,7 @@ export const GUEST: Record<string, "hub" | "julia" | "closed"> = {
   // runs, the debugger, the Console, variables and Help
   "POST /api/run": "julia",
   "POST /api/results/load": "julia",
+  "POST /api/mesh": "julia",
   "GET /api/debug": "julia",
   "POST /api/debug": "julia",
   "POST /api/interrupt": "julia",
@@ -88,6 +89,8 @@ export const GUEST: Record<string, "hub" | "julia" | "closed"> = {
   "GET /api/sessions": "closed",
   "GET /api/apps": "closed",
   "POST /api/apps/open": "closed",
+  "POST /api/apps/page": "closed",
+  "GET /api/list": "closed",
   "GET /api/config": "closed",
   "GET /api/settings": "closed",
   "PUT /api/settings": "closed",

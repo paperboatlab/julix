@@ -3,23 +3,27 @@
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useCallback, useRef } from "react";
 import type { Paused } from "./api.ts";
+import { isMesh } from "../shared/meshes.ts";
 import type { PanelId } from "./commands.ts";
 import { usePage } from "./state/page.tsx";
 import { type How, isResults } from "./state/tabs.ts";
 import type { WorkspaceTab } from "./WorkspacePanel.tsx";
 
 /** `previewTabs`: Settings › Editor › Preview tabs (off: every open is kept). `onResults`: a results file opened (a
- *  .pbr isn't text: it never opens in the editor). */
-export function useOpen(previewTabs: boolean, onResults?: (p: string) => void) {
+ *  .pbr isn't text: it never opens in the editor). `onMesh`: a mesh file opened, which is a figure. */
+export function useOpen(previewTabs: boolean, onResults?: (p: string) => void, onMesh?: (p: string) => void) {
   const { dispatch } = usePage();
   // Settings › Editor › Preview tabs: off, every open is kept
   const looks = useRef(true);
   looks.current = previewTabs;
   const results = useRef(onResults);
   results.current = onResults;
+  const mesh = useRef(onMesh);
+  mesh.current = onMesh;
   const open = useCallback(
     (p: string, how: How = "keep") => {
       if (isResults(p) && results.current) return results.current(p);
+      if (isMesh(p) && mesh.current) return mesh.current(p);
       dispatch({ type: "tabs/open", path: p, keep: how !== "look" || !looks.current, side: how === "side" });
     },
     [dispatch],

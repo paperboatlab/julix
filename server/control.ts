@@ -94,6 +94,10 @@ export class Control {
   // biome-ignore lint/suspicious/noExplicitAny: a reply is whatever the op answers; `call<T>` names it for the caller
   private wait = new Map<number, { resolve: (r: any) => void; reject: (e: Error) => void }>();
   private opening?: Promise<void>;
+  private closed = false;
+  private following?: NodeJS.Timeout;
+  /** There was no paperboatd for a while: Paperboat's list may have changed unheard. */
+  private missed = false;
   onEvent: (e: Record<string, unknown>) => void = () => {};
   onClose: () => void = () => {};
   /** How many times the connection to paperboatd has closed: what it said before the last close may no longer hold. */
@@ -148,11 +152,21 @@ export class Control {
           }),
         );
     }
+    await this.take(s);
+  }
+
+  /** The connection from here on, told every event. */
+  private async take(s: net.Socket) {
+    if (this.closed) {
+      s.destroy(); // closed while it opened
+      throw new ControlError(say("julix.msg.paperboatd-went-away"));
+    }
     s.setEncoding("utf8");
     s.on("data", (d: string) => this.data(d));
     s.on("close", () => {
       this.closes++;
       this.sock = undefined;
+      this.missed = true;
       for (const w of this.wait.values()) w.reject(new ControlError(say("julix.msg.paperboatd-went-away")));
       this.wait.clear();
       this.onClose();
@@ -160,6 +174,8 @@ export class Control {
     s.on("error", () => {});
     this.sock = s;
     await this.call("subscribe");
+    if (this.missed) this.onEvent({ event: "list.changed" });
+    this.missed = false;
   }
 
   private data(d: string) {
@@ -189,6 +205,7 @@ export class Control {
 
   /** Connects and subscribes now, so paperboatd's events are heard from here on; starts it as a call would. */
   async connect(): Promise<void> {
+    if (this.closed) throw new ControlError(say("julix.msg.paperboatd-went-away"));
     if (this.sock && !this.opening) return;
     this.opening ??= this.open().finally(() => {
       this.opening = undefined;
@@ -208,7 +225,23 @@ export class Control {
     });
   }
 
+  /** paperboatd's events are heard from here on, now or once one runs: it starts none, and looks again every 5 s. */
+  async follow(everyMs = 5000): Promise<void> {
+    if (this.closed) return;
+    this.following ??= setInterval(() => void this.follow(), everyMs).unref();
+    if (this.sock || this.opening) return;
+    const s = await connect(this.path).catch(() => undefined);
+    if (!s) this.missed = true;
+    if (this.sock || this.opening || !this.following)
+      s?.destroy(); // a call connected meanwhile, or the server ends
+    else if (s) await this.take(s).catch(() => {});
+  }
+
+  /** For good: a start of Julia that is still under way may ask for more, and no new connection is opened for it. */
   close() {
+    this.closed = true;
+    clearInterval(this.following);
+    this.following = undefined;
     this.sock?.end();
   }
 }

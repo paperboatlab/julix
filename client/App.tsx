@@ -8,6 +8,8 @@ import {
   download,
   AskDialog,
   HelpScope,
+  settingItems,
+  usePaperboatRows,
   Panel,
   SLIM_WIDTH,
   Split,
@@ -36,6 +38,7 @@ import { extOf, fileStepMenu, trashMenuItem } from "@paperboatlab/ui/files";
 import { type ShotFile, useScreenshot } from "@paperboatlab/ui/annotate";
 import {
   Morph,
+  openInApp,
   ServerGone,
   useSettings,
   Start,
@@ -52,9 +55,10 @@ import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { type Access, guestCommand, signOutCommands, useGuest } from "./guest.tsx";
+import { type Access, guestCommand, hubPage, signOutCommands, useGuest } from "./guest.tsx";
 import {
   api,
+  events,
   guestMode,
   kept,
   listenEngine,
@@ -83,7 +87,8 @@ import { FigurePanel } from "./FigurePanel.tsx";
 import { useFigureRemoval } from "./figure/useFigureRemoval.ts";
 import type { FigureRef } from "./state/figures.ts";
 import { type How, isResults } from "./state/tabs.ts";
-import { HELP, docsAt, toast } from "./help.ts";
+import { APP, GUIDE_ITEMS, HELP, docsAt, toast } from "./help.ts";
+import { SETTING_PAGES } from "./SettingsDialog.tsx";
 import { saveFigure } from "./figure/saveFigure.ts";
 import { ScriptPanel } from "./ScriptPanel.tsx";
 import { store } from "./store.ts";
@@ -92,6 +97,7 @@ import { RunNotch } from "./RunNotch.tsx";
 import { WorkspacePanel, type WorkspaceTab } from "./WorkspacePanel.tsx";
 import { useServerEvents } from "./useServerEvents.ts";
 import { OtherPlace } from "./OtherPlace.tsx";
+import { waitsShort } from "./waits.ts";
 import { isAway, isOtherPlace, onPlace } from "./place.ts";
 import { Debug } from "./Debug.tsx";
 import { useDraft, useTheirs } from "./useDraft.ts";
@@ -102,6 +108,7 @@ import { BoardView } from "./board/BoardView.tsx";
 import { saveBoard } from "./board/saveBoard.ts";
 import { boardOf } from "./board/boardResults.ts";
 import { useBoards } from "./board/useBoards.ts";
+import { isMesh } from "../shared/meshes.ts";
 
 /** Screenshot and annotate's files, as base64 for the server (POST /api/screenshots). */
 async function saveShots(files: ShotFile[]) {
@@ -430,10 +437,30 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       })
       .finally(() => reading.current.delete(p));
   };
-  const { open, keep } = useOpen(editor.previewTabs, openResults);
-  /** A file that a guest opens: a results file as on the desktop, where they may run code; any other, or without that
-   *  permission, in the hub's own way (its app shows it). */
-  const openInHub = (p: string) => (isResults(p) && !blocked ? openResults(p) : void guest?.open(p));
+  // a mesh file is the figure of itself, which Julia draws (the run's end shows it): opening one runs code, so where
+  // Julia waits for a person's first run it is asked first, and it is said to who may not run any
+  const openMesh = (p: string) => {
+    if (blocked) return void show({ title: blocked });
+    const draw = () => {
+      boards.close();
+      api.mesh(p).then((r) => r.figure && showFigure(r.figure), fail);
+    };
+    if (session !== "stopped" || !waits) return draw();
+    setAsk({
+      title: `Start Julia to show ${baseName(p)}?`,
+      note: waits.changed.length ? `${waitsShort(waits)}.` : undefined,
+      ok: "Start Julia",
+      run: draw,
+    });
+  };
+  const { open, keep } = useOpen(editor.previewTabs, openResults, openMesh);
+  /** A file opened by its name on a shared hub's page: a mesh, and a results file where its reader may run code, as on
+   *  the desktop; any other in the hub's own way (its app shows it). */
+  const guestOpen = (p: string) => {
+    if (isMesh(p)) openMesh(p);
+    else if (isResults(p) && !blocked) openResults(p);
+    else void guest?.open(p);
+  };
   // a script shown for a run (where it failed or stopped): in a shared hub by its own way of showing one
   const showScript = useCallback(
     (p: string, how?: How) => {
@@ -766,7 +793,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     settle: guest ? guest.work.settle : settle,
     moved: guest ? guest.work.moved : moved,
     unsavedAt,
-    open: guest ? openInHub : open,
+    open: guest ? guestOpen : open,
     focusWhenShown: guest?.work.focusWhenShown ?? focusWhenShown,
     keep,
     closeTabs: guest?.work.closeTabs ?? closeTabs,
@@ -909,18 +936,47 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     };
   });
   useShortcuts(commands);
-  const searchItems = searchItemsOf({
+  // what other apps offer and what isn't installed, from Paperboat's list
+  const fromPaperboat = usePaperboatRows({
+    app: APP,
+    read: guest ? hubPage.list : api.list,
+    listen: events,
+    searching: search,
+    plan: api.examplePlan,
+    install: async (pkg) => setExamples(await api.installExamplePackage(pkg)),
+    show,
+    guest: guest ? { apps: guest.hub?.targets.map((t) => t.app) ?? [] } : undefined,
+    openApp: (app) => {
+      const theirs = guest?.hub?.targets.find((t) => t.app === app);
+      if (guest) return void (theirs && guest.navigate(theirs.url));
+      openInApp({ app, label: appLabels[app] ?? app }, () => api.appPage(app), {
+        mode: shared.open,
+        before: settle,
+        path: "",
+      }).catch(fail);
+    },
+    showApps: () => void api.showApps().catch(fail),
+    openExample: (id) => void openExample(id),
+    offerExample,
+  });
+  const ownItems = searchItemsOf({
     files: files(tree.files),
     variables,
     figures,
     commands,
-    open: (p) => (guest ? openInHub(p) : void openAny(p, "look")),
+    open: (p) => (guest ? guestOpen(p) : void openAny(p, "look")),
     showVariables: () => {
       setWorkspaceTab("vars");
       toggle("r", false);
     },
     showFigure,
   });
+  const searchItems = [
+    ...ownItems,
+    ...fromPaperboat.items,
+    ...settingItems(SETTING_PAGES, (page) => settings(page)),
+    ...GUIDE_ITEMS,
+  ];
   // the hubs are read again as anything that shows them opens
   useEffect(() => {
     if (!guestMode && (search || dialog === "settings")) readHubs();
@@ -1071,7 +1127,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                   "-",
                   trashMenuItem(trashList?.list.length ?? 0, () => setDialog("trash")),
                 ]}
-                actions={guest ? { ...treeActions, onOpen: (e) => openInHub(e.path) } : treeActions}
+                actions={guest ? { ...treeActions, onOpen: (e) => guestOpen(e.path) } : treeActions}
                 menu={menuFor}
                 reveal={revealed}
                 treeView={treeView}
@@ -1277,6 +1333,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           setTrashVersion={setTrashVersion}
           version={info?.version ?? ""}
         />
+        {fromPaperboat.offer && <HelpScope id={HELP["example-offer"]}>{fromPaperboat.offer}</HelpScope>}
         {!guest && (
           <>
             {pickSave.element}

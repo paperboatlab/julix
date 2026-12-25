@@ -3,6 +3,7 @@
 // the page's steps does to it. Pure but for `storedTabs` (what this browser kept); test/tabsState.test.ts runs it.
 import { readStored } from "@paperboatlab/ui";
 import { afterClose, keepTab, openTab, type TabStrip } from "@paperboatlab/ui/editor";
+import { isMesh } from "../../shared/meshes.ts";
 
 /** `held`: tabs with unsaved typing that aren't shown (useDocument.ts). */
 export type TabsView = TabStrip & { pinned: ReadonlySet<string>; held?: readonly string[] };
@@ -85,17 +86,18 @@ const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) =>
 const isPath = (v: unknown): v is string | null => v === null || typeof v === "string";
 
 /** The strip this browser kept (julix.tabs, .current, .preview, .pinned). An older page kept the shown tab first in
- *  julix.tabs and no julix.current, and a results file's tab (0.4: a click on a .pbr opened it as text): it isn't
- *  brought back. */
+ *  julix.tabs and no julix.current, and a tab for a results or a mesh file, which opened as text: it isn't brought
+ *  back. */
 export function storedTabs(): TabsView {
-  const tabs = (readStored("julix.tabs", isList) ?? []).filter((p) => !isResults(p)),
+  const text = (p: string) => !isResults(p) && !isMesh(p);
+  const tabs = (readStored("julix.tabs", isList) ?? []).filter(text),
     at = readStored("julix.current", isPath),
     pv = readStored("julix.preview", isPath);
   return {
     tabs,
     current: at !== undefined ? (at && tabs.includes(at) ? at : (tabs[0] ?? null)) : (tabs[0] ?? null),
     preview: pv && tabs.includes(pv) ? pv : null,
-    pinned: new Set((readStored("julix.pinned", isList) ?? []).filter((p) => !isResults(p))),
+    pinned: new Set((readStored("julix.pinned", isList) ?? []).filter(text)),
   };
 }
 
