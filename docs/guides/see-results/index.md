@@ -15,25 +15,35 @@ What a run made stays in the session, and Julix shows it in three places. The **
 
 ### Variables and time series
 
-```toctree
+```toctree hidden
 [[guides/see-results/inspect-a-variable]]
 [[guides/see-results/inspect-a-time-series]]
 ```
 
+- [[guides/see-results/inspect-a-variable|Look at and change a variable]]: read all its numbers, and try another value without editing the script
+- [[guides/see-results/inspect-a-time-series|Look at and edit a time series]]: see a measurement as a graph, and correct a sample by hand
+
 ### Figures
 
-```toctree
+```toctree hidden
 [[guides/see-results/draw-a-figure]]
 [[guides/see-results/look-at-a-figure]]
 [[guides/organise/delete-figures]]
 ```
 
+- [[guides/see-results/draw-a-figure|Draw a figure]]: make lines, points, bars, maps and surfaces, with labels
+- [[guides/see-results/look-at-a-figure|Look at a figure]]: zoom in, read values off a curve, and measure between two points
+- [[guides/organise/delete-figures|Delete or clear figures]]: take away the figures you don't need any more
+
 ### Boards
 
-```toctree
+```toctree hidden
 [[guides/see-results/build-a-board]]
 [[guides/see-results/arrange-a-board]]
 ```
+
+- [[guides/see-results/build-a-board|Build a Board of results]]: keep the plots and numbers you watch on one page that follows your runs
+- [[guides/see-results/arrange-a-board|Arrange a Board and compare runs]]: pin a run, see the next one beside it, and place the cards
 
 ## Functions
 

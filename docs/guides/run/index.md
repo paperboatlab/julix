@@ -16,26 +16,37 @@ Every folder has one *session*: a running Julia that keeps your variables from o
 
 ### Your code
 
-```toctree
+```toctree hidden
 [[guides/run/run-code]]
 [[guides/run/use-the-repl]]
 [[guides/run/stop-or-restart]]
 [[guides/run/debug-a-script]]
 ```
 
+- [[guides/run/run-code|Run a script, a cell or a line]]: choose how much to run, read the result, and find the line of an error
+- [[guides/run/use-the-repl|Try an expression in the REPL]]: look at a value or try a function without touching the script
+- [[guides/run/stop-or-restart|Stop a run or restart Julia]]: end a run that takes too long, or begin with an empty session
+- [[guides/run/debug-a-script|Debug a script]]: stop at a line, look at the variables there, and go on step by step
+
 ### Packages
 
-```toctree
+```toctree hidden
 [[guides/run/use-a-package]]
 [[guides/run/install-julixbase]]
 ```
 
+- [[guides/run/use-a-package|Use a Julia package]]: get tables, solvers and more, once for all your folders
+- [[guides/run/install-julixbase|Install JulixBase]]: get the library for time series, stations and results files
+
 ### Stations and flows
 
-```toctree
+```toctree hidden
 [[guides/run/simulate-a-station]]
 [[guides/run/run-a-flow]]
 ```
+
+- [[guides/run/simulate-a-station|Simulate a station]]: run a compiled model with your own inputs and parameters
+- [[guides/run/run-a-flow|Run a flow on a station]]: run a block diagram from Simplicial with your own values and signals
 
 ## Functions
 

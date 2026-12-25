@@ -15,17 +15,23 @@ Julix works in one place at a time. That is a *folder* on your computer, or a *h
 
 ### Folders and files
 
-```toctree
+```toctree hidden
 [[guides/organise/open-a-folder]]
 [[guides/organise/open-an-example]]
 [[guides/organise/manage-files]]
 ```
 
+- [[guides/organise/open-a-folder|Open a folder or a hub]]: choose where your scripts read and write, and work on two folders at once
+- [[guides/organise/open-an-example|Open an example]]: run a finished script, and copy it to make it your own
+- [[guides/organise/manage-files|Manage files]]: make, move, rename and delete files, and undo every step
+
 ### The window
 
-```toctree
+```toctree hidden
 [[guides/organise/arrange-the-window]]
 ```
+
+- [[guides/organise/arrange-the-window|Arrange the window]]: show the panels you need, and give the rest of the room to the script
 
 ## Related information
 

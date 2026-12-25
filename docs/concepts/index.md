@@ -12,26 +12,37 @@ You can use Julix without reading these pages. They help when something surprise
 
 ### Scripts and the session
 
-```toctree
+```toctree hidden
 [[concepts/cells-and-runs]]
 [[concepts/folder-and-session]]
 [[concepts/from-matlab]]
 ```
 
+- [[concepts/cells-and-runs|Cells and runs]]: what runs, what stays afterwards, and why a cell can give another result than the script
+- [[concepts/folder-and-session|The folder and its session]]: what Julia can reach, which packages it uses, and when it starts
+- [[concepts/from-matlab|Julix for MATLAB users]]: what is called what, and the differences you meet on the first day
+
 ### Results
 
-```toctree
+```toctree hidden
 [[concepts/figures]]
 [[concepts/boards]]
 [[concepts/time-series]]
 ```
 
+- [[concepts/figures|Figures]]: when a figure appears, and how long it stays
+- [[concepts/boards|Boards]]: cards that follow your runs, and cards that don't
+- [[concepts/time-series|Time series]]: values with their times, and the rule for what lies between two samples
+
 ### Models and people
 
-```toctree
+```toctree hidden
 [[concepts/stations-in-julia]]
 [[concepts/shared-hubs]]
 ```
+
+- [[concepts/stations-in-julia|Stations in Julia]]: why a model gives the same numbers here as in Simplicial
+- [[concepts/shared-hubs|Julix in a shared hub]]: where the code runs, who may run it, and what the others see
 
 ## Related information
 

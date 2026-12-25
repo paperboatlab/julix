@@ -15,19 +15,27 @@ What a script makes lies in your folder as ordinary files, so the other apps and
 
 ### Files and figures
 
-```toctree
+```toctree hidden
 [[guides/share/write-files]]
 [[guides/share/save-results]]
 [[guides/share/save-a-figure]]
 [[guides/share/take-a-screenshot]]
 ```
 
+- [[guides/share/write-files|Read and write files from a script]]: use CSV tables, settings in a text file, and MATLAB's files
+- [[guides/share/save-results|Save results]]: keep signals with their times, names and units, for other scripts and for Simplicial
+- [[guides/share/save-a-figure|Save a figure]]: write an SVG or a PNG for a report, by hand or from the script
+- [[guides/share/take-a-screenshot|Take a screenshot]]: put numbers, arrows and boxes on a picture of the window
+
 ### Packages and people
 
-```toctree
+```toctree hidden
 [[guides/share/make-a-package]]
 [[guides/share/share-a-hub]]
 ```
+
+- [[guides/share/make-a-package|Make a package]]: load your own functions in every folder, and give them to others
+- [[guides/share/share-a-hub|Work in a shared hub]]: write in the same scripts and use the same Julia session as others
 
 ## Functions
 

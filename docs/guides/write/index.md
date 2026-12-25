@@ -15,11 +15,15 @@ A Julix script is a plain `.jl` file. Lines that start with `##` divide it into 
 
 ### Scripts and cells
 
-```toctree
+```toctree hidden
 [[guides/write/new-script]]
 [[guides/write/edit-a-script]]
 [[guides/write/split-into-cells]]
 ```
+
+- [[guides/write/new-script|Make a new script]]: give it a name and a place, and see each value beside the line that made it
+- [[guides/write/edit-a-script|Edit a script]]: complete names, write `τ` and other symbols, and find and replace text
+- [[guides/write/split-into-cells|Split a script into cells]]: work on one step again and again, without running the rest
 
 ## Examples
 
