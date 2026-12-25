@@ -50,6 +50,8 @@ export type Ctx = {
    *  `.paperboat/hub.toml`, whatever a hub list says; `listed` is how the list names it. A hub whose file can't be read
    *  now is refused (HubUnreadable), never opened as a plain folder; the folder already open stays as it is. */
   workIn: (root: string | null, listed?: { id: string; name: string }) => Workspace | null;
+  /** Whether a folder is a hub by its own hub.toml now; undefined while that file can't be read. */
+  isHub: (root: string) => boolean | undefined;
   /** A folder by its whole path: a hub when it has its own `.paperboat/hub.toml`, else a plain folder. */
   openFolder: (p: string) => Promise<Workspace | null>;
   /** A file by its whole path: from outside the workspace, the workspace switches to its hub or folder first. */

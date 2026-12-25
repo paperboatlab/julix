@@ -5,7 +5,7 @@
 // (in place, in a new window whose banner offers a copy) and `example copy <id> --to <folder> --open`.
 import { execFile } from "node:child_process";
 import path from "node:path";
-import { hubAt as ownHubAt, HubUnreadable as Unread, isTrustedHub } from "@paperboatlab/ui/app-server";
+import { hubAt as ownHubAt, hubToml, HubUnreadable as Unread, isTrustedHub } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
 import type { HubInfo } from "../shared/types.ts";
 import { FolderError } from "./folder.ts";
@@ -62,8 +62,9 @@ export const cli = (timeout: number) => (args: string[]) =>
     throw cliFailed(e);
   });
 
-/** A hub's own file can't be read just now (the system said no, it is busy, or the file is empty): the folder may be a
- *  hub on a cloud or network drive that has not loaded it yet. A 503 naming the hub and why; never a plain folder. */
+/** A hub's own file can't be read just now (the system said no, it is busy, the file is empty; or, in a folder the hub
+ *  list has, it names no id): the folder may be a hub on a cloud or network drive that has not loaded it yet. A 503
+ *  naming the hub and why; never a plain folder. */
 export class HubUnreadable extends FolderError {
   readonly dir: string;
   constructor(dir: string, name: string, why: string) {
@@ -71,6 +72,22 @@ export class HubUnreadable extends FolderError {
     this.dir = dir;
   }
 }
+
+/** A hub on the hub list whose folder has no `.paperboat/hub.toml`, which a drive may not have loaded yet: a 410 naming
+ *  it; never a plain folder. */
+export class HubLost extends FolderError {
+  constructor(name: string) {
+    super(say("julix.msg.not-a-hub", { name }), 410);
+  }
+}
+
+/** Why a folder the hub list has, and in which hubAt finds no hub, is not opened: its hub.toml is there and names no id
+ *  (HubUnreadable), or the list too says it has none (HubLost). Else undefined: it opens as a plain folder, as does
+ *  every folder the list hasn't got. */
+export const halfHub = (dir: string, listed: HubInfo) => {
+  if (hubToml(dir) !== undefined) return new HubUnreadable(dir, listed.name, "the file has no id");
+  return listed.notHub ? new HubLost(listed.name) : undefined;
+};
 
 /** The hub a folder is by its own `.paperboat/hub.toml`, as every app reads it (the kit's hubAt, paperboat#751), in three
  *  answers: a hub; `undefined` when the file is not there, or names no id (a folder of notes with its own settings is no
@@ -106,9 +123,9 @@ export function hubAbove(p: string, skip: (dir: string) => boolean = () => false
   }
 }
 
-/** The hubs this machine knows, or [] without Malachite. */
-export async function hubs(): Promise<HubInfo[]> {
-  const list = await paperboat(["hub", "list"]).catch(() => null);
+/** The hubs this machine knows, or [] without Malachite, or when the list takes longer than `within`. */
+export async function hubs(within?: number): Promise<HubInfo[]> {
+  const list = await paperboat(["hub", "list"], within).catch(() => null);
   if (!Array.isArray(list)) return [];
   return list
     .filter((h) => h && typeof h.id === "string" && typeof h.path === "string")

@@ -14,7 +14,7 @@ import { Examples, scratchFor } from "./examples.ts";
 import { Folder, FolderError, watchTree } from "./folder.ts";
 import { say } from "../shared/messages.ts";
 import { ownUserOnly, PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
-import { examples, hubAbove, hubAt, HubUnreadable, hubs, trusted } from "./hubs.ts";
+import { examples, halfHub, hubAbove, hubAt, HubLost, HubUnreadable, hubs, trusted } from "./hubs.ts";
 import { bringIntoHub } from "./intoHub.ts";
 import { remember, settings, watchSettings } from "./store.ts";
 import { JuliaSession } from "./session.ts";
@@ -170,7 +170,8 @@ export function serve(
       throw e;
     }
   };
-  /** The folder Julix was started on couldn't be read and nothing has been opened since: a page that loads tries it. */
+  /** The folder Julix was started on couldn't be opened as the hub it is and nothing has been opened since: a page that
+   *  loads tries it. */
   let unread = false;
   // the workspace, switched at runtime: a new folder is a new Folder, a new Julia session (the old one is
   // released) and a new watcher; null is no workspace (Start). What opens goes first in recent.json.
@@ -237,18 +238,29 @@ export function serve(
     return b.watch(floor, (changed) => emit({ type: "boards", changed }));
   };
   /** The hubs Malachite knows, less the examples' (an example hub opened in place is no hub of the user's). */
-  const userHubs = async () => {
+  const userHubs = async (limit?: number) => {
     await known.ready;
-    return (await hubs()).filter((h) => !known.locked(h.path));
+    return (await hubs(limit)).filter((h) => !known.locked(h.path));
   };
-  /** A folder: a hub when it has its own `.paperboat/hub.toml` (hubAt), else a plain folder. The hub list is not asked,
-   *  so one that is slow or fails never opens a hub as a plain folder. */
+  /** Why `dir` is not opened as the plain folder it would be: the hub list has it, as a hub whose hub.toml has not come
+   *  or names no id (halfHub). Asked only about a folder that is no hub by its own file, and not for long: a list that
+   *  is slow or fails holds nothing up, and the folder opens. */
+  const refused = async (dir: string) => {
+    if (known.locked(dir) || isHub(dir) !== false) return undefined; // one that can't be read is said by who opens it
+    const h = (await userHubs(2_000)).find((h) => real(h.path) === dir);
+    return h && halfHub(dir, h);
+  };
+  /** A folder: a hub when it has its own `.paperboat/hub.toml` (hubAt), else a plain folder; one the hub list has and
+   *  which is no hub by that file is not opened (refused), and the one that is open stays as it is. */
   const openFolder = async (p: string) => {
     const abs = real(absolute(p));
     if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory())
       throw new FolderError(say("julix.msg.no-folder", { path: p }), 404);
     await known.ready; // whether it is an example's (read-only) is known before it opens
-    return workIn(abs);
+    const why = await refused(abs);
+    if (!why) return workIn(abs);
+    if (abs === folder?.root) return ws;
+    throw why;
   };
   /** A file from anywhere: inside the workspace it just opens; from outside, the workspace switches to its
    *  hub (the nearest folder holding it that is a hub by its own hub.toml) or its folder. Returns its path in the
@@ -259,6 +271,8 @@ export function serve(
       throw new FolderError(say("julix.msg.no-file", { path: p }), 404);
     if (!folder || !within(folder.root, abs)) {
       await known.ready;
+      const why = await refused(path.dirname(abs)); // the file's own folder, as when the folder is opened
+      if (why) throw why;
       const h = hubAbove(abs, (d) => known.locked(d));
       workIn(h ? h.path : path.dirname(abs), h);
     }
@@ -287,7 +301,7 @@ export function serve(
   const ready = dir
     ? openFolder(dir).catch((e) => {
         tell(e);
-        unread = e instanceof HubUnreadable;
+        unread = e instanceof HubUnreadable || e instanceof HubLost;
         return null;
       })
     : Promise.resolve(null);
@@ -397,6 +411,7 @@ export function serve(
         boards: () => boards,
         params: {},
         workIn,
+        isHub,
         openFolder,
         openFile,
         userHubs,
