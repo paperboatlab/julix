@@ -1,0 +1,41 @@
+version = 1
+app = "julix"
+size = [960, 660]
+name = "julix-tutorials-notebook"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = [{ help = "julix.panel.script" }, { help = "julix.panel.figure" }]
+pad = 0
+ratio = "16:10"
+
+[open]
+launch = "julix"
+folder = "ex2/02-notebook"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "main.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+eval = "document.querySelector('[aria-label=\"Hide Files\"]')?.click()"
+[[step]]
+click = { label = "Hide REPL" }
+[[step]]
+click = { lines = 11 }
+[[step]]
+press = "ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown"
+[[step]]
+press = "Control+Enter"
+[[step]]
+sleep = 8
+[[step]]
+click = { label = "Hide REPL" }
+[[step]]
+sleep = 2

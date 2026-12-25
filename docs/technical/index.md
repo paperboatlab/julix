@@ -1,47 +1,82 @@
-# Working on Julix's docs
+# Inside Julix
 
-For contributors: how Julix's docs stay right. The map of the code, with what each module owns and where to make a change, is [ARCHITECTURE.md](https://github.com/paperboatlab/julix/blob/main/ARCHITECTURE.md) in the repository.
+How Julix is built and how its guide is written, for people who work on either.
 
-## The docs are a Malachite hub
+## The parts
 
-`docs/` is a hub (it has `.paperboat/`): each page is a Markdown note, read in Malachite reader. Open the folder in Malachite to write in it, or edit the Markdown in any editor. The page's path is its address on the site: `guides/run-code.md` is `guides/run-code.html`.
+Julix is a window in the browser and a small server that gives it your files. Neither of them runs Julia. The code runs in a session that belongs to Paperboat:
 
-- **The contents** come from the `toctree` blocks: `index.md` lists the chapters, and each folder's `index.md` lists its pages in reading order, one `[[link]]` a line. A new page goes into a toctree, or it is listed apart under Other pages, as this one is.
-- **Links** between pages are Markdown links to the note, with a heading's id after `#` (`[Console](../reference/interface.md#console)`); a heading's id is its words in lower case, each run of other characters one `-`. A link into another app's docs is a `pb:` link: `[Files](pb:paperboat/reference/interface#files)`.
-- **Keys** are the `kbd` role (``{kbd}`Ctrl K` ``), and menu or Settings paths the `menu` role with `>` between levels (``{menu}`File > Settings…` ``).
-- **Julia code** is a `julia` fence.
+![[diagrams/index-1.diagram.svg]]
 
-`.paperboat/reader.toml` gives the reader's title and icon; set it in Malachite ({menu}`Settings > Hub > Reader`) or with `paperboat hub config`, not by hand.
+*What runs where. The window talks only to the server, and the server asks Paperboat's service `paperboatd` for Julia.*
 
-## Help ids and the docs export
+| Part | What it does | Where |
+| --- | --- | --- |
+| Window | Draws the scripts, the panels and the figures | `client/`, in TypeScript with React |
+| Server | Reads and writes the folder, and puts the runs in a queue | `server/`, in TypeScript on Node |
+| Paperboat's service | Starts the Julia session in a container | `paperboatd`, in [Paperboat](https://github.com/paperboatlab/paperboat) |
+| Julia session | Runs the code | Julia, with what `server/julia/` sends it |
 
-Every panel, page and dialog has a help id (`client/help.ts`), every message an entry in the catalogue (`shared/messages.ts`). `npm run docs:export` writes them, the keys, the commands and the settings to `docs/export/`, which the docs read: [Shortcuts](../reference/shortcuts.md), [Commands](../reference/commands.md), [Settings](../reference/settings.md) and [Messages](../reference/messages.md) each hold a `reference` block (`reference keys`, `commands`, `settings`, `messages`) that the reader draws from it, so they never drift from the code. CI checks the export is current.
+The editor, the tree of files, the menus and the dialogs are the same in every app. They come from Paperboat's own library, [paperboat-ui](https://github.com/paperboatlab/paperboat-ui).
 
-A page that documents a help id says so in its front matter: the id alone points at the page, `id#heading` at one of its sections, by the heading's id:
+## What happens when you press F5
+
+1. The window saves the script and sends the server its name.
+2. The server puts the run into the queue and answers at once.
+3. When its turn comes, the server sends the code to the Julia session. It puts empty lines before a cell, so that an error names the line that you see in the editor.
+4. What the code prints and draws comes back while it runs. The server writes each figure into `.julix/figures`.
+5. The window hears of each change, and shows the output, the values, and the figure.
+
+Everything else goes the same way: the window asks, the server does the work, and the change comes back.
+
+## Build it and change it
+
+You need Node 22.18 or newer. Clone the [repository](https://github.com/paperboatlab/julix), and then:
+
+```sh
+npm ci
+npm run build
+bin/julix ~/my-folder
+```
+
+The last line prints an address to open in a browser. To run code, it also needs `paperboatd`, which comes with Paperboat.
+
+[ARCHITECTURE.md](https://github.com/paperboatlab/julix/blob/main/ARCHITECTURE.md) in the repository is the map of the code: what every file is for, where to make the usual changes, and the rules that the code keeps. `npm run check` checks the form and the types of your change, and `npm test` runs the tests, as the checks on GitHub do.
+
+## Write the guide
+
+The folder `docs` of the repository is a hub. You can open it in Malachite, or change its Markdown files in any editor. [Write docs](pb:paperboat/develop/writing-docs) has what is the same for all guides, such as links, keys and pictures. These parts are special in Julix:
+
+**The start page** is `getting-started.md`, as `docs/.paperboat/reader.toml` says. Its lists of pages are the contents of the guide, and the `index.md` of each folder lists the pages in it. A new page needs a line in one of these lists.
+
+**Lists that come from the code.** The keys, the commands, the settings and the messages are drawn from `docs/export`, which `npm run docs:export` writes. Run it after you change a menu, a key, a panel or a message. The checks fail when it is out of date.
+
+**The page behind F1.** Every panel, dialog and message has a help id. The page that explains one names it at its top, with the heading:
 
 ```yaml
 ---
-help: ["julix.panel.figure#figure", "julix.panel.console#console"]
+help: ["julix.panel.figure#figure", "julix.panel.console#repl"]
 ---
 ```
 
-A message's section, drawn by `reference messages`, has its help id as its heading's id. {kbd}`F1` and a message's **Learn more** open `help/<id>.html`, which the export writes for each id and which goes on to the page and the heading.
+{kbd}`F1` and **Learn more** then open that section. The names are in `client/help.ts` and `shared/messages.ts`.
 
-## Checking the docs
+**Pictures.** The folder `shots` has a file for each scene, and `shots/README.md` says how a picture is taken from it, once in light and once in dark.
 
-The docs are checked as the site builds them, with the Malachite release CI pins (`.github/workflows/ci.yml`, the `docs` job):
+### Check it
 
 ```sh
 malachite hub site docs /tmp/julix-docs --check
-scripts/docs-offline.sh /tmp/julix-docs
+node scripts/docs-offline.ts /tmp/julix-docs
 ```
 
-`--check` fails on a link or a picture to nothing, a link to a heading a page hasn't, a help id of `docs/export/help-ids.json` that no page documents, a picture without its twin in the other theme, and a screenshot no page shows. `scripts/docs-offline.sh` fails when the export loads anything from another host: Julix ships the export and shows it with no connection.
+The first line writes the guide as a website. It fails when a link or a picture leads nowhere, when a help id has no page, or when a picture has no dark version. The second line opens that website in Chrome without a network, because Julix brings its guide along for computers that aren't online. Set the variable `CHROME` to the program.
 
-## Screenshots
+### Repair the guide of a released version
 
-Each screenshot is a scene file in the repository's `shots/` (`<name>.scene.toml`), replayed by Shots against the released Julix on the released Paperboat, in a scratch Paperboat home: `shots/README.md` says how. The images go to `docs/shots/` as `julix-<page>-<what>-light.webp` and `-dark.webp`; a page embeds the `-light` one, and the reader shows its `-dark` twin in the dark theme.
+The website shows the guide of the latest version, from the branch `release`. To correct a mistake there, make a pull request to `release`, and another one to `main`. What describes something that isn't released yet belongs on `main` only. [Release branches](https://github.com/paperboatlab/paperboatlab.github.io#release-branches-docs-fixes-after-a-release) has the steps.
 
-## Docs fixes after a release
+## See also
 
-The site's default docs come from the `release` branch: the latest release tag, plus docs fixes for it. A fix for the released version is a pull request against `release`, and lands on `main` too. Docs for what is on `main` but not released stay on `main`, and no code goes on `release`. At each release, `release` moves to the new tag. Releases before the docs became a hub keep their reStructuredText docs on the site. The routine is in the site's [Release branches](https://github.com/paperboatlab/paperboatlab.github.io#release-branches-docs-fixes-after-a-release).
+- **Reference:** [[reference/formats|File formats]], [[reference/functions/index|Functions]]
+- **For developers:** [Develop for Paperboat](pb:paperboat/develop/index)

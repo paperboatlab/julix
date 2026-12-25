@@ -1,0 +1,50 @@
+version = 1
+app = "julix"
+name = "julix-new-script-first-cell"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = [{ text = "Files" }, { label = "Open scripts" }, { lines = [1, 4] }]
+pad = 8
+
+[open]
+launch = "julix"
+folder = "new/tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "tank.jl" }
+[[step]]
+press = "Control+n"
+[[step]]
+type = "pump.jl"
+[[step]]
+click = { text = "Create" }
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(() => { if (document.querySelector('.rn-state')?.textContent === 'Idle') { clearInterval(t); ok(1); } }, 500); })"
+[[step]]
+sleep = 2
+
+[[mark]]
+kind = "number"
+n = 1
+on = { label = "New script (Ctrl N)" }
+place = "bottom"
+dx = 0
+dy = 10
+
+[[mark]]
+kind = "number"
+n = 2
+on = { label = "Close pump.jl" }
+place = "right"
+dx = 14
+
+[[mark]]
+kind = "number"
+n = 3
+on = { lines = 3 }
+place = "right"
+dy = 1
+dx = -676

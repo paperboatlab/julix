@@ -1,0 +1,7 @@
+id = "h_tank"
+name = "tank"
+schema = 3
+author = "lab"
+created = "2026-11-17T13:00:00Z"
+keep = "always"
+ignore = ".paperboat/out/ *.tmp"

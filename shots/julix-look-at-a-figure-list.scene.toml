@@ -1,0 +1,69 @@
+version = 1
+app = "julix"
+name = "julix-look-at-a-figure-list"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = [{ label = "Hide Workspace" }, { text = "Variables 10 Debug Figures 4" }, { css = ".fcard", nth = 4 }]
+pad = 8
+
+[open]
+launch = "julix"
+folder = "pump/tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "tank.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+click = { lines = 15 }
+[[step]]
+press = "Control+Enter"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 2
+[[step]]
+click = { text = "pump.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+click = { text = "Figures 4" }
+[[step]]
+sleep = 2
+[[step]]
+eval = "[...document.querySelectorAll('[aria-label=\\'Delete Figure 1 of tank.jl\\']')].pop().focus({ focusVisible: false })"
+[[step]]
+sleep = 1
+
+[[mark]]
+kind = "number"
+n = 1
+on = { css = ".frun", nth = 3 }
+place = "center"
+dx = -20
+
+[[mark]]
+kind = "number"
+n = 2
+on = { css = ".fcard", nth = 4 }
+place = "center"
+dx = 2
+dy = -8
+
+[[mark]]
+kind = "number"
+n = 3
+on = { label = "Delete Figure 1 of tank.jl" }
+place = "left"
+dx = -20

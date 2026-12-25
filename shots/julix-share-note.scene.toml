@@ -1,0 +1,20 @@
+version = 1
+app = "malachite"
+name = "julix-share-note"
+size = [900, 760]
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = [{ label = "Open notes" }, { css = "[data-help=\"malachite.panel.note\"] img" }]
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "note/Furuta Lab"
+wait = { label = "Tank level.md" }
+
+[[step]]
+click = { label = "Tank level.md" }
+[[step]]
+sleep = 4

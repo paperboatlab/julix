@@ -1,0 +1,29 @@
+version = 1
+app = "julix"
+name = "julix-write-script"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = [{ text = "Files" }, { help = "julix.panel.script" }]
+pad = 8
+
+[open]
+launch = "julix"
+folder = "write/tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "tank.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+click = { label = "Hide Figure 1" }
+[[step]]
+click = { lines = 10 }
+[[step]]
+sleep = 1

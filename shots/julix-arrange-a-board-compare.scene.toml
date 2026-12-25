@@ -1,0 +1,92 @@
+version = 1
+app = "julix"
+name = "julix-arrange-a-board-compare"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = { help = "julix.panel.board" }
+pad = 0
+
+[open]
+launch = "julix"
+folder = "cmp/tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "spring.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+press = "Alt+b"
+[[step]]
+sleep = 3
+[[step]]
+eval = "document.querySelectorAll('.board-pin').forEach((b) => b.click())"
+[[step]]
+sleep = 3
+[[step]]
+press = "Alt+b"
+[[step]]
+sleep = 3
+[[step]]
+click = { lines = 3 }
+[[step]]
+press = "Home"
+[[step]]
+press = "Shift+End"
+[[step]]
+type = "ζ = 0.5   # the damping"
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+press = "Alt+b"
+[[step]]
+sleep = 3
+[[step]]
+eval = "(async () => { const r = await (await fetch('/api/boards')).json(); const b = r.boards[0]; b.board.cards.push({ id: 'figure-2', kind: 'figure', script: 'spring.jl', figure: 1, size: 'L', at: [3, 0], span: [3, 3] }, { id: 'overshoot-2', kind: 'variable', name: 'overshoot', show: 'number', size: 'S', at: [3, 3], span: [3, 1] }, { id: 'settled-2', kind: 'variable', name: 'settled', show: 'number', size: 'S', at: [3, 4], span: [3, 1] }); await fetch('/api/boards/' + encodeURIComponent(b.file), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ board: b.board, rev: b.rev }) }); })()"
+[[step]]
+sleep = 4
+[[step]]
+click = { text = "Arrange" }
+[[step]]
+sleep = 2
+
+[[mark]]
+kind = "number"
+n = 1
+on = { text = "Done" }
+place = "left"
+dx = -12
+
+[[mark]]
+kind = "number"
+n = 2
+on = { text = "S", nth = 1 }
+place = "left"
+dy = -41
+dx = 89
+
+[[mark]]
+kind = "number"
+n = 3
+on = { text = "Figure 1 (2)" }
+place = "right"
+dy = 1
+dx = 72
+
+[[mark]]
+kind = "number"
+n = 4
+on = { text = "Figure 1" }
+place = "right"
+dy = 1
+dx = 76

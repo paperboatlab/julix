@@ -1,0 +1,44 @@
+version = 1
+app = "julix"
+name = "julix-interface-workspace-figures"
+size = [1440, 560]
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = { help = "julix.panel.workspace" }
+pad = 0
+
+[open]
+launch = "julix"
+folder = "tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "tank.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+press = "F5"
+[[step]]
+sleep = 2
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+[[step]]
+click = { text = "Figures 2" }
+[[step]]
+sleep = 2
+
+[[mark]]
+kind = "number"
+n = 3
+on = { help = "julix.panel.workspace" }
+place = "center"
+dx = -36
+dy = -222

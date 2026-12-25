@@ -1,45 +1,69 @@
-# The docs' screenshots
+# The pictures of the guide
 
-Each screenshot in Julix's docs is a scene file here, `<name>.scene.toml`, replayed by
-[Shots](https://github.com/paperboatlab/shots) (private): it opens Julix headless at 1440 × 900 on a scratch copy of
-the scene's folder, does the scene's steps, and takes the light and dark pair, with the marks drawn in Julix's accent.
-`take.sh` runs every scene (or those named) and moves the images to the docs hub's `../docs/shots/`, where the pages
-show them as `julix-<page>-<what>-light.webp` and `-dark.webp`: a page embeds the `-light` one, and the reader shows its
-`-dark` twin in the dark theme. The scenes live here, outside the hub, so that their folders aren't pages of the docs.
-The legend under a labelled picture is written by hand in the page.
+Each scene here, `julix-<name>.scene.toml`, is one picture of Julix's guide. The Shots tool of the docs tools opens Julix,
+copies the scene's folder to `~` in a test home, does the steps and writes the light and the dark picture with their
+numbers. `take.sh` moves them to `../docs/shots/`. A page embeds the `-light` one, and the reader shows its `-dark` twin
+in the dark theme. The scenes and their folders live outside `docs/`, so that the folders aren't pages.
 
-| Scene | Folder | Shown in |
-| --- | --- | --- |
-| `getting-started-window` | `02-notebook` | Getting started: the whole window, labelled |
-| `run-controls` | `02-notebook` | Guides › Run a script, a cell or a line |
-| `debug` | `02-notebook` | Guides › Debug a script |
-| `variable` | `02-notebook` | Guides › Look at and change a variable |
-| `figure` | `03-julixplot` | Guides › Look at a figure |
-| `start` | none | Reference › Interface › Start |
-
-The folders are copies of Julix's examples 02 Notebook and 03 JulixPlot as Paperboat 0.5.0 ships them
-(`paperboat example copy`); `03-julixplot` keeps its script only, since the scratch home has JulixPlot from the
-`julixplot` package.
+The pictures of results in `../docs/shots/` without a scene here are figures that the code of their page saves.
 
 ## Taking them
 
-Take them from the released Julix on the released Paperboat, in a scratch Paperboat home, never your own: unpack
-`paperboat-cli` of the Paperboat release into a scratch folder, point `PAPERBOAT_HOME` and `PAPERBOAT_RUNTIME_DIR`
-there (the runtime dir's path must stay short: a socket lives in it), install the Julix release into it, and give
-Shots a `julix` that runs with that environment:
+Take them from the released apps, one at a time, in a test copy of Paperboat made by the docs tools, never in your own
+home. The copy's `env.sh` puts `shots` on the path:
 
 ```sh
-sb=~/scratch/pb-docs                       # anything of your own stays out of it
-# paperboat-cli_<version>_amd64.deb from the Paperboat release, unpacked into $sb/pb
-cat > $sb/env.sh <<END
-export PAPERBOAT_HOME=$sb/home PAPERBOAT_RUNTIME_DIR=/run/user/$(id -u)/pb-docs
-export PATH=$sb/pb/usr/bin:\$PATH PAPERBOATD=$sb/pb/usr/bin/paperboatd
-END
-. $sb/env.sh && mkdir -p $PAPERBOAT_RUNTIME_DIR && paperboat app install julix@0.3.0
-# a capture starts with nothing opened before: recent.json goes each launch
-printf '#!/bin/sh\n. %s/env.sh\nrm -f "$PAPERBOAT_HOME/recent.json"\nexec %s/home/apps/julix/bin/julix "$@"\n' $sb $sb > $sb/julix && chmod +x $sb/julix
-SHOTS_JULIX=$sb/julix shots/take.sh
+. <docs tools>/copies/<name>/env.sh
+nice -n 15 shots/take.sh                    # all, or name some: shots/take.sh julix-run-controls
 ```
 
-The first capture in a fresh home installs JulixPlot once, which takes a few minutes. Look at every image before you
-commit it.
+Look at every picture, light and dark, at full size before you commit it.
+
+- A number stands beside the title or first key of its part, on no text.
+- `shots render <scene>` draws the numbers again over the last raw pictures, without taking them again.
+- `julix-share-a-hub-guest` needs two guests: `guest/guest.mjs` shares a hub and drives two browsers.
+- `take.sh` joins the three `julix-interface-workspace-*` takes into one picture, `julix-interface-workspace`.
+- A panel that one scene closed stays closed in the next, so a scene that needs it opens it itself.
+
+## The scenes
+
+| Scene, after `julix-` | Folder | Pages that show it |
+| --- | --- | --- |
+| `arrange-a-board-compare` | `cmp/tank` | `guides/see-results/arrange-a-board` |
+| `arrange-the-window-panels` | `tank` | `guides/organise/arrange-the-window` |
+| `build-a-board-cards` | `spring/tank` | `guides/see-results/build-a-board`, `reference/interface` |
+| `compare-on-a-board-result` | `oven/oven` | `index`, `tutorials/compare-on-a-board`, `tutorials/index` |
+| `debug-a-script-paused` | `debug/tank` | `guides/run/debug-a-script` |
+| `edit-a-script-completion` | `tank` | `guides/write/edit-a-script` |
+| `find-a-wrong-value-paused` | `ship/ship` | `tutorials/find-a-wrong-value` |
+| `getting-started-window` | `tank` | `getting-started` |
+| `inspect-a-time-series-graph` | `series/tank` | `guides/see-results/inspect-a-time-series` |
+| `inspect-a-variable-editor` | `vectors/tank` | `guides/see-results/inspect-a-variable` |
+| `inspect-a-variable-table` | `tank` | `guides/see-results/inspect-a-variable` |
+| `interface-window` | `hub/Furuta Lab` | `reference/interface` |
+| `interface-workspace-debug` | `debug/tank` | `reference/interface` |
+| `interface-workspace-figures` | `tank` | `reference/interface` |
+| `interface-workspace-variables` | `tank` | `reference/interface` |
+| `look-at-a-figure-cursors` | `pump/tank` | `guides/see-results/look-at-a-figure`, `reference/interface` |
+| `look-at-a-figure-list` | `pump/tank` | `guides/see-results/look-at-a-figure` |
+| `make-a-package-dialog` | `pkg/tank` | `guides/share/make-a-package` |
+| `manage-files-menu` | `files/tank` | `guides/organise/manage-files`, `reference/interface` |
+| `new-script-first-cell` | `new/tank` | `guides/write/new-script` |
+| `open-a-folder-start` | `hub/Furuta Lab` | `guides/organise/open-a-folder`, `reference/interface` |
+| `open-an-example-banner` | `banner/tank` | `guides/organise/open-an-example` |
+| `organise-files` | `hub/Furuta Lab` | `guides/organise/index` |
+| `overview-window` | `plots/plots` | `index` |
+| `run-a-flow-workspace` | `flow/cart-pole` | `guides/run/run-a-flow` |
+| `run-code-after-run` | `code/tank` | `guides/run/run-code` |
+| `run-controls` | `tank` | `guides/run/index`, `reference/interface` |
+| `see-results-panels` | `tank` | `guides/see-results/index` |
+| `share-a-hub-guest` | `tank` | `guides/share/share-a-hub` |
+| `share-note` | `note/Furuta Lab` | `guides/share/index` |
+| `split-into-cells-rules` | `tank` | `guides/write/split-into-cells`, `reference/interface` |
+| `stop-or-restart-controls` | `stop/tank` | `guides/run/stop-or-restart` |
+| `tutorials-julixplot` | `ex3/03-julixplot` | `tutorials/index` |
+| `tutorials-notebook` | `ex2/02-notebook` | `tutorials/index` |
+| `tutorials-numerics` | `ex1/01-numerics` | `tutorials/index` |
+| `tutorials-swing-up` | `ex4/04-cart-pole-casadi` | `tutorials/index` |
+| `use-the-repl-entry` | `tank` | `guides/run/use-the-repl`, `reference/interface` |
+| `write-script` | `write/tank` | `guides/write/index` |
