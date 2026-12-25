@@ -5,7 +5,7 @@ JulixBase is Julix's own library for Julia. It adds [[concepts/time-series|time 
 1. In a terminal, run:
 
    ```sh
-   paperboat package add julia https://github.com/paperboatlab/JulixBase.jl
+   paperboat addon add julia-package https://github.com/paperboatlab/JulixBase.jl
    ```
 
 2. In Julix, run these lines in a script or in the REPL:
@@ -25,7 +25,7 @@ To plot series and runs, load JulixPlot beside it: `using JulixBase, JulixPlot`.
 
 ## Tips
 
-- To stay on one version, add a tag or a commit of the repository to the address: `…/JulixBase.jl@<commit>`.
+- To stay on one version, add a tag or a commit of the repository to the address: `…/JulixBase.jl@<commit>`. Write all 40 characters of the commit.
 - [[reference/functions/index|Functions]] lists everything JulixBase brings, with examples.
 
 ## Troubleshooting

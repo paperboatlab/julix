@@ -72,12 +72,13 @@ It prints every setting that you have changed so far:
 {
   "editor.keymap": "vim",
   "editor.tabSize": 2,
-  "rev": 1,
+  "moved.julix.toml": true,
+  "rev": 2,
   "version": 1
 }
 ```
 
-`rev` and `version` belong to Paperboat. The Paperboat guide has the [name of each setting](pb:paperboat/reference/settings#editor).
+`rev`, `version` and the line with `moved` belong to Paperboat. The Paperboat guide has the [name of each setting](pb:paperboat/reference/settings#editor).
 
 ## What the window remembers
 

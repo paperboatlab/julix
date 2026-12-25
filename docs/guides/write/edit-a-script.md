@@ -33,14 +33,13 @@ When you don't know the whole name, type its start: after `\al`, a list shows `\
 
 ## Find and change text
 
-Press {kbd}`Ctrl F` to find and replace. The fields open above the script, and {kbd}`Enter` goes to the next match.
+Press {kbd}`Ctrl F` to find and replace. The fields open above the script: {kbd}`Enter` goes to the next match, and **replace all** changes every match at once.
 
 These keys save the most typing:
 
 | Key | What it does |
 | --- | --- |
 | {kbd}`Ctrl /` | Turns the selected lines into comments, or back |
-| {kbd}`Ctrl D` | Selects the word, then its next match, so that you change them together |
 | {kbd}`Alt Up`, {kbd}`Alt Down` | Moves the line up or down |
 | {kbd}`Shift Alt Down` | Copies the line below itself |
 | {kbd}`Ctrl Shift K` | Deletes the line |

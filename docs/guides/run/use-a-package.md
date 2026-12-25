@@ -6,12 +6,12 @@ Julia's packages bring what the language itself doesn't have: tables of data, so
 
 1. In the Paperboat Launcher, open **Runtimes**, choose **julia** and open **Packages**.
 2. Press **Add packages** and type a name into **Search Julia packages**, for example `Roots`.
-3. Press **Add** beside the package you want. For a certain version, type it with the name: `Roots@1.6`.
+3. Press **Add** beside the package you want. For a certain version, type it with the name: `Roots@2.2`.
 
 In a terminal, one command does the same:
 
 ```sh
-paperboat package add julia Roots
+paperboat addon add julia-package Roots
 ```
 
 A notification in Julix says when the package is ready. The open session can use it at once, and the editor completes its names.

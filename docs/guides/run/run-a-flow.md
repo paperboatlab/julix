@@ -111,6 +111,7 @@ OrderedCollections.OrderedDict{String, Series} with 2 entries:
 | --- | --- |
 | *the flow file can't be read* | The file isn't in the session's folder, or it isn't a flow. Check the name, or give the whole path. |
 | *pick a results file (.pbr) and a signal* | A **From series** block has nothing to play. Give it a series with `data`, or choose a file in Simplicial. |
+| The run goes on and on | The length of the flow is 0 in Simplicial, so nothing ends it. Press **Interrupt**, and give `simulate` a `duration`. |
 | *the flow has no From series block …* | The name in `data` isn't the name of the block. Simplicial calls the first one that you add `from_series-1` and the next `from_series-2`. A flow shown in a [Malachite](pb:malachite/index) note has the names below its blocks. |
 | *two variables are called …* | You set a variable of the station without `station = true`, so the flow got a second one with this name. Take it out in Simplicial, and set it again with `station = true`. |
 | *… lists no objects* or *… has several object types* | `Station` can't tell which model you mean. Run the flow on the whole station: `simulate(JulixBase.load_station("file.pst"), "flow.psf")`. |

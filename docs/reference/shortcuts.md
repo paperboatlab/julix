@@ -14,9 +14,7 @@ Every key of Julix. The window has the same list: press {kbd}`Ctrl /` outside th
 | {kbd}`Ctrl Space` | Opens the list of names that fit |
 | {kbd}`Tab` | Takes the name that is offered, turns `\tau` into `τ`, or moves the line in |
 | {kbd}`Shift Tab` | Moves the line out |
-| {kbd}`Ctrl D` | Selects the word, and then its next match too |
-| {kbd}`Ctrl Shift L` | Selects every match of the selected text |
-| {kbd}`Ctrl Alt Up`, {kbd}`Ctrl Alt Down` | Puts a second cursor in the line above, or below |
+| {kbd}`Ctrl D` | Selects the word |
 | {kbd}`Alt L` | Selects the line |
 | {kbd}`Alt Up`, {kbd}`Alt Down` | Moves the line up, or down |
 | {kbd}`Shift Alt Up`, {kbd}`Shift Alt Down` | Copies the line above, or below |
@@ -24,7 +22,7 @@ Every key of Julix. The window has the same list: press {kbd}`Ctrl /` outside th
 | {kbd}`F3`, {kbd}`Shift F3` | Goes to the next match of what you search, or the one before |
 | {kbd}`Ctrl Alt G` | Goes to the line whose number you type |
 | {kbd}`Ctrl Home`, {kbd}`Ctrl End` | Goes to the first line, or the last |
-| {kbd}`Esc` | Closes the list or the search, and goes back to one cursor |
+| {kbd}`Esc` | Closes the list or the search |
 
 With the [[reference/settings#editor|keys of Vim or Helix]], the script takes theirs. The keys that run your code and those of the debugger stay the same.
 
@@ -63,7 +61,7 @@ The table opens when you [[guides/see-results/inspect-a-variable|edit a variable
 
 ## In Files, and on a Board
 
-**Files** has the same keys in every Paperboat app: [the tree of files](pb:paperboat/reference/shortcuts#the-tree-of-files). On a Board, {kbd}`Tab` goes from card to card, {kbd}`Del` takes the card off, and {kbd}`Ctrl Z` brings it back. After you press **Arrange**, the arrow keys move the card.
+**Files** has the same keys in every Paperboat app: [the tree of files](pb:paperboat/reference/shortcuts#the-tree-of-files). On a Board, {kbd}`Tab` goes through the cards and their buttons, {kbd}`Del` takes a card off, and {kbd}`Ctrl Z` brings it back. After you press **Arrange**, the arrow keys move the card.
 
 ## One key in several places
 

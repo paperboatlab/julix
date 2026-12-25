@@ -15,7 +15,7 @@ problem = ODEProblem(st; tspan, u, p, x0)
 
 `problem = ODEProblem(st; tspan, u, p, x0)` also gives the inputs, other parameters, and another start state.
 
-Use it for what [[reference/functions/simulate|simulate]] doesn't have: stopping at an event, a start state of your own, or one of the many other solvers. You need a package with a solver, such as OrdinaryDiffEqTsit5: `paperboat package add julia OrdinaryDiffEqTsit5`.
+Use it for what [[reference/functions/simulate|simulate]] doesn't have: stopping at an event, a start state of your own, or one of the many other solvers. You need a package with a solver, such as OrdinaryDiffEqTsit5: `paperboat addon add julia-package OrdinaryDiffEqTsit5`.
 
 ## Examples
 

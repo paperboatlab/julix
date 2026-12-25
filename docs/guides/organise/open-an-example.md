@@ -38,6 +38,8 @@ paperboat example open julix/02-notebook
 paperboat example copy julix/02-notebook --to ~/work
 ```
 
+The folder that takes the copy, here `~/work`, has to be there already.
+
 [Open an example](pb:paperboat/guides/packages/examples) in the Paperboat guide has more on the examples of all apps. In a shared hub, an example is copied into a new folder of the hub: see [[guides/share/share-a-hub|Work in a shared hub]].
 
 ## Troubleshooting

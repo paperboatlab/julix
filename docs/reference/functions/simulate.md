@@ -114,7 +114,7 @@ Each doubling of the start saves 0.17 seconds, because a small angle grows expon
 | --- | --- | --- | --- |
 | `u` | an input, see below | `0` | What drives the station. |
 | `p` | named tuple or `Dict` | those of `st` | Parameters and their values, by name. |
-| `duration` | number, 0 or more | the station's | How long to run, in seconds. |
+| `duration` | positive number | the station's | How long to run, in seconds. |
 | `solver` | a solver, see below | the station's | How the equations are solved. |
 | `dt` | positive number | the station's | The step in seconds, for the solvers with a fixed step. |
 | `rtol`, `atol` | positive numbers | the station's | The relative and the absolute tolerance. |

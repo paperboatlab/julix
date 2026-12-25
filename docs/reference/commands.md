@@ -43,9 +43,10 @@ In a hub, **Close folder** is called **Close hub**. In a hub that someone shares
 
 ## In a terminal
 
-The command `paperboat` starts and stops Julix without a window. These two lines copy an example into the folder `tries` and open the copy:
+The command `paperboat` starts and stops Julix without a window. These lines copy an example into a new folder `tries` and open the copy:
 
 ```sh
+mkdir tries
 paperboat example copy julix/02-notebook --to tries
 paperboat app open julix tries/02-notebook
 ```
