@@ -8,8 +8,7 @@ import { fileText } from "@paperboatlab/collab/text";
 import { Folder } from "../server/folder.ts";
 import { liveDocument } from "../server/liveDocument.ts";
 import { serveShared, type Access } from "../server/shared.ts";
-import { parseToml, writeBoard } from "../server/boardToml.ts";
-import { readBoard } from "../shared/boards.ts";
+import { BOARDS } from "../shared/boards.ts";
 import { download, twoEdits } from "./draftCopy.ts";
 import { launch, skip } from "./browser.ts";
 import { listening, portOf } from "./server.ts";
@@ -23,7 +22,7 @@ function fixture() {
   folder.create(file, start);
   folder.create("other.jl", "a = 3\n");
   folder.create("src/third.jl", "z = 4\n");
-  folder.create(board, writeBoard({ name: "Plots", columns: 6, cards: [] }));
+  folder.create(board, BOARDS.writeBoard({ name: "Plots", columns: 6, cards: [] }));
   return folder;
 }
 
@@ -349,12 +348,16 @@ test("what can't be saved is said above the script, and leaving it at once waits
   await bar.getByText("saved", { exact: true }).waitFor();
   const words = await bar.innerText();
   assert.match(words, /File\s+Edit/);
+  // the copy takes a moment, as on a loaded computer: the notice's second sentence comes when the server has it
+  await page.route("**/keep", async (route) => {
+    await new Promise((r) => setTimeout(r, 1000));
+    await route.continue();
+  });
   await paste(page, "a\0b", "other.jl");
-  await strip.waitFor();
-  assert.equal(
-    await strip.textContent(),
-    "What you typed can't be saved in this file: it has a character that a text file can't hold. A copy without it is kept.",
-  );
+  const said =
+    "What you typed can't be saved in this file: it has a character that a text file can't hold. A copy without it is kept.";
+  await strip.filter({ hasText: said }).waitFor();
+  assert.equal(await strip.textContent(), said);
   await bar.getByText("saved", { exact: true }).waitFor();
   assert.equal(await bar.innerText(), words, "the top bar and its menus stay as they were");
   assert.match(await page.locator(".cm-content").innerText(), /^x = 1/);
@@ -649,7 +652,7 @@ test("two signed-in windows type, undo locally, reconnect, change the hub's Boar
   await b.getByRole("tab", { name: /Runs/, selected: true }).waitFor();
   // an empty Board says where it is kept in the hub, not on the host's computer
   await a.getByText(/Its cards are kept in the folder, in \.paperboat\/julix\/boards\/(plots|runs)\.toml\./).waitFor();
-  const made = () => readBoard(parseToml(w.folder.read(".paperboat/julix/boards/runs.toml"))).name;
+  const made = () => BOARDS.parseBoard(w.folder.read(".paperboat/julix/boards/runs.toml")).name;
   assert.equal(made(), "Runs");
   await a.reload();
   await a.locator(".cm-content").waitFor();
@@ -920,8 +923,11 @@ test("shared Edit keys stay local and use the same editor and save command", { s
   assert.equal(await key(b, "Standard").getAttribute("aria-checked"), "true");
   await choose("Standard");
   await a.keyboard.type("i");
+  // "saved" may still be the word for the save before: this one's is there once the file has the letter
+  const whole = start.length + "vimhelixi".length;
+  for (let i = 0; i < 200 && w.folder.read(file).length < whole; i++) await a.waitForTimeout(50);
   await a.getByText("saved", { exact: true }).waitFor();
-  assert.equal(w.folder.read(file).length, start.length + "vimhelixi".length);
+  assert.equal(w.folder.read(file).length, whole);
 });
 
 test("Files, tabs and Board keys open the hub's files, never a hidden one, with checked saves", { skip }, async (t) => {

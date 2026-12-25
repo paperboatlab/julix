@@ -4,12 +4,14 @@
 // the results file the page made (client/board/boardResults.ts) written to a whole path.
 import fs from "node:fs";
 import path from "node:path";
-import type { BoardConflict, BoardFile, BoardList, Pinned } from "../../shared/boards.ts";
+import type { BoardList } from "@paperboatlab/ui/board/file";
+import { BoardChanged } from "@paperboatlab/ui/boards-server";
+import type { BoardCard, BoardFile, Pinned } from "../../shared/boards.ts";
 import { writeWhole } from "@paperboatlab/ui/write-server";
 import { say } from "../../shared/messages.ts";
 import { exampleLocked, FolderError } from "../folder.ts";
 import { absolute, throughLink } from "../paths.ts";
-import { BoardChanged, revOf } from "../boards.ts";
+import { BOARD_IDS, pinFigure } from "../boards.ts";
 import { type BoardCtx, type FolderCtx, Reply, type Routes } from "./context.ts";
 
 /** A zip whose first entry is manifest.toml, stored: how every .pbr starts (paperboat docs/pbr/container.md 1.5). */
@@ -21,7 +23,7 @@ const isPbr = (b: Buffer) =>
 
 export const boardRoutes: Routes<BoardCtx> = {
   // { boards: [{ file, board }], bad: [{ file, error }] }: a file that isn't a Board is listed in `bad`, and left as it is
-  "GET /api/boards": async ({ boards }): Promise<BoardList> => boards.list(),
+  "GET /api/boards": async ({ boards }): Promise<BoardList<BoardCard>> => boards.list(),
   // { board }: the Board kept in this file; a new file when there is none
   // { board, rev }: rev is the revision the change was made on (null: a new Board); a 409 with { conflict, board, rev }
   // when the Board is at another one now, or was removed (rev null too, unless `fresh`: the page makes a new Board).
@@ -32,8 +34,13 @@ export const boardRoutes: Routes<BoardCtx> = {
       return boards.put(params.file, body.board, rev, body.fresh === true);
     } catch (e) {
       if (!(e instanceof BoardChanged)) throw e;
-      const now: BoardConflict = { conflict: true, board: e.board, rev: e.board ? revOf(e.board) : null };
-      return new Reply(409, { error: e.message, id: e.id, ...now });
+      return new Reply(e.status, {
+        error: e.message,
+        id: BOARD_IDS[e.reason],
+        conflict: true,
+        board: e.board,
+        rev: e.rev,
+      });
     }
   },
   // { name }: the Board's new name, and its file's with it; answers the file it is in now
@@ -49,18 +56,17 @@ export const boardRoutes: Routes<BoardCtx> = {
     boards.putPin(params.file, params.id, body.pin),
   // { run, n }: figure n of that run copied beside the Board as the card's pinned data
   "POST /api/boards/:file/pins/:id/figure": async ({ boards, params, body, str, session }): Promise<Pinned> =>
-    boards.pinFigure(params.file, params.id, session.figures, str("run"), Number(body.n)),
+    pinFigure(boards, params.file, params.id, session.figures, str("run"), Number(body.n)),
   "DELETE /api/boards/:file/pins/:id": async ({ boards, params }) => {
     boards.keepPinned(params.file, params.id, undefined);
     return {};
   },
   // a results file in the folder (?path=), its bytes as base64: the page reads whether it is a Board's (Open in Board)
-  "GET /api/boards/results": async ({ q, folder }) => {
-    const abs = folder.resolve(q("path"));
-    if (path.extname(abs).toLowerCase() !== ".pbr") throw new FolderError(say("julix.msg.board-pbr-ending"));
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile())
-      throw new FolderError(say("julix.msg.file-not-found", { path: q("path") }), 404);
-    return { pbr: fs.readFileSync(abs).toString("base64") };
+  "GET /api/boards/results": async ({ q, folder, check }) => {
+    const rel = q("path");
+    if (path.extname(folder.resolve(rel)).toLowerCase() !== ".pbr")
+      throw new FolderError(say("julix.msg.board-pbr-ending"));
+    return { pbr: folder.bytes(rel, check).toString("base64") };
   },
 };
 

@@ -5,7 +5,8 @@ import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { FileOpReason, FileOps, Stamp, TrashItem } from "@paperboatlab/ui/files";
 import { docsUrl } from "./help.ts";
 import { heard, isAway, OTHER_PLACE, placeHeaders, placeQuery, shows } from "./place.ts";
-import type { Board, BoardFile, BoardList, Pinned, PinnedFigure } from "../shared/boards.ts";
+import type { BoardList } from "@paperboatlab/ui/board/file";
+import type { Board, BoardCard, BoardFile, Pinned, PinnedFigure } from "../shared/boards.ts";
 import type { Num } from "../shared/numbers.ts";
 import type {
   Breakpoint,
@@ -295,7 +296,7 @@ export const api = {
   /** What `removeFigures` took, back where it was. */
   restoreFigures: (token: string) => own<{ restored: boolean }>("POST", "/api/figures/restore", { token }),
   /** The folder's Boards (`.julix/boards/`, in a hub `.paperboat/julix/boards/`), and the files there that aren't Boards. */
-  boards: () => own<BoardList>("GET", "/api/boards"),
+  boards: () => own<BoardList<BoardCard>>("GET", "/api/boards"),
   /** A Board kept in its file (a new file when there is none); the server writes a burst of these once. `rev`: the
    *  revision the change was made on (null: a new Board); refused with `conflict` (the Board now) when it moved on, or
    *  was removed. `fresh`: a Board made here as a new one, kept even where one was removed. */

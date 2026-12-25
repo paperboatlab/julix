@@ -21,16 +21,18 @@ export type ViewAxisState =
 export type ViewState = { axes: ViewAxisState[] };
 import {
   axis2dToPlotProps,
+  interpreterOf,
   type SceneAxis2D,
   type SceneBlock,
   type SceneGridBlock,
   type SceneLegend,
   type FigureScene,
+  type Typeset,
 } from "./scene.ts";
 import { colorbarCellStyle, cssTracks, gapsOf, gridCells, type ColorbarPair } from "./layout.ts";
 import { Axis3Cell } from "./Axis3Cell.tsx";
 
-function LegendCell({ legend }: { legend: SceneLegend }) {
+function LegendCell({ legend, typeset }: { legend: SceneLegend; typeset?: Typeset }) {
   const horiz = legend.orientation === "horizontal";
   const showBg = legend.backgroundcolor && legend.backgroundcolor !== "transparent";
   return (
@@ -43,7 +45,7 @@ function LegendCell({ legend }: { legend: SceneLegend }) {
     >
       {legend.title ? (
         <div className="fig-legend-title">
-          <TexText text={legend.title} />
+          <TexText text={legend.title} interpreter={interpreterOf(typeset, legend.title)} />
         </div>
       ) : null}
       <div className="fig-legend-items">
@@ -101,7 +103,7 @@ function LegendCell({ legend }: { legend: SceneLegend }) {
                 />
               )}
             </svg>
-            <TexText text={entry.label} />
+            <TexText text={entry.label} interpreter={interpreterOf(typeset, entry.label)} />
           </div>
         ))}
       </div>
@@ -112,6 +114,7 @@ function LegendCell({ legend }: { legend: SceneLegend }) {
 function Axis2DCell({
   ax,
   twinx,
+  typeset,
   resetKey,
   linkedX,
   linkedY,
@@ -121,6 +124,7 @@ function Axis2DCell({
 }: {
   ax: SceneAxis2D;
   twinx?: SceneAxis2D;
+  typeset?: Typeset;
   resetKey: number;
   linkedX?: [number, number];
   linkedY?: [number, number];
@@ -128,7 +132,7 @@ function Axis2DCell({
   onLinkY: (groupId: number, lim: [number, number] | null) => void;
   onAxisViewChange: (patches: ViewAxisState[], modified: boolean) => void;
 }) {
-  const { layers, axes } = useMemo(() => axis2dToPlotProps(ax, twinx), [ax, twinx]);
+  const { layers, axes } = useMemo(() => axis2dToPlotProps(ax, twinx, typeset), [ax, twinx, typeset]);
   const lastViewKey = useRef("");
   const viewLimits = useMemo<PlotViewLimits | undefined>(() => {
     if (ax.linkX == null && ax.linkY == null) return undefined;
@@ -267,6 +271,7 @@ export function FigureView({
 
   const paperBg = scene.background !== "transparent" ? scene.background : "#ffffff";
   const links: FigureLinks = {
+    typeset: scene.typeset,
     paperBg,
     resetSeq,
     linkedX,
@@ -284,6 +289,7 @@ export function FigureView({
 
 /** What every axis of a figure shares: the paper, the reset, the limits of linked axes, and where a view's change goes. */
 type FigureLinks = {
+  typeset?: Typeset;
   paperBg: string;
   resetSeq: number;
   linkedX: Record<number, [number, number]>;
@@ -359,6 +365,7 @@ function FigureBlock({
       <Axis2DCell
         ax={block}
         twinx={twin}
+        typeset={links.typeset}
         resetKey={links.resetSeq}
         linkedX={block.linkX != null ? links.linkedX[block.linkX] : undefined}
         linkedY={block.linkY != null ? links.linkedY[block.linkY] : undefined}
@@ -371,6 +378,7 @@ function FigureBlock({
     return (
       <Axis3Cell
         ax={block}
+        typeset={links.typeset}
         background={links.paperBg}
         globalResetKey={links.resetSeq}
         onAxisViewChange={links.onAxisViewChange}
@@ -389,7 +397,7 @@ function FigureBlock({
           ticklabels={block.ticklabels}
           label={block.label || undefined}
           vertical={block.vertical}
-          interpreter="tex"
+          interpreter={interpreterOf(links.typeset, block.label)}
         />
       </div>
     );
@@ -404,10 +412,10 @@ function FigureBlock({
           color: block.color && block.color !== "transparent" ? block.color : undefined,
         }}
       >
-        <TexText text={block.text} />
+        <TexText text={block.text} interpreter={interpreterOf(links.typeset, block.text)} />
       </div>
     );
   }
-  if (block.kind === "legend") return <LegendCell legend={block} />;
+  if (block.kind === "legend") return <LegendCell legend={block} typeset={links.typeset} />;
   return null;
 }

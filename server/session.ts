@@ -197,6 +197,28 @@ export function splitAt(code: string): { code: string; line: number; then?: "cle
   return parts;
 }
 
+/** The line (from 1) of a part's first statement, past blank lines and comments (`#= =#` nest); 0 when it has none. */
+export function firstLine(code: string): number {
+  let depth = 0;
+  for (const [i, text] of code.split("\n").entries()) {
+    let rest = text.trim();
+    while (rest) {
+      if (depth || rest.startsWith("#=")) {
+        const mark = /#=|=#/.exec(rest);
+        if (!mark) break;
+        depth += mark[0] === "#=" ? 1 : -1;
+        rest = rest.slice(mark.index + 2).trim();
+      } else if (rest.startsWith("#")) break;
+      else return i + 1;
+    }
+  }
+  return 0;
+}
+
+/** A debug run across its parts (evalParts), each an eval of its own: what the person set while it runs goes on into
+ *  the next. `next`: a step or a Pause not reached yet. */
+type Debugging = { breakpoints: Breakpoint[]; next?: "step" | "pause"; stopped?: boolean };
+
 /** `include` in the session's namespace, as a module's own: the runtime's (a bare `Module(:Session)`) has none. */
 const INCLUDE =
   "isdefined(@__MODULE__, :include) || Core.eval(@__MODULE__, :(include(p::AbstractString) = Base.include(@__MODULE__, p); include(f::Function, p::AbstractString) = Base.include(f, @__MODULE__, p)))";
@@ -296,6 +318,7 @@ export class JuliaSession {
   running?: Run;
   /** The debug run's stop, while it waits (for a page that opens later than the event). */
   paused?: Paused;
+  private debugging?: Debugging;
   /** This session's runs, newest last (the console after a page reload); a new session starts empty. */
   runs: Run[] = [];
   variables: Variable[] = [];
@@ -605,7 +628,7 @@ export class JuliaSession {
 
   /** A run, its turn come: in the session (started first if need be), in its file's folder, its parts one after
    *  another; then its variables, and the run as it ended. */
-  private async execute(run: Run, out: RunOutput, guard: () => void, debug?: { breakpoints: Breakpoint[] }) {
+  private async execute(run: Run, out: RunOutput, guard: () => void, debug?: Debugging) {
     let state: "done" | "failed";
     let t0 = Date.now();
     try {
@@ -616,9 +639,10 @@ export class JuliaSession {
       run.state = "running";
       run.started = new Date().toISOString();
       this.running = run;
+      this.debugging = debug;
       out.send();
       t0 = Date.now();
-      await this.enterFolder(s, run.source);
+      await this.enterFolder(s, run);
       run.runtime = {
         name: s.rt.hello?.runtime.name ?? "",
         version: s.rt.hello?.runtime.version ?? "",
@@ -647,7 +671,7 @@ export class JuliaSession {
     }
     run.ms = Date.now() - t0;
     if (debug) {
-      this.paused = undefined;
+      this.paused = this.debugging = undefined;
       this.emit({ type: "debug", paused: null, run: run.id, ended: true });
     }
     await this.refreshVariables(); // before "done", so a finished run never shows the variables before it
@@ -661,9 +685,10 @@ export class JuliaSession {
     out.send();
   }
 
-  /** The session in `source`'s folder (`enter`), unless it is there already; its cell is the file's path there. */
-  private async enterFolder(s: Session, source: string) {
-    if (s.source === source) return;
+  /** The session in the run's folder (`enter`); its cell is the file's path there. A file run whole starts there
+   *  each time; a cell, a line or the console's next line goes on where the code before it left the session. */
+  private async enterFolder(s: Session, { source, kind }: Run) {
+    if (s.source === source && kind !== "file") return;
     let cell = "";
     await s.rt.request(
       "eval",
@@ -676,27 +701,25 @@ export class JuliaSession {
     s.cell = cell || source;
   }
 
-  /** A run's code: a debug run as one, any other in parts at its clear() and clc() (splitAt), each at its own lines.
-   *  After `clear()` the session starts afresh; after `clc()` the console is cleared. The last part's value. */
-  private async evalParts(
-    s: Session,
-    run: Run,
-    out: RunOutput,
-    guard: () => void,
-    debug?: { breakpoints: Breakpoint[] },
-  ) {
-    const parts = debug ? [{ code: run.code, line: 1 } as ReturnType<typeof splitAt>[number]] : splitAt(run.code);
+  /** A run's code in parts at its clear() and clc() (splitAt), each at its own lines: after `clear()` the session
+   *  starts afresh; after `clc()` the console is cleared. The last part's value, or where a debug run was stopped. */
+  private async evalParts(s: Session, run: Run, out: RunOutput, guard: () => void, debug?: Debugging) {
     let result: EvalResult | undefined;
-    for (const part of parts) {
+    for (const part of splitAt(run.code)) {
       guard();
-      if (part.code.trim())
-        result = await this.evalPart(s, run, out, atLine(part.code, run.line + part.line - 1), debug);
+      if (debug?.stopped) return { data: null, stopped: true }; // Stop between two parts
+      const line = run.line + part.line - 1;
+      if (part.code.trim()) {
+        const first = firstLine(part.code);
+        result = await this.evalPart(s, run, out, atLine(part.code, line), debug, first && line + first - 1);
+      }
+      if (result?.stopped) return result;
       if (part.then) result = undefined; // its value is the last statement's: clear() and clc() have none
       if (part.then === "clear") {
         guard();
         await s.rt.request("reset"); // a fresh namespace: no variables
         s.source = undefined;
-        await this.enterFolder(s, run.source);
+        await this.enterFolder(s, run);
         await this.refreshVariables();
       } else if (part.then === "clc") {
         out.clc();
@@ -708,18 +731,31 @@ export class JuliaSession {
   }
 
   /** One part of a run: what it prints and shows goes to `out`; a debug run's stops go to the page as `debug`. */
-  private evalPart(s: Session, run: Run, out: RunOutput, code: string, debug?: { breakpoints: Breakpoint[] }) {
+  private evalPart(s: Session, run: Run, out: RunOutput, code: string, debug?: Debugging, first = 0) {
+    // a step or Pause the part before ended without reaching: a breakpoint on this part's first statement, gone again
+    // with the first stop
+    const next = debug?.next;
+    let added = next !== undefined && first > 0;
+    const stops = added ? [{ line: first, enabled: true, condition: "" }] : [];
     return s.rt.request<EvalResult>(
       "eval",
-      { code, cell: s.cell, ...(debug ? { debug: true, breakpoints: debug.breakpoints } : {}) },
+      { code, cell: s.cell, ...(debug ? { debug: true, breakpoints: [...stops, ...debug.breakpoints] } : {}) },
       (note) => {
         if (note.type === "debug") {
+          if (note.event === "stopped" && debug) {
+            if (added)
+              s.rt
+                .request("debug", { command: "breakpoints", file: s.cell, breakpoints: debug.breakpoints })
+                .catch(() => {});
+            added = false;
+            debug.next = undefined;
+          }
           this.paused =
             note.event === "stopped"
               ? {
                   run: run.id,
                   source: run.source,
-                  reason: String(note.reason),
+                  reason: next && note.line === first ? next : String(note.reason),
                   line: Number(note.line),
                   frames: note.frames as Paused["frames"],
                   locals: note.locals as Variable[],
@@ -739,6 +775,17 @@ export class JuliaSession {
   async debug(command: string, args: Record<string, unknown> = {}) {
     if (!this.session) return { running: false };
     const s = await this.session;
+    const d = this.debugging;
+    if (d) {
+      const depth = this.paused?.frames.length ?? 0; // a step counts only while the run waits
+      if (command === "breakpoints" && args.file === this.running?.source)
+        d.breakpoints = args.breakpoints as Breakpoint[];
+      else if (command === "stop") d.stopped = true;
+      else if (command === "pause") d.next = "pause";
+      else if (command === "continue") d.next = undefined;
+      else if (depth && (command === "into" || command === "over" || command === "out"))
+        d.next = command === "out" && depth === 1 ? undefined : "step"; // out of the script itself runs to its end
+    }
     // a file's breakpoints go by its cell (its absolute path), as the debug run set them
     if (command === "breakpoints" && args.file === s.source) args = { ...args, file: s.cell };
     return s.rt.request("debug", { command, ...args });
