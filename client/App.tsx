@@ -823,6 +823,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     run,
     setBreakpoints,
     toggleBreakpoint,
+    moveBreakpoints,
     bpItems,
     runConsole,
     runCellAtCursor,
@@ -1253,6 +1254,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     editor={editor}
                     breakpoints={breakpointsByFile}
                     onBreakpoint={toggleBreakpoint}
+                    onBreakpointsMoved={moveBreakpoints}
                     onFigure={(run, n) => showFigure({ run, n })}
                     appTheme={appTheme}
                     run={{
