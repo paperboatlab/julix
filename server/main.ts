@@ -15,6 +15,7 @@ import { Folder, FolderError, watchTree } from "./folder.ts";
 import { say } from "../shared/messages.ts";
 import { PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
 import { examples, hubAbove, hubAt, HubUnreadable, hubs, trusted } from "./hubs.ts";
+import { bringIntoHub } from "./intoHub.ts";
 import { remember, settings, watchSettings } from "./store.ts";
 import { JuliaSession } from "./session.ts";
 import type { ServerEvent, Workspace } from "../shared/types.ts";
@@ -198,6 +199,7 @@ export function serve(
       clearTimeout(timer);
       pending = new Set();
       folder = r ? new Folder(r, { locked: (p) => known.locked(p), scratch: scratchFor, hub: !!hub }) : null;
+      if (folder) bringIntoHub(folder); // the Boards and the rest it kept in `.julix/` before it was a hub
       try {
         folder?.clearTrash();
       } catch (e) {

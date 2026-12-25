@@ -1,8 +1,8 @@
 // The folders a person already has when Julix starts keeping its files under `.paperboat/`: a folder that still has
-// only `.malachite/` is a plain folder (no hub, nothing read from it), and a hub's Boards from before are left where
-// they were, not listed and not touched; a folder made a hub while Julix runs is a hub from the next time Julix is
-// told, and a folder is a hub only when it has `.paperboat/hub.toml`, whatever a hub list says. Nothing is
-// overwritten, moved or lost.
+// only `.malachite/` is a plain folder (no hub, nothing read from it), and a hub's Boards in `.julix/` from before it
+// was one move to the hub's folder (test/intoHub.test.ts has the rest); a folder made a hub while Julix runs is a hub
+// from the next time Julix is told, and a folder is a hub only when it has `.paperboat/hub.toml`, whatever a hub list
+// says. Nothing is overwritten or lost.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -45,7 +45,7 @@ test("a folder that only has .malachite/ is a plain folder: Julix keeps .julix/ 
   }
 });
 
-test("a hub with Boards from before keeps them in .julix/, untouched: Julix lists and writes .paperboat/julix/", {
+test("a hub with Boards from before has them: they are in .paperboat/julix/, where Julix lists and writes", {
   skip: process.platform === "win32",
 }, async () => {
   const tmp = tempDir("julix-oldboards-");
@@ -57,13 +57,12 @@ test("a hub with Boards from before keeps them in .julix/, untouched: Julix list
   put(lab, "pendulum.jl", "x = 1\n");
   put(lab, "gone.jl", "y = 2\n");
   const before = files(lab);
-  const oldJulix = under(lab, ".julix");
   const cli = fakeCli(path.join(tmp, "paperboat"), `#!/bin/sh\necho '[]'\n`);
   const { call, close } = await startServer(lab, { tmp, home: path.join(tmp, "pbhome"), bin: cli });
   try {
     assert.equal((await call("GET", "/api/workspace")).json.workspace.kind, "hub");
     const list = (await call("GET", "/api/boards")).json;
-    assert.deepEqual(list.boards, [], "the Board from before is not listed");
+    assert.deepEqual(names(list), ["old"], "the Board from before");
     assert.equal(list.dir, path.join(lab, ".paperboat", "julix", "boards"));
     assert.equal(
       (await call("PUT", "/api/boards/damping", { board: { name: "Damping", cards: [] }, rev: null })).status,
@@ -71,28 +70,28 @@ test("a hub with Boards from before keeps them in .julix/, untouched: Julix list
     );
     assert.deepEqual(
       (await call("GET", "/api/boards")).json.boards.map((b: { file: string }) => b.file),
-      ["damping"],
+      ["damping", "old"],
     );
     assert.equal((await call("POST", "/api/trash", { path: "gone.jl" })).status, 200);
     assert.ok(fs.existsSync(path.join(lab, ".paperboat", "julix", "boards", "damping.toml")));
     assert.equal(fs.readdirSync(path.join(lab, ".paperboat", "trash")).length, 1, "the hub's trash");
-    // what was there is as it was: every file from before, byte for byte, but the one trashed
+    // every file from before is there, byte for byte, the Boards' and figures' under .paperboat/, but the one trashed
     const after = files(lab);
-    for (const [f, text] of Object.entries(before)) if (f !== "gone.jl") assert.equal(after[f], text, f);
-    assert.deepEqual(under(lab, ".julix"), oldJulix, ".julix/ holds what it held: nothing added, changed or removed");
+    for (const [f, text] of Object.entries(before))
+      if (f !== "gone.jl") assert.equal(after[f.replace(/^\.julix\//, ".paperboat/julix/")], text, f);
+    assert.deepEqual(under(lab, ".julix"), {});
   } finally {
     await close();
   }
 });
 
-test("a plain folder made a hub while Julix runs is a hub when Julix is told: its new Boards are found after a restart", {
+test("a plain folder made a hub while Julix runs is a hub when Julix is told, with the Boards it had", {
   skip: process.platform === "win32",
 }, async () => {
   const lab = path.join(tempDir("julix-madehub-"), "lab");
   put(lab, ".julix/boards/old.toml", BOARD);
   put(lab, ".julix/figures/r1/run.json", "{}\n");
   put(lab, "pendulum.jl", "x = 1\n");
-  const old = under(lab, ".julix");
   try {
     await julixOn(lab, async ({ call }) => {
       assert.equal((await call("GET", "/api/workspace")).json.workspace.kind, "folder");
@@ -103,21 +102,21 @@ test("a plain folder made a hub while Julix runs is a hub when Julix is told: it
       assert.deepEqual([w.kind, w.hub], ["hub", "h_furuta"]);
       const now = await list(call);
       assert.equal(now.dir, path.join(lab, ".paperboat", "julix", "boards"), "the hub's Boards");
-      assert.deepEqual(names(now), [], "the plain folder's Board is not seen any more");
+      assert.deepEqual(names(now), ["old"], "the plain folder's Board came along");
       assert.equal(
         (await call("PUT", "/api/boards/damping", { board: { name: "Damping", cards: [] }, rev: null })).status,
         200,
       );
-      assert.deepEqual(names(await list(call)), ["damping"]);
+      assert.deepEqual(names(await list(call)), ["damping", "old"]);
       assert.ok(fs.existsSync(path.join(lab, ".paperboat", "julix", "boards", "damping.toml")));
       assert.equal(fs.existsSync(path.join(lab, ".julix", "boards", "damping.toml")), false, "not in .julix/");
     });
-    // restarted: the folder opens as a hub, and the Board written after it became one is there
+    // restarted: the folder opens as a hub, with both
     await julixOn(lab, async ({ call }) => {
       assert.equal((await call("GET", "/api/workspace")).json.workspace.kind, "hub");
-      assert.deepEqual(names(await list(call)), ["damping"]);
+      assert.deepEqual(names(await list(call)), ["damping", "old"]);
     });
-    assert.deepEqual(under(lab, ".julix"), old, "what .julix/ held is as it was: not moved, changed or removed");
+    assert.deepEqual(under(lab, ".julix"), {});
   } finally {
     fs.rmSync(path.dirname(lab), { recursive: true, force: true });
   }
