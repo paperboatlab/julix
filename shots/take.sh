@@ -8,9 +8,18 @@ names=("$@")
 [ ${#names[@]} -gt 0 ] || { names=("$here"/*.scene.toml); names=("${names[@]##*/}"); names=("${names[@]%.scene.toml}"); }
 mkdir -p "$here/../docs/shots"
 failed=()
+# one scene; the shared hub with two guests needs two browsers, which guest/guest.mjs drives before shots draws
+take() {
+  if [ "$1" = julix-share-a-hub-guest ]; then
+    "$(dirname "$(dirname "$(command -v shots)")")/bin/inhome" node "$here/guest/guest.mjs" > /dev/null &&
+      shots render "$here/$1.scene.toml" > /dev/null
+  else
+    shots run "$here/$1.scene.toml" > /dev/null
+  fi
+}
 for n in "${names[@]}"; do
   SECONDS=0
-  if shots run "$here/$n.scene.toml" > /dev/null; then
+  if take "$n"; then
     mv "$here/$n-light.webp" "$here/$n-dark.webp" "$here/../docs/shots/"
     echo "$n ${SECONDS}s  light $(du -k --apparent-size "$here/../docs/shots/$n-light.webp" | cut -f1) KB, dark $(du -k --apparent-size "$here/../docs/shots/$n-dark.webp" | cut -f1) KB"
   else
