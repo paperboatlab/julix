@@ -101,6 +101,12 @@ body {
 .needs-line:empty {
   display: none;
 }
+/* under the line the script keeps three lines (useScriptNeeds.tsx says how high that makes its panel): in a window too
+   low for them the console gives up what is missing, to its strip at most */
+.mid > .needs-line:not(:empty) ~ .cons {
+  flex-shrink: 1;
+  min-height: var(--panel-foot-height);
+}
 .needs-line > .needs-notice {
   overflow-y: auto;
 }
