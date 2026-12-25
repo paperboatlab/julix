@@ -58,7 +58,7 @@ kind = "number"
 n = 1
 on = { lines = 13 }
 place = "right"
-dx = -600
+dx = -470
 
 [[mark]]
 kind = "number"
@@ -70,7 +70,6 @@ dx = 150
 [[mark]]
 kind = "number"
 n = 3
-on = { text = "rem(gap, 360, RoundNearest)" }
-place = "top"
-dx = 20
-dy = 3
+on = { css = ".dbg .dhead", nth = 3 }
+place = "right"
+dx = -190

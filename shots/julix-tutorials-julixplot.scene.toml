@@ -1,6 +1,6 @@
 version = 1
 app = "julix"
-size = [1280, 620]
+size = [1280, 580]
 name = "julix-tutorials-julixplot"
 
 [shots]
@@ -32,6 +32,8 @@ click = { label = "Hide REPL" }
 [[step]]
 click = { label = "Figure width" }
 [[step]]
-press = "End"
+press = "Shift+ArrowLeft Shift+ArrowLeft Shift+ArrowLeft Shift+ArrowLeft Shift+ArrowLeft Shift+ArrowLeft"
+[[step]]
+eval = "document.activeElement.blur()"
 [[step]]
 sleep = 3

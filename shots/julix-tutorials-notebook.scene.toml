@@ -1,6 +1,6 @@
 version = 1
 app = "julix"
-size = [1200, 760]
+size = [1200, 700]
 name = "julix-tutorials-notebook"
 
 [shots]
@@ -8,7 +8,6 @@ date = "2026-12-18T10:00:00"
 [shots.crop]
 on = [{ help = "julix.panel.script" }, { help = "julix.panel.figure" }]
 pad = 0
-ratio = "16:10"
 
 [open]
 launch = "julix"
@@ -28,9 +27,15 @@ click = { label = "Hide Files" }
 [[step]]
 click = { label = "Hide Workspace" }
 [[step]]
-click = { text = "→ figure 1" }
+click = { label = "Hide REPL" }
 [[step]]
-sleep = 2
+click = { lines = 11 }
+[[step]]
+press = "ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown"
+[[step]]
+press = "Control+Enter"
+[[step]]
+sleep = 8
 [[step]]
 click = { label = "Hide REPL" }
 [[step]]

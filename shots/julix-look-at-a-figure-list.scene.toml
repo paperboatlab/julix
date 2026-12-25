@@ -5,8 +5,8 @@ name = "julix-look-at-a-figure-list"
 [shots]
 date = "2026-12-18T10:00:00"
 [shots.crop]
-on = { help = "julix.panel.workspace" }
-pad = 0
+on = [{ label = "Hide Workspace" }, { text = "Variables 10 Debug Figures 4" }, { css = ".fcard", nth = 4 }]
+pad = 8
 
 [open]
 launch = "julix"
@@ -38,11 +38,11 @@ eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = awa
 [[step]]
 sleep = 3
 [[step]]
-click = { css = "[data-help=\"julix.panel.workspace\"] [role=tab]", nth = 3 }
+click = { text = "Figures 4" }
 [[step]]
 sleep = 2
 [[step]]
-hover = { css = ".fcard", nth = 4 }
+eval = "[...document.querySelectorAll('[aria-label=\\'Delete Figure 1 of tank.jl\\']')].pop().focus({ focusVisible: false })"
 [[step]]
 sleep = 1
 
@@ -50,20 +50,20 @@ sleep = 1
 kind = "number"
 n = 1
 on = { css = ".frun", nth = 3 }
-place = "top"
-dx = 30
-dy = 4
+place = "center"
+dx = -20
 
 [[mark]]
 kind = "number"
 n = 2
 on = { css = ".fcard", nth = 4 }
-place = "right"
-dx = -60
+place = "center"
+dx = 24
+dy = -18
 
 [[mark]]
 kind = "number"
 n = 3
-on = { label = "Delete Figure 1 of tank.jl", nth = 2 }
+on = { label = "Delete Figure 1 of tank.jl" }
 place = "left"
-dx = -6
+dx = -20
