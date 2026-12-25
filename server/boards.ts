@@ -28,7 +28,14 @@ import {
   readBoard,
   readPinned,
 } from "../shared/boards.ts";
-import { checkWithin, checkWritable, removeWithin, writeWhole } from "@paperboatlab/ui/write-server";
+import {
+  checkWithin,
+  checkWritable,
+  readWithin,
+  removeWithin,
+  WriteError,
+  writeWhole,
+} from "@paperboatlab/ui/write-server";
 import { say } from "../shared/messages.ts";
 import { parseToml, TomlError, writeBoard } from "./boardToml.ts";
 import type { Figures } from "./figures.ts";
@@ -162,7 +169,7 @@ export class Boards {
     for (const file of names.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
       try {
         if (!isBoardFile(file)) throw new BoardInvalid("the file's name can't be a Board's");
-        const board = this.pending.get(file) ?? parse(fs.readFileSync(path.join(this.dir, file + EXT), "utf8"));
+        const board = this.pending.get(file) ?? parse(this.text(path.join(this.dir, file + EXT)));
         out.boards.push({ file, board, rev: revOf(board) });
       } catch (e) {
         out.bad.push({ file, error: this.said(why(e)) } satisfies BoardProblem);
@@ -189,9 +196,14 @@ export class Boards {
 
   /** A file's text. In a shared hub what a link leads to outside the folder reads as no file. */
   private text(p: string): string {
-    if (this.closed && !this.fileInside(p))
-      throw Object.assign(new Error(`${p}: not a file of the folder`), { code: "ENOENT" });
-    return fs.readFileSync(p, "utf8");
+    if (!this.closed || !this.within) return fs.readFileSync(p, "utf8");
+    const none = () => Object.assign(new Error(`${p}: not a file of the folder`), { code: "ENOENT" });
+    if (!this.fileInside(p)) throw none();
+    try {
+      return readWithin(this.within, p).toString("utf8");
+    } catch (e) {
+      throw e instanceof WriteError && (e.reason === "link" || e.status === 404) ? none() : e;
+    }
   }
 
   /** One Board, as the server holds it (what is waiting to be written goes first). */

@@ -55,12 +55,11 @@ export const boardRoutes: Routes<BoardCtx> = {
     return {};
   },
   // a results file in the folder (?path=), its bytes as base64: the page reads whether it is a Board's (Open in Board)
-  "GET /api/boards/results": async ({ q, folder }) => {
-    const abs = folder.resolve(q("path"));
-    if (path.extname(abs).toLowerCase() !== ".pbr") throw new FolderError(say("julix.msg.board-pbr-ending"));
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile())
-      throw new FolderError(say("julix.msg.file-not-found", { path: q("path") }), 404);
-    return { pbr: fs.readFileSync(abs).toString("base64") };
+  "GET /api/boards/results": async ({ q, folder, check }) => {
+    const rel = q("path");
+    if (path.extname(folder.resolve(rel)).toLowerCase() !== ".pbr")
+      throw new FolderError(say("julix.msg.board-pbr-ending"));
+    return { pbr: folder.bytes(rel, check).toString("base64") };
   },
 };
 
