@@ -10,7 +10,7 @@ Inside the file is a compiled program, a WebAssembly module. It has the equation
 
 *A station is made once, from C++ or from Modelica. Whoever runs it runs the same module.*
 
-You can check it with a flow, a block diagram that Simplicial keeps in a file. Here Paperboat runs the flow of [[tutorials/balance-a-cart-pole|the cart-pole tutorial]] from a terminal and keeps the results:
+You can check it with a flow, a block diagram that Simplicial keeps in a file. Here Paperboat runs the flow of [[tutorials/balance-a-cart-pole|the cart-pole tutorial]] from a terminal and keeps the results. It knows the station once Simplicial has opened `cart-pole.pst`, as in the tutorial:
 
 ```sh
 paperboat run balance.psf --results balance.pbr
