@@ -1,7 +1,7 @@
 // The Julix app server: `julix [<folder>] [--port N]`. Serves the page (dist/), a JSON API over the
 // workspace and its Julia session, and Server-Sent Events for what changes (files, runs, variables, the
-// session). It listens on 127.0.0.1 only and answers only requests addressed to it (Host) from its own
-// page (Origin), so a web page elsewhere can't drive it.
+// session). It listens on 127.0.0.1 only and answers only the programs of the user it runs as, and of these only
+// requests addressed to it (Host) from its own page (Origin), so a web page elsewhere can't drive it.
 import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -13,7 +13,7 @@ import { EngineState } from "./engineState.ts";
 import { Examples, scratchFor } from "./examples.ts";
 import { Folder, FolderError, watchTree } from "./folder.ts";
 import { say } from "../shared/messages.ts";
-import { PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
+import { ownUserOnly, PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
 import { examples, hubAbove, hubAt, HubUnreadable, hubs, trusted } from "./hubs.ts";
 import { remember, settings, watchSettings } from "./store.ts";
 import { JuliaSession } from "./session.ts";
@@ -417,6 +417,7 @@ export function serve(
       return failed(res, e);
     }
   });
+  ownUserOnly(server, "Julix");
 
   // settings.json changed (another app, the Launcher, another window): every page takes it at once
   const unwatch = watchSettings(() => emit({ type: "settings", settings: settings() }));
