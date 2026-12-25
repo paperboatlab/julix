@@ -2,7 +2,7 @@
 
 Julix is the Paperboat app for technical computing in Julia. You write a script, run it one part at a time, and see its values and figures beside the code.
 
-On this page you write a short script that fits a model to a measured step response, run it, change it and save its figure. It takes about 15 minutes, most of it the first start of Julia.
+On this page you write a short script that fits a model to a measured step response, run it, change it and save its figure. It takes about 15 minutes, a few of them for the first start of Julia.
 
 > [!note] Picture: julix-getting-started-window
 > **Shows:** the whole Julix window after a run, with every panel open.
