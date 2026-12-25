@@ -7,6 +7,7 @@ import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { held } from "@paperboatlab/collab/hold";
 import { FolderTrash, TrashError, stampOf, type Stamp, type TrashEntry } from "@paperboatlab/ui/trash-server";
 import { checkWithin, readWithin, WriteError, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
@@ -262,14 +263,17 @@ export class Folder {
    *  elsewhere since it was read), and (415) when it holds something that isn't text. */
   write(rel: string, text: string, base?: string) {
     const abs = this.writable(rel);
-    // checked last, right before the new text takes the file's place: a write from elsewhere can still land between
-    // the two (no lock across editors), but only in that instant, not while the text was being written
-    const check = () => {
-      const now = textAt(abs, rel);
-      if (base !== undefined && now !== undefined && hashOf(now) !== base)
-        throw new FolderError(say("julix.msg.changed-on-disk", { path: rel }), 409);
-    };
-    writeWhole(abs, text, { check, followLink: true, within: this.root });
+    // checked last, right before the new text takes the file's place. The app's own programs (the share, another Julix)
+    // hold a file while they write it, so none of them writes between the two; another editor's write still can
+    held(fs.existsSync(abs) ? fs.realpathSync(abs) : abs, ({ keep, stands }) => {
+      const check = () => {
+        keep();
+        const now = textAt(abs, rel);
+        if ((base !== undefined && now !== undefined && hashOf(now) !== base) || !stands())
+          throw new FolderError(say("julix.msg.changed-on-disk", { path: rel }), 409);
+      };
+      writeWhole(abs, text, { check, followLink: true, within: this.root });
+    });
   }
 
   /** A new file; a free name (`-2`, `-3`…) if this one is taken. Returns its path. */

@@ -11,6 +11,7 @@ import { serveShared, type Access } from "../server/shared.ts";
 import { BOARDS } from "../shared/boards.ts";
 import { download, twoEdits } from "./draftCopy.ts";
 import { launch, skip } from "./browser.ts";
+import { otherWriter } from "./otherWriter.ts";
 import { listening, portOf } from "./server.ts";
 
 const file = "script.jl",
@@ -546,6 +547,34 @@ test("a failed write is held, retried and recovered before replacement", (t) => 
   fs.unlinkSync(folder.resolve(file));
   assert.equal(doc.handle(scope, "steps", body).status, 409);
   assert.ok(!fs.existsSync(folder.resolve(file)));
+});
+
+test("what is typed while the host's own window writes the file stays, and so does what it wrote", async (t) => {
+  const folder = fixture();
+  t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
+  const scope = { workspace: folder.root, window: "one", actor: "first", document: file };
+  const doc = liveDocument(
+    folder,
+    file,
+    () => true,
+    () => {},
+  );
+  const type = (words: string) =>
+    doc.handle(scope, "steps", {
+      ...doc.head(),
+      steps: [ChangeSet.of({ from: 0, insert: words }, doc.size()).toJSON()],
+      batch: words,
+    });
+  const other = await otherWriter(folder.resolve(file), "y = 2", "y = 22");
+  // the window's change came first: the page puts its words after it, and sends them again
+  assert.equal(type("# one\n").status, 409);
+  assert.equal(type("# one\n").status, 200);
+  assert.equal(await other.done, 0);
+  assert.equal(folder.read(file).replaceAll("\r", ""), `\ufeff# one\nx = 1\ny = 22\nz = 3`);
+  assert.deepEqual(
+    fs.readdirSync(folder.root).filter((name) => name.endsWith(".writing")),
+    [],
+  );
 });
 
 async function windows() {

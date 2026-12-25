@@ -40,7 +40,18 @@ export class FigureBoundary extends Component<{ children: ReactNode }, { error: 
   }
 }
 
-export function Figure({ f, label, resetSeq }: { f: FigureRef; label: string; resetSeq: number }) {
+export function Figure({
+  f,
+  label,
+  resetSeq,
+  onPreviewed,
+}: {
+  f: FigureRef;
+  label: string;
+  resetSeq: number;
+  /** Its preview is saved, or it can't be drawn or read. */
+  onPreviewed?: () => void;
+}) {
   const [scene, setScene] = useState<FigureScene | null>(null);
   const [error, setError] = useState("");
   const key = `${f.run}/${f.n}`;
@@ -60,7 +71,7 @@ export function Figure({ f, label, resetSeq }: { f: FigureRef; label: string; re
       live = false;
     };
   }, [key, f.mime]);
-  // once drawn, the figure leaves its preview for the Figures list (ponytail: only figures shown here get one)
+  // once drawn, the figure leaves its preview for the Figures list
   const stage = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the figure's identity (its run and number), not on the object that carries it
   useEffect(() => {
@@ -74,13 +85,19 @@ export function Figure({ f, label, resetSeq }: { f: FigureRef; label: string; re
         { tries: 15, every: 1000 },
         () => live,
       );
-      if (png && live) api.saveThumb(f.run, f.n, png).catch(() => {});
+      if (!live) return;
+      if (png) await api.saveThumb(f.run, f.n, png).catch(() => {});
+      onPreviewed?.();
     }, 1200);
     return () => {
       live = false;
       clearTimeout(t);
     };
   }, [scene, key, f.thumb]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per error; the caller's function is new on each of its renders
+  useEffect(() => {
+    if (error) onPreviewed?.();
+  }, [error]);
   // the hooks above run on every render: an image figure and a JulixPlot one share this pane
   if (f.mime !== FIGURE)
     return (
@@ -96,4 +113,24 @@ export function Figure({ f, label, resetSeq }: { f: FigureRef; label: string; re
       </FigureBoundary>
     </div>
   );
+}
+
+/** The previews of the figures the pane never showed (a run's earlier ones): each is drawn out of sight, one at a
+ *  time, for the Figures list. */
+export function Previews({ figures }: { figures: FigureRef[] }) {
+  // the ones tried: one that can't be drawn or kept (a shared hub's viewer) is not tried again
+  const [tried, setTried] = useState<ReadonlySet<string>>(new Set());
+  const id = (f: FigureRef) => `${f.run}/${f.n}`;
+  const next = figures.find((f) => f.mime === FIGURE && !f.thumb && !tried.has(id(f)));
+  return next ? (
+    <div className="figoffscreen" aria-hidden inert>
+      <Figure
+        key={id(next)}
+        f={next}
+        label=""
+        resetSeq={0}
+        onPreviewed={() => setTried((s) => new Set(s).add(id(next)))}
+      />
+    </div>
+  ) : null;
 }

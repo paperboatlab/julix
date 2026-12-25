@@ -409,6 +409,18 @@ body {
   display: grid;
   place-items: center;
 }
+/* a figure drawn for its preview alone (Previews): laid out and painted, never seen or touched */
+.figoffscreen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 640px;
+  height: 420px;
+  display: flex;
+  opacity: 0;
+  pointer-events: none;
+}
 .figure-stage .figure-wait {
   color: var(--text-on-screen-muted);
   font: var(--size-3xs) var(--font-mono);
