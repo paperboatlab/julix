@@ -2,9 +2,9 @@
 // server on a synthetic hub, with a stand-in for paperboatd that counts the leases asked for: no Podman, no Julia.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import net from "node:net";
 import path from "node:path";
 import { test } from "node:test";
+import { daemon } from "./daemon.ts";
 import { quietCli, tempDir } from "./helpers.ts";
 import { type Started, startServer } from "./server.ts";
 
@@ -20,83 +20,6 @@ const until = async (what: string, ok: () => unknown, ms = 10_000) => {
   for (const end = Date.now() + ms; !(await ok()); await new Promise((r) => setTimeout(r, 20)))
     assert.ok(Date.now() < end, `waited for ${what}`);
 };
-
-/** A paperboatd whose Julia answers everything at once; `leases` are the modes of the leases asked for, `warmups` how
- *  often Julia was told to load the folder's packages. `on` is what a test does as one of these happens; a warm-up it
- *  answers with `false` says JulixPlot didn't load. */
-async function daemon(dir: string) {
-  const sock = path.join(dir, "d.sock"),
-    ipc = path.join(dir, "ipc");
-  fs.mkdirSync(ipc);
-  const leases: string[] = [],
-    warmups: true[] = [],
-    open = new Set<net.Socket>();
-  const on: { control?: (op: string, mode?: string) => void; warmup?: () => boolean } = {};
-  const frame = (c: net.Socket, m: object) => {
-    const body = Buffer.from(JSON.stringify(m));
-    const head = Buffer.alloc(4);
-    head.writeUInt32LE(body.length);
-    c.write(Buffer.concat([head, body]));
-  };
-  const runtime = net.createServer((c) => {
-    open.add(c);
-    c.on("error", () => {});
-    frame(c, { type: "hello", protocol: "paperboat-runtime/0", runtime: { name: "julia", version: "1.11.9" } });
-    let buf = Buffer.alloc(0);
-    c.on("data", (d) => {
-      buf = Buffer.concat([buf, d]);
-      while (buf.length >= 4 && buf.length >= 4 + buf.readUInt32LE(0)) {
-        const m = JSON.parse(buf.subarray(4, 4 + buf.readUInt32LE(0)).toString());
-        buf = buf.subarray(4 + buf.readUInt32LE(0));
-        let loads = true;
-        if (m.args?.cell === "julix: warm-up") {
-          warmups.push(true);
-          loads = on.warmup?.() ?? true;
-        }
-        frame(
-          c,
-          loads
-            ? { id: m.id, ok: true, result: m.op === "variables" ? [] : {} }
-            : { id: m.id, ok: false, error: { type: "LoadError", message: "JULIX-LOAD-FAILED" } },
-        );
-      }
-    });
-  });
-  const control = net.createServer((c) => {
-    open.add(c);
-    c.setEncoding("utf8");
-    c.on("error", () => {});
-    c.on("data", (d: string) => {
-      for (const line of d.split("\n").filter(Boolean)) {
-        const m = JSON.parse(line);
-        if (m.op === "acquire") leases.push(m.args.mode);
-        on.control?.(m.op, m.args?.mode);
-        const result =
-          {
-            acquire: { id: m.args?.mode, state: "running", ipc },
-            "runtimes.list": { runtimes: [{ name: "julia", version: "1.11.9", modes: ["session", "exec"] }] },
-            volumes: [],
-            ps: [],
-            logs: { text: "JULIX-DONE\n" },
-          }[m.op as string] ?? {};
-        c.write(`${JSON.stringify({ id: m.id, ok: true, result })}\n`);
-      }
-    });
-  });
-  await new Promise<void>((r) => runtime.listen(path.join(ipc, "runtime.sock"), r));
-  await new Promise<void>((r) => control.listen(sock, r));
-  return {
-    sock,
-    leases,
-    warmups,
-    on,
-    close: () => {
-      for (const c of open) c.destroy();
-      control.close();
-      runtime.close();
-    },
-  };
-}
 
 /** The hub "Furuta Lab" holding `files`, on a computer that has never started it; `open` starts Julix on it. */
 async function computer(files: Record<string, string>) {

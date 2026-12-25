@@ -253,6 +253,8 @@ export const api = {
     kind: Kind,
     args: { path?: string; code?: string; line?: number; debug?: boolean; breakpoints?: Breakpoint[] },
   ) => own<Run>("POST", "/api/run", { kind, ...args }),
+  /** A mesh file's figure, or the run that draws it (its end shows it). */
+  mesh: (path: string) => own<{ figure?: { run: string; n: number }; run?: Run }>("POST", "/api/mesh", { path }),
   paused: () => own<{ paused: Paused | null }>("GET", "/api/debug"),
   debug: (command: DebugCommand) => own<{ running: boolean }>("POST", "/api/debug", { command }),
   setBreakpoints: (file: string, breakpoints: Breakpoint[]) =>
