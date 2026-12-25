@@ -45,7 +45,7 @@ export function useServerEvents(on: {
   useEffect(
     () =>
       listen((e) => {
-        if (e.type === "install" || e.type === "needs" || e.type === "packages") on.needs(e);
+        if (e.type === "install" || e.type === "needs" || e.type === "packages" || e.type === "run") on.needs(e);
         if (e.type === "files") {
           reload();
           const c = on.current.current;

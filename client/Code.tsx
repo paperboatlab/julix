@@ -32,6 +32,7 @@ import { api, type Breakpoint, type Variable } from "./api.ts";
 import { followLines } from "./breakpointLines.ts";
 import type { Result } from "./results.ts";
 import { editorText, scriptText } from "./scriptText.ts";
+import { scriptWatch } from "./scriptWatch.ts";
 
 function cellLines(view: EditorView): DecorationSet {
   const doc = view.state.doc,
@@ -575,6 +576,7 @@ export function Code({
       connection ? link.extensions : typed,
       ...(language.id === "julia"
         ? [
+            scriptWatch,
             cells,
             busy ? running(busy) : [],
             results?.length ? chips(results, variables ?? [], (r, n) => fig.current?.(r, n)) : [],

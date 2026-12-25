@@ -556,17 +556,10 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const unsavedAt = guest
     ? (p: string) => guest.doc?.path === p && guest.connection?.session.status().head !== "saved"
     : localUnsaved;
-  // a shared hub's file is saved by itself a moment after the typing: each time it is
-  const liveHead = guest?.connection?.session.status().head;
-  const [liveSaves, setLiveSaves] = useState(0);
-  useEffect(() => {
-    if (liveHead === "saved") setLiveSaves((n) => n + 1);
-  }, [liveHead]);
   // the line over a script that names packages you don't have
   const needs = useScriptNeeds({
     path: !blocked && doc && !doc.notText && extOf(doc.path) === "jl" ? doc.path : null,
     text: textNow,
-    saved: guest ? liveSaves : (doc?.hash ?? ""),
     guest: !!guest,
     fail,
   });
