@@ -36,9 +36,10 @@ sleep = 1
 [[mark]]
 kind = "number"
 n = 1
-on = { text = "Help" }
+on = { text = "Kernel" }
 place = "bottom"
-dy = 6
+dx = 0
+dy = 12
 
 [[mark]]
 kind = "number"
