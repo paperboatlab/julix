@@ -221,9 +221,22 @@ test("Julia session edits and standalone Board signals round trip through JulixB
  b=Series(reshape([true,false],2,1);dt=1,name="flag")
  ${seriesCode("w", { cells: [[2, 7, 456]] })}
  @assert w.value[2,2,1]==456
- ${["s", "b", "z", "w", "w", "large"].map((n, i) => `print("|||")\n${values(n, i === 4 ? 100 : 16)}`).join("\n")}`);
+ p=Series([1.,2.,3.];dt=1,name="p")
+ ${seriesCode("p", { cells: [[2, 1, "missing"]] })}
+ @assert isequal(p.value,[1,missing,3])
+ m=Series([1 2;3 4];dt=1,name="m")
+ ${seriesCode("m", { cells: [[1, 2, "missing"]] })}
+ @assert isequal(m.value,[1 missing;3 4])
+ try
+ ${seriesCode("m", { cells: [[2, 0, "missing"]] })}
+ catch err
+ @assert err isa ArgumentError
+ end
+ @assert m.t==[0,1]
+ ${["s", "b", "z", "w", "w", "large", "p"].map((n, i) => `print("|||")\n${values(n, i === 4 ? 100 : 16)}`).join("\n")}`);
   assert.match(printed, /"size":\[3,1,1\]/);
-  const [s, b, z, preview, w, large] = printed.split("|||").slice(1).map(decoded);
+  const [s, b, z, preview, w, large, p] = printed.split("|||").slice(1).map(decoded);
+  assert.deepEqual(p.channels[0].values, [1, "missing", 3]);
   assert.deepEqual(s.meta?.shape, [1, 1]);
   assert.equal(preview.channels.length, 16);
   assert.equal(w.channels.length, 18);
