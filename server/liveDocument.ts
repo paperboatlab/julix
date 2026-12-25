@@ -3,6 +3,7 @@ import path from "node:path";
 import { ChangeSet } from "@codemirror/state";
 import { common, diff, matchesPosition, OrderedSession, type Scope, type Batch } from "@paperboatlab/collab/core";
 import { unfit } from "@paperboatlab/collab/file";
+import { inPackages, packageDirs } from "@paperboatlab/collab/hub";
 import { type LiveRoute, type Answer, type Adapter, STEPS } from "@paperboatlab/collab/session";
 import { writeNew, writeWhole } from "@paperboatlab/ui/write-server";
 import { type Folder, hashOf, nodeOf } from "./folder.ts";
@@ -20,46 +21,6 @@ export const others = (folder: Folder, file: string) =>
   [...OTHERS, ...folder.leave].includes(path.extname(file).slice(1).toLowerCase());
 /** The largest file, in bytes: what every change is held to. */
 export const LIMIT = 8 << 20;
-
-/** What each hub's own file named the last time it could be read. */
-const named = new Map<string, string[]>();
-
-/** The folders of the hub's own packages, in lower case: the host's computer installs them, so nobody else writes in
- *  them (Malachite's rule). `packages/`, and every folder hub.toml names, as written and where a link leads. While the
- *  file can't be read (a synced folder, a permission; an empty one is a sync client's placeholder) the last list read
- *  stands; with none, this throws and nothing of the hub is edited. */
-export function packageDirs(root: string): string[] {
-  let toml = "";
-  try {
-    toml = fs.readFileSync(path.join(root, ".paperboat", "hub.toml"), "utf8");
-  } catch {
-    /* told below */
-  }
-  if (!toml.trim()) {
-    const last = named.get(root);
-    if (last) return last;
-    throw new Error("The hub's packages can't be told while .paperboat/hub.toml can't be read");
-  }
-  const real = (abs: string) => {
-    try {
-      return fs.realpathSync(abs);
-    } catch {
-      return abs;
-    }
-  };
-  const dirs = ["packages", ...[...toml.matchAll(/path["']?\s*=\s*(["'])(.*?)\1/g)].map((m) => m[2])]
-    .map((p) => path.resolve(root, p))
-    .flatMap((abs) => [abs, real(abs)])
-    .map((abs) => path.relative(root, abs).split(path.sep).join("/").toLowerCase())
-    .filter((p) => p && !p.startsWith(".."));
-  named.set(root, dirs);
-  return dirs;
-}
-
-export function inPackages(file: string, packages: string[]) {
-  const low = file.toLowerCase();
-  return packages.some((d) => low === d || low.startsWith(`${d}/`));
-}
 
 /** Where a file of a shared hub that Julix may edit live is on disk; an Error that names the file when it may not: a
  *  file of the hub that is no link, not hidden, not another app's, in no hub of its own and none of the hub's packages.
@@ -163,7 +124,10 @@ export function liveDocument(
     let raw = disk(),
       state = read(raw),
       written = 0,
-      sequence = 0;
+      sequence = 0,
+      // the file as it last came from outside, and the lines of the live text that weren't in it: those typed here
+      outside = raw;
+    const typed = new Set<string>();
     const head = () => ({
       path: at,
       session: order.id,
@@ -210,10 +174,24 @@ export function liveDocument(
       emit({ type: "live-saved", ...head() });
       return true;
     }
+    /** Whether `next` is without a line that was typed here: a program saving what it had read before it was. The rule
+     *  of liveFile in @paperboatlab/collab/file, until Julix uses that itself (paperboat-collab#43). */
+    function drops(next: string) {
+      const had = new Set(outside.split("\n")),
+        will = new Set(next.split("\n")),
+        now = serialize(state).split("\n");
+      for (const line of now) if (!had.has(line)) typed.add(line);
+      return now.some((line) => typed.has(line) && !will.has(line));
+    }
     function refresh() {
       const next = disk();
-      if (next === raw || fold(next)) return;
-      if (written !== order.version && !keep(adapter.write(state))) throw new Error("Recovery unavailable");
+      if (next === raw) return;
+      // nothing typed leaves without a copy: neither a draft the file doesn't have, nor a line this change drops
+      const dropped = drops(next);
+      if ((written !== order.version || dropped) && !keep(adapter.write(state)))
+        throw new Error("Recovery unavailable");
+      outside = next;
+      if (fold(next)) return;
       state = read(next);
       raw = next;
       order.reset();
