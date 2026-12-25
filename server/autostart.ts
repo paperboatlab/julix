@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseToml } from "./boardToml.ts";
+import { parseToml } from "@paperboatlab/ui/board/file";
 import { readStore, writeStore } from "./store.ts";
 
 /** The files of a project Julia and Pkg read to decide what loads, and how. */

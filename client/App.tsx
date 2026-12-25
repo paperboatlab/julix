@@ -92,12 +92,6 @@ import { BoardView } from "./board/BoardView.tsx";
 import { saveBoard } from "./board/saveBoard.ts";
 import { boardOfPbr } from "./board/boardResults.ts";
 import { useBoards } from "./board/useBoards.ts";
-import { cardFor, cardOf, draggedName, lastUsed, withDropped, withoutCard } from "./board/model.ts";
-import { say } from "../shared/messages.ts";
-import { useBoardDrag } from "./board/useBoardDrag.ts";
-
-/** The id of the toast a drop on a Board leaves: shown again with the next drop's news, it is that one toast, replaced. */
-const DROP_NOTE = 372_000_001;
 
 /** Screenshot and annotate's files, as base64 for the server (POST /api/screenshots). */
 async function saveShots(files: ShotFile[]) {
@@ -275,7 +269,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     setFigureOpen(false);
   };
   const showFigure = (f: FigureRef) => {
-    setOnBoard(false);
+    boards.close();
     dispatch({ type: "figures/show", shown: f });
     openFigure();
   };
@@ -289,7 +283,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   }
   const shownFigure = shown && figures.find((f) => f.run === shown.run && f.n === shown.n);
   const panelToggle = (id: string, hide?: boolean) => {
-    setOnBoard(false); // a panel is the work's: the Board makes way for it
+    boards.close(); // a panel is the work's: the Board makes way for it
     if (id !== "f") return toggle(id, hide);
     if (!figureOpen) {
       if (hide === true) return;
@@ -299,166 +293,50 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     else toggle("f", hide);
   };
   const panelShown = (id: string) => (id === "f" ? figureOpen && fit.shown("f") : fit.shown(id));
+  // focus mode's key left the Board: the focus goes to the script, the main view it shows
+  const leftByFocus = useRef(false);
+  // The Board (julix#224 stage 5): in place of the script, the Figure pane and the Console, with Files and the
+  // Workspace panel slim bars at its sides. Both views stay laid out, one over the other (the kit's BoardSwitch): the
+  // switch is a cross-fade on --glide and lays nothing out, and going back finds every panel as it was. The Board key
+  // (Alt B) shows the Board used last and goes back; a variable's row or a figure's card dragged out of the Workspace
+  // panel shows it too (stage 6).
+  const boards = useBoards({
+    root: ws?.root ?? null,
+    figures,
+    variables,
+    show,
+    fail,
+    // focus mode's key takes the focus to the script, as what had it may be in a panel that key collapses
+    refocus: () => {
+      if (!leftByFocus.current) return false;
+      leftByFocus.current = false;
+      const v = editorView();
+      if (v?.dom.isConnected) v.focus();
+      else document.querySelector<HTMLElement>(".panel.ed")?.focus({ preventScroll: true });
+      return true;
+    },
+  });
+  const boardsNow = useRef(boards);
+  boardsNow.current = boards;
   // Focus mode (Ctrl Shift F, View › Focus mode; paperboat-ui#67): Files, Figure, Console and Workspace collapse, the
   // script stays; the same key opens them again as they were (their sizes are kept while collapsed)
-  const [onBoard, setOnBoard] = useState(false);
-  const [boardUndo, setBoardUndo] = useState<{ file: string; run: () => void }>();
-  const boardUndoChanged = useCallback((file: string, enabled: boolean, undo: () => void) => {
-    setBoardUndo((current) => (enabled ? { file, run: undo } : current?.file === file ? undefined : current));
-  }, []);
-  // focus mode's key left the Board: the focus goes to the script, the main view it shows (below)
-  const leftByFocus = useRef(false);
   const focusMode = useFocusMode({
     hidden,
     // focus mode hears its key itself (ahead of the registry): either way it shows the work, so it leaves the Board
     onHidden: (h) => {
-      leftByFocus.current = onBoard;
-      setOnBoard(false);
+      leftByFocus.current = boards.on;
+      boards.close();
       setHidden(h as Record<PanelId, boolean>);
     },
     remember: "julix.focus",
   });
-  // The Board (julix#224 stage 5): in place of the script, the Figure pane and the Console, with Files and the
-  // Workspace panel slim bars at its sides. Both views stay laid out, one over the other (the kit's BoardSwitch): the
-  // switch is a cross-fade on --glide and lays nothing out, and going back finds every panel as it was. The Board
-  // shown is the one used last (kept per folder in the browser); the Board key (Alt B) shows it and goes back.
-  const boards = useBoards(ws?.root ?? null, fail, show);
-  const boardsNow = useRef(boards);
-  boardsNow.current = boards;
-  // the one note a drop leaves is the kit's toast, shown by a fixed id: the next drop's replaces it, never stacks
-  const dropNote = (news: {
-    title: string;
-    detail?: string;
-    actions: { label: string; run: () => void; primary?: boolean }[];
-  }) => show({ ...news, id: DROP_NOTE, state: "done" });
-  const [viewing, setViewing] = useState<string | null>(null);
-  const shownBoard =
-    boards.list.find((b) => b.file === viewing) ??
-    (boards.draft?.file === viewing ? boards.draft : undefined) ??
-    (boards.spare?.file === viewing ? boards.spare : undefined) ??
-    lastUsed(boards.list, boards.last) ??
-    boards.draft;
-  const toBoard = (on: boolean) => {
-    if (on === onBoard || (on && !ws)) return;
-    if (on) {
-      const b = shownBoard ?? boards.open();
-      setViewing(b.file);
-      if (boards.list.some((x) => x.file === b.file)) boards.setLast(b.file);
-    }
-    setOnBoard(on);
-  };
-  const showBoard = useCallback(
-    (file: string) => {
-      setViewing(file);
-      boards.setLast(file);
-    },
-    [boards.setLast],
-  );
-  // Dragging to a Board (stage 6): a variable's row or a figure's card dragged out of the Workspace panel shows the
-  // Board the moment the pointer leaves the panel; passing over a tab shows that Board. A drop adds the card and goes
-  // back to the script, with a note to Show it (it settles in its place) or Undo; Esc or the strip just goes back.
-  const [landed, setLanded] = useState<string | null>(null);
-  const land = (id: string) => {
-    setLanded(null);
-    requestAnimationFrame(() => setLanded(id));
-  };
-  const viewingBefore = useRef<string | null>(null);
   const guestNow = useRef(guest);
   guestNow.current = guest;
-  const boardDrag = useBoardDrag({
-    onStart: () => {
-      viewingBefore.current = viewing;
-      setViewing((shownBoard ?? boards.open()).file);
-    },
-    onSwitch: () => setOnBoard(true),
-    onPeek: (file) => setViewing(file ?? boards.makeSpare().file),
-    onDrop: (item, file, at) => {
-      const to = boards.list.find((b) => b.file === file) ?? [boards.draft, boards.spare].find((b) => b?.file === file);
-      if (!to || to.file !== file) return;
-      // the Board's file now: renamed since the drop, it is in another
-      const goShow = (id: string) => () => {
-        const at = boardsNow.current.fileOf(file);
-        setViewing(at);
-        boardsNow.current.setLast(at);
-        setOnBoard(true);
-        land(id);
-      };
-      boards.setLast(file);
-      setViewing(file);
-      setOnBoard(false);
-      // what is on the Board already isn't added again: the note shows where it is
-      const there = cardFor(to.board, item);
-      if (there) {
-        dropNote({
-          title: say("julix.msg.board-card-there", { card: draggedName(item), board: to.board.name }).title,
-          actions: [{ label: "Show", run: goShow(there.id) }],
-        });
-        return;
-      }
-      const fresh = !boards.list.some((b) => b.file === file);
-      // the card is made on the Board as it is when the change is made (again, when another page changed it meanwhile)
-      let id = cardOf(item, to.board).id;
-      boards.change(file, (b) => {
-        const card = cardOf(item, b);
-        id = card.id;
-        return withDropped(b, card, at);
-      });
-      setLanded(id);
-      dropNote({
-        title: say("julix.msg.board-card-added", { card: draggedName(item), board: to.board.name }).title,
-        detail: "live",
-        actions: [
-          { label: "Show", run: () => goShow(id)() },
-          {
-            label: "Undo",
-            primary: true,
-            // only this card comes off; the Board this drop made goes too while nothing else is on it
-            run: () => {
-              const b = boardsNow.current;
-              const at = b.fileOf(file);
-              const now = b.list.find((x) => x.file === at)?.board;
-              if (fresh && now?.cards.every((c) => c.id === id)) b.remove(at);
-              else b.change(at, (x) => withoutCard(x, id));
-            },
-          },
-        ],
-      });
-    },
-    onEnd: (dropped) => {
-      if (!dropped) {
-        setOnBoard(false);
-        setViewing(viewingBefore.current);
-      }
-      boards.dropSpare();
-    },
-  });
-  const backTo = current ? baseName(current) : "the script";
-  const boardDragging = useMemo(
-    () =>
-      boardDrag.drag && {
-        ...boardDrag.drag,
-        peek: boardDrag.peek,
-        drop: boardDrag.drop,
-        cancel: boardDrag.cancel,
-        backTo,
-      },
-    [boardDrag, backTo],
-  );
   // the run dock (julix#273, julix#277): in the bay's bottom edge, in the script's view and in the Board's, so a run is
   // started, stopped and restarted from either. Both are drawn (the view not shown is inert, as its panels are) and
   // they are one dock: its open state is held here, and only the one on show may change it (a dock under the inert
-  // view must not close what the other is being used in) and has the page's Run controls (Ctrl .). Their places are
-  // measured again when a view's cross-fade ends: a view lands scaled to 98.5%, so a dock measured then sat off its
-  // bay's edge for good.
+  // view must not close what the other is being used in) and has the page's Run controls (Ctrl .).
   const [dockOpen, setDockOpen] = useState(false);
-  useEffect(() => {
-    const again = (e: Event) => {
-      const layer = e.target as HTMLElement;
-      if (layer.classList?.contains("board-layer")) layer.querySelector(".bay")?.dispatchEvent(new Event("pb:avoid"));
-    };
-    document.addEventListener("transitionend", again);
-    return () => document.removeEventListener("transitionend", again);
-  }, []);
   const runDock = (on: boolean) => (
     <RunNotch
       session={session}
@@ -492,32 +370,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       onOpenChange={on ? setDockOpen : undefined}
     />
   );
-  // the focus moves to the Board, and back to where it was in the work (the script, a panel) when the work shows again;
-  // focus mode's key takes it to the script, as what had it may be in a panel that key collapses
-  const focusWas = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    const seen = (e: FocusEvent) => {
-      const t = e.target as HTMLElement | null;
-      // not the run dock's keys: it is in both views, and focus put back in it would hold it open
-      if (t?.closest?.(".board-layer-work") && !t.closest(".notch")) focusWas.current = t;
-    };
-    document.addEventListener("focusin", seen);
-    return () => document.removeEventListener("focusin", seen);
-  }, []);
-  useEffect(() => {
-    if (onBoard) document.querySelector<HTMLElement>(".board-layer-board .board-view")?.focus({ preventScroll: true });
-    else if (leftByFocus.current) {
-      leftByFocus.current = false;
-      const v = editorView();
-      if (v?.dom.isConnected) v.focus();
-      else document.querySelector<HTMLElement>(".panel.ed")?.focus({ preventScroll: true });
-    } else {
-      const now = document.activeElement;
-      const lost = !now || now === document.body || !!now.closest(".board-layer-board, .win > .bar");
-      if (lost && focusWas.current?.isConnected) focusWas.current.focus({ preventScroll: true });
-    }
-  }, [onBoard]);
-
   // a results file (.pbr) isn't text: it says so, and one saved from a Board opens as a Board again (once: opened
   // again, the Board it made is shown while it is there)
   const adopted = useRef(new Map<string, string>());
@@ -541,9 +393,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     const there = had !== undefined ? b.list.find((x) => x.file === b.fileOf(had)) : undefined;
                     const made = there ? { file: there.file, name: there.board.name } : b.adopt(board);
                     adopted.current.set(p, made.file);
-                    b.setLast(made.file);
-                    setViewing(made.file);
-                    setOnBoard(true);
+                    b.open(made.file);
                     show(toast("julix.msg.board-opened", { name, board: made.name }));
                   },
                 },
@@ -939,7 +789,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       on: focusMode.on,
       onToggle: focusMode.toggle,
     },
-    board: { on: onBoard, onToggle: () => toBoard(!onBoard) },
+    board: { on: boards.on, onToggle: boards.toggle },
     figure: { shown: !!shownFigure && figureOpen, onClear: () => shownFigure && removal.clear(shownFigure) },
     theme,
     running,
@@ -977,7 +827,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
         if (v) openSearchPanel(v);
       },
       files: () => {
-        setOnBoard(false);
+        boards.close();
         showFiles();
       },
       switchApp: guest ? () => setSwitcher(guest.hub?.targets ?? []) : openSwitcher,
@@ -1018,14 +868,13 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const commands = (
     guest ? [...registry.map((c) => guestCommand(c, guest)), ...signOutCommands(guest)] : registry.concat(shot.commands)
   ).map((c) => {
-    if (!onBoard || c.id !== "edit.undo") return c;
-    const enabled = !!boardUndo && boardUndo.file === shownBoard?.file;
+    if (!boards.on || c.id !== "edit.undo") return c;
     return {
       ...c,
       label: "Undo Board change",
-      enabled,
+      enabled: !!boards.undo,
       why: "No Board removal of yours to undo.",
-      run: () => boardUndo?.run(),
+      run: () => boards.undo?.(),
     };
   });
   useShortcuts(commands);
@@ -1079,7 +928,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           notes={notes}
           shown={panelShown}
           onToggle={panelToggle}
-          board={ws ? { on: onBoard, onToggle: () => toBoard(!onBoard) } : undefined}
+          board={ws ? { on: boards.on, onToggle: boards.toggle } : undefined}
         />
 
         {info && !ws && (
@@ -1119,10 +968,10 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
         {ws && (
           <BoardSwitch
             className="ws-switch"
-            showBoard={onBoard}
+            showBoard={boards.on}
             board={
-              (onBoard || boards.list.length > 0 || boardDragging) &&
-              shownBoard && (
+              (boards.on || boards.list.length > 0 || boards.dragging) &&
+              boards.shown && (
                 <div className="ws board-ws">
                   <Panel
                     name="Files"
@@ -1131,23 +980,17 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     icon="folder"
                     width={FILES_W}
                     onHidden={() => {
-                      setOnBoard(false);
+                      boards.close();
                       toggle("l", false);
                     }}
                   />
                   <div className="mid bay" ref={tipsRef}>
                     <BoardView
-                      onUndoChange={boardUndoChanged}
                       boards={boards}
-                      shown={shownBoard}
-                      onShow={showBoard}
                       figures={figures}
                       variables={variables}
-                      show={show}
-                      fail={fail}
-                      drag={boardDragging}
-                      landed={landed}
                       home={home}
+                      backTo={current ? baseName(current) : "the script"}
                       onSave={(b, cards) =>
                         saveBoard(b, {
                           ...cards,
@@ -1162,7 +1005,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                         })
                       }
                     />
-                    {runDock(onBoard)}
+                    {runDock(boards.on)}
                   </div>
                   {!blocked && (
                     <Panel
@@ -1172,7 +1015,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                       icon="a-variables"
                       width={WORKSPACE_W}
                       onHidden={() => {
-                        setOnBoard(false);
+                        boards.close();
                         toggle("r", false);
                       }}
                     />
@@ -1290,7 +1133,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                 {/* the run dock stands in the console's strip, before its line in the tab order, which keeps Tab for
               completion */}
                 <Console
-                  dock={runDock(!onBoard)}
+                  dock={runDock(!boards.on)}
                   blocked={blocked}
                   runs={runs}
                   running={running}
@@ -1327,7 +1170,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     shown={figureOpen ? shown : null}
                     onCopy={copy}
                     onError={fail}
-                    onDragOut={ws ? boardDrag.start : undefined}
+                    onDragOut={ws ? boards.startDrag : undefined}
                     onShow={(f) => {
                       // the card that is selected, clicked again: deselected, and the pane next to the script closes
                       if (figureOpen && fit.shown("f") && shown?.run === f.run && shown.n === f.n) closeFigure();

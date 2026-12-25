@@ -1,9 +1,10 @@
 // The Workspace card: the session's variables (filtered by name), the debugger (Debug.tsx), and every
-// figure kept, by run. A variable's row and a figure's card are dragged out of it to a Board (board/useBoardDrag.ts).
+// figure kept, by run. A variable's row and a figure's card are dragged out of it to a Board (the kit's useFolderBoards).
 import {
   clockTime,
   Key,
-  RemoveKey,
+  PictureCard,
+  PictureCardGroup,
   Tabs,
   VariableEditor,
   VariableList,
@@ -213,56 +214,41 @@ export function WorkspacePanel({
             </p>
           )}
           {runs.map(([run, fs]) => (
-            <div key={run}>
-              <div className="frun">
-                <b>{sourceName(fs[0].source)}</b>
-                {clockTime(fs[0].time)}
-                <span>
-                  {fs.length} {fs.length === 1 ? "figure" : "figures"}
-                </span>
-                <RemoveKey label="Delete the figures of this run" onClick={() => onRemove(fs)} />
-              </div>
+            <PictureCardGroup
+              key={run}
+              name={sourceName(fs[0].source)}
+              time={clockTime(fs[0].time)}
+              count={`${fs.length} ${fs.length === 1 ? "figure" : "figures"}`}
+              onRemove={() => onRemove(fs)}
+              removeLabel="Delete the figures of this run"
+            >
               {fs.map((f) => (
-                <div key={f.n} className="fcard">
-                  <button
-                    type="button"
-                    className={`frow${shown?.run === run && shown.n === f.n ? " on" : ""}`}
-                    onClick={() => onShow({ run, n: f.n })}
-                    onKeyDown={(e) => {
-                      // Delete on a card deletes its figure (the kit's tree: Delete, never Backspace)
-                      if (e.key !== "Delete" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
-                      e.preventDefault();
-                      onRemove([f]);
-                    }}
-                    title={onDragOut ? "Show it; drag it to a Board" : undefined}
-                    draggable={!!onDragOut}
-                    onDragStart={
-                      onDragOut && ((e) => onDragOut({ kind: "figure", script: f.source, figure: f.n, run }, e))
-                    }
-                  >
-                    {f.mime !== FIGURE ? (
-                      <span className="fth">
-                        <img src={api.figure(f)} alt="" loading="lazy" draggable={false} />
-                      </span>
+                <PictureCard
+                  key={f.n}
+                  picture={
+                    f.mime !== FIGURE ? (
+                      <img src={api.figure(f)} alt="" loading="lazy" draggable={false} />
                     ) : f.thumb ? (
-                      <span className="fth paper">
-                        <img src={api.thumb(f)} alt="" loading="lazy" draggable={false} />
-                      </span>
+                      <img src={api.thumb(f)} alt="" loading="lazy" draggable={false} />
                     ) : (
-                      <span className="fth scene">plot</span>
-                    )}
-                    <span>
-                      <b>Figure {f.n}</b>
-                      <small>
-                        {sourceName(f.source)} ·{" "}
-                        {f.mime === FIGURE ? "JulixPlot" : f.mime === "image/png" ? "PNG" : "SVG"}
-                      </small>
-                    </span>
-                  </button>
-                  <RemoveKey label={`Delete Figure ${f.n} of ${sourceName(f.source)}`} onClick={() => onRemove([f])} />
-                </div>
+                      "plot"
+                    )
+                  }
+                  paper={f.mime === FIGURE && !!f.thumb}
+                  name={`Figure ${f.n}`}
+                  sub={`${sourceName(f.source)} · ${f.mime === FIGURE ? "JulixPlot" : f.mime === "image/png" ? "PNG" : "SVG"}`}
+                  wrap
+                  on={shown?.run === run && shown.n === f.n}
+                  onOpen={() => onShow({ run, n: f.n })}
+                  onRemove={() => onRemove([f])}
+                  onDragStart={
+                    onDragOut && ((e) => onDragOut({ kind: "figure", script: f.source, figure: f.n, run }, e))
+                  }
+                  title={onDragOut ? "Show it; drag it to a Board" : undefined}
+                  labels={{ remove: `Delete Figure ${f.n} of ${sourceName(f.source)}` }}
+                />
               ))}
-            </div>
+            </PictureCardGroup>
           ))}
         </div>
       )}

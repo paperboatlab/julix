@@ -11,8 +11,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import type { SocketMessage } from "@paperboatlab/collab/websocket";
 import type { Page, WebSocket } from "playwright-core";
-import { writeBoard, parseToml } from "../server/boardToml.ts";
-import { readBoard } from "../shared/boards.ts";
+import { type Board, BOARDS } from "../shared/boards.ts";
 import { mountShared } from "../server/gateway.ts";
 import { launch, skip } from "./browser.ts";
 import { cardOn, onDisk, drop, row, figureCard, workspace } from "./boardPage.ts";
@@ -130,7 +129,7 @@ async function fixture(t: TestContext, execute: boolean, articula = false) {
   fs.writeFileSync(here("second.jl"), "# second script");
   fs.mkdirSync(here(".hidden"));
   fs.writeFileSync(here(".hidden/secret.jl"), "hidden = 1");
-  fs.writeFileSync(here(board), writeBoard({ name: "Plots", columns: 6, cards: [] }));
+  fs.writeFileSync(here(board), BOARDS.writeBoard({ name: "Plots", columns: 6, cards: [] }));
   const browser = await launch();
   let gate = await share(root, execute);
   t.after(async () => {
@@ -500,7 +499,7 @@ Pic()`,
       await p.waitForFunction(() => document.querySelector<HTMLImageElement>(".board-figure img")?.naturalWidth === 40);
     await saved(a);
     assert.deepEqual(
-      readBoard(parseToml(fs.readFileSync(w.here(board), "utf8")))
+      BOARDS.parseBoard(fs.readFileSync(w.here(board), "utf8"))
         .cards.map((c) => c.kind)
         .sort(),
       ["figure", "variable"],
@@ -939,7 +938,7 @@ test("a Board file that can't be read is said and left as it is, until it can", 
   const bad = page.getByRole("list", { name: "Files that aren't Boards" });
   await bad.getByText(/plots\.toml isn't a Board file/).waitFor();
   assert.equal(fs.readFileSync(w.here(board), "utf8"), invalid);
-  fs.writeFileSync(w.here(board), writeBoard({ name: "Overview", columns: 6, cards: [] }));
+  fs.writeFileSync(w.here(board), BOARDS.writeBoard({ name: "Overview", columns: 6, cards: [] }));
   await bad.waitFor({ state: "detached" });
   await page.getByText("Nothing on this Board yet.").waitFor();
 });
@@ -1014,7 +1013,7 @@ println("plot ready")`,
   await choose(a, board);
   await choose(b, board);
   const root = path.dirname(w.here(script));
-  const speed = (x: ReturnType<typeof readBoard>) => x.cards.find((c) => c.name === "speed");
+  const speed = (x: Board) => x.cards.find((c) => c.name === "speed");
   await a.getByRole("button", { name: "Arrange" }).click();
   await a.getByRole("radiogroup", { name: "Size of speed" }).getByRole("radio", { name: "L", exact: true }).click();
   const resized = await onDisk(root, "plots", (x) => speed(x)?.size === "L", "resize");

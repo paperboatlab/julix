@@ -104,7 +104,7 @@ export async function saveBoard(
   }: SaveContext & {
     figures: readonly Figure[];
     variables: ReadonlyMap<string, Variable>;
-    /** A pinned card's copy (usePins' `load`). */
+    /** A pinned card's copy (the Boards' `pins.load`). */
     pinned: (c: BoardCard) => Promise<Pinned | null>;
     /** When the latest run started: the run a live variable shows. */
     lastRun?: string;

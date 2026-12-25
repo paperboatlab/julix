@@ -52,7 +52,8 @@ export async function plotted(page: Page, ws: string, run: string, count = 1, so
 
 /** The Workspace panel's Figures tab, and the card of figure `n` in it (the nth, newest run first). */
 export const figuresTab = (page: Page) => page.getByRole("tab", { name: /Figures/ });
-export const card = (page: Page, n: number) => page.locator(".frow", { hasText: `Figure ${n}` }).first();
+export const card = (page: Page, n: number) =>
+  page.locator(".pb-picture-card-face", { hasText: `Figure ${n}` }).first();
 
 /** Opens the Figure pane as a person does: the Figures tab, a figure's card. */
 export async function openFigurePane(page: Page, n = 1) {
