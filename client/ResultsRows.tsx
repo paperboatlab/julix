@@ -89,6 +89,7 @@ export function ResultsRows({
   open,
   onOpen,
   onSignals,
+  onError,
 }: {
   v: Variable;
   path: string;
@@ -99,6 +100,8 @@ export function ResultsRows({
   onOpen: (id: string) => void;
   /** What each of the file's signals is found by, as the file is read. */
   onSignals: (names: string[]) => void;
+  /** A picture or an export of the plot that failed. */
+  onError: (e: unknown) => void;
 }) {
   const shown = useResultsFile(path, v);
   const file = shown && "file" in shown ? shown.file : null;
@@ -138,7 +141,7 @@ export function ResultsRows({
             onOpen={() => onOpen(s.id)}
           >
             {/* the plot reads an edited file again by itself being made again; a growing one it follows */}
-            <Signal key={file.etag} file={file} s={s} />
+            <Signal key={file.etag} file={file} s={s} onError={onError} />
           </VariableRow>
         );
       })}
@@ -152,7 +155,7 @@ export function ResultsRows({
 export const matches = (name: string, filter: string) => name.toLowerCase().includes(filter.toLowerCase());
 
 /** An open signal: the kit's plot of it, and what the file says of it. */
-function Signal({ file, s }: { file: RemoteResults; s: ResultsSignal }) {
+function Signal({ file, s, onError }: { file: RemoteResults; s: ResultsSignal; onError: (e: unknown) => void }) {
   const view = useMemo(() => ({ signals: [s.id] }), [s.id]);
   return (
     <div className="insp">
@@ -161,7 +164,13 @@ function Signal({ file, s }: { file: RemoteResults; s: ResultsSignal }) {
         <small>Text: read it in the session</small>
       ) : (
         <div className="var-results-plot">
-          <ResultsPlot results={[file]} view={view} client={resultsFiles} app="julix" />
+          <ResultsPlot
+            results={[file]}
+            view={view}
+            client={resultsFiles}
+            app="julix"
+            onNotice={(text, failed) => failed && onError(new Error(text))}
+          />
         </div>
       )}
     </div>

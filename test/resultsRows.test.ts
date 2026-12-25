@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { type PbrAsk, withPbrFolder } from "@paperboatlab/ui/app-server";
 import { Control } from "../server/control.ts";
 import { Folder } from "../server/folder.ts";
@@ -107,6 +107,16 @@ async function begun(ask: PbrAsk, file: string) {
     finish: () => ask("POST", `write/${id}/finish`, { body: {} }),
   };
 }
+/** What the plot's ⋯ › `item` downloads as `name`. */
+async function exported(page: Page, plot: Locator, item: string, name: string) {
+  await plot.getByRole("button", { name: "More" }).click();
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("menuitem", { name: item, exact: true }).click(),
+  ]);
+  assert.equal(file.suggestedFilename(), name);
+  return fs.readFileSync(await file.path());
+}
 const curve = (page: Page, name: string) => row(page, name).locator("svg polyline");
 
 test(
@@ -147,6 +157,23 @@ test(
       await plot.locator("canvas").first().waitFor();
       assert.match(await plot.innerText(), /w_meas|Motor speed/);
       assert.doesNotMatch(await plot.innerText(), /u_cmd/);
+
+      // its picture, drawn by the kit: the trace, its name and its unit, as SVG and as PNG at twice the size
+      const svg = (await exported(page, plot, "Picture, SVG", "motor-step.svg")).toString("utf8");
+      assert.match(svg, /^<svg [^>]*width="\d+"/);
+      for (const text of ["Motor speed", "rad/s"]) assert.ok(svg.includes(text), `the SVG says ${text}`);
+      assert.doesNotMatch(svg, /u_cmd|NaN/);
+      const points = Math.max(...[...svg.matchAll(/ (?:d|points)="([^"]+)"/g)].map((m) => m[1].split(/[ML ]+/).length));
+      assert.ok(points > 30, `the trace's samples are in the SVG: ${points}`);
+      const png = await exported(page, plot, "Picture, PNG", "motor-step.png");
+      assert.equal(png.subarray(1, 4).toString("latin1"), "PNG");
+      const size = (name: string) => Number(new RegExp(`^<svg [^>]*${name}="(\\d+)"`).exec(svg)?.[1]);
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2 * size("width"), 2 * size("height")]);
+      // an export that fails says why
+      await page.route(/\/export\b/, (r) => r.fulfill({ status: 500, body: "" }));
+      await plot.getByRole("button", { name: "More" }).click();
+      await page.getByRole("menuitem", { name: "CSV, all", exact: true }).click();
+      await page.locator(".toast", { hasText: "Export CSV, all: the pbr service refused export (500)" }).waitFor();
       for (const theme of process.env.JULIX_SHOTS ? ["light", "dark"] : []) {
         await page.evaluate((next) => {
           document.documentElement.dataset.theme = next;

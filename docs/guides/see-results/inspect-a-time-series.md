@@ -53,7 +53,7 @@ The result of [[reference/functions/simulate|simulate]] opens in the same way, w
 
 ## Look at a results file
 
-A results file, `.pbr`, holds the signals of a run, from a script or from another app. Click one in **Files**, for example the `tank.pbr` of the page [[guides/share/save-results|Save results]]. Julix loads it as a variable with the name of the file, and the REPL shows the line it ran:
+A results file, `.pbr`, holds the signals of a run, from a script or from another app. Click one in **Files**, for example the `tank.pbr` of the page [[guides/share/save-results|Save results]]. Julix loads it as a variable with the name of the file, and the REPL shows the call:
 
 ```julia
 tank = load_results("tank.pbr")

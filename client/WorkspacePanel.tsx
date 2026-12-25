@@ -201,6 +201,7 @@ export function WorkspacePanel({
                       setOpenSeries(null);
                     }}
                     onSignals={(names) => setSignals((all) => ({ ...all, [v.results as string]: names }))}
+                    onError={onError}
                   />
                 )}
                 {v.recorded && (
