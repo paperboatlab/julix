@@ -299,8 +299,9 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     async settle(dir?: string) {
       if (!session || !path || !s?.joined || active?.trashed || active?.lost) return true;
       if (dir !== undefined && !under(path, dir)) return true;
-      const { saved } = await session.save();
-      return saved && !session.pending;
+      // `movedOn`, a script's only: the hub took what was asked, and newer words came since, another's as they type
+      const { saved, movedOn }: { saved: boolean; movedOn?: boolean } = await session.save();
+      return !!movedOn || (saved && !session.pending);
     },
     moved(from: string, to: string) {
       if (!active || !path || !under(path, from)) return;
