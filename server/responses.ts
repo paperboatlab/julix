@@ -60,15 +60,15 @@ export function failed(res: http.ServerResponse, e: unknown, told = (text: strin
   return send(res, 500, { error: told(String((e as Error).message ?? e)) });
 }
 
-/** A request's JSON body: an object ({} when empty); too large or not JSON is a refusal. */
+/** A request's JSON body: an object ({} when empty); too large (over `limit` characters) or not JSON is a refusal. */
 // biome-ignore lint/suspicious/noExplicitAny: a body is JSON the route reads as its own type
-export function json(req: http.IncomingMessage): Promise<any> {
+export function json(req: http.IncomingMessage, limit = 32 << 20): Promise<any> {
   return new Promise((resolve, reject) => {
     let s = "";
     req.setEncoding("utf8");
     req.on("data", (d) => {
       s += d;
-      if (s.length > 32 << 20) {
+      if (s.length > limit) {
         reject(new FolderError(say("julix.msg.bad-request", { why: "too large" }), 413));
         req.destroy();
       }

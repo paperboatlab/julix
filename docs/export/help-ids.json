@@ -559,6 +559,11 @@
       "title": "{name} is there already"
     },
     {
+      "id": "julix.msg.results-service",
+      "kind": "message",
+      "title": "Paperboat's results service doesn't answer"
+    },
+    {
       "id": "julix.msg.board-changed",
       "kind": "message",
       "title": "{file} changed since this page read it"

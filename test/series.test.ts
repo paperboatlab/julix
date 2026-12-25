@@ -14,6 +14,7 @@ import { variable } from "./boardPage.ts";
 import { bundled } from "./bundle.ts";
 import { tempDir } from "./helpers.ts";
 import type * as Kit from "./pbrKit.ts";
+import { noService, written } from "./pbrService.ts";
 
 const { seriesLayerColor } = await bundled<typeof import("../client/seriesColor.ts")>("client/seriesColor.ts");
 
@@ -134,7 +135,7 @@ test("edits address one field or cells, with time in column zero", () => {
     assert.equal(isSeriesEdit(patch), false);
 });
 async function save(values: SeriesValues[]) {
-  const { boardPbr, boardOfPbr } = await bundled<typeof Results>("client/board/boardResults.ts");
+  const { boardResults, boardOf } = await bundled<typeof Results>("client/board/boardResults.ts");
   const cards = values.map((_, i) => variable(`v${i}`, `s${i}`));
   const shown = Object.fromEntries(
     cards.map((c, i) => [
@@ -149,11 +150,12 @@ async function save(values: SeriesValues[]) {
       }),
     ]),
   );
-  const bytes = await boardPbr({ board: { name: "Signals", columns: 6, cards }, created: new Date(), shown });
-  assert.equal((await boardOfPbr(bytes))?.cards.length, cards.length);
+  const board = { name: "Signals", columns: 6, cards };
+  const { bytes, manifest } = await written(boardResults({ board, created: new Date(), shown }));
+  assert.equal(boardOf(manifest)?.cards.length, cards.length);
   return bytes;
 }
-test("a thinned plot keeps extrema, the file keeps every row and per-signal events", async () => {
+test("a thinned plot keeps extrema, the file keeps every row and per-signal events", { skip: noService }, async () => {
   const t = Array.from({ length: 100003 }, (_, i) => i);
   const v = t.map(() => 0 as number);
   v[37] = 6;
@@ -178,7 +180,7 @@ test("a thinned plot keeps extrema, the file keeps every row and per-signal even
 });
 const project = process.env.JULIX_SERIES_PROJECT;
 test("Julia session edits and standalone Board signals round trip through JulixBase", {
-  skip: !project && "set JULIX_SERIES_PROJECT to the instantiated test/series project",
+  skip: (!project && "set JULIX_SERIES_PROJECT to the instantiated test/series project") || noService,
   timeout: 120_000,
 }, async () => {
   const run = (input: string) =>

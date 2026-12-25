@@ -9,6 +9,7 @@ import { socketChannel, WebSocketEndpoint, type LiveRoute } from "@paperboatlab/
 import { TextPresenceRelay } from "@paperboatlab/collab/presence";
 import type { Scope } from "@paperboatlab/collab/core";
 import { inPackages, packageDirs } from "@paperboatlab/collab/hub";
+import { PBR_ROUTE, pbrRelay } from "@paperboatlab/ui/app-server";
 import { failed, file, json, respond, send } from "./responses.ts";
 import { LIMIT, liveDocument, others } from "./liveDocument.ts";
 import { type Live, openFiles } from "./openFiles.ts";
@@ -391,6 +392,12 @@ export function serveShared(
       const access = authorize(req);
       if (!access) return send(res, 401, {});
       if (url.pathname.startsWith("/api/")) return await desktop(req, res, url, access);
+      // the hub's results files, read through Paperboat's service, for as long as the person is let in
+      if (url.pathname.startsWith(PBR_ROUTE)) {
+        reading.set(res, () => authorize(req)?.session === access.session);
+        res.on("close", () => reading.delete(res));
+        return void pbr(req, res);
+      }
       if (req.method === "GET" && url.pathname === "/access") {
         const execute = !!kernel && !!access.execute;
         return send(res, 200, { name: access.name, actor: access.actor, execute, ...(await hub.list()) });
@@ -469,6 +476,8 @@ export function serveShared(
       return send(res, 400, {});
     }
   });
+  const reading = new Map<http.ServerResponse, () => boolean>();
+  const pbr = pbrRelay(server, { folder: folder.root, write: false });
   server.on("upgrade", (req, socket, head) => {
     if (!req.url?.startsWith("/socket?")) return socket.destroy();
     const url = new URL(req.url, "http://localhost");
@@ -518,6 +527,7 @@ export function serveShared(
       const user = who();
       if (!user || (ran && !user.execute)) res.end();
     }
+    for (const [res, may] of reading) if (!may()) res.destroy();
     files.sweep(active);
   }, 1000);
   server.on("close", () => {
@@ -531,6 +541,7 @@ export function serveShared(
     close: () => {
       for (const c of clients.values()) close(c);
       for (const res of consoles.keys()) res.end();
+      for (const res of reading.keys()) res.destroy();
       watched.close();
       boards.close();
       kernel?.close();

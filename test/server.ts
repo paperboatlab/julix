@@ -9,6 +9,7 @@ import type { Examples } from "../server/examples.ts";
 import { serve } from "../server/main.ts";
 import type { Share } from "../server/share.ts";
 import { setEnv } from "./helpers.ts";
+import { startService } from "./pbrService.ts";
 
 /** The port a server listens on. */
 export const portOf = (server: http.Server) => (server.address() as { port: number }).port;
@@ -47,6 +48,8 @@ export interface ServerOptions {
   /** The paperboatd the server talks to: `tmp/control.sock`, where nothing answers and nothing is started, unless
    *  given; "real" is the environment's own (the sandbox's), started when it isn't running. */
   daemon?: string | "real";
+  /** Paperboat's results service answers this server (test/pbrService.ts), on `tmp/run`. */
+  results?: boolean;
   /** Any other variable the server reads (undefined: unset), put back on close. */
   env?: Record<string, string | undefined>;
   /** serve's `share` and `known` (the examples), when a test needs its own. */
@@ -71,7 +74,10 @@ export interface Started {
 
 /** Julix's server on `dir` (null: the Start page), once the folder is open. */
 export async function startServer(dir: string | null, o: ServerOptions): Promise<Started> {
+  const run = path.join(o.tmp, "run"); // where nothing answers unless `results` says
+  const stop = o.results ? await startService(run) : undefined;
   const restore = setEnv({
+    ...(o.daemon !== "real" && { PAPERBOAT_RUNTIME_DIR: run }),
     ...(o.home !== false && { PAPERBOAT_HOME: o.home ?? path.join(o.tmp, "home") }),
     ...(o.config !== false && { XDG_CONFIG_HOME: o.config ?? path.join(o.tmp, "config") }),
     ...(o.bin && { PAPERBOAT_BIN: o.bin }),
@@ -92,6 +98,7 @@ export async function startServer(dir: string | null, o: ServerOptions): Promise
       server.closeAllConnections(); // a page's /events stream
       await new Promise((r) => server.close(r));
       restore();
+      await stop?.();
       fs.rmSync(o.tmp, { recursive: true, force: true });
     },
   };

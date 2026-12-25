@@ -6,20 +6,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { mock, test } from "node:test";
 import { quietCli, tempDir } from "./helpers.ts";
+import { boardNamed, noService, titleOf } from "./pbrService.ts";
 import { startServer } from "./server.ts";
 
 const skip =
   (process.platform === "win32" && "a link takes a right Windows doesn't give") ||
   (process.getuid?.() === 0 && "root writes anywhere");
-/** The start of a results file: a zip whose first entry, stored, is manifest.toml. */
-const PBR = (() => {
-  const head = Buffer.alloc(30);
-  head.writeUInt32LE(0x04034b50, 0);
-  head.writeUInt16LE("manifest.toml".length, 26);
-  return Buffer.concat([head, Buffer.from("manifest.toml")]);
-})();
-
-async function open() {
+async function open(results = false) {
   const tmp = tempDir("julix-link-"),
     ws = path.join(tmp, "ws"),
     cli = path.join(tmp, "paperboat");
@@ -32,7 +25,7 @@ async function open() {
   fs.writeFileSync(path.join(tmp, "outside.jl"), "outside\n");
   fs.symlinkSync("../outside.jl", at("out.jl"));
   fs.symlinkSync("none.jl", at("gone.jl"));
-  const app = await startServer(ws, { tmp, bin: cli });
+  const app = await startServer(ws, { tmp, bin: cli, results });
   return {
     ...app,
     tmp,
@@ -119,19 +112,40 @@ test("a save through a link to no file is refused in plain words, and nothing is
   }
 });
 
-test("a results file saved onto a link, and a file opened by a link's path, keep the link", { skip }, async () => {
-  const app = await open();
+test("a results file saved onto a link, and a file opened by a link's path, keep the link", {
+  skip: skip || noService,
+}, async () => {
+  const app = await open(true);
   try {
     fs.writeFileSync(app.at("lib/r.pbr"), "old");
     fs.symlinkSync("lib/r.pbr", app.at("r.pbr"));
     const r = await app.call("POST", "/api/boards/save", {
       path: app.at("r.pbr"),
-      pbr: PBR.toString("base64"),
+      results: boardNamed("Linked"),
       replace: true,
     });
     assert.equal(r.status, 200, JSON.stringify(r.json));
-    assert.deepEqual(fs.readFileSync(app.at("lib/r.pbr")), PBR);
+    assert.equal(titleOf(app.at("lib/r.pbr")), "Linked");
     assert.equal(app.link("r.pbr"), "lib/r.pbr");
+    // from outside the folder too; a link to no file is refused
+    const save = (name: string) =>
+      app.call("POST", "/api/boards/save", {
+        path: path.join(app.tmp, name),
+        results: boardNamed("Again"),
+        replace: true,
+      });
+    fs.mkdirSync(path.join(app.tmp, "kept"));
+    fs.writeFileSync(path.join(app.tmp, "kept/s.pbr"), "old");
+    fs.symlinkSync("kept/s.pbr", path.join(app.tmp, "s.pbr"));
+    assert.equal((await save("s.pbr")).status, 200);
+    assert.equal(titleOf(path.join(app.tmp, "kept/s.pbr")), "Again");
+    assert.equal(fs.readlinkSync(path.join(app.tmp, "s.pbr")), "kept/s.pbr");
+    fs.symlinkSync("kept/none.pbr", path.join(app.tmp, "gone.pbr"));
+    const gone = await save("gone.pbr");
+    assert.deepEqual([gone.status, gone.json.id], [400, "julix.msg.file-not-written"]);
+    assert.match(gone.json.error, /link/);
+    assert.equal(fs.readlinkSync(path.join(app.tmp, "gone.pbr")), "kept/none.pbr");
+    assert.deepEqual(fs.readdirSync(path.join(app.tmp, "kept")), ["s.pbr"]);
     const opened = await app.call("POST", "/api/open", { path: app.at("a.jl") });
     assert.equal(opened.status, 200, JSON.stringify(opened.json));
     assert.equal((await app.put(opened.json.path, { text: "a = 2\n" })).status, 200);

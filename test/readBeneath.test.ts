@@ -21,12 +21,10 @@ function places(t: TestContext) {
     fs.writeFileSync(path.join(top, at), text);
   };
   put("hub/.paperboat/hub.toml", 'schema = 3\nname = "Test"\nid = "h_beneath"\n');
-  put("hub/.paperboat/kept/r.pbr", "other");
   for (const [dir, text] of [
     ["hub/runs", "mine"],
     ["beside", "other"],
   ]) {
-    put(`${dir}/r.pbr`, text);
     put(`${dir}/a.jl`, `${text} = 1\n`);
   }
   return { folder: new Folder(path.join(top, "hub"), { hub: true }), put, beside: path.join(top, "beside") };
@@ -64,7 +62,7 @@ async function meanwhile<T>(at: string, to: string, ask: () => T | Promise<T>): 
   }
 }
 
-test("a shared hub's results files and Boards are read beneath its folder", { skip }, async (t) => {
+test("a shared hub's Boards are read beneath its folder", { skip }, async (t) => {
   const { folder, put, beside } = places(t);
   const mount = serveShared(folder, () => ({ session: "s", name: "Rae", color: 1, execute: false }));
   t.after(() => mount.close());
@@ -75,18 +73,7 @@ test("a shared hub's results files and Boards are read beneath its folder", { sk
     const answer = await fetch(at + route, { method, headers, body: body && JSON.stringify(body) });
     return { status: answer.status, body: await answer.json() };
   };
-  const results = async () => {
-    const { status, body } = await asks("GET", "/api/boards/results?path=runs/r.pbr");
-    return { status, text: body.pbr && Buffer.from(body.pbr, "base64").toString() };
-  };
   const inHub = (rel: string) => path.join(folder.root, rel);
-
-  assert.deepEqual(await results(), { status: 200, text: "mine" });
-  assert.equal((await meanwhile(inHub("runs"), beside, results)).status, 400);
-  assert.equal((await meanwhile(inHub("runs/r.pbr"), path.join(beside, "r.pbr"), results)).status, 400);
-  // a place in the hub that it doesn't show
-  assert.equal((await meanwhile(inHub("runs"), inHub(".paperboat/kept"), results)).status, 404);
-  assert.deepEqual(await results(), { status: 200, text: "mine" });
 
   const board = { name: "Mine", columns: 6, cards: [] };
   assert.equal((await asks("PUT", "/api/boards/plots", { board, rev: null, fresh: true })).status, 200);

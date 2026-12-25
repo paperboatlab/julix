@@ -53,7 +53,17 @@ import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { type Access, guestCommand, signOutCommands, useGuest } from "./guest.tsx";
-import { api, guestMode, kept, listenEngine, settingsIO, type Breakpoint, type Entry, type Workspace } from "./api.ts";
+import {
+  api,
+  guestMode,
+  kept,
+  listenEngine,
+  resultsFiles,
+  settingsIO,
+  type Breakpoint,
+  type Entry,
+  type Workspace,
+} from "./api.ts";
 import { cells } from "../shared/cells.ts";
 import { DocumentDialogs } from "./DocumentDialogs.tsx";
 import { WindowDialogs } from "./WindowDialogs.tsx";
@@ -90,7 +100,7 @@ import { running as isRunning } from "./state/session.ts";
 import { julixCommands, type PanelId } from "./commands.ts";
 import { BoardView } from "./board/BoardView.tsx";
 import { saveBoard } from "./board/saveBoard.ts";
-import { boardOfPbr } from "./board/boardResults.ts";
+import { boardOf } from "./board/boardResults.ts";
 import { useBoards } from "./board/useBoards.ts";
 
 /** Screenshot and annotate's files, as base64 for the server (POST /api/screenshots). */
@@ -375,9 +385,10 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const adopted = useRef(new Map<string, string>());
   const openResults = (p: string) => {
     const name = baseName(p);
-    api
-      .results(p)
-      .then((r) => boardOfPbr(Uint8Array.from(atob(r.pbr), (ch) => ch.charCodeAt(0))))
+    resultsFiles
+      .open(p)
+      .manifest()
+      .then((r) => boardOf(r.manifest))
       .catch(() => null)
       .then((board) =>
         show({
@@ -1000,6 +1011,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                           version: info?.version,
                           pickSave: pickSave.pick,
                           ask: setAsk,
+                          saved: guest?.work.relist,
                           show,
                           fail,
                         })

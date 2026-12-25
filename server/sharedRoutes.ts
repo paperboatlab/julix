@@ -2,7 +2,7 @@
 // edit it. "julia": with the host's permission to run code, for the hub's one session. "closed": the host's alone, or
 // done another way there (the hub's files are Malachite's). Every desktop route is listed here:
 // test/sharedRoutes.test.ts fails while one isn't.
-import { boardRoutes } from "./routes/boardRoutes.ts";
+import { boardRoutes, hubSaveRoutes } from "./routes/boardRoutes.ts";
 import { type BoardCtx, Router, type Routes, type SessionCtx } from "./routes/context.ts";
 import { figureRoutes } from "./routes/figureRoutes.ts";
 import { runRoutes } from "./routes/runRoutes.ts";
@@ -55,8 +55,7 @@ export const GUEST: Record<string, "hub" | "julia" | "closed"> = {
   "POST /api/trash/empty": "closed",
   "POST /api/reveal": "closed",
 
-  // the hub's Boards; pinning a run's figure takes it from the session. Saving to a path of the computer is the
-  // host's (a guest downloads the file)
+  // the hub's Boards; pinning a run's figure takes it from the session. A guest saves one in the hub (hubSaveRoutes)
   "GET /api/boards": "hub",
   "PUT /api/boards/:file": "hub",
   "DELETE /api/boards/:file": "hub",
@@ -65,8 +64,7 @@ export const GUEST: Record<string, "hub" | "julia" | "closed"> = {
   "PUT /api/boards/:file/pins/:id": "hub",
   "DELETE /api/boards/:file/pins/:id": "hub",
   "POST /api/boards/:file/pins/:id/figure": "julia",
-  "GET /api/boards/results": "hub",
-  "POST /api/boards/save": "closed",
+  "POST /api/boards/save": "hub",
 
   // the computer's: packages made or installed on it, its runtimes, apps, hubs, folders and settings
   "POST /api/make": "closed",
@@ -100,7 +98,7 @@ export const GUEST: Record<string, "hub" | "julia" | "closed"> = {
 };
 
 type GuestCtx = SessionCtx & BoardCtx;
-const routes: Routes<GuestCtx> = { ...runRoutes, ...figureRoutes, ...boardRoutes };
+const routes: Routes<GuestCtx> = { ...runRoutes, ...figureRoutes, ...boardRoutes, ...hubSaveRoutes };
 const of = (need: "hub" | "julia") =>
   new Router(Object.fromEntries(Object.entries(routes).filter(([name]) => GUEST[name] === need)));
 const hubs = of("hub"),

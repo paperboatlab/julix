@@ -70,6 +70,11 @@ Drag the edge beside the script to resize it. {kbd}`Ctrl Alt F` hides or shows i
 
 The Board used last in place of the script, the Figure pane and the Console: the **Board** key at the top right, or {kbd}`Alt B`; again, back to them as they were.
 
+- **Save board as…**, in its ⋯: every card as it shows now in one results file, `.pbr`, which every Paperboat app opens. In a shared hub you give it a name, and it goes into the hub. A card's ⋯ has **Export…**, the same for that card alone.
+- **Open in Board**: click such a file in **Files**.
+
+Paperboat writes and reads the file, from Paperboat 0.17.0.
+
 ## Run controls
 
 The notch at the bottom edge of the script. At rest it shows the session: **Run**, a run's time while it goes, *starting* or *precompiling* while Julia starts, the last run's time with ✓, where a stopped run stopped, or the line of an error in red. It opens when you point at it, when a script's run starts, with {kbd}`Ctrl .` or {menu}`Kernel > Run controls`:

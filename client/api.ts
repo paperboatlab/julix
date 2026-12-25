@@ -4,8 +4,10 @@ import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml, type Session } from "@paperboatlab/ui/editor";
 import type { FileOpReason, FileOps, Stamp, TrashItem } from "@paperboatlab/ui/files";
 import { docsUrl } from "./help.ts";
+import { pbrClient } from "@paperboatlab/ui/pbr";
 import { heard, isAway, OTHER_PLACE, placeHeaders, placeQuery, shows } from "./place.ts";
 import type { BoardList } from "@paperboatlab/ui/board/file";
+import type { BoardResults } from "../shared/boardFile.ts";
 import type { Board, BoardCard, BoardFile, Pinned, PinnedFigure } from "../shared/boards.ts";
 import type { Num } from "../shared/numbers.ts";
 import type {
@@ -88,6 +90,11 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 function own<T>(method: string, url: string, body?: unknown): Promise<T> {
   return guestMode ? send<T>(method, url.slice(1), body) : call<T>(method, url, body);
 }
+/** The results files (.pbr) of the folder or hub, read through Paperboat's service (docs/pbr/api.md there). */
+export const resultsFiles = pbrClient({
+  base: `${guestMode ? "" : "/"}__paperboat/pbr`,
+  fetch: (url, init) => fetch(url, { ...init, headers: { ...placeHeaders(), ...(init?.headers as object) } }),
+});
 const q = encodeURIComponent;
 // The files of a shared hub: Malachite does the file work there, by its own rules for what a guest may change. It
 // takes the same requests as Julix's own server, but for a new file (an upload) and a new folder.
@@ -318,11 +325,9 @@ export const api = {
   pinFigure: (file: string, id: string, run: string, n: number) =>
     own<PinnedFigure>("POST", `/api/boards/${q(file)}/pins/${q(id)}/figure`, { run, n }),
   forgetPin: (file: string, id: string) => own("DELETE", `/api/boards/${q(file)}/pins/${q(id)}`),
-  /** A results file of the folder's, its bytes (base64): whether it holds a Board. */
-  results: (path: string) => own<{ pbr: string }>("GET", `/api/boards/results?path=${q(path)}`),
-  /** Save board as…: the Board's results file (a .pbr's zip, base64) written to a whole path. */
-  saveBoard: (path: string, pbr: string, replace = false) =>
-    call<{ path: string }>("POST", "/api/boards/save", { path, pbr, replace }),
+  /** Save board as…: the Board written as a results file, to a whole path; in a shared hub to a path in the hub. */
+  saveBoard: (path: string, results: BoardResults, replace = false) =>
+    own<{ path: string }>("POST", "/api/boards/save", { path, results, replace }),
   runtimes: () => call<Peek>("GET", "/api/runtimes"),
   /** Makes Podman's virtual machine (a Mac's; paperboatd's machine.init), on the user's key in the engine's toast. */
   makeMachine: () => call("POST", "/api/machine"),
