@@ -82,6 +82,7 @@ import { RunNotch } from "./RunNotch.tsx";
 import { WorkspacePanel, type WorkspaceTab } from "./WorkspacePanel.tsx";
 import { useServerEvents } from "./useServerEvents.ts";
 import { OtherPlace } from "./OtherPlace.tsx";
+import { waitsShort } from "./waits.ts";
 import { isAway, isOtherPlace, onPlace } from "./place.ts";
 import { Debug } from "./Debug.tsx";
 import { useDraft, useTheirs } from "./useDraft.ts";
@@ -93,6 +94,7 @@ import { saveBoard } from "./board/saveBoard.ts";
 import { boardOfPbr } from "./board/boardResults.ts";
 import { useBoards } from "./board/useBoards.ts";
 import { cardFor, cardOf, draggedName, lastUsed, withDropped, withoutCard } from "./board/model.ts";
+import { isMesh } from "../shared/meshes.ts";
 import { say } from "../shared/messages.ts";
 import { useBoardDrag } from "./board/useBoardDrag.ts";
 
@@ -552,7 +554,25 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
         }),
       );
   };
-  const { open, keep } = useOpen(editor.previewTabs, openResults);
+  // a mesh file is the figure of itself, which Julia draws (the run's end shows it): opening one runs code, so where
+  // Julia waits for a person's first run it is asked first, and it is said to who may not run any
+  const openMesh = (p: string) => {
+    if (blocked) return void show({ title: blocked });
+    const draw = () => {
+      setOnBoard(false);
+      api.mesh(p).then((r) => r.figure && showFigure(r.figure), fail);
+    };
+    if (session !== "stopped" || !waits) return draw();
+    setAsk({
+      title: `Start Julia to show ${baseName(p)}?`,
+      note: waits.changed.length ? `${waitsShort(waits)}.` : undefined,
+      ok: "Start Julia",
+      run: draw,
+    });
+  };
+  const { open, keep } = useOpen(editor.previewTabs, openResults, openMesh);
+  /** A file opened by its name on a shared hub's page. */
+  const guestOpen = (p: string) => (isMesh(p) ? openMesh(p) : void guest?.open(p));
   // a script shown for a run (where it failed or stopped): in a shared hub by its own way of showing one
   const showScript = useCallback(
     (p: string, how?: How) => {
@@ -884,7 +904,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     settle: guest ? guest.work.settle : settle,
     moved: guest ? guest.work.moved : moved,
     unsavedAt,
-    open: guest ? (p) => void guest.open(p) : open,
+    open: guest ? guestOpen : open,
     focusWhenShown: guest?.work.focusWhenShown ?? focusWhenShown,
     keep,
     closeTabs: guest?.work.closeTabs ?? closeTabs,
@@ -1033,7 +1053,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     variables,
     figures,
     commands,
-    open: (p) => (guest ? void guest.open(p) : void openAny(p, "look")),
+    open: (p) => (guest ? guestOpen(p) : void openAny(p, "look")),
     showVariables: () => {
       setWorkspaceTab("vars");
       toggle("r", false);
@@ -1195,7 +1215,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                   "-",
                   trashMenuItem(trashList?.list.length ?? 0, () => setDialog("trash")),
                 ]}
-                actions={guest ? { ...treeActions, onOpen: (e) => void guest.open(e.path) } : treeActions}
+                actions={guest ? { ...treeActions, onOpen: (e) => guestOpen(e.path) } : treeActions}
                 menu={menuFor}
                 reveal={revealed}
                 treeView={treeView}

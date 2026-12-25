@@ -1,5 +1,7 @@
 // The folder's Julia session: runs, a debug run's steps, interrupt and restart, the variables and their values, the
 // editor's lint and completion, and Help.
+import fs from "node:fs";
+import { isMesh, meshLine } from "../../shared/meshes.ts";
 import { say } from "../../shared/messages.ts";
 import { isNum, type Num } from "../../shared/numbers.ts";
 import { isSeriesEdit } from "../../shared/series.ts";
@@ -32,6 +34,20 @@ export const runRoutes: Routes<SessionCtx> = {
     const debug =
       body.debug === true && kind !== "console" ? { breakpoints: breakpoints(body.breakpoints) } : undefined;
     return session.run(kind, source, code, Number(body.line ?? 1) || 1, debug, permit, by);
+  },
+  // a mesh file opened in Files: its figure (`figure`) while the file is as it was when Julia drew it, else the run that
+  // draws it (`run`), the one that is on its way if there is one (a double click)
+  "POST /api/mesh": async ({ str, folder, session, permit, by }) => {
+    const source = str("path");
+    if (!isMesh(source))
+      throw new FolderError(say("julix.msg.bad-request", { why: "path is a .stl, .obj or .ply file" }));
+    const st = fs.statSync(folder.resolve(source), { throwIfNoEntry: false });
+    if (!st?.isFile()) throw new FolderError(say("julix.msg.file-not-found", { path: source }), 404);
+    const drawn = session.figures.list().find((f) => f.source === source);
+    if (drawn && Date.parse(drawn.time) > Math.max(st.mtimeMs, st.ctimeMs))
+      return { figure: { run: drawn.run, n: drawn.n } };
+    const going = session.runs.find((r) => r.source === source && (r.state === "queued" || r.state === "running"));
+    return { run: going ?? session.run("console", source, meshLine(source), 1, undefined, permit, by) };
   },
   "GET /api/debug": async ({ session }) => ({ paused: session.paused ?? null }),
   "POST /api/debug": async ({ body, str, session }) => {
