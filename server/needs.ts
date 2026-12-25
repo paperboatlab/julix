@@ -31,19 +31,41 @@ const read = (file: string) => {
   }
 };
 
-/** What the folder's Project.toml gives a script: its `[deps]` that the Manifest records, and the project itself. */
-export function projectHas(root: string): string[] {
-  const manifest = read(path.join(root, "Manifest.toml"));
-  const recorded = (n: string) => new RegExp(`^\\s*\\[\\[(deps\\.)?"?${n}"?\\]\\]`, "m").test(manifest);
+// Julia's own names, in its order (base/loading.jl): the project file, then its manifest, one for this version first
+const PROJECTS = ["JuliaProject.toml", "Project.toml"];
+const MANIFEST = /^(Julia)?Manifest-v\d+\.\d+\.toml$/;
+
+function manifestOf(root: string, named: string | undefined, version: string | undefined): string {
+  const there = (name: string) => fs.existsSync(path.join(root, name));
+  const minor = version?.split(".").slice(0, 2).join(".");
+  // with no version to go by (paperboatd isn't up), any version's, the newest first
+  const versioned = minor
+    ? [`JuliaManifest-v${minor}.toml`, `Manifest-v${minor}.toml`]
+    : (there(".") ? fs.readdirSync(root) : [])
+        .filter((n) => MANIFEST.test(n))
+        .sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
+  const found = [...(named ? [named] : []), ...versioned, "JuliaManifest.toml", "Manifest.toml"].find(there);
+  return found ? read(path.join(root, found)) : "";
+}
+
+/** What the folder's project gives a script: its `[deps]` that the manifest records, and the project itself.
+ *  `version`: the Julia's that reads them. */
+export function projectHas(root: string, version?: string): string[] {
+  const project = PROJECTS.map((n) => path.join(root, n)).find((f) => fs.existsSync(f));
+  if (!project) return [];
   const has: string[] = [];
+  const deps: string[] = [];
+  let manifest: string | undefined;
   let section = "";
-  for (const line of read(path.join(root, "Project.toml")).split("\n")) {
+  for (const line of read(project).split("\n")) {
     section = /^\s*\[+\s*([^\]]*?)\s*\]+/.exec(line)?.[1] ?? section;
     const [, key, value] = /^\s*"?(\w+)"?\s*=\s*(?:"([^"]*)")?/.exec(line) ?? [];
-    if (section === "deps" && key && recorded(key)) has.push(key);
+    if (section === "deps" && key) deps.push(key);
     else if (!section && key === "name" && value) has.push(value);
+    else if (!section && key === "manifest") manifest = value;
   }
-  return has;
+  const recorded = manifestOf(root, manifest, version);
+  return [...has, ...deps.filter((n) => new RegExp(`^\\s*\\[\\[(deps\\.)?"?${n}"?\\]\\]`, "m").test(recorded))];
 }
 
 /** The user's installed `julia-package` add-ons, by name; none when Paperboat can't say. */
@@ -73,18 +95,67 @@ async function inGeneral(name: string): Promise<boolean> {
   return yes;
 }
 
-/** Which of `names` a script can't load and Paperboat could install: asked of the session when it can say, else read
- *  from what Paperboat and the folder record. */
-export async function missingPackages(root: string, session: JuliaSession, names: string[]): Promise<string[]> {
+/** Names asked of Paperboat side by side. */
+const AT_ONCE = 4;
+
+/** Which of `names` a script can't load and Paperboat could install, in the script's order: asked of the session when it
+ *  can say, else read from what Paperboat and the folder record. After `within`, what was found by then. */
+export async function missingPackages(
+  root: string,
+  session: JuliaSession,
+  names: string[],
+  within = 30_000,
+): Promise<string[]> {
   const want = offerable(names);
   if (!want.length) return [];
-  let there: Set<string>;
-  const loadable = await session.loadable(want);
-  if (loadable) there = new Set(loadable);
-  else there = new Set([...(await installed()), ...projectHas(root)]);
-  const missing: string[] = [];
-  for (const name of want) if (!there.has(name) && (await inGeneral(name))) missing.push(name);
-  return missing;
+  const until = Date.now() + within;
+  const missing = new Set<string>();
+  const look = async () => {
+    const loadable = await session.loadable(want);
+    const there = new Set(
+      loadable ?? [...session.could, ...(await installed()), ...projectHas(root, await session.juliaVersion())],
+    );
+    const ask = want.filter((n) => !there.has(n));
+    const next = async () => {
+      for (let n = ask.shift(); n && Date.now() < until; n = ask.shift()) if (await inGeneral(n)) missing.add(n);
+    };
+    await Promise.all(Array.from({ length: AT_ONCE }, next));
+  };
+  let timer: NodeJS.Timeout | undefined;
+  const end = new Promise<void>((r) => {
+    timer = setTimeout(r, within);
+  });
+  await Promise.race([look(), end]).finally(() => clearTimeout(timer));
+  return want.filter((n) => missing.has(n));
+}
+
+/** One lookup at a time for each script: one asked for meanwhile waits, and a newer one takes its place (both are
+ *  answered with what the newer finds). */
+export class OneAtATime<T> {
+  private scripts = new Map<string, { answer: Promise<T>; next?: { look: () => Promise<T>; answer: Promise<T> } }>();
+
+  run(script: string, look: () => Promise<T>): Promise<T> {
+    const going = this.scripts.get(script);
+    if (!going) return this.start(script, look);
+    if (going.next) going.next.look = look;
+    else {
+      const next = { look } as { look: () => Promise<T>; answer: Promise<T> };
+      const then = () => this.start(script, next.look);
+      next.answer = going.answer.then(then, then);
+      going.next = next;
+    }
+    return going.next.answer;
+  }
+
+  private start(script: string, look: () => Promise<T>): Promise<T> {
+    const entry: { answer: Promise<T>; next?: { look: () => Promise<T>; answer: Promise<T> } } = { answer: look() };
+    this.scripts.set(script, entry);
+    const over = () => {
+      if (this.scripts.get(script) === entry && !entry.next) this.scripts.delete(script);
+    };
+    entry.answer.then(over, over);
+    return entry.answer;
+  }
 }
 
 /** Where `paperboat addon add` is, from what its Julia has printed: "downloading", then "compiling 31 of 48" (of the
@@ -114,11 +185,14 @@ export class Installs {
   private emit: (e: ServerEvent) => void;
   /** How often the running install's log is read, and a refused one tried again. */
   private every: number;
+  /** How long an install may go without a new line in its log before it is stopped. */
+  private stall: number;
 
-  constructor(control: Control, emit: (e: ServerEvent) => void, every = 1000) {
+  constructor(control: Control, emit: (e: ServerEvent) => void, every = 1000, stall = 10 * 60_000) {
     this.control = control;
     this.emit = emit;
     this.every = every;
+    this.stall = stall;
   }
 
   /** The installs of these names that are on their way, for a page that opens or looks up meanwhile. */
@@ -131,7 +205,13 @@ export class Installs {
     this.set(name, { state: "waits" });
     this.queue = this.queue
       .then(() => this.install(name))
-      .catch((e) => this.set(name, { state: "failed", why: String((e as Error)?.message ?? e) }));
+      .catch((e) =>
+        this.set(name, {
+          state: "failed",
+          why: String((e as Error)?.message ?? e),
+          ...(e instanceof Stalled ? { again: true } : {}),
+        }),
+      );
   }
 
   close() {
@@ -161,7 +241,8 @@ export class Installs {
     }
   }
 
-  /** `paperboat addon add`, with what its Julia prints meanwhile read from its leases: the command says nothing. */
+  /** `paperboat addon add`, with what its Julia prints meanwhile read from its leases: the command says nothing. One
+   *  whose log gets no new line for `stall` is stopped. */
   private async addOne(name: string, again: boolean) {
     const leases = () =>
       this.control.call<Lease[]>("ps").then(
@@ -169,18 +250,27 @@ export class Installs {
         () => [],
       );
     const before = new Set((await leases()).map((l) => l.id));
-    const adding = paperboat(["addon", "add", "julia-package", name], 3600_000);
+    const stop = new AbortController();
+    const adding = paperboat(["addon", "add", "julia-package", name], 3600_000, undefined, stop.signal);
     let over = false;
+    let lines = "";
+    let since = Date.now();
     const look = async () => {
       while (!over) {
         await pause(this.every);
         const lease = (await leases()).findLast((l) => !before.has(l.id));
         if (over) break;
         if (!this.work.get(name)?.step) this.set(name, { state: "installing" });
-        if (!lease) continue;
-        const log = await this.control
-          .call<{ text: string }>("logs", { lease: lease.id, tail: 4000 })
-          .catch(() => ({ text: "" }));
+        const log = lease
+          ? await this.control
+              .call<{ text: string }>("logs", { lease: lease.id, tail: 4000 })
+              .catch(() => ({ text: "" }))
+          : { text: "" };
+        const whole = log.text.slice(0, log.text.lastIndexOf("\n") + 1);
+        if (whole && whole !== lines) {
+          lines = whole;
+          since = Date.now();
+        } else if (Date.now() - since >= this.stall) stop.abort();
         const step = progress(log.text);
         if (step && !over && this.work.get(name)?.step !== step) this.set(name, { state: "installing", step });
       }
@@ -190,8 +280,16 @@ export class Installs {
     void look();
     try {
       await adding;
+    } catch (e) {
+      throw stop.signal.aborted ? new Stalled(this.stall) : e;
     } finally {
       over = true;
     }
+  }
+}
+
+class Stalled extends Error {
+  constructor(after: number) {
+    super(`stopped: nothing new in its log for ${Math.round(after / 60_000)} minutes`);
   }
 }

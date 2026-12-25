@@ -164,8 +164,8 @@ export type SessionState = "stopped" | "starting" | "running";
 export type Waits = { changed: string[] };
 
 /** An install of a package a script names (server/needs.ts): waiting its turn, going (`step`: where its Julia is),
- *  done, or refused (`why`: what Paperboat said). */
-export type Install = { state: "waits" | "installing" | "done" | "failed"; step?: string; why?: string };
+ *  done, or refused (`why`: what Paperboat said). `again`: it was stopped because it hung, so Install is offered. */
+export type Install = { state: "waits" | "installing" | "done" | "failed"; step?: string; why?: string; again?: true };
 
 /** Julia packages that came or went, of the kinds Julix uses (server/changes.ts, from paperboat's `packages.changed`). */
 export type PackageNews = {

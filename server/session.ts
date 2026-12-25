@@ -369,6 +369,7 @@ export class JuliaSession {
     this.figures = new Figures(path.join(opts.kept ?? folder.data, "figures"), drawer, opts.kept ?? folder.dataRoot);
     control.onEvent = (e) => {
       this.emit({ type: "runtime", event: e });
+      if (/^(packages\.changed|list\.changed)$/.test(String(e.event))) this.could.clear();
       const news = packageNews(e, PACKAGE_KINDS); // a package of a kind Julix uses, installed or removed anywhere
       if (news) this.emit({ ...news, ...newsNote(news) });
       if (e.event === "runtime.exited" || e.event === "runtime.failed")
@@ -580,6 +581,7 @@ export class JuliaSession {
 
   private generation = 0;
   private drop() {
+    this.could.clear();
     this.generation++;
     const p = this.session;
     this.session = undefined;
@@ -977,7 +979,27 @@ export class JuliaSession {
     if (this.state !== "running" || this.busy()) return null;
     const code = julia("loadable", { NAMES: names.map(jl).join(", ") });
     const lines = (await this.quiet(code, "packages").catch(() => "")).split("\n");
-    return lines.includes("JULIX-DONE") ? lines.filter((l) => names.includes(l)) : null;
+    if (!lines.includes("JULIX-DONE")) return null;
+    const found = lines.filter((l) => names.includes(l));
+    for (const n of names)
+      if (found.includes(n)) this.could.add(n);
+      else this.could.delete(n);
+    return found;
+  }
+
+  /** What this session has said it can load, for while it can't be asked (a script at work): a package it has from
+   *  elsewhere than Paperboat and the folder doesn't turn into a missing one then. Forgotten as packages come and go. */
+  readonly could = new Set<string>();
+
+  /** The version of the Julia that runs, or would: Julia picks a manifest by it. Starts nothing. */
+  async juliaVersion(): Promise<string | undefined> {
+    if (this.runtimeInfo?.version) return this.runtimeInfo.version;
+    await this.control.follow();
+    if (!this.control.connected) return;
+    return juliaState(this.control).then(
+      (s) => s.julia?.version,
+      () => undefined,
+    );
   }
 
   /** A run is waiting or going. */

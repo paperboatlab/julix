@@ -5,9 +5,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { progress } from "../server/needs.ts";
+import { Control } from "../server/control.ts";
+import { Installs, missingPackages, OneAtATime, progress, projectHas } from "../server/needs.ts";
+import type { JuliaSession } from "../server/session.ts";
 import { daemon } from "./daemon.ts";
-import { tempDir } from "./helpers.ts";
+import { setEnv, tempDir } from "./helpers.ts";
 import { events, put } from "./hubFiles.ts";
 import { standIn } from "./needsStandIn.ts";
 import { startServer } from "./server.ts";
@@ -155,4 +157,134 @@ test("after a lookup a package that comes is heard of, whether or not Julia runs
     await delay(20);
   }
   assert.deepEqual(d.leases, []); // and nothing was started for it
+});
+
+test("the folder's project is read as Julia reads it, and its manifest for the Julia that runs", () => {
+  const root = tempDir("julix-project-");
+  const deps = (...names: string[]) => names.map((n) => `[[deps.${n}]]\nuuid = "${uuid}"\n`).join("");
+  const toml = (names: string[]) => `[deps]\n${names.map((n) => `${n} = "${uuid}"`).join("\n")}\n`;
+  put(root, "Project.toml", toml(["Plain"]));
+  put(root, "Manifest.toml", deps("Plain"));
+  assert.deepEqual(projectHas(root, "1.11.9"), ["Plain"]);
+  // the version's manifest goes before the plain one, another version's is not read
+  put(root, "Manifest-v1.11.toml", deps("Other"));
+  put(root, "Manifest-v1.12.toml", deps("Plain"));
+  assert.deepEqual(projectHas(root, "1.11.9"), []);
+  assert.deepEqual(projectHas(root, "1.10.0"), ["Plain"]);
+  assert.deepEqual(projectHas(root), ["Plain"]); // no version to go by: the newest
+  // JuliaProject.toml goes before Project.toml, and its JuliaManifest.toml before Manifest.toml
+  put(root, "JuliaProject.toml", toml(["Julia"]));
+  put(root, "JuliaManifest.toml", deps("Julia"));
+  assert.deepEqual(projectHas(root, "1.10.0"), ["Julia"]);
+  put(root, "JuliaManifest-v1.11.toml", deps());
+  assert.deepEqual(projectHas(root, "1.11.9"), []);
+  // a project may name its manifest
+  put(root, "JuliaProject.toml", `manifest = "kept/My.toml"\n${toml(["Julia"])}`);
+  put(root, "kept/My.toml", deps("Julia"));
+  assert.deepEqual(projectHas(root, "1.11.9"), ["Julia"]);
+});
+
+/** A session that can't be asked, as while it runs a script. */
+const busy = { loadable: async () => null, juliaVersion: async () => "1.11.9", could: new Set(["Kept"]) };
+
+test("the names are asked four at a time, and after the end what was found by then is the answer", async () => {
+  const tmp = tempDir("julix-slow-");
+  const names = ["A", "B", "C", "D", "E", "F", "Kept"];
+  const bin = standIn(tmp, { general: names, slow: ["B", "C", "D", "E", "F"] });
+  const restore = setEnv({ PAPERBOAT_BIN: bin });
+  const asked = () => (fs.existsSync(path.join(tmp, "infos")) ? fs.readFileSync(path.join(tmp, "infos"), "utf8") : "");
+  try {
+    const answer = missingPackages(tmp, busy as unknown as JuliaSession, names, 1500);
+    // A answers at once, so four of the slow ones are on their way together, and the fifth waits
+    for (let i = 0; asked().split("\n").length < 5; i++) {
+      assert.ok(i < 100, asked());
+      await delay(20);
+    }
+    await delay(100);
+    assert.deepEqual(asked().trim().split("\n").sort(), ["B", "C", "D", "E"]);
+    fs.writeFileSync(path.join(tmp, "go-info-C"), "");
+    // what the session has said before it can load is not missing, and what has no answer yet is left out
+    assert.deepEqual(await answer, ["A", "C"]);
+  } finally {
+    for (const n of names) fs.writeFileSync(path.join(tmp, `go-info-${n}`), "");
+    restore();
+  }
+});
+
+test("a script has one lookup at a time, and a newer one takes the waiting one's place", async () => {
+  const lookups = new OneAtATime<string>();
+  const began: string[] = [];
+  const end: Record<string, () => void> = {};
+  const look = (name: string) => () => {
+    began.push(name);
+    return new Promise<string>((r) => {
+      end[name] = () => r(name);
+    });
+  };
+  const first = lookups.run("a.jl", look("1"));
+  const second = lookups.run("a.jl", look("2"));
+  const third = lookups.run("a.jl", look("3"));
+  const other = lookups.run("b.jl", look("b"));
+  assert.deepEqual(began, ["1", "b"]); // another script doesn't wait
+  end[1]();
+  assert.equal(await first, "1");
+  await delay(0);
+  assert.deepEqual(began, ["1", "b", "3"]); // 2 never ran: 3 took its place
+  end[3]();
+  end.b();
+  assert.deepEqual(await Promise.all([second, third, other]), ["3", "3", "b"]);
+  // over, the next one runs at once
+  const next = lookups.run("a.jl", look("4"));
+  assert.equal(began.at(-1), "4");
+  end[4]();
+  assert.equal(await next, "4");
+});
+
+test("an install whose log gets no new line is stopped, says why, and can be tried again", async (t) => {
+  const tmp = tempDir("julix-hang-");
+  const restore = setEnv({ PAPERBOAT_BIN: standIn(tmp, { general: [] }) });
+  const d = await daemon(tmp);
+  const control = new Control(d.sock, false);
+  const heard: { name: string; state: string; why?: string; again?: boolean }[] = [];
+  const installs = new Installs(
+    control,
+    (e) => e.type === "install" && heard.push({ name: e.name, ...e.install }),
+    50,
+    600,
+  );
+  t.after(() => {
+    installs.close();
+    control.close();
+    d.close();
+    restore();
+  });
+  const of = (name: string) => heard.filter((h) => h.name === name).at(-1);
+  const until = async (name: string, state: string) => {
+    for (let i = 0; of(name)?.state !== state; i++) {
+      assert.ok(i < 500, JSON.stringify(heard));
+      await delay(20);
+    }
+  };
+  let log = "   Installed Compat ─── v4.18.1\n";
+  d.on.logs = () => log;
+  // each command runs its Julia in a lease of its own
+  d.on.ps = () => {
+    if (!fs.existsSync(path.join(tmp, "adds"))) return [];
+    const run = fs.readFileSync(path.join(tmp, "adds"), "utf8").trim().split("\n").length;
+    return [{ id: `l${run}`, owner: "cli", mode: "exec", runtime: "julia@1.11.9" }];
+  };
+  installs.add("Stuck");
+  installs.add("Next");
+  await until("Stuck", "failed");
+  assert.match(of("Stuck")?.why ?? "", /^stopped: nothing new in its log for /);
+  assert.equal(of("Stuck")?.again, true);
+  // the queue goes on; one whose log still grows is not stopped
+  await until("Next", "installing");
+  for (let i = 0; i < 12; i++) {
+    log += `   Installed P${i} ─── v1.0.0\n`;
+    await delay(150);
+  }
+  assert.equal(of("Next")?.state, "installing");
+  fs.writeFileSync(path.join(tmp, "go-Next"), "");
+  await until("Next", "done");
 });

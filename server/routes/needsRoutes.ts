@@ -1,7 +1,7 @@
 // What the open script needs that isn't installed, and installing it (server/needs.ts).
 import { say } from "../../shared/messages.ts";
 import { FolderError } from "../folder.ts";
-import { type Installs, missingPackages, offerable } from "../needs.ts";
+import { type Installs, missingPackages, OneAtATime, offerable } from "../needs.ts";
 import type { FolderCtx, Routes, SessionCtx } from "./context.ts";
 
 const names = (v: unknown) => {
@@ -10,12 +10,16 @@ const names = (v: unknown) => {
   return v as string[];
 };
 
+const lookups = new OneAtATime<string[]>();
+
 /** Of the names the script uses: those to offer, and the installs of them that are on their way. A shared hub has this
- *  for its guests too; `installs` is the host's own server's. */
+ *  for its guests too; `installs` is the host's own server's. One lookup runs at a time for each `script`. */
 export const needsRoutes: Routes<SessionCtx & { installs?: Installs }> = {
   "POST /api/needs": async ({ body, folder, session, installs }) => {
-    const missing = await missingPackages(folder.root, session, names(body.names));
-    return { missing, installs: installs?.state(offerable(body.names)) ?? {} };
+    const want = names(body.names);
+    const script = `${folder.root}\0${typeof body.script === "string" ? body.script : ""}`;
+    const missing = await lookups.run(script, () => missingPackages(folder.root, session, want));
+    return { missing, installs: installs?.state(offerable(want)) ?? {} };
   },
 };
 
