@@ -13,6 +13,7 @@ import type {
   Entry,
   Figure,
   HubInfo,
+  Install,
   Kind,
   Made,
   MakeFile,
@@ -274,6 +275,11 @@ export const api = {
   startSession: () => own("POST", "/api/session/start", {}),
   variables: () => own<Variable[]>("GET", "/api/variables"),
   runs: () => own<Run[]>("GET", "/api/runs"),
+  /** Of the packages a script names, those to offer and their installs on their way (server/needs.ts). */
+  needs: (names: string[]) =>
+    own<{ missing: string[]; installs: Record<string, Install> }>("POST", "/api/needs", { names }),
+  /** Installs them on this computer, one after the other; how far each is comes as `install` events. */
+  installNeeds: (names: string[]) => call("POST", "/api/needs/install", { names }),
   values: (name: string, full = false, recorded?: string) =>
     own<Values | null>(
       "GET",

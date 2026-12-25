@@ -2,6 +2,7 @@
 // takes most of them as they are (client/state/); this hook does the rest: reads what changed, and the toasts.
 import type { useToasts } from "@paperboatlab/ui";
 import { useEffect, type Dispatch, type RefObject } from "react";
+import type { ServerEvent } from "../shared/types.ts";
 import { api, listen, type Paused } from "./api.ts";
 import { docsUrl, toast } from "./help.ts";
 import { lastFigure } from "./state/figures.ts";
@@ -26,6 +27,8 @@ export function useServerEvents(on: {
   reloadFigures: () => void;
   /** A run (its id) ended with figures: the figure pane shows. */
   figureMade: (run: string) => void;
+  /** What the script's line of missing packages hears (useScriptNeeds.tsx). */
+  needs: (e: ServerEvent) => void;
   /** A debug run waits (or goes on). */
   stopped: (p: Paused | null) => void;
   /** The session didn't start: why, in the toast `id` if one is up. */
@@ -42,6 +45,7 @@ export function useServerEvents(on: {
   useEffect(
     () =>
       listen((e) => {
+        if (e.type === "install" || e.type === "needs" || e.type === "packages") on.needs(e);
         if (e.type === "files") {
           reload();
           const c = on.current.current;
