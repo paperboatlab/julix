@@ -1,6 +1,7 @@
 version = 1
 app = "julix"
 name = "julix-run-a-flow-workspace"
+size = [1440, 660]
 
 [shots]
 date = "2026-12-18T10:00:00"
@@ -36,7 +37,7 @@ n = 1
 on = { text = "r", in = { help = "julix.panel.workspace" } }
 place = "top"
 dx = -38
-dy = 6
+dy = 2
 
 [[mark]]
 kind = "number"

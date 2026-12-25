@@ -1,6 +1,7 @@
 version = 1
 app = "julix"
 name = "julix-inspect-a-time-series-graph"
+size = [1440, 600]
 
 [shots]
 date = "2026-12-18T10:00:00"

@@ -1,6 +1,7 @@
 version = 1
 app = "julix"
 name = "julix-inspect-a-variable-table"
+size = [1440, 830]
 
 [shots]
 date = "2026-12-18T10:00:00"
