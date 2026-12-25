@@ -61,7 +61,7 @@ export function SettingsDialog({
           id: "general",
           label: "General",
           icon: "a-settings",
-          body: <GeneralSettings settings={shared} set={set} preview />,
+          body: <GeneralSettings settings={shared} set={set} />,
         },
         ...(localOnly
           ? []
