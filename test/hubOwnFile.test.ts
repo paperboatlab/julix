@@ -42,7 +42,7 @@ test("hubAt and hubAbove read the hub from its own hub.toml", () => {
       "an example's is passed by",
     );
     fs.writeFileSync(path.join(hub, ".paperboat", "hub.toml"), 'name = "no id"\n');
-    assert.equal(hubAt(hub), undefined, "a hub.toml with no id names no hub");
+    assert.throws(() => hubAt(hub), /has no id/, "a hub.toml with no id is half a hub");
     // legacy .malachite/hub.toml is not recognized
     const legacy = path.join(tmp, "legacy");
     fs.mkdirSync(path.join(legacy, ".malachite"), { recursive: true });

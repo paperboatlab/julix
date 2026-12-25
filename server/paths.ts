@@ -7,6 +7,12 @@ import { checkWithin } from "@paperboatlab/ui/write-server";
 import { say } from "../shared/messages.ts";
 import { FolderError } from "./folder.ts";
 
+/** The folders holding `p`, the nearest first. */
+export const above = (p: string): string[] => {
+  const up = path.dirname(p);
+  return up === p ? [] : [up, ...above(up)];
+};
+
 /** Whether `p` is `root` or inside it. */
 export const within = (root: string, p: string) => p === root || p.startsWith(root + path.sep);
 /** `p` with its links resolved; as given (made absolute) when it doesn't exist. */

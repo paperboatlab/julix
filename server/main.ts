@@ -14,7 +14,7 @@ import { Examples, scratchFor } from "./examples.ts";
 import { Folder, FolderError, watchTree } from "./folder.ts";
 import { say } from "../shared/messages.ts";
 import { ownUserOnly, PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
-import { examples, hubAbove, hubAt, HubUnreadable, hubs, trusted } from "./hubs.ts";
+import { examples, hubAbove, hubAt, HubLost, HubUnreadable, hubs, trusted } from "./hubs.ts";
 import { bringIntoHub } from "./intoHub.ts";
 import { remember, settings, watchSettings } from "./store.ts";
 import { JuliaSession } from "./session.ts";
@@ -22,7 +22,7 @@ import type { ServerEvent, Workspace } from "../shared/types.ts";
 import { WORKSPACE_HEADER, workspaceTag } from "../shared/workspaceTag.ts";
 import { Share } from "./share.ts";
 import { failed, file, json, refusal, respond, send } from "./responses.ts";
-import { absolute, real, within } from "./paths.ts";
+import { above, absolute, real, within } from "./paths.ts";
 import { type Ctx, type FolderCtx, type Handler, Router, type Routes } from "./routes/context.ts";
 import { boardRoutes, boardSaveRoutes } from "./routes/boardRoutes.ts";
 import { figureRoutes, figureSaveRoutes } from "./routes/figureRoutes.ts";
@@ -170,7 +170,8 @@ export function serve(
       throw e;
     }
   };
-  /** The folder Julix was started on couldn't be read and nothing has been opened since: a page that loads tries it. */
+  /** The folder Julix was started on couldn't be opened as the hub it is and nothing has been opened since: a page that
+   *  loads tries it. */
   let unread = false;
   // the workspace, switched at runtime: a new folder is a new Folder, a new Julia session (the old one is
   // released) and a new watcher; null is no workspace (Start). What opens goes first in recent.json.
@@ -241,14 +242,23 @@ export function serve(
     await known.ready;
     return (await hubs()).filter((h) => !known.locked(h.path));
   };
-  /** A folder: a hub when it has its own `.paperboat/hub.toml` (hubAt), else a plain folder. The hub list is not asked,
-   *  so one that is slow or fails never opens a hub as a plain folder. */
+  /** The hub the list has at one of `dirs`, whose folder has no `.paperboat/hub.toml`. The list is asked only about
+   *  folders without the file and outside the examples, so one that is slow or fails holds up no hub. */
+  const lost = async (dirs: string[]) => {
+    if (dirs.some((d) => known.locked(d) || fs.existsSync(path.join(d, ".paperboat", "hub.toml")))) return undefined;
+    return (await userHubs()).find((h) => h.notHub && dirs.includes(real(h.path)));
+  };
+  /** A folder: a hub when it has its own `.paperboat/hub.toml` (hubAt), else a plain folder; one the hub list has as a
+   *  hub and which has no such file is not opened (HubLost), and the one that is open stays as it is. */
   const openFolder = async (p: string) => {
     const abs = real(absolute(p));
     if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory())
       throw new FolderError(say("julix.msg.no-folder", { path: p }), 404);
     await known.ready; // whether it is an example's (read-only) is known before it opens
-    return workIn(abs);
+    const gone = await lost([abs]);
+    if (!gone) return workIn(abs);
+    if (abs === folder?.root) return ws;
+    throw new HubLost(gone.name);
   };
   /** A file from anywhere: inside the workspace it just opens; from outside, the workspace switches to its
    *  hub (the nearest folder holding it that is a hub by its own hub.toml) or its folder. Returns its path in the
@@ -260,6 +270,8 @@ export function serve(
     if (!folder || !within(folder.root, abs)) {
       await known.ready;
       const h = hubAbove(abs, (d) => known.locked(d));
+      const gone = h ? undefined : await lost(above(abs));
+      if (gone) throw new HubLost(gone.name);
       workIn(h ? h.path : path.dirname(abs), h);
     }
     if (!known.locked(abs)) remember({ kind: "file", path: abs, hub: ws?.hub });
@@ -287,7 +299,7 @@ export function serve(
   const ready = dir
     ? openFolder(dir).catch((e) => {
         tell(e);
-        unread = e instanceof HubUnreadable;
+        unread = e instanceof HubUnreadable || e instanceof HubLost;
         return null;
       })
     : Promise.resolve(null);

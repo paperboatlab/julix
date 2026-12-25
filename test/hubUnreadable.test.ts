@@ -1,7 +1,7 @@
 // A hub whose own file, `.paperboat/hub.toml`, can't be read for a moment (a cloud or network drive still fetching it:
-// no access, busy, or an empty placeholder) is not a plain folder. On every way in the person is told which hub and why
-// and nothing is opened or written; a hub that is open stays open as it is; a plain folder is still one, and a file
-// with no id is no hub.
+// no access, busy, an empty placeholder or a file with no id), or isn't there at all while the hub list has the folder
+// (the drive has not brought it yet), is not a plain folder. On every way in the person is told which hub and why and
+// nothing is opened or written; a hub that is open stays open as it is; what is no hub is still a plain folder.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,23 +9,29 @@ import { test } from "node:test";
 import { mountShared } from "../server/gateway.ts";
 import { hubAt, HubUnreadable } from "../server/hubs.ts";
 import { JuliaSession } from "../server/session.ts";
-import { fakeCli, tempDir } from "./helpers.ts";
+import { fakeCli, quietCli, tempDir } from "./helpers.ts";
 import { BOARD, HUB, list, names, put, under } from "./hubFiles.ts";
 import { startServer } from "./server.ts";
 
 const THEN = { skip: process.platform === "win32" };
 /** How the file is spoiled, what the person is told, and whether the test can run here (no access is not
  *  enforced for root). */
+const SHUT = { status: 503, id: "julix.msg.hub-unreadable" };
 const HOW = {
-  unreadable: { why: /permission denied/, skip: THEN.skip || process.getuid?.() === 0 },
-  empty: { why: /empty/, skip: THEN.skip },
+  unreadable: { ...SHUT, why: /permission denied/, skip: THEN.skip || process.getuid?.() === 0 },
+  empty: { ...SHUT, why: /empty/, skip: THEN.skip },
+  "without an id": { ...SHUT, why: /has no id/, skip: THEN.skip },
+  "not there": { status: 410, id: "julix.msg.not-a-hub", why: /isn't a hub/, skip: THEN.skip },
 } as const;
-const NOW = ["unreadable", "empty"] as const;
+const NOW = ["unreadable", "empty", "without an id", "not there"] as const;
 const file = (lab: string) => path.join(lab, ".paperboat", "hub.toml");
-const spoil = (lab: string, how: (typeof NOW)[number]) =>
-  how === "empty" ? fs.writeFileSync(file(lab), "") : fs.chmodSync(file(lab), 0);
+const spoil = (lab: string, how: (typeof NOW)[number]) => {
+  if (how === "unreadable") fs.chmodSync(file(lab), 0);
+  else if (how === "not there") fs.rmSync(file(lab));
+  else fs.writeFileSync(file(lab), how === "empty" ? "" : 'name = "Furuta Lab"\n');
+};
 const mend = (lab: string) => {
-  fs.chmodSync(file(lab), 0o644);
+  if (fs.existsSync(file(lab))) fs.chmodSync(file(lab), 0o644);
   fs.writeFileSync(file(lab), HUB);
 };
 
@@ -37,12 +43,20 @@ function makeHub(dir: string) {
   put(dir, "gone.jl", "y = 2\n");
   put(dir, "sub/fit.jl", "2\n");
 }
-/** `paperboat hub list`, which still names the hub: what the list says never makes the answer. */
-const listing = (tmp: string, lab: string) =>
-  fakeCli(
+/** `paperboat hub list`, which names the hub, as `notHub` while its folder has no hub.toml, as Paperboat's does. */
+const listing = (tmp: string, lab: string) => {
+  const hub = { id: "h_furuta", name: "Furuta Lab", path: lab, shown: lab, place: "local" };
+  const list = (h: object) => `echo '${JSON.stringify([h])}'`;
+  return fakeCli(
     path.join(tmp, "paperboat"),
-    `#!/bin/sh\ncase "$1 $2" in\n  "hub list") echo '${JSON.stringify([{ id: "h_furuta", name: "Furuta Lab", path: lab, shown: lab, place: "local" }])}' ;;\n  *) echo '[]' ;;\nesac\n`,
+    `#!/bin/sh
+case "$1 $2" in
+  "hub list") if [ -e '${file(lab)}' ]; then ${list(hub)}; else ${list({ ...hub, missing: true, notHub: true })}; fi ;;
+  *) echo '[]' ;;
+esac
+`,
   );
+};
 const nothingPlain = (lab: string) => {
   for (const d of [lab, path.join(lab, "sub")])
     assert.equal(fs.existsSync(path.join(d, ".julix")), false, `no .julix/ made in ${path.basename(d)}`);
@@ -63,16 +77,18 @@ for (const how of NOW)
       spoil(lab, how);
       const was = (await call("GET", "/api/workspace")).json.workspace;
       const recent = (await call("GET", "/api/recent")).json;
+      // a folder the list has no file to go by is named as the list names it
+      const lab_ = how === "not there" ? /Furuta Lab/ : /lab/;
       const ways = [
-        ["by a folder", /lab/, () => call("POST", "/api/workspace", { kind: "folder", path: lab })],
+        ["by a folder", lab_, () => call("POST", "/api/workspace", { kind: "folder", path: lab })],
         ["by an id", /Furuta Lab/, () => call("POST", "/api/workspace", { kind: "hub", id: "h_furuta" })],
-        ["by a file in it", /lab/, () => call("POST", "/api/open", { path: path.join(lab, "sub", "fit.jl") })],
-        ["by a file at its top", /lab/, () => call("POST", "/api/open", { path: path.join(lab, "gone.jl") })],
+        ["by a file in it", lab_, () => call("POST", "/api/open", { path: path.join(lab, "sub", "fit.jl") })],
+        ["by a file at its top", lab_, () => call("POST", "/api/open", { path: path.join(lab, "gone.jl") })],
       ] as const;
       for (const [way, who, go] of ways) {
         const r = await go();
-        assert.equal(r.status, 503, way);
-        assert.equal(r.json.id, "julix.msg.hub-unreadable", way);
+        assert.equal(r.status, HOW[how].status, way);
+        assert.equal(r.json.id, HOW[how].id, way);
         assert.match(r.json.error, who, `${way}: names the hub`);
         assert.match(r.json.error, HOW[how].why, `${way}: and why`);
         assert.deepEqual((await call("GET", "/api/workspace")).json.workspace, was, `${way}: nothing opened`);
@@ -142,7 +158,11 @@ test("a folder made a hub while Julix is open is a hub from the next page load, 
   const tmp = tempDir("julix-became-");
   const lab = path.join(tmp, "lab");
   put(lab, "pendulum.jl", "x = 1\n");
-  const { call, close } = await startServer(lab, { tmp, home: path.join(tmp, "pbhome"), bin: listing(tmp, lab) });
+  const { call, close } = await startServer(lab, {
+    tmp,
+    home: path.join(tmp, "pbhome"),
+    bin: quietCli(path.join(tmp, "paperboat")),
+  });
   const kind = async () => (await call("GET", "/api/workspace")).json.workspace.kind;
   try {
     assert.equal(await kind(), "folder");
@@ -212,7 +232,7 @@ for (const how of NOW)
       await fetch(`${url}?open=pendulum.jl`);
       const said = (await call("GET", "/api/workspace")).json;
       assert.equal(said.workspace.root, other, "it did not go back");
-      assert.equal(said.refused?.id, "julix.msg.hub-unreadable");
+      assert.equal(said.refused?.id, HOW[how].id);
       assert.match(said.refused.error, HOW[how].why);
       assert.equal((await call("GET", "/api/workspace")).json.refused, undefined, "said once");
       nothingPlain(lab);
@@ -237,12 +257,12 @@ for (const how of NOW)
     try {
       const said = (await call("GET", "/api/workspace")).json;
       assert.equal(said.workspace, null, "no workspace: the Start page");
-      assert.equal(said.refused?.id, "julix.msg.hub-unreadable");
-      assert.match(said.refused.error, /lab/);
+      assert.equal(said.refused?.id, HOW[how].id);
+      assert.match(said.refused.error, how === "not there" ? /Furuta Lab/ : /lab/);
       assert.match(said.refused.error, HOW[how].why);
       nothingPlain(lab);
       // a reload or a second page is told too
-      assert.equal((await call("GET", "/api/workspace")).json.refused?.id, "julix.msg.hub-unreadable");
+      assert.equal((await call("GET", "/api/workspace")).json.refused?.id, HOW[how].id);
       // and a load once the file can be read opens the hub
       mend(lab);
       const later = (await call("GET", "/api/workspace")).json;
@@ -259,7 +279,8 @@ for (const how of NOW)
     }
   });
 
-for (const how of NOW)
+// Paperboat shares a hub it has on its list: one whose file is not there is the hub still, never a plain folder
+for (const how of NOW.filter((how) => how !== "not there"))
   test(`a shared session does not start on a hub whose hub.toml is ${how}, and names the hub and why`, {
     skip: HOW[how].skip,
   }, async () => {
@@ -286,22 +307,20 @@ for (const how of NOW)
     }
   });
 
-test("what is no hub stays a plain folder: no hub.toml, and one with no id", THEN, async () => {
+test("what is no hub stays a plain folder: no hub.toml, and the list has no hub there", THEN, async () => {
   const tmp = tempDir("julix-nohub-");
   const none = path.join(tmp, "none"),
-    noId = path.join(tmp, "noid"),
-    other = path.join(tmp, "other");
+    other = path.join(tmp, "other"),
+    lab = path.join(tmp, "lab");
   put(none, "a.jl", "1\n");
-  put(noId, ".paperboat/hub.toml", 'name = "Docs"\n');
-  put(noId, "a.jl", "1\n");
   fs.mkdirSync(other);
-  const { call, close } = await startServer(other, { tmp, home: path.join(tmp, "pbhome"), bin: listing(tmp, none) });
+  makeHub(lab);
+  const { call, close } = await startServer(other, { tmp, home: path.join(tmp, "pbhome"), bin: listing(tmp, lab) });
   try {
-    for (const dir of [none, noId]) {
-      const w = (await call("POST", "/api/workspace", { kind: "folder", path: dir })).json;
-      assert.equal(w.kind, "folder", dir);
-      assert.equal((await list(call)).dir, path.join(dir, ".julix", "boards"), dir);
-    }
+    const w = (await call("POST", "/api/workspace", { kind: "folder", path: none })).json;
+    assert.equal(w.kind, "folder");
+    assert.equal((await list(call)).dir, path.join(none, ".julix", "boards"));
+    assert.equal((await call("POST", "/api/open", { path: path.join(none, "a.jl") })).status, 200);
   } finally {
     await close();
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -314,15 +333,15 @@ test("hubAt answers a hub, none, or unreadable (thrown, naming the hub it is giv
     const hub = path.join(tmp, "lab");
     makeHub(hub);
     assert.deepEqual(hubAt(hub), { id: "h_furuta", name: "Furuta Lab", path: hub });
-    // none: no file, no folder, a file where the folder would be, a file with no id
+    // none: no file, no folder, a file where the folder would be
     assert.equal(hubAt(path.join(tmp, "nothing")), undefined);
     put(tmp, "plain/a.jl", "1\n");
     assert.equal(hubAt(path.join(tmp, "plain")), undefined);
     put(tmp, "blocked/.paperboat", "a file, not a folder\n");
     assert.equal(hubAt(path.join(tmp, "blocked")), undefined);
+    // unreadable: no id, empty, and an error that is not "not there" (a folder where the file is)
     put(tmp, "docs/.paperboat/hub.toml", 'name = "Docs"\n');
-    assert.equal(hubAt(path.join(tmp, "docs")), undefined);
-    // unreadable: empty, and an error that is not "not there" (a folder where the file is)
+    assert.throws(() => hubAt(path.join(tmp, "docs")), /docs's settings \(the file has no id\)/);
     fs.writeFileSync(file(hub), " \n");
     assert.throws(
       () => hubAt(hub),
