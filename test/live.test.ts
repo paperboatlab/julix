@@ -923,8 +923,11 @@ test("shared Edit keys stay local and use the same editor and save command", { s
   assert.equal(await key(b, "Standard").getAttribute("aria-checked"), "true");
   await choose("Standard");
   await a.keyboard.type("i");
+  // "saved" may still be the word for the save before: this one's is there once the file has the letter
+  const whole = start.length + "vimhelixi".length;
+  for (let i = 0; i < 200 && w.folder.read(file).length < whole; i++) await a.waitForTimeout(50);
   await a.getByText("saved", { exact: true }).waitFor();
-  assert.equal(w.folder.read(file).length, start.length + "vimhelixi".length);
+  assert.equal(w.folder.read(file).length, whole);
 });
 
 test("Files, tabs and Board keys open the hub's files, never a hidden one, with checked saves", { skip }, async (t) => {
