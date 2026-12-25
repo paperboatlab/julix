@@ -23,7 +23,7 @@ Every further run changes only the cards that aren't pinned, so you can go on tr
 Press **Arrange** at the top of the Board. Now you can:
 
 - drag a card to another cell. The other cards make room for it.
-- choose its size (2 in the picture): **S** is one cell, **M** two side by side, **L** two by two, and **XL** three by three.
+- choose its size (2): **S** is one cell, **M** two side by side, **L** two by two, and **XL** three by three.
 - drag its lower right corner, for any size between them.
 
 With the keyboard, press {kbd}`Tab` until the card is selected, and move it with the arrow keys. **Reset layout** puts all cards back in the order in which they came. **Done** (1) ends arranging.

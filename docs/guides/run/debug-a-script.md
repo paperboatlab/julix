@@ -25,15 +25,15 @@ mean_level(levels)
 1. Click beside the number of the line `total += level`, or put the cursor there and press {kbd}`F9`. A dot marks the breakpoint.
 2. Press {kbd}`Ctrl F5`, or choose **Start debugging** in the **Kernel** menu.
 
-The run stops before that line, and an arrow takes the place of the dot. The **Workspace** shows its **Debug** tab. Under **Locals** are the variables of the function at this moment: `level` is 4.0, `total` is 0.0 and `n` is 0.
+The run stops before that line, and an arrow takes the place of the dot. The **Workspace** shows its **Debug** tab. Under **Locals** (4) are the variables of the function at this moment: `level` is 4.0, `total` is 0.0 and `n` is 0.
 
 ![A script stopped at a breakpoint, with the values of its variables in the Debug tab.](../../shots/julix-debug-a-script-paused-light.webp)
 
-*The same run at its third stop. It waits at the line with the arrow (1). The run controls step on (2), and the **Debug** tab shows where the run is and what the variables hold (3 to 6).*
+*The same run at its third stop. It waits at the line with the arrow (1), and the run controls (2) move it on.*
 
 ## Follow a value
 
-The mean so far isn't a variable of the script. To see it at every stop, type `total / n` under **Watch** in the **Debug** tab and press {kbd}`Enter`. Then press {kbd}`F5` to go on to the next stop, and again:
+The mean so far isn't a variable of the script. To see it at every stop, type `total / n` under **Watch** (5) in the **Debug** tab and press {kbd}`Enter`. Then press {kbd}`F5` to go on to the next stop, and again:
 
 | Stop | `level` | `total` | `n` | `total / n` |
 | --- | --- | --- | --- | --- |
@@ -66,13 +66,13 @@ While a run waits, these keys move it on. The run controls have a button for eac
 | {kbd}`Shift F5` | **Stop debugging**: ends the run |
 | {kbd}`F6` | **Pause**: stops a run that is going, at the line it has reached |
 
-**Call stack** lists the function that waits and the ones that called it. Click one to see its variables, and double-click it to go to its line.
+**Call stack** (3) lists the function that waits and the ones that called it. Click one to see its variables, and double-click it to go to its line.
 
 ## Stop only when it matters
 
 A loop may go round a thousand times before it goes wrong. Give the breakpoint a condition, and the run passes it until the condition is true. Right-click the dot, choose **Add condition…** and type Julia code, for example `level < 0`. A ring round the dot shows that it has one. In [[tutorials/find-a-wrong-value|Find a wrong value]] a condition finds one wrong step among sixty.
 
-The **Debug** tab lists all breakpoints with their conditions. Clear a breakpoint's box there to turn it off without losing it; its dot is then hollow.
+Under **Breakpoints** (6), the **Debug** tab lists all of them with their conditions. Clear a breakpoint's box there to turn it off without losing it; its dot is then hollow.
 
 ## Tips
 
