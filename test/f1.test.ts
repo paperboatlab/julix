@@ -179,8 +179,8 @@ test("F1: the docs window at the focused panel or dialog's page; Learn more, the
     await stands(page, place("julix.msg.outside-folder"));
     await shut(page);
 
-    // a kit toast (Files' undo history: the rename) has Learn more too; the kit's messages are Paperboat's guide's,
-    // so the window shows the docs' first page
+    // a kit toast (Files' undo history: the rename) has Learn more too: the export has a page for each of the kit's
+    // messages
     if (await ask.isVisible()) await page.keyboard.press("Escape");
     await pump.focus();
     await page.keyboard.press("F2");
@@ -188,7 +188,7 @@ test("F1: the docs window at the focused panel or dialog's page; Learn more, the
     await ask.locator("input").fill("pumps.jl");
     await page.keyboard.press("Enter");
     await page.locator(".toast", { hasText: "Renamed pump.jl to pumps.jl" }).locator("button.toast-more").click();
-    await stands(page, startPage());
+    await stands(page, place("kit.msg.renamed"));
     await shut(page);
 
     // after a reload F1 opens it again, at the part's page
