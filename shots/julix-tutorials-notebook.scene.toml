@@ -1,6 +1,6 @@
 version = 1
 app = "julix"
-size = [1200, 700]
+size = [960, 660]
 name = "julix-tutorials-notebook"
 
 [shots]
@@ -8,6 +8,7 @@ date = "2026-12-18T10:00:00"
 [shots.crop]
 on = [{ help = "julix.panel.script" }, { help = "julix.panel.figure" }]
 pad = 0
+ratio = "16:10"
 
 [open]
 launch = "julix"
@@ -23,9 +24,7 @@ eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = awa
 [[step]]
 sleep = 3
 [[step]]
-click = { label = "Hide Files" }
-[[step]]
-click = { label = "Hide Workspace" }
+eval = "document.querySelector('[aria-label=\"Hide Files\"]')?.click()"
 [[step]]
 click = { label = "Hide REPL" }
 [[step]]
