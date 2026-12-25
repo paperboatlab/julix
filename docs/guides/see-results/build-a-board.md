@@ -58,7 +58,7 @@ The variable has to be in the **Workspace**: to put a part of a matrix on a Boar
 
 ## Have more than one Board
 
-**New board** in the **⋯** menu (6) at the top of the Board starts another one. With two or more, each has a tab. While you drag something, hold it over a tab to go to that Board, or let go over **New board**.
+**New board** in the **⋮** menu (6) at the top of the Board starts another one. With two or more, each has a tab. While you drag something, hold it over a tab to go to that Board, or let go over **New board**.
 
 The same menu renames a Board and removes it. Boards are files in your folder, so whoever gets the folder gets them too.
 
