@@ -5,8 +5,8 @@ name = "julix-manage-files-menu"
 [shots]
 date = "2026-12-18T10:00:00"
 [shots.crop]
-on = [{ text = "Files" }, { css = "[role=menu]" }, { label = "Hide Files" }]
-pad = 10
+on = [{ text = "Files", pad = 4 }, { css = "[role=menu]" }, { label = "Hide Files" }]
+pad = 6
 
 [open]
 launch = "julix"
@@ -15,6 +15,18 @@ wait = { help = "julix.panel.files" }
 
 [[step]]
 click = { text = "tank.jl" }
+[[step]]
+click = { label = "Files width" }
+[[step]]
+press = "Shift+ArrowRight"
+[[step]]
+press = "Shift+ArrowRight"
+[[step]]
+press = "Shift+ArrowRight"
+[[step]]
+eval = "document.activeElement.blur()"
+[[step]]
+hover = { help = "julix.panel.console" }
 [[step]]
 eval = "(() => { const el = [...document.querySelectorAll('[data-help=\"julix.panel.files\"] *')].find((e) => !e.children.length && e.textContent === 'pump.jl'); const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.right, clientY: r.top + r.height / 2, button: 2 })); })()"
 [[step]]

@@ -5,7 +5,7 @@ name = "julix-arrange-a-board-compare"
 [shots]
 date = "2026-12-18T10:00:00"
 [shots.crop]
-on = { help = "julix.panel.board" }
+on = [{ help = "julix.panel.board" }, { help = "julix.panel.run-notch" }]
 pad = 0
 
 [open]
@@ -65,7 +65,7 @@ kind = "number"
 n = 1
 on = { text = "Done" }
 place = "left"
-dx = -12
+dx = -18
 
 [[mark]]
 kind = "number"

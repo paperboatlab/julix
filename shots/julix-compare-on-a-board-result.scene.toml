@@ -6,7 +6,7 @@ size = [1074, 700]
 [shots]
 date = "2026-12-18T10:00:00"
 [shots.crop]
-on = { help = "julix.panel.board" }
+on = [{ help = "julix.panel.board" }, { help = "julix.panel.run-notch" }]
 pad = 0
 ratio = "16:10"
 
@@ -59,17 +59,3 @@ sleep = 3
 eval = "(async () => { const r = await (await fetch('/api/boards')).json(); const b = r.boards[0]; b.board.cards.push({ id: 'figure-2', kind: 'figure', script: 'fit.jl', figure: 1, size: 'L', at: [3, 0], span: [3, 3] }, { id: 'τ-2', kind: 'variable', name: 'τ', show: 'number', size: 'S', at: [3, 3], span: [1, 1] }, { id: 'rms-2', kind: 'variable', name: 'rms', show: 'number', size: 'S', at: [4, 3], span: [1, 1] }); await fetch('/api/boards/' + encodeURIComponent(b.file), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ board: b.board, rev: b.rev }) }); })()"
 [[step]]
 sleep = 4
-
-[[mark]]
-kind = "number"
-n = 1
-on = { text = "Figure 1 (2)" }
-place = "right"
-dx = 90
-
-[[mark]]
-kind = "number"
-n = 2
-on = { text = "Figure 1" }
-place = "right"
-dx = 90
