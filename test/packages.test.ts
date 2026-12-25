@@ -138,7 +138,7 @@ case "$*" in
     { on addon || on planned; } && st=install || st=skipped; echo '{"name":"julixplot","addons":[{"kind":"julia-package","name":"JulixPlot","state":"'$st'"}]}' ;;
   "package install julixplot --json") on index || { echo '{"error":"no package julixplot in the indexes"}'; exit 2; }
     : > "${dir}/have"; on addon && : > "${dir}/brought"; echo '{"name":"julixplot","installed":[]}' ;;
-  "package search julixbase --json") on base && echo '[{"name":"julixbase","version":"0.4.0","shadowed":false,"addons":[{"kind":"julia-package","name":"JulixBase"}]}]' || echo '[]' ;;
+  "package search julixbase --json") on base && echo '[{"name":"julixbase","version":"0.4.1","shadowed":false,"addons":[{"kind":"julia-package","name":"JulixBase"}]}]' || echo '[]' ;;
   "package install julixbase --dry-run --json") echo '{"name":"julixbase","addons":[{"kind":"julia-package","name":"JulixBase","state":"install"}]}' ;;
   "package install julixbase --json") : > "${dir}/broughtbase"; echo '{"name":"julixbase","installed":[]}' ;;
   "addon list julia-package --json") printf '['; c=

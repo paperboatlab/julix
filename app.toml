@@ -12,5 +12,5 @@ views = ["pbr"]
 uses = ["julia-package"]
 # JulixPlot and JulixBase come with Julix: app install and app update install these versions of them, app uninstall
 # takes them away
-packages = { julixplot = "0.2.3", julixbase = "0.4.0" }
+packages = { julixplot = "0.2.3", julixbase = "0.4.1" }
 needs = ["node"]
