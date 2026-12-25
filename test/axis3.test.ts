@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import * as THREE from "three";
 import { angleText, axis3HomeView, axis3View } from "../client/figure/axis3.ts";
 import { axis3CameraFor, type SceneAxis3D, unpackScene } from "../client/figure/scene.ts";
 
@@ -73,4 +74,34 @@ test("the reset: the figure's own angles, perspective and grid", () => {
     ygridvisible: true,
     zgridvisible: true,
   });
+});
+
+test("at home the whole box and the numbers on its edges stand in the frame, wide or narrow", () => {
+  const surface = surfaceAxis();
+  const long: SceneAxis3D = { ...surface, half: [1, 0.2, 0.05] };
+  const steep: SceneAxis3D = { ...surface, half: [1, 1, 1], elevation: Math.PI / 2, perspectiveness: 0 };
+  for (const ax of [surface, long, { ...long, perspectiveness: 0.5 }, steep])
+    for (const aspect of [2, 1, 0.5]) {
+      const { eye, fov, projection } = axis3CameraFor(ax, aspect);
+      const camera =
+        projection === "iso"
+          ? new THREE.OrthographicCamera(-aspect, aspect, 1, -1)
+          : new THREE.PerspectiveCamera(fov, aspect);
+      camera.position.set(...eye);
+      camera.lookAt(0, 0, 0);
+      // the stage's iso camera is as wide as its perspective one is at the box's middle
+      camera.zoom = projection === "iso" ? 1 / (camera.position.length() * Math.tan((fov * Math.PI) / 360)) : 1;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      const [hx, hy, hz] = ax.half.map((h) => h + 0.15) as [number, number, number];
+      let widest = 0;
+      for (const x of [-hx, hx])
+        for (const y of [-hz, hz])
+          for (const z of [-hy, hy]) {
+            const at = new THREE.Vector3(x, y, z).project(camera);
+            widest = Math.max(widest, Math.abs(at.x), Math.abs(at.y));
+          }
+      assert.ok(widest < 1.001, `half ${ax.half}, aspect ${aspect}: a corner at ${widest}`);
+      if (aspect < 1) assert.ok(widest > 0.99, `half ${ax.half}, aspect ${aspect}: as near as it can, ${widest}`);
+    }
 });
