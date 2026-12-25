@@ -520,9 +520,11 @@
       "when": "a .jl script is open",
       "description": "Runs the part between two ## lines.",
       "alias": [
+        "run selection",
         "run section",
         "execute this part",
-        "run block"
+        "run block",
+        "run line"
       ]
     },
     {

@@ -57,7 +57,14 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
   "view.theme.dark": words("The dark theme, in every app.", "theme", "dark mode", "night mode", "black", "colors"),
   "view.theme.system": words("Light or dark, as the computer is.", "theme", "automatic theme", "default", "follow"),
   "kernel.run": words("Runs the whole file.", "execute script", "run file", "start", "play", "run all"),
-  "kernel.cell": words("Runs the part between two ## lines.", "run section", "execute this part", "run block"),
+  "kernel.cell": words(
+    "Runs the part between two ## lines.",
+    "run selection",
+    "run section",
+    "execute this part",
+    "run block",
+    "run line",
+  ),
   "kernel.debug": words(
     "Runs until a breakpoint and waits there.",
     "debugger",
