@@ -4,7 +4,7 @@ help: ["julix.page.start#start", "julix.panel.files#files", "julix.panel.script#
 
 # Interface
 
-The window of Julix, part by part, and then its dialogs. {kbd}`F1` opens the section for the panel or the dialog you are in.
+The window of Julix, part by part, and then its dialogs. {kbd}`F1` in a panel or a dialog opens its section in [a window over your work](#julix-docs).
 
 Much of the window is the same in every Paperboat app. The [Paperboat guide](pb:paperboat/reference/interface) describes those parts in full. Here they are short, with what Julix adds.
 
@@ -20,10 +20,39 @@ What {kbd}`F1` opens depends on where you are:
 
 | You are in | You get |
 | --- | --- |
-| A panel or a dialog | Its section on this page |
-| The script, or the line of the REPL | [Help](#help): what Julia and your packages say about a name |
+| A panel or a dialog | [Julix's docs](#julix-docs), at its section on this page |
+| The script, or the line of the REPL | [Julia's docs](#help): what Julia and your packages say about a name |
+| No panel | Julix's docs at the page you left. {kbd}`F1` again closes them |
 
-A notification has **Learn more**, which opens its entry in [[reference/messages|Messages]].
+You are in a panel once you have pressed a button or a row in it, or clicked its figure. A click on a blank spot of a panel doesn't count.
+
+## Julix docs
+
+{kbd}`F1` opens this guide in a window over your work. In a panel or a dialog it opens the section about that part. {kbd}`F1` again closes the window, and so does {kbd}`Esc`. The guide is the one for the Julix you have, and you can read it without a connection.
+
+> [!note] Picture: julix-interface-help
+> **Shows:** a script in the window with the window of the guide over it, which shows the section *Script* of this page; the script itself shows at the left.
+> **State:** the folder `tank` with `tank.jl` (as in `shots/tank`) open and run once with F5; then a click on the tab `tank.jl`, so that the keys are in the panel Script and not in its text, and F1. In a headless browser the window opens at the right. `malachite-interface-help` of Malachite's guide is the model.
+> **Labels:** 1 the window's bar, at its name; 2 **Search**; 3 **Contents**; 4 **×**.
+> **Crop:** the whole window of Julix.
+> **Alt:** A script with the window of the guide over it, which shows the section Script of the page Interface.
+> **Caption:** {kbd}`F1` in the **Script** panel opens its section. Move the window by its bar (1), search the guide (2), show its pages (3), and close it (4).
+
+| Control | What it does |
+| --- | --- |
+| The bar | Moves the window when you drag it. An edge or a corner of the window sizes it. Julix remembers both. |
+| **Search** {kbd}`Ctrl K` | Finds titles, headings and words in this guide |
+| **On this page** | The headings of the page, when the window is wide enough |
+| **Contents** {kbd}`Ctrl B` | Shows the pages of this guide |
+| **×** | Closes the window |
+
+There are more ways to the same window:
+
+- {menu}`Help > Julix docs` opens it at the page you left, the first time at [[getting-started|Getting started]].
+- The [search](#search-ctrl-k) of Julix finds the pages of this guide by their titles and headings.
+- **Learn more** on a [[reference/messages|message]] opens what the guide says about it.
+
+In the script and on the line of the REPL, {kbd}`F1` opens [Julia's docs](#help) instead. Only this guide comes with Julix, so a link to another one, such as Paperboat's, is plain text in this window. All of them are at [paperboatlab.org](https://paperboatlab.org/). In a [[concepts/shared-hubs|shared hub]], a guest reads the guide of the host's Julix.
 
 ## The bar
 
@@ -88,6 +117,8 @@ A click on a script shows it in the preview tab, and a double click keeps the ta
 | **Make a package from these…** | [[guides/share/make-a-package\|Makes a package]] from the files you chose |
 | **Move to trash** ({kbd}`Del`) | Takes the file away. Undo brings it back |
 
+A click on a mesh file, `.stl`, `.obj` or `.ply`, shows the part as a 3D figure in the [Figure](#figure) panel. The line that draws it stands in the [REPL](#repl), to copy into a script. Julia does the drawing, so in a folder where it hasn't started yet, Julix asks first: **Start Julia**. As long as the file stays as it is, another click shows the same figure again. A guest who may not run code gets a message instead. See [[guides/see-results/draw-a-figure#draw-a-part-from-a-file|Draw a part from a file]].
+
 Choose several files with {kbd}`Ctrl` or {kbd}`Shift` and a click, or with {kbd}`Shift Up` and {kbd}`Shift Down`. {kbd}`Esc` lets them go. At the foot stands where the folder is, and for a hub *history kept*.
 
 In an example nothing can be changed, so most entries are grey. A guest of a [[guides/share/share-a-hub|shared hub]] has a shorter menu: **Download** saves a file on their own computer, and **Open to the side**, **Open in browser**, **Run**, **Reveal in file manager** and **Make a package from these…** are left out. Task: [[guides/organise/manage-files|Manage files]].
@@ -106,7 +137,8 @@ The open files in tabs, and below them the text of the one you work on.
 | A dot in a tab | Changes that are not in the file yet. Julix saves when you pause |
 | A turning ring in a tab | The script runs |
 | The menu of a tab | **Close**, **Close others**, **Close to the right**, **Close saved**, **Close all**, **Pin**, **Keep open**, **Reveal in Files**, and the menu of the file |
-| Beside the line numbers | A click sets a [[guides/run/debug-a-script\|breakpoint]], and a right click gives it a condition |
+| Beside the line numbers | A click sets a [[guides/run/debug-a-script\|breakpoint]], and a right click gives it a condition. A guest who may not run code has no breakpoints |
+| A red dot beside a line number | A mistake that Julia sees before you run, such as a bracket that is never closed. Point at it to read what is wrong |
 | A line across the text | The start of a [[guides/write/split-into-cells\|cell]]. The cell with the cursor is tinted |
 | Behind a line, after a run | The value that the line gave its variable, or **→ figure**, which shows the figure that the line drew |
 | The foot | The line, the column and the cell of the cursor, and the keys that run |
@@ -114,6 +146,18 @@ The open files in tabs, and below them the text of the one you work on.
 Up to twelve tabs stay open. Every script keeps its own undo, its cursor and its place.
 
 A file of another app shows **Open in** above it, and a web page **Open in browser**, except for a guest of a shared hub. An image, or a file that isn't UTF-8 text, can't be edited here. Tasks: [[guides/write/edit-a-script|Edit a script]], [[guides/run/run-code|Run a script, a cell or a line]].
+
+### The line of missing packages
+
+When a script names packages with `using` or `import` that this computer doesn't have, a line above the tabs says so, for example *fill.jl needs 1 package. It can't run without it.* Below it, each package has a row with a button.
+
+| Part | What it does |
+| --- | --- |
+| **Install** and the package's name | Installs it for every folder, and the row says how far it is. A guest of a shared hub can't press it |
+| **Install all** | Installs all of them, one after the other. The button is there from two packages on |
+| **×** | Hides the line until the script opens again |
+
+Julix looks when the script opens, when you leave a `using` or `import` line that you changed, and when a run starts. A script that calls `Pkg.activate` gets no line. [[guides/run/use-a-package#install-what-a-script-names|Use a Julia package]] has the rest.
 
 ![A script with three cells, the second one tinted.](../shots/julix-split-into-cells-rules-light.webp)
 
@@ -129,7 +173,7 @@ The figure that the script drew last, beside the script. The panel comes with th
 | **Save the figure…** | [Saves](#save-the-figure) it as SVG or PNG |
 | **Clear figure** ({kbd}`Alt Delete`) | Deletes the figure. Cards that show it on a Board stay |
 
-A figure of JulixPlot has tools inside: you zoom, measure between two points, and turn a plot with three axes. A figure of another package is a picture. Task: [[guides/see-results/look-at-a-figure|Look at a figure]].
+A figure of JulixPlot has tools inside: you zoom, measure between two points, and turn a plot with three axes. In such a plot a drag turns the view and a drag with the right button moves it, and after a click in the plot the arrow keys turn it and {kbd}`+` and {kbd}`-` zoom. A figure of another package is a picture. Task: [[guides/see-results/look-at-a-figure|Look at a figure]].
 
 ![The Figure panel with a plot, its tools and two upright lines that measure between two points.](../shots/julix-look-at-a-figure-cursors-light.webp)
 
@@ -239,7 +283,7 @@ The figures of every run, the newest first, each as a small picture below its sc
 
 ## Search (Ctrl K)
 
-{kbd}`Ctrl K` opens one search for commands, files, variables, figures, examples and Help. You type what you want to do, in your own words: *terminal* finds **REPL**, and *clf* finds **Clear figure**.
+{kbd}`Ctrl K` opens one search for commands, files, variables, figures, settings, examples and the pages of this guide. It also finds the other Paperboat apps, their examples, and packages that you don't have. You type what you want to do, in your own words: *terminal* finds **REPL**, and *clf* finds **Clear figure**.
 
 | Part | What it does |
 | --- | --- |
@@ -247,6 +291,10 @@ The figures of every run, the newest first, each as a small picture below its sc
 | **Lately** | The commands you used last, as long as you haven't typed anything |
 | **First steps** | What most people need first: run the script, make one, open a folder |
 | The headings | What kind of thing the rows below are. {kbd}`Tab` shows only those under the heading of the chosen row, and all of them when you press it again |
+| **Apps** | Another Paperboat app, which {kbd}`Enter` opens on your folder. Its examples stand among the commands, with its name |
+| **Settings** | One setting, found by its name or by another word, such as *font size*. {kbd}`Enter` opens the Settings at its page |
+| **Guide** | A page of this guide, which opens in [its window](#julix-docs) |
+| **Not installed** | Something that a package you don't have brings. {kbd}`Enter` says which package, and asks before it installs it |
 | A grey row | A command that can't be used now, with the reason, and the step that is missing |
 | The foot | What {kbd}`Enter` does with the row |
 
@@ -258,7 +306,7 @@ The figures of every run, the newest first, each as a small picture below its sc
 
 ## Help
 
-{menu}`Help > Julia's docs`, or {kbd}`F1` in the script. Type a name into **Search help**, such as `sin`. The list has the names of Julia, of every package that your session has loaded, and of the functions and types that your scripts have defined in it. Beside it you read the text of the one you choose. The keyboard shortcuts of Julix are in the list too.
+What Julia says about its names. Choose {menu}`Help > Julia's docs`, or press {kbd}`F1` in the script or on the line of the REPL; for Julix itself there are [Julix's docs](#julix-docs). Type a name into **Search help**, such as `sin`. The list has the names of Julia, of every package that your session has loaded, and of the functions and types that your scripts have defined in it. Beside it you read the text of the one you choose. The keyboard shortcuts of Julix are in the list too.
 
 ## About Julix
 
@@ -344,7 +392,7 @@ In a browser, Julix can't open the file dialog of your system, so you type where
 
 ## Open an example of a package you don't have
 
-Some examples in the search belong to packages that aren't installed. This dialog says what the package adds. **Install and open** installs it and opens the example. Task: [[guides/organise/open-an-example|Open an example]].
+Some rows in the search belong to packages that aren't installed. This dialog says which package it is and what it adds. For an example, **Install and open** installs the package and opens the example; for anything else, **Install** installs it. Task: [[guides/organise/open-an-example|Open an example]].
 
 ## Make a package from these
 

@@ -41,6 +41,8 @@ bin/julix ~/my-folder
 
 The last line prints an address to open in a browser. To run code, it also needs `paperboatd`, which comes with Paperboat.
 
+Julix brings its guide along, so `npm run build` also writes it into `dist/docs`, which {kbd}`F1` opens. The build writes it with Malachite, which it downloads the first time. To use a Malachite that you have, set the variable `MALACHITE` to its folder. A build without a connection goes on with a warning, and its window says *This copy has no docs*.
+
 [ARCHITECTURE.md](https://github.com/paperboatlab/julix/blob/main/ARCHITECTURE.md) in the repository is the map of the code: what every file is for, where to make the usual changes, and the rules that the code keeps. `npm run check` checks the form and the types of your change, and `npm test` runs the tests, as the checks on GitHub do.
 
 ## Write the guide
