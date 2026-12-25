@@ -1,20 +1,29 @@
 // What the line of missing packages (useScriptNeeds.tsx) needs of the script's editor: word that the caret left its
-// line, and the caret's line kept where it is on screen when something over the editor comes or goes.
-import type { EditorState } from "@codemirror/state";
+// line or that the text was changed from outside, and the caret's line kept where it is on screen when something over
+// the editor comes or goes.
+import { type EditorState, Transaction } from "@codemirror/state";
 import { EditorView, ViewPlugin } from "@codemirror/view";
 
-type Left = (view: EditorView) => void;
-const listeners = new Set<Left>();
+type Heard = (view: EditorView) => void;
+const listeners = new Set<Heard>();
+const outside = new Set<Heard>();
+const add = (to: Set<Heard>, f: Heard) => {
+  to.add(f);
+  return () => void to.delete(f);
+};
 
 /** Calls `left` after the caret went to another line, or lines came or went. Returns how to stop. */
-export function onCaretLine(left: Left) {
-  listeners.add(left);
-  return () => void listeners.delete(left);
-}
+export const onCaretLine = (left: Heard) => add(listeners, left);
+
+/** Calls `changed` after the text was changed from outside: read from disk again, or by somebody else in a shared hub.
+ *  Returns how to stop. */
+export const onOutsideChange = (changed: Heard) => add(outside, changed);
 
 const lineOf = (s: EditorState) => s.doc.lineAt(s.selection.main.head).number;
 
 const moves = EditorView.updateListener.of((u) => {
+  if (u.transactions.some((t) => t.docChanged && (t.isUserEvent("reload") || t.annotation(Transaction.remote))))
+    for (const changed of outside) changed(u.view);
   if (!u.docChanged && !u.selectionSet) return;
   if (lineOf(u.startState) === lineOf(u.state) && u.startState.doc.lines === u.state.doc.lines) return;
   for (const left of listeners) left(u.view);

@@ -40,6 +40,8 @@ test("a script that activates an environment of its own names nothing here", () 
   assert.deepEqual(named("using Pkg\nPkg.activate(@__DIR__)\nPkg.instantiate()\nusing A"), []);
   assert.deepEqual(named('import Pkg; Pkg.activate(".")\nusing A'), []);
   assert.deepEqual(named('# Pkg.activate(".")\nusing A'), ["A"]);
+  // however far after the last using
+  assert.deepEqual(named(`using Pkg\nusing A\n${"x = 1\n".repeat(80)}Pkg.activate("x")\n`), []);
 });
 
 test("each statement says the lines it stands on", () => {

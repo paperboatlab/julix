@@ -91,14 +91,25 @@ test("the line says what a script needs, installs one and all, says a refusal, a
     await details.getByRole("button", { name: "Close" }).last().click();
     await details.waitFor({ state: "detached" });
 
-    // ×: gone till the script shows again, and then with its Install key again
+    // ×: gone till the script shows again, and then with the refusal still said and its Install key again
     await line.getByRole("button", { name: "Hide until the file opens again" }).click();
     await line.waitFor({ state: "detached" });
     await page.getByRole("treeitem", { name: /other\.jl/ }).click();
     await page.locator(".cm-content").getByText("y = 2").waitFor();
-    assert.equal(await page.locator(".needs-notice").count(), 0);
+    await line.waitFor({ state: "detached" });
     await page.getByRole("treeitem", { name: /lab\.jl/ }).click();
+    await row("CSV")
+      .getByText("can't be installed · Unsatisfiable requirements detected for package CSV · nothing was changed")
+      .waitFor();
+    await row("CSV").getByRole("button", { name: "Install CSV" }).click();
+    // tried again, and refused again: with the whole of it in Details as the first time
     await row("CSV").getByRole("button", { name: "Details" }).waitFor();
+    assert.deepEqual(fs.readFileSync(path.join(tmp, "adds"), "utf8").trim().split("\n"), [
+      "Example",
+      "Compat",
+      "CSV",
+      "CSV",
+    ]);
 
     // a package that comes from elsewhere takes its row, and the line with the last
     const state = path.join(tmp, "state.json");
@@ -178,7 +189,115 @@ test("the line comes up when the caret leaves a using line, or a run starts, and
   }
 });
 
-test("many packages scroll under the line's head, and from one script to another the line stays", {
+test("a using line changed on disk, with as many lines as before, is looked up as when the script opens", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("julix-line-disk-"),
+    lab = path.join(tmp, "lab");
+  put(lab, "a.jl", "using Compat\ny = 2\n");
+  const d = await daemon(tmp);
+  const app = await startApp(lab, { tmp, bin: standIn(tmp, { general: GENERAL }), daemon: d.sock });
+  try {
+    const page = await app.page({ go: false });
+    await page.goto(`${app.url}?open=a.jl`);
+    await page.locator('[data-need="Compat"]').waitFor();
+    put(lab, "a.jl", "using Extra\ny = 2\n");
+    await page.locator('[data-need="Extra"]').waitFor();
+    assert.equal(await page.locator("[data-need]").count(), 1);
+  } finally {
+    await app.close();
+    d.close();
+  }
+});
+
+test("another script's line stays a moment at most, and × is the script's that it names", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("julix-line-held-"),
+    lab = path.join(tmp, "lab");
+  put(lab, "a.jl", "using Compat\nx = 1\n");
+  put(lab, "b.jl", "using SecondOne\ny = 2\n");
+  put(lab, "c.jl", "using ThirdOne\nz = 3\n");
+  const d = await daemon(tmp);
+  // names no other test asks of the server, which keeps what the registry said
+  const slow = ["SecondOne", "ThirdOne"];
+  const bin = standIn(tmp, { general: ["Compat", ...slow], slow });
+  const app = await startApp(lab, { tmp, bin, daemon: d.sock });
+  const answer = (name: string) => fs.writeFileSync(path.join(tmp, `go-info-${name}`), "");
+  try {
+    const page = await app.page({ go: false });
+    await page.goto(`${app.url}?open=a.jl`);
+    await page.getByText("a.jl needs 1 package.").waitFor();
+    // × pressed on the line of a.jl as b.jl comes up, before b.jl's own answer
+    await page.evaluate(() => {
+      new MutationObserver((_, seen) => {
+        if (!document.querySelector(".cm-content")?.textContent?.includes("y = 2")) return;
+        const x = document.querySelector<HTMLElement>('[aria-label="Hide until the file opens again"]');
+        if (!x || !document.querySelector(".needs-head")?.textContent?.includes("a.jl")) return;
+        seen.disconnect();
+        x.click();
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await page.getByRole("treeitem", { name: "b.jl" }).click();
+    await page.locator(".needs-notice").waitFor({ state: "detached" });
+    answer("SecondOne");
+    await page.getByText("b.jl needs 1 package.").waitFor();
+
+    // a lookup that takes its time: b.jl's line is gone from c.jl soon after
+    await page.getByRole("treeitem", { name: "c.jl" }).click();
+    await page.locator(".cm-content").getByText("z = 3").waitFor();
+    await page.locator(".needs-notice").waitFor({ state: "detached", timeout: 3000 });
+    answer("ThirdOne");
+    await page.getByText("c.jl needs 1 package.").waitFor();
+  } finally {
+    answer("SecondOne");
+    answer("ThirdOne");
+    await app.close();
+    d.close();
+  }
+});
+
+test("in a long script with a commented using near its end, a step of the caret costs nothing", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("julix-line-long-"),
+    lab = path.join(tmp, "lab");
+  const lines = Array.from({ length: 20_000 }, (_, i) => `x${i} = foo(x, "abc $(y)", 'c', 3.0) # c`);
+  put(lab, "long.jl", ["using Compat", ...lines, "# using Example", ""].join("\n"));
+  const d = await daemon(tmp);
+  const app = await startApp(lab, { tmp, bin: standIn(tmp, { general: GENERAL }), daemon: d.sock });
+  try {
+    const page = await app.page({ go: false });
+    await page.goto(`${app.url}?open=long.jl`);
+    await page.getByText("long.jl needs 1 package.").waitFor();
+    await page.locator(".cm-content").getByText("x3 = foo").click();
+    await page.keyboard.press("ArrowDown"); // the text's first reading
+    await page.waitForTimeout(1000);
+    // twenty steps, timed in the page: one that reads the whole script again takes a tenth of a second by itself
+    const ms = await page.locator(".cm-content").evaluate((el) => {
+      const from = performance.now();
+      const down = { key: "ArrowDown", keyCode: 40, bubbles: true, cancelable: true };
+      for (let i = 0; i < 20; i++) el.dispatchEvent(new KeyboardEvent("keydown", down));
+      return performance.now() - from;
+    });
+    assert.equal(
+      await page
+        .locator(".cm-content .cm-activeLine")
+        .innerText()
+        .then((t) => t.slice(0, 5)),
+      "x24 =",
+    );
+    assert.ok(ms < 700, `20 steps took ${Math.round(ms)} ms`);
+  } finally {
+    await app.close();
+    d.close();
+  }
+});
+
+test("many packages scroll under a third of the panel, and from one script to another the line stays", {
   skip,
   timeout: 120_000,
 }, async () => {
@@ -196,30 +315,53 @@ test("many packages scroll under the line's head, and from one script to another
       page.evaluate(() => {
         const notice = document.querySelector<HTMLElement>(".needs-notice") as HTMLElement;
         const row = notice.querySelector<HTMLElement>(".needs-row") as HTMLElement;
-        const editor = document.querySelector(".ed .cm-editor") as HTMLElement;
+        const height = (s: string) => (document.querySelector(s) as HTMLElement).offsetHeight;
         return {
-          rows:
-            (notice.clientHeight - (notice.querySelector(".needs-head") as HTMLElement).offsetHeight) /
-            row.offsetHeight,
+          rows: (notice.clientHeight - height(".needs-head")) / row.offsetHeight,
           scrolls: notice.scrollHeight > notice.clientHeight,
-          editor: editor.clientHeight,
+          third: (height(".mid > .top") + height(".mid > .needs-line")) / 3,
+          notice: notice.offsetHeight,
+          editor: height(".ed .cm-editor"),
         };
       });
-    const tall = await size();
-    assert.ok(tall.rows > 3.9 && tall.rows <= 4.1 && tall.scrolls && tall.editor > 100, JSON.stringify(tall));
+    // two or three rows here, and the rest by scrolling
+    const mid = await size();
+    assert.ok(mid.rows >= 1.9 && mid.rows < 3.9 && mid.scrolls, JSON.stringify(mid));
+    assert.ok(mid.notice <= mid.third + 1 && mid.editor > mid.notice, JSON.stringify(mid));
     // the head with Install all stays in view over the last row
     await page.locator('[data-need="ModelingToolkitStandardLibrary"]').scrollIntoViewIfNeeded();
     const [head, notice] = await Promise.all(
       [".needs-head", ".needs-notice"].map((s) => page.locator(s).boundingBox()),
     );
     assert.ok(Math.abs((head?.y ?? 0) - (notice?.y ?? 0)) <= 2, JSON.stringify([head, notice]));
+    // back up by the keys: none stands under the head
+    await page.getByRole("button", { name: "Install ModelingToolkitStandardLibrary" }).focus();
+    for (let i = 1; i < 12; i++) {
+      await page.keyboard.press("Shift+Tab");
+      const at = await page.evaluate(() => {
+        const key = document.activeElement as HTMLElement;
+        const head = document.querySelector(".needs-head") as HTMLElement;
+        const under = key.getBoundingClientRect().top - head.getBoundingClientRect().bottom;
+        return { key: key.textContent, under };
+      });
+      assert.ok(at.under >= -1, `step ${i}: ${JSON.stringify(at)}`);
+    }
+    // four where there is room, and on a low window one at least
+    await page.setViewportSize({ width: 1280, height: 1200 });
+    await page.waitForTimeout(300);
+    const tall = await size();
+    assert.ok(tall.rows > 3.9 && tall.rows <= 4.1 && tall.scrolls, JSON.stringify(tall));
     await page.setViewportSize({ width: 1280, height: 560 });
     await page.waitForTimeout(300);
     const low = await size();
-    assert.ok(low.rows >= 0.9 && low.rows < 1.6 && low.scrolls && low.editor > 40, JSON.stringify(low));
+    assert.ok(low.rows >= 0.9 && low.rows < 1.9 && low.scrolls && low.editor > 40, JSON.stringify(low));
 
-    // two scripts that both need: the line is never gone between them, whether looked up before or not
+    // two scripts that both need: looked up before, the line is never gone between them
     await page.setViewportSize({ width: 1280, height: 760 });
+    await page.getByRole("treeitem", { name: "two.jl" }).click();
+    await page.getByText("two.jl needs 2 packages.").waitFor();
+    await page.getByRole("treeitem", { name: "many.jl" }).click();
+    await page.getByText("many.jl needs 12 packages.").waitFor();
     await page.evaluate(() => {
       const gone = { n: 0 };
       (window as unknown as { gone: typeof gone }).gone = gone;
@@ -251,6 +393,7 @@ test("a shared hub: a guest who may run code sees the line with its keys greyed,
     home = path.join(tmp, "share");
   put(hub, ".paperboat/hub.toml", 'schema = 3\nname = "Furuta Lab"\nid = "h_lab"\n');
   put(hub, "lab.jl", "using Example, Compat\nx = 1\n");
+  put(hub, "two.jl", "using Extra\ny = 2\n");
   fs.mkdirSync(home);
   const restore = setEnv({
     PAPERBOAT_BIN: standIn(tmp, { general: GENERAL }),
@@ -296,9 +439,37 @@ test("a shared hub: a guest who may run code sees the line with its keys greyed,
     d.tell(came("Example"));
     await line.getByText("lab.jl needs 1 package.").waitFor();
     assert.ok(await line.getByRole("button", { name: "Install Compat" }).isDisabled());
-    // × is the guest's own: it hides the line in this window
+
+    // from one script to another the line doesn't go and come, though the next one's text joins a moment later
+    const show = async (file: string) => {
+      await rae.page.getByRole("treeitem", { name: file }).click();
+      await rae.page.getByText(`${file} needs 1 package.`).waitFor();
+      await rae.page
+        .locator(".cm-content")
+        .getByText(file === "two.jl" ? "y = 2" : "x = 1")
+        .waitFor();
+    };
+    await show("two.jl");
+    await show("lab.jl");
+    await rae.page.evaluate(() => {
+      const gone = { n: 0 };
+      (window as unknown as { gone: typeof gone }).gone = gone;
+      new MutationObserver(() => {
+        if (!document.querySelector(".needs-notice")) gone.n++;
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await show("two.jl");
+    await show("lab.jl");
+    assert.equal(await rae.page.evaluate(() => (window as unknown as { gone: { n: number } }).gone.n), 0);
+
+    // × is the guest's own: it hides the line in this window, also after the page was away
     await line.getByRole("button", { name: "Hide until the file opens again" }).click();
     await line.waitFor({ state: "detached" });
+    await rae.page.evaluate(() => window.dispatchEvent(new Event("offline")));
+    await rae.page.waitForTimeout(500);
+    await rae.page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await rae.page.waitForTimeout(2000);
+    assert.equal(await line.count(), 0);
     assert.equal(await rae.page.getByText("Only the host can install packages.").count(), 0);
     assert.equal(await ada.page.locator(".needs-notice").count(), 0);
     assert.deepEqual(ada.asked, []);

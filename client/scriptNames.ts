@@ -130,10 +130,11 @@ function read(tree: Tree, text: string): string[] {
 /** A line that ends so has its statement's next name still to come, on a line after it. */
 const GOES_ON = /(?:[,:.]|\b(?:using|import|as))\s*$/;
 
-/** `text` as far as a statement can stand: to the last `using` or `import` and the lines it may go on over. */
+/** `text` as far as it matters here: to the last `using`, `import` or `Pkg.activate` and the lines a statement may go
+ *  on over. */
 function upToLast(text: string): string {
   let end = -1;
-  for (const m of text.matchAll(/\b(?:using|import)\b/g)) end = m.index;
+  for (const m of text.matchAll(/\b(?:using|import)\b|\bPkg\s*\.\s*activate\b/g)) end = m.index;
   for (let more = 0; end >= 0 && more < 50; more++) end = text.indexOf("\n", end + 1);
   return end < 0 ? text : text.slice(0, end);
 }

@@ -558,8 +558,10 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     ? (p: string) => guest.doc?.path === p && guest.connection?.session.status().head !== "saved"
     : localUnsaved;
   // the line over a script that names packages you don't have
+  const script = guest ? guest.path : doc?.path;
   const needs = useScriptNeeds({
-    path: !blocked && doc && !doc.notText && extOf(doc.path) === "jl" ? doc.path : null,
+    path: !blocked && script && !doc?.notText && extOf(script) === "jl" ? script : null,
+    here: !!doc,
     text: textNow,
     guest: !!guest,
     fail,

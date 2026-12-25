@@ -1,8 +1,9 @@
 // The line over a script that names packages this computer doesn't have (client/scriptNames.ts, server/needs.ts): the
 // kit's NeedsNotice, a row per package, each installed on a press. Looked up when a script opens, when the caret leaves
-// a `using` or `import` that changed, when a run starts and as packages come and go: never while one is typed, and
-// opening and running never wait for it.
+// a `using` or `import` that changed, when the text is changed from outside, when a run starts and as packages come and
+// go: never while one is typed, and opening and running never wait for it.
 import type { Language } from "@codemirror/language";
+import type { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { Dialog, Key } from "@paperboatlab/ui";
 import { julia } from "@paperboatlab/ui/editor";
@@ -12,9 +13,20 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import type { Install, ServerEvent } from "../shared/types.ts";
 import { api } from "./api.ts";
 import { type Import, importsIn, namesOf } from "./scriptNames.ts";
-import { onCaretLine } from "./scriptWatch.ts";
+import { onCaretLine, onOutsideChange } from "./scriptWatch.ts";
 
 const imports = (text: string) => importsIn(text, (julia.grammar() as unknown as Language).parser);
+
+const read = new WeakMap<Text, Import[]>();
+/** The statements of an editor's text, read once for each text: a caret that moves costs nothing. */
+function importsOf(doc: Text) {
+  let found = read.get(doc);
+  if (!found) {
+    found = imports(doc.toString());
+    read.set(doc, found);
+  }
+  return found;
+}
 
 function work(name: string, i: Install): NeedRow["work"] {
   if (i.state === "waits") return { state: "working", text: "waits" };
@@ -27,11 +39,9 @@ const going = (i: Install) => i.state === "waits" || i.state === "installing";
 const without = (all: Record<string, Install>, drop: (name: string, i: Install) => boolean) =>
   Object.fromEntries(Object.entries(all).filter(([name, i]) => !drop(name, i)));
 
-/** What the script's panel keeps for itself under the line: its head and some seven lines. */
-const SCRIPT_KEEPS = 210;
-
-/** The notice's height: its head and four rows, fewer on a low window, where the script keeps its lines (one row at
- *  least). The other rows scroll under the head. */
+/** The line's height: a third of the script's panel at most, so the script keeps the rest, and no more than the head
+ *  and four rows (one row at least, however low the window). The other rows scroll under the head, and one that takes
+ *  the keys comes out from under it. */
 function fit(box: HTMLElement) {
   const notice = box.querySelector<HTMLElement>(":scope > .needs-notice");
   const panel = box.parentElement?.querySelector<HTMLElement>(":scope > .top");
@@ -39,16 +49,31 @@ function fit(box: HTMLElement) {
   const rows = [...notice.querySelectorAll<HTMLElement>(".needs-row")].map((r) => r.offsetHeight);
   const first = (n: number) => rows.slice(0, n).reduce((all, h) => all + h, 0);
   const head = notice.querySelector<HTMLElement>(".needs-head")?.offsetHeight ?? 0;
-  const room = panel.offsetHeight + box.offsetHeight - SCRIPT_KEEPS - head;
-  notice.style.maxHeight = `${head + Math.max(first(1), Math.min(first(4), room)) + 2}px`;
+  // what else stands in the line (a guest's sentence) is of the same third
+  const third = (panel.offsetHeight + box.offsetHeight) / 3 - (box.offsetHeight - notice.offsetHeight);
+  notice.style.maxHeight = `${Math.max(head + first(1) + 2, Math.min(head + first(4) + 2, third))}px`;
+  notice.style.scrollPaddingTop = `${head}px`;
 }
+
+/** These refusals as a row shows them once it is opened again: their words, and the Install key. */
+const again = (all: Record<string, Install>, shown: Set<string>): Record<string, Install> =>
+  Object.fromEntries(
+    Object.entries(all).map(([name, i]) => [
+      name,
+      i.state === "failed" && !i.again && shown.has(name)
+        ? { ...i, again: true, why: refusedWork(name, i.why ?? "").text }
+        : i,
+    ]),
+  );
 
 /** What was found for a script: the names it was asked with, and those of them that are missing. */
 type Found = { path: string; names: string[]; missing: string[] };
 
 export function useScriptNeeds(o: {
-  /** The Julia script shown; null: there is no line (another file, or a guest who may not run code). */
+  /** The Julia script the window shows; null: there is no line (another file, or a guest who may not run code). */
   path: string | null;
+  /** Its text is here: a guest's joins a moment after the script is chosen. */
+  here: boolean;
   text: () => string;
   /** A shared hub's guest: installing is the host's. */
   guest: boolean;
@@ -58,18 +83,22 @@ export function useScriptNeeds(o: {
   const [founds, setFounds] = useState<Record<string, Found>>({});
   /** What the server told of installs, by name. */
   const [installs, setInstalls] = useState<Record<string, Install>>({});
-  const [hidden, setHidden] = useState(false);
+  /** The script whose line × took away. */
+  const [hidden, setHidden] = useState<string | null>(null);
   const [details, setDetails] = useState<{ name: string; why: string } | null>(null);
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   // what `heard` reads: the page listens with the one it was given at its start
-  const shown = useRef(path);
-  shown.current = path;
+  const shown = useRef<string | null>(null);
+  shown.current = o.here ? path : null;
   const textNow = useRef(o.text);
   textNow.current = o.text;
   /** The last lookup of the script shown: its names, and the code of its statements then. */
   const asked = useRef<{ path: string; names: string[]; code: Set<string> } | null>(null);
   const turns = useRef(new Map<string, number>());
   const ran = useRef("");
+  const still = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The refusals the line has shown. */
+  const refused = useRef(new Set<string>());
 
   const ask = (script: string, names: string[]) => {
     const turn = (turns.current.get(script) ?? 0) + 1;
@@ -96,20 +125,28 @@ export function useScriptNeeds(o: {
     ask(script, names);
   };
 
-  // a script that shows: looked up, and its line is there again if it was hidden
+  // another script shows: its line is there again if it was hidden, and a refusal seen has its Install key again
   // biome-ignore lint/correctness/useExhaustiveDependencies: `path` is when
   useLayoutEffect(() => {
-    setHidden(false);
+    setHidden(null);
     setDetails(null);
-    if (path === null) asked.current = null;
-    else lookUp(path, imports(textNow.current()));
+    const seen = refused.current;
+    refused.current = new Set();
+    setInstalls((all) => again(all, seen));
   }, [path]);
+  // its text is here: looked up
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `path` and `here` are when
+  useLayoutEffect(() => {
+    clearTimeout(still.current);
+    if (path === null || !o.here) asked.current = null;
+    else lookUp(path, imports(textNow.current()));
+  }, [path, o.here]);
 
   // the caret left a line: looked up if the script names something else now, unless it stands in what changed
   const left = (view: EditorView) => {
     const last = asked.current;
     if (path === null || last?.path !== path) return;
-    const found = imports(view.state.doc.toString());
+    const found = importsOf(view.state.doc);
     const line = view.state.doc.lineAt(view.state.selection.main.head).number;
     if (found.some((i) => i.from <= line && line <= i.to && !last.code.has(i.code))) return;
     if (namesOf(found).join() !== last.names.join()) lookUp(path, found);
@@ -117,6 +154,21 @@ export function useScriptNeeds(o: {
   const leftNow = useRef(left);
   leftNow.current = left;
   useEffect(() => onCaretLine((view) => leftNow.current(view)), []);
+
+  // changed from outside: looked up as when the script opens, once the text is still (another's typing comes letter by
+  // letter)
+  const changed = () => {
+    clearTimeout(still.current);
+    still.current = setTimeout(() => {
+      const script = shown.current;
+      if (script === null) return;
+      const found = imports(textNow.current());
+      if (namesOf(found).join() !== asked.current?.names.join()) lookUp(script, found);
+    }, 500);
+  };
+  const changedNow = useRef(changed);
+  changedNow.current = changed;
+  useEffect(() => onOutsideChange(() => changedNow.current()), []);
 
   // "installed" stays on its rows while others are installed, and a moment after the last
   const busy = Object.values(installs).some(going);
@@ -127,9 +179,17 @@ export function useScriptNeeds(o: {
     return () => clearTimeout(t);
   }, [busy, done]);
 
-  // till a script's own answer is there, the line that showed stays: from one script to the next it doesn't go and come
+  // till a script's own answer is there, the line that showed stays a moment: from one script to the next it doesn't
+  // go and come
   const held = useRef<Found | null>(null);
-  const here = path === null ? null : (founds[path] ?? held.current);
+  const waits = path !== null && !founds[path];
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!waits) return setLate(false);
+    const t = setTimeout(() => setLate(true), 300);
+    return () => clearTimeout(t);
+  }, [waits]);
+  const here = path === null ? null : (founds[path] ?? (late ? null : held.current));
   const rows: NeedRow[] = (here?.names ?? [])
     .filter((name) => here?.missing.includes(name) || installs[name]?.state === "done")
     .map((name) => {
@@ -150,7 +210,9 @@ export function useScriptNeeds(o: {
     });
   useLayoutEffect(() => {
     if (path === null) held.current = null;
-    else if (founds[path]) held.current = rows.length && !hidden ? founds[path] : null;
+    else if (founds[path]) held.current = rows.length && hidden !== path ? founds[path] : null;
+    // the one that was held is over when its time is, also for the scripts after this one
+    else if (late) held.current = null;
   });
 
   const install = (names: string[]) => {
@@ -181,7 +243,11 @@ export function useScriptNeeds(o: {
   };
 
   const missing = rows.filter((r) => installs[r.name]?.state !== "done").length;
-  const notice = !!here && !hidden && rows.length > 0 && (
+  const visible = !!here && hidden !== here.path && rows.length > 0;
+  useLayoutEffect(() => {
+    if (visible) for (const r of rows) if (r.work?.state === "failed") refused.current.add(r.name);
+  });
+  const notice = visible && here && (
     <NeedsNotice
       title={
         missing
@@ -193,7 +259,7 @@ export function useScriptNeeds(o: {
       onInstall={(r) => install([r.name])}
       onInstallAll={(all) => install(all.map((r) => r.name))}
       onDetails={(r) => setDetails({ name: r.name, why: r.work?.why ?? "" })}
-      onHide={() => setHidden(true)}
+      onHide={() => setHidden(here.path)}
     />
   );
   useLayoutEffect(() => {
