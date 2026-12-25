@@ -14,7 +14,10 @@ Every key of Julix. The window has the same list: press {kbd}`Ctrl /` outside th
 | {kbd}`Ctrl Space` | Opens the list of names that fit |
 | {kbd}`Tab` | Takes the name that is offered, turns `\tau` into `τ`, or moves the line in |
 | {kbd}`Shift Tab` | Moves the line out |
-| {kbd}`Ctrl D` | Selects the word |
+| {kbd}`Ctrl D` | Selects the word, and then its next match too |
+| {kbd}`Ctrl Shift L` | Selects every match of the selected text |
+| {kbd}`Ctrl Alt Up`, {kbd}`Ctrl Alt Down` | Puts another cursor in the line above, or below |
+| {kbd}`Ctrl` and a click | Puts another cursor there |
 | {kbd}`Alt L` | Selects the line |
 | {kbd}`Alt Up`, {kbd}`Alt Down` | Moves the line up, or down |
 | {kbd}`Shift Alt Up`, {kbd}`Shift Alt Down` | Copies the line above, or below |
@@ -22,7 +25,7 @@ Every key of Julix. The window has the same list: press {kbd}`Ctrl /` outside th
 | {kbd}`F3`, {kbd}`Shift F3` | Goes to the next match of what you search, or the one before |
 | {kbd}`Ctrl Alt G` | Goes to the line whose number you type |
 | {kbd}`Ctrl Home`, {kbd}`Ctrl End` | Goes to the first line, or the last |
-| {kbd}`Esc` | Closes the list or the search |
+| {kbd}`Esc` | Closes the list or the search, and goes back to one cursor |
 
 With the [[reference/settings#editor|keys of Vim or Helix]], the script takes theirs. The keys that run your code and those of the debugger stay the same.
 
@@ -83,6 +86,7 @@ A few keys do what fits the place where you are.
 ## Tips
 
 - In a browser, {kbd}`Ctrl W`, {kbd}`Ctrl N` and a few others belong to the browser. A Paperboat window has them all.
+- A desktop can have keys of its own. GNOME goes to another workspace with {kbd}`Ctrl Alt Up` and {kbd}`Ctrl Alt Down`, so hold {kbd}`Ctrl` and click there to get another cursor.
 - In an example, the keys that move, select, search and copy work. A key that would change the text says that the file is read-only.
 - The commands for screenshots have no key. Press {kbd}`Ctrl K` and type `screenshot`.
 

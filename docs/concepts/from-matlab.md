@@ -127,10 +127,28 @@ Julia keeps many functions in packages. The first two come with Julia. The other
 | `ode45` | the package OrdinaryDiffEq |
 | `fzero` | `find_zero` of the package Roots |
 | `fminsearch` | `optimize` of the package Optim |
+| `quadprog`, `linprog`, `fmincon` | the same names, in the package JulixOptim |
 | `readtable` | the packages CSV and DataFrames |
 | `load data.mat` | `vars = matread("data.mat")` of the package MAT, then `vars["h"]` |
 
 A row vector from a `.mat` file arrives as a matrix with one row, so write `vec(vars["h"])`.
+
+JulixOptim is part of the Paperboat package `optimization`, which one command installs: `paperboat package install optimization`. `fmincon` takes the function and its constraints as text, with `x(1)` and `x(2)` as in MATLAB. This finds the radius and the height of the can that holds 330 cm³ and needs the least metal:
+
+```julia
+using JulixOptim
+can = fmincon("2*pi*x(1)^2 + 2*pi*x(1)*x(2)", [3, 10];
+    lb = [0.1, 0.1], nonlcon = (ceq = ["pi*x(1)^2*x(2) - 330"],))
+round.(can.x; digits = 2)
+```
+
+```text
+2-element Vector{Float64}:
+ 3.74
+ 7.49
+```
+
+The best can is as high as it is wide.
 
 ## See also
 
