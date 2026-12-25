@@ -415,6 +415,7 @@ export type Runner = {
  *  cursor and scroll outlive the mount; a change on disk comes in with the kit's `reloadText`. */
 export function Code({
   connection,
+  noDebug,
   onPeople,
   states,
   path,
@@ -438,6 +439,8 @@ export function Code({
 }: {
   onPeople?: (p: Person[]) => void;
   connection?: Connection;
+  /** No breakpoint column and no F9: a shared hub's page whose person may not run code. */
+  noDebug?: boolean;
   states?: DocStates;
   path: string;
   text: string;
@@ -575,7 +578,7 @@ export function Code({
             cells,
             busy ? running(busy) : [],
             results?.length ? chips(results, variables ?? [], (r, n) => fig.current?.(r, n)) : [],
-            connection
+            noDebug
               ? []
               : debugging(
                   breakpoints ?? [],
@@ -587,7 +590,19 @@ export function Code({
           ]
         : []),
     ],
-    [connection, link.extensions, typed, language, busy?.from, busy?.to, results, variables, breakpoints, stopAt],
+    [
+      connection,
+      noDebug,
+      link.extensions,
+      typed,
+      language,
+      busy?.from,
+      busy?.to,
+      results,
+      variables,
+      breakpoints,
+      stopAt,
+    ],
   );
   return (
     <Editor
@@ -595,7 +610,9 @@ export function Code({
       value={link.session?.state.editor.doc.toString() ?? value}
       onView={(view) => {
         if (connection) link.view.current = view;
-        else if (view && language.id === "julia") follow(view.state.doc);
+        // where the breakpoints' lines are counted from. A shared script's editor is empty until it has joined: that
+        // isn't a text with its lines taken away
+        if (view && language.id === "julia" && (!connection || view.state.doc.length)) follow(view.state.doc);
       }}
       onPos={onPos}
       language={language}
@@ -605,7 +622,7 @@ export function Code({
       ariaLabel={path}
       path={path}
       states={connection ? undefined : states}
-      keys={connection ? keys.filter((k) => k.key !== "F9") : keys}
+      keys={noDebug ? keys.filter((k) => k.key !== "F9") : keys}
       extra={extra}
       readOnly={readOnly}
     />

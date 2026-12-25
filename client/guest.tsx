@@ -449,6 +449,20 @@ export type Guest = NonNullable<ReturnType<typeof useGuest>>;
 export function signOutCommands({ signOut }: Guest): Command[] {
   return signOut ? [{ ...hubPage.signOutCommand, run: () => void signOut() }] : [];
 }
+/** A debug run's command and keys (commands.ts). */
+const DEBUG = [
+  "kernel.debug",
+  "kernel.bp",
+  "kernel.continue",
+  "kernel.pause",
+  "kernel.over",
+  "kernel.into",
+  "kernel.out",
+  "kernel.stop",
+];
+/** Whether this window has the command at all. Who may not run code in a shared hub has no debugger: no row in a menu,
+ *  the search or Shortcuts, where the other commands of a run are greyed with the reason. */
+export const offered = (guest?: Guest) => (c: Command) => !guest?.blocked || !DEBUG.includes(c.id);
 /** The commands of the Julia session, as on the desktop for who may run code. */
 const SESSION = ["kernel.run", "kernel.cell", "kernel.debug", "kernel.controls", "kernel.interrupt", "kernel.restart"];
 /** What is the computer's: only the person who shares the hub. */
