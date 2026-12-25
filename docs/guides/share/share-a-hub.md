@@ -36,12 +36,15 @@ Everybody can make, rename and move files, and change the hub's Boards. To bring
 
 With permission to run code you share the Julia session. A variable that Mei's run sets is in your **Workspace** too, and the REPL says whose run it was. Runs wait for each other. Before you stop somebody else's run or restart Julia, Julix asks, because it takes something from the others.
 
+You can [[guides/run/debug-a-script|debug a script]] too. Your breakpoints are your own. The session is everybody's, so while your debug run waits at a line, the runs of the others wait as well.
+
 | | With `--run-code` | Without |
 | --- | --- | --- |
 | Edit scripts and Boards, manage files | yes | yes |
 | Run code, use the REPL | yes | no |
 | See variables and figures of the session | yes | no |
-| Set breakpoints, add packages, manage runtimes, make a package, look at a web page with **Open in browser** | only on the computer that shares | only on the computer that shares |
+| Set breakpoints and debug | yes | no |
+| Add packages, manage runtimes, make a package, look at a web page with **Open in browser** | only on the computer that shares | only on the computer that shares |
 
 What you save, such as a figure or a Board's results, your browser downloads.
 

@@ -23,7 +23,7 @@ Click the row `raw` in the **Variables** tab. The **Graph** tab draws the series
 
 *A series open in **Variables**. The graph shows the wrong reading (4). The name, the unit (1) and the way to read between the samples (2) can be changed here.*
 
-Drag in the graph to move it, and scroll to zoom. A double click brings the whole series back.
+Drag in the graph to move it, and scroll to zoom. A double click brings the whole series back. When a later run gives `raw` new values, the graph that is open shows them. A series with several channels has a line for each, and a legend names them in the corner where it hides the least.
 
 ## Correct a sample
 
