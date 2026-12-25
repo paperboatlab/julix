@@ -1,7 +1,7 @@
 // What the line of missing packages (useScriptNeeds.tsx) needs of the script's editor: word that the caret left its
 // line or that the text was changed from outside, and the caret's line kept where it is on screen when something over
 // the editor comes or goes.
-import { type EditorState, Transaction } from "@codemirror/state";
+import { type EditorState, StateField, Transaction } from "@codemirror/state";
 import { EditorView, ViewPlugin } from "@codemirror/view";
 
 type Heard = (view: EditorView) => void;
@@ -21,9 +21,31 @@ export const onOutsideChange = (changed: Heard) => add(outside, changed);
 
 const lineOf = (s: EditorState) => s.doc.lineAt(s.selection.main.head).number;
 
+/** Read from disk again, or somebody else's in a shared hub. */
+const fromOutside = (t: Transaction) => t.isUserEvent("reload") || !!t.annotation(Transaction.remote);
+
+/** Where the text was last typed here, however it has moved since. */
+const typed = StateField.define<number | null>({
+  create: () => null,
+  update(at, t) {
+    if (!t.docChanged) return at;
+    if (fromOutside(t)) return at === null ? null : t.changes.mapPos(at);
+    let end = at;
+    t.changes.iterChangedRanges((_from, _to, _fromNow, toNow) => {
+      end = toNow;
+    });
+    return end;
+  },
+});
+
+/** The line that was last typed in, from 1; 0 if none was. */
+export const typedLine = (s: EditorState) => {
+  const at = s.field(typed, false);
+  return at == null ? 0 : s.doc.lineAt(at).number;
+};
+
 const moves = EditorView.updateListener.of((u) => {
-  if (u.transactions.some((t) => t.docChanged && (t.isUserEvent("reload") || t.annotation(Transaction.remote))))
-    for (const changed of outside) changed(u.view);
+  if (u.transactions.some((t) => t.docChanged && fromOutside(t))) for (const changed of outside) changed(u.view);
   if (!u.docChanged && !u.selectionSet) return;
   if (lineOf(u.startState) === lineOf(u.state) && u.startState.doc.lines === u.state.doc.lines) return;
   for (const left of listeners) left(u.view);
@@ -90,4 +112,4 @@ const steady = ViewPlugin.fromClass(
   },
 );
 
-export const scriptWatch = [moves, steady];
+export const scriptWatch = [typed, moves, steady];

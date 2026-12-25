@@ -13,7 +13,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import type { Install, ServerEvent } from "../shared/types.ts";
 import { api } from "./api.ts";
 import { type Import, importsIn, namesOf } from "./scriptNames.ts";
-import { onCaretLine, onOutsideChange } from "./scriptWatch.ts";
+import { onCaretLine, onOutsideChange, typedLine } from "./scriptWatch.ts";
 
 const imports = (text: string) => importsIn(text, (julia.grammar() as unknown as Language).parser);
 
@@ -40,19 +40,45 @@ const without = (all: Record<string, Install>, drop: (name: string, i: Install) 
   Object.fromEntries(Object.entries(all).filter(([name, i]) => !drop(name, i)));
 
 /** The line's height: a third of the script's panel at most, so the script keeps the rest, and no more than the head
- *  and four rows (one row at least, however low the window). The other rows scroll under the head, and one that takes
- *  the keys comes out from under it. */
+ *  and four rows (one row at least). The other rows scroll under the head, and one that takes the keys comes out from
+ *  under it. In a low window the script keeps three lines: the rows go first and the head alone stays, and what is
+ *  still missing the console gives up (app.css). */
 function fit(box: HTMLElement) {
-  const notice = box.querySelector<HTMLElement>(":scope > .needs-notice");
   const panel = box.parentElement?.querySelector<HTMLElement>(":scope > .top");
-  if (!notice || !panel) return;
-  const rows = [...notice.querySelectorAll<HTMLElement>(".needs-row")].map((r) => r.offsetHeight);
+  if (!panel) return;
+  const notice = box.querySelector<HTMLElement>(":scope > .needs-notice");
+  const list = notice?.querySelector<HTMLElement>(":scope > .needs-rows");
+  const editor = panel.querySelector<HTMLElement>(".ed");
+  const script = editor?.querySelector<HTMLElement>(".cm-scroller");
+  const text = script?.querySelector<HTMLElement>(".cm-content");
+  if (!notice || !list || !editor || !script || !text) {
+    panel.style.minHeight = "";
+    return;
+  }
+  // measuring can leave the script taller for a moment, which can scroll it back
+  const scrolled = script.scrollTop;
+  const { lineHeight, paddingTop } = getComputedStyle(text);
+  const three = 3 * Number.parseFloat(lineHeight) + Number.parseFloat(paddingTop);
+  // the editor's tabs and foot
+  const around = [...editor.children]
+    .filter((c) => !c.contains(script))
+    .reduce((all, c) => all + (c as HTMLElement).offsetHeight, editor.offsetHeight - editor.clientHeight);
+  panel.style.minHeight = `${around + three}px`;
+
+  list.style.display = "";
+  const rows = [...list.querySelectorAll<HTMLElement>(".needs-row")].map((r) => r.offsetHeight);
   const first = (n: number) => rows.slice(0, n).reduce((all, h) => all + h, 0);
   const head = notice.querySelector<HTMLElement>(".needs-head")?.offsetHeight ?? 0;
   // what else stands in the line (a guest's sentence) is of the same third
   const third = (panel.offsetHeight + box.offsetHeight) / 3 - (box.offsetHeight - notice.offsetHeight);
-  notice.style.maxHeight = `${Math.max(head + first(1) + 2, Math.min(head + first(4) + 2, third))}px`;
+  // what the rows can have: what the script has over its three lines beside the head alone
+  notice.style.maxHeight = `${head + 2}px`;
+  const spare = script.clientHeight - three;
+  const high = Math.min(Math.max(head + first(1) + 2, Math.min(head + first(4) + 2, third)), head + 2 + spare);
+  if (high < head + first(1) + 2) list.style.display = "none";
+  notice.style.maxHeight = `${Math.max(head + 2, high)}px`;
   notice.style.scrollPaddingTop = `${head}px`;
+  script.scrollTop = scrolled;
 }
 
 /** These refusals as a row shows them once it is opened again: their words, and the Install key. */
@@ -142,33 +168,40 @@ export function useScriptNeeds(o: {
     else lookUp(path, imports(textNow.current()));
   }, [path, o.here]);
 
+  /** The statement under the caret, if no lookup has seen it as it is now. */
+  const fresh = (view: EditorView, found: Import[]) => {
+    const line = view.state.doc.lineAt(view.state.selection.main.head).number;
+    return found.find((i) => i.from <= line && line <= i.to && !asked.current?.code.has(i.code));
+  };
+
   // the caret left a line: looked up if the script names something else now, unless it stands in what changed
   const left = (view: EditorView) => {
     const last = asked.current;
     if (path === null || last?.path !== path) return;
     const found = importsOf(view.state.doc);
-    const line = view.state.doc.lineAt(view.state.selection.main.head).number;
-    if (found.some((i) => i.from <= line && line <= i.to && !last.code.has(i.code))) return;
-    if (namesOf(found).join() !== last.names.join()) lookUp(path, found);
+    if (!fresh(view, found) && namesOf(found).join() !== last.names.join()) lookUp(path, found);
   };
   const leftNow = useRef(left);
   leftNow.current = left;
   useEffect(() => onCaretLine((view) => leftNow.current(view)), []);
 
   // changed from outside: looked up as when the script opens, once the text is still (another's typing comes letter by
-  // letter)
-  const changed = () => {
+  // letter), but not while the caret stands in a statement typed here: leaving it looks that up
+  const changed = (view: EditorView) => {
     clearTimeout(still.current);
     still.current = setTimeout(() => {
       const script = shown.current;
       if (script === null) return;
-      const found = imports(textNow.current());
+      const found = importsOf(view.state.doc);
+      const at = fresh(view, found);
+      const mine = typedLine(view.state);
+      if (at && at.from <= mine && mine <= at.to) return;
       if (namesOf(found).join() !== asked.current?.names.join()) lookUp(script, found);
     }, 500);
   };
   const changedNow = useRef(changed);
   changedNow.current = changed;
-  useEffect(() => onOutsideChange(() => changedNow.current()), []);
+  useEffect(() => onOutsideChange((view) => changedNow.current(view)), []);
 
   // "installed" stays on its rows while others are installed, and a moment after the last
   const busy = Object.values(installs).some(going);
