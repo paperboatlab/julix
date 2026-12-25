@@ -226,7 +226,7 @@ async function page(browser: Browser, port: number, answer: string) {
 async function showFigure(p: Page, n: number) {
   await p.getByRole("tab", { name: /Figures/ }).click();
   // the Figures list's row (the panel's own hide key is "Hide Figure 1" too)
-  await p.locator(".frow", { hasText: `Figure ${n}` }).click();
+  await p.locator(".pb-picture-card-face", { hasText: `Figure ${n}` }).click();
   await p.locator(".figp .panel-head b", { hasText: `Figure ${n}` }).waitFor();
 }
 

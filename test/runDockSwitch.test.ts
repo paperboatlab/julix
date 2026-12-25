@@ -12,7 +12,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { skip, startApp } from "./browser.ts";
-import { boardKey, figure, GLIDE, onBoard, seedBoard } from "./boardPage.ts";
+import { atRest, boardKey, figure, onBoard, seedBoard } from "./boardPage.ts";
 import { hearServer, seedFigures, serverSays } from "./figurePage.ts";
 import { tempDir } from "./helpers.ts";
 
@@ -131,8 +131,7 @@ for (const kept of [false, true])
 
       const toBoard = async (on: boolean) => {
         await boardKey(page).click();
-        await page.waitForTimeout(GLIDE);
-        assert.equal(await onBoard(page), on);
+        await atRest(page, on);
       };
 
       // a run that finished: the full dock in both views, however often it is switched
@@ -153,8 +152,7 @@ for (const kept of [false, true])
       await page.keyboard.press("Control+.");
       await here.and(page.locator("[data-open]")).waitFor({ timeout: 3000 });
       await page.keyboard.press("Alt+KeyB");
-      await page.waitForTimeout(GLIDE);
-      assert.equal(await onBoard(page), true);
+      await atRest(page, true);
       const there = await theDock(page);
       await there.and(page.locator("[data-open]")).waitFor({ timeout: 3000 });
       await agree(page, "after a switch");
@@ -162,8 +160,7 @@ for (const kept of [false, true])
       await there.and(page.locator(":not([data-open])")).waitFor({ timeout: 3000 });
       await agree(page, "after Esc");
       await page.keyboard.press("Alt+KeyB");
-      await page.waitForTimeout(GLIDE);
-      assert.equal(await onBoard(page), false);
+      await atRest(page, false);
 
       // a run that goes: the dock holds Interrupt in both views, and its clock goes on
       await serverSays(page, { type: "run", run: run("running", 2000) });

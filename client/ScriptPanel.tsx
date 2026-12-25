@@ -74,6 +74,7 @@ export function ScriptPanel({
   editor,
   breakpoints,
   onBreakpoint,
+  onBreakpointsMoved,
   onFigure,
   appTheme,
   run,
@@ -108,6 +109,7 @@ export function ScriptPanel({
   /** Breakpoints per file. */
   breakpoints: Record<string, Breakpoint[]>;
   onBreakpoint: (path: string, line: number) => void;
+  onBreakpointsMoved: (path: string, list: Breakpoint[]) => void;
   onFigure: (run: string, n: number) => void;
   appTheme: "light" | "dark";
   run: Runner;
@@ -203,6 +205,7 @@ export function ScriptPanel({
                 settings={editor}
                 breakpoints={breakpoints[doc.path]}
                 onBreakpoint={(l) => onBreakpoint(doc.path, l)}
+                onBreakpointsMoved={(list) => onBreakpointsMoved(doc.path, list)}
                 onBreakpointMenu={(line, x, y) => setBpAt({ path: doc.path, line, x, y })}
                 stopAt={paused?.source === doc.path ? paused.line : undefined}
                 results={results[doc.path]}
