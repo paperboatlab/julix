@@ -46,7 +46,7 @@ What goes wrong most often in Julix, and what to do. When Julix shows a message,
 
 1. Restart Julia with {menu}`Kernel > Restart the Julia session`. When the window itself doesn't react, start Julix again from the Launcher. Your files stay as they are.
 2. Look at what Julix wrote while it ran. In a terminal, `paperboat session list` names the sessions. `paperboat session logs julix-30473` shows the log of the one with that name, until you press {kbd}`Ctrl C`.
-3. For a report, choose {menu}`Help > About Julix` and press **Copy version info**. **report an issue** in the same window leads to the place where we read it.
+3. For a report, choose {menu}`Help > About Julix` and press **Copy version info**. The link **report an issue** in the same window leads to the place where we read it.
 
 ## See also
 

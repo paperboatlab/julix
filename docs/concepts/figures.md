@@ -21,7 +21,7 @@ A figure that is only assigned, with something else at the end, isn't shown. In 
 
 ![[diagrams/figures-1.diagram.svg]]
 
-*What you can do with the figure of a run. Each step is yours; the figure itself is kept by itself.*
+*What you can do with the figure of a run. Each step is up to you. Julix keeps the figure in any case.*
 
 The figures of a run have the numbers 1, 2, 3, and the next run starts at 1 again. The **Figure** panel shows the last figure of the last run. The **Figures** tab of the **Workspace** lists the others by run, with the script's name and the time.
 
