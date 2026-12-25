@@ -177,6 +177,7 @@ try {
   for (const scheme of ["light", "dark"] as const)
     await step(`a light and dark pair shows its ${scheme} picture in the ${scheme} theme`, async () => {
       await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(`${base}guides/see-results/draw-a-figure.html`);
       const shown = doc.locator(`img.pair-${scheme}`).first(),
         other = doc.locator(`img.pair-${scheme === "light" ? "dark" : "light"}`).first();
       await shown.scrollIntoViewIfNeeded();
@@ -191,18 +192,18 @@ try {
     await page.getByRole("combobox").fill("debug a script");
     await page.getByRole("option").first().waitFor();
     await page.keyboard.press("Enter");
-    await at("guides/debug-a-script.html");
+    await at("guides/run/debug-a-script.html");
   });
   await step("a link to a heading lands on it", async () => {
-    await page.goto(`${base}guides/run-code.html`);
+    await page.goto(`${base}guides/run/run-code.html`);
     await doc.getByRole("link", { name: "Julia didn't start" }).click();
     await at("reference/messages.html#julix.msg.julia-not-started");
     await landed('[id="julix.msg.julia-not-started"]');
   });
   await step("a help id's page goes on to its page and heading", async () => {
     await page.goto(`${base}help/julix.panel.console.html`);
-    await at("reference/interface.html#console");
-    await page.locator("#console").waitFor();
+    await at("reference/interface.html#repl");
+    await page.locator("#repl").waitFor();
   });
   await context.close();
 } finally {

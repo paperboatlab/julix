@@ -1,35 +1,61 @@
 # Cells and runs
 
-A script is plain Julia, split into cells by lines that start with `##`. A run sends a script, a cell, a line or a console expression to the session.
+A script is one file, but you rarely run it as one. This page explains what Julix runs when you press {kbd}`F5` or {kbd}`Ctrl Enter`, what stays afterwards, and why a cell can give another result than the whole script.
 
-## What it is
+## Cells
 
-A line that starts with `##` opens a cell; the cell runs to the line before the next `##`, or to the end. The lines before the first `##` are a cell too. The text after `##` is the cell's title. A `.jl` with cells is still an ordinary Julia file: Julia reads `##` as a comment, so it runs anywhere Julia does.
+A line that starts with `##` and a space opens a **cell**. The cell goes on to the next such line or to the end of the file, and the lines before the first `##` are a cell too. The text after `##` is its title.
 
 ```julia
-## Load the data          ← a cell: this line to the next ##
-t = collect(range(0, 60; length = 200))
+## The tank
+K = 4.97    # cm
+τ = 14.2    # s
 
-## Fit it                 ← the next cell
-K̂, τ̂ = fit(t, h)
+## The level after a minute
+h = K * (1 - exp(-60 / τ))
 ```
 
-There are four kinds of run: the **script** (every cell, top to bottom), the **cell** at the cursor, the **line** or the selection, and an expression typed in the **console**. Runs queue: the session takes one at a time, in the order you started them.
+To Julia, `##` is a comment. So the cells exist only in the editor, and the file stays plain Julia: it runs the same in a terminal, or on a computer without Julix. This is the difference from a notebook, which keeps the results in the file. Here the file has your code, and the results stay in the window.
 
-## Why it works this way
+## Runs
 
-Working through a problem is running a piece, looking at the result, changing it and running it again. Cells give the pieces names and borders without turning the file into a notebook format: the file stays the record, and the outputs stay in the window.
+| You run | With | Julix gives Julia |
+| --- | --- | --- |
+| The script | {kbd}`F5` | The whole file, from top to bottom |
+| A cell | {kbd}`Ctrl Enter` | The cell that the cursor is in |
+| Some lines | {kbd}`Shift Enter` | The selection, or the cursor's line |
+| An expression | {kbd}`Enter` in the REPL | What you typed |
 
-## What it means for you
+All of them go to the same place: the [[concepts/folder-and-session|session]], a running Julia that belongs to the folder. It takes one run at a time, in the order in which you started them. A run you start while another one goes waits for its turn.
 
-- **Each run keeps its line numbers.** A cell run from line 40 reports an error at line 42 of the file, not of the cell, and the run controls take you there.
-- **Each line shows what it made.** After a run, a line that assigns a name shows its value at the line's right end: a number, a sparkline for a vector, a small heatmap for a matrix, or **→ figure**. It goes once you change the line.
-- **The script is saved before it runs**, and as you pause typing.
-- **A run's last value is shown**, in the console, or as a figure when it draws itself as SVG or PNG.
-- `clear()` and `clc()`, each on a line of its own at the start of the line, split a run: `clear()` empties the session (no variables) and the rest of the run goes on; `clc()` clears the console.
+Julix saves the script before it runs, so what ran is what the file says. An error names its line in the file, also when you ran only a cell.
 
-## Related
+## What a run leaves behind
 
-- [Split a script into cells](../guides/split-into-cells.md)
-- [Run a script, a cell or a line](../guides/run-code.md)
-- [Figures](figures.md)
+A variable that a run assigns stays in the session until another run changes it, `clear()` removes it, or Julia restarts. That makes cells useful: load a large file once, then run the cell that works with it as often as you like.
+
+It can also mislead you. Here is what happens to the example above when you change `K` and forget to run its cell:
+
+| You do | `K` in the script | `K` in the session | `h` |
+| --- | --- | --- | --- |
+| Run the script with {kbd}`F5` | 4.97 | 4.97 | 4.90 |
+| Change the first cell to `K = 6` | 6 | 4.97 | 4.90 |
+| Run the second cell with {kbd}`Ctrl Enter` | 6 | 4.97 | 4.90 |
+| Run the script with {kbd}`F5` | 6 | 6 | 5.91 |
+
+In the third step the script and its result don't agree, and nothing is wrong: the cell took the `K` that the session has. The same happens when you delete the line that makes a variable. The variable is still there, and the cells below it work until Julia restarts.
+
+So when a result surprises you, run the whole script. And before you give a script to somebody else, put `clear()` at its top or restart Julia, and run it once from an empty session: only then do you know that it makes everything it needs.
+
+## Where the results show
+
+- **At the line.** A line that assigned a value shows it at its right end. When you change the line, the value goes, because it no longer belongs to what stands there.
+- **In the REPL.** Each run is an entry with what it printed, the value of its last line, and its error.
+- **In the Workspace.** It lists the variables that the session has now, whichever run made them.
+- **In the Figure panel.** It shows the last [[concepts/figures|figure]] of the last run.
+
+## See also
+
+- **Topics:** [[guides/write/split-into-cells|Split a script into cells]], [[guides/run/run-code|Run a script, a cell or a line]], [[guides/run/stop-or-restart|Stop a run or restart Julia]]
+- **Functions:** [[reference/functions/clear-clc|clear, clc]]
+- **Concepts:** [[concepts/folder-and-session|The folder and its session]]

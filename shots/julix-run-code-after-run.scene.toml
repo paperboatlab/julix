@@ -1,0 +1,46 @@
+version = 1
+app = "julix"
+name = "julix-run-code-after-run"
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = [{ help = "julix.panel.script" }, { help = "julix.panel.console" }, { help = "julix.panel.run-notch" }]
+pad = 0
+
+[open]
+launch = "julix"
+folder = "code/tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "level.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+sleep = 3
+
+[[mark]]
+kind = "number"
+n = 1
+on = { lines = 7 }
+place = "right"
+dy = 0
+dx = -149
+
+[[mark]]
+kind = "number"
+n = 2
+on = { text = "run level.jl" }
+place = "right"
+dy = 20
+dx = -618
+
+[[mark]]
+kind = "number"
+n = 3
+on = { help = "julix.panel.run-notch" }
+place = "center"
+dx = -90

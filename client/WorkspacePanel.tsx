@@ -12,7 +12,7 @@ import {
   type ValueGridValue,
 } from "@paperboatlab/ui";
 import { Plot2D } from "@paperboatlab/ui/plot";
-import { type DragEvent, Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { type DragEvent, Fragment, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, guestMode, type Figure, type Values, type Variable } from "./api.ts";
 import { readVariable, type VariableAccess } from "./variableAccess.ts";
 import { SeriesInspector } from "./SeriesInspector.tsx";
@@ -22,6 +22,9 @@ import type { FigureRef } from "./state/figures.ts";
 import { type Dragged, sourceName } from "./board/model.ts";
 import { exactCells, finiteSamples, type Num, toNumber, toNumbers } from "../shared/numbers.ts";
 import { arraySize, ValuesTable } from "./ValuesTable.tsx";
+
+// the figure's drawing is its own part of the page, loaded when it is first wanted (as the Figure pane loads it)
+const Previews = lazy(() => import("./figure/Figure.tsx").then((m) => ({ default: m.Previews })));
 
 /** What a type is, briefly: `Matrix{Float64}` stays, a long parametric type keeps its head. */
 const short = (t: string) => (t.length > 28 ? `${t.slice(0, t.indexOf("{") > 0 ? t.indexOf("{") : 26)}{…}` : t);
@@ -207,6 +210,9 @@ export function WorkspacePanel({
       )}
       {tab === "figs" && (
         <div className="scroll">
+          <Suspense fallback={null}>
+            <Previews figures={figures} />
+          </Suspense>
           {figures.length === 0 && (
             <p className="empty-note">
               No figures yet. Anything your code shows as SVG or PNG appears here, by run

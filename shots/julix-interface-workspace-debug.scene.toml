@@ -1,0 +1,56 @@
+version = 1
+app = "julix"
+name = "julix-interface-workspace-debug"
+size = [1440, 560]
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = { help = "julix.panel.workspace" }
+pad = 0
+
+[open]
+launch = "julix"
+folder = "debug/tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "mean_level.jl" }
+[[step]]
+click = { lines = 7 }
+[[step]]
+press = "F9"
+[[step]]
+press = "Control+F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(() => { const x = document.querySelector('[data-help=\"julix.panel.workspace\"]').innerText; if (/\\nn\\s+Int64\\s+0\\b/.test(x)) { clearInterval(t); ok(1); } }, 500); })"
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(() => { const x = document.querySelector('[data-help=\"julix.panel.workspace\"]').innerText; if (/\\nn\\s+Int64\\s+1\\b/.test(x)) { clearInterval(t); ok(1); } }, 500); })"
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(() => { const x = document.querySelector('[data-help=\"julix.panel.workspace\"]').innerText; if (/\\nn\\s+Int64\\s+2\\b/.test(x)) { clearInterval(t); ok(1); } }, 500); })"
+[[step]]
+sleep = 1
+[[step]]
+click = { css = ".dbg .dadd input" }
+[[step]]
+type = "total / n"
+[[step]]
+press = "Enter"
+[[step]]
+sleep = 2
+[[step]]
+eval = "document.activeElement.blur(), 1"
+[[step]]
+sleep = 1
+
+[[mark]]
+kind = "number"
+n = 2
+on = { help = "julix.panel.workspace" }
+place = "center"
+dx = -36
+dy = -222
