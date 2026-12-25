@@ -7,8 +7,10 @@ import { ChangeSet } from "@codemirror/state";
 import { fileText } from "@paperboatlab/collab/text";
 import { Folder } from "../server/folder.ts";
 import { liveDocument } from "../server/liveDocument.ts";
+import { Control } from "../server/control.ts";
 import { serveShared, type Access } from "../server/shared.ts";
 import { BOARDS } from "../shared/boards.ts";
+import { daemon } from "./daemon.ts";
 import { download, twoEdits } from "./draftCopy.ts";
 import { launch, skip } from "./browser.ts";
 import { otherWriter } from "./otherWriter.ts";
@@ -577,19 +579,24 @@ test("what is typed while the host's own window writes the file stays, and so do
   );
 });
 
-async function windows() {
+async function windows(julia?: { control: Control; home: string }) {
   const browser = await launch();
   const folder = fixture();
   const sessions = new Map<string, Access>();
-  const shared = serveShared(folder, (req) => sessions.get(req.headers.cookie ?? ""));
+  const shared = serveShared(folder, (req) => sessions.get(req.headers.cookie ?? ""), julia?.control, julia?.home);
   await listening(shared.server);
   const url = `http://127.0.0.1:${portOf(shared.server)}/`;
-  async function open(name: string, color: number, before?: (page: import("playwright-core").Page) => Promise<void>) {
+  async function open(
+    name: string,
+    color: number,
+    before?: (page: import("playwright-core").Page) => Promise<void>,
+    execute = false,
+  ) {
     const value = crypto.randomUUID();
     sessions.set(`session=${value}`, {
       name,
       color,
-      execute: false,
+      execute,
       session: crypto.randomUUID(),
     });
     const ctx = await browser.newContext({ viewport: { width: color === 1 ? 950 : 1250, height: 540 } });
@@ -957,6 +964,61 @@ test("shared Edit keys stay local and use the same editor and save command", { s
   for (let i = 0; i < 200 && w.folder.read(file).length < whole; i++) await a.waitForTimeout(50);
   await a.getByText("saved", { exact: true }).waitFor();
   assert.equal(w.folder.read(file).length, whole);
+});
+
+test("a guest who may run code sets breakpoints; one who may not is offered no debugger", { skip }, async (t) => {
+  // the hub's session is a stand-in paperboatd's: nothing here runs
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "pbd-"));
+  const d = await daemon(home);
+  const w = await windows({ control: new Control(d.sock, false), home });
+  t.after(async () => {
+    await w.close();
+    d.close();
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const a = await w.open("Rae", 1);
+  const b = await w.open("Sam", 2, undefined, true);
+  for (const p of [a, b]) await p.locator(".ed .cm-content").waitFor();
+  /** The rows of the Kernel menu and of Settings › Shortcuts that are the debugger's. */
+  const debugRows = async (p: typeof a) => {
+    await p.getByRole("menubar").getByRole("menuitem", { name: "Kernel", exact: true }).click();
+    const menu = await p.getByRole("menu").locator("[role^=menuitem]").allTextContents();
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("ControlOrMeta+,");
+    await p.getByRole("dialog").getByText("Shortcuts", { exact: true }).click();
+    const keys = await p.locator(".key-row").allTextContents();
+    await p.keyboard.press("Escape");
+    await p.getByRole("dialog").waitFor({ state: "detached" });
+    assert.ok(menu.length && keys.length);
+    const debug = (row: string) => /debug|breakpoint|^Step /i.test(row);
+    return { menu: menu.filter(debug).length, keys: keys.filter(debug).length };
+  };
+  assert.deepEqual(await debugRows(a), { menu: 0, keys: 0 });
+  assert.equal(await a.locator(".cm-bps").count(), 0);
+  assert.deepEqual(await debugRows(b), { menu: 1, keys: 8 });
+  /** The line the breakpoint's dot stands beside, 0 with none. */
+  const dotLine = () =>
+    b.evaluate(() => {
+      const dot = [...document.querySelectorAll(".cm-bps .bp")].find(
+        (d) => getComputedStyle(d).visibility !== "hidden",
+      );
+      if (!dot) return 0;
+      const { top, height } = dot.getBoundingClientRect();
+      const lines = [...document.querySelectorAll(".ed .cm-line")];
+      return lines.findIndex((l) => l.getBoundingClientRect().bottom > top + height / 2) + 1;
+    });
+  await b.locator(".ed .cm-content").focus();
+  await b.keyboard.press("ControlOrMeta+Home");
+  await b.keyboard.press("F9");
+  await b.locator(".cm-bps .bp:visible").waitFor();
+  assert.equal(await dotLine(), 1);
+  // another's line above it: the breakpoint stays on its own line
+  await a.locator(".ed .cm-content").focus();
+  await a.keyboard.press("ControlOrMeta+Home");
+  await a.keyboard.press("Enter");
+  await b.waitForFunction(() => document.querySelector(".ed .cm-line")?.textContent === "");
+  for (let i = 0; i < 100 && (await dotLine()) !== 2; i++) await b.waitForTimeout(50);
+  assert.equal(await dotLine(), 2);
 });
 
 test("Files, tabs and Board keys open the hub's files, never a hidden one, with checked saves", { skip }, async (t) => {
