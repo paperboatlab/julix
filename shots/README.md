@@ -19,7 +19,9 @@ nice -n 15 shots/take.sh                    # all, or name some: shots/take.sh j
 
 Look at every picture, light and dark, at full size before you commit it.
 
-- A number stands beside the title or first key of its part, on no text.
+- A number stands beside the title or first key of its part, on no text, and the page says what it stands for.
+- No edge goes through a button, a tab's name or a line of text. A dialog is cut at its border, and `# corners 14` at the
+  head of its scene makes `take.sh` clear what lies outside the rounded corners (`corners.sh`).
 - `shots render <scene>` draws the numbers again over the last raw pictures, without taking them again.
 - `julix-share-a-hub-guest` needs two guests: `guest/guest.mjs` shares a hub and drives two browsers.
 - `take.sh` joins the three `julix-interface-workspace-*` takes into one picture, `julix-interface-workspace`.

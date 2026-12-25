@@ -54,5 +54,5 @@ kind = "number"
 n = 4
 on = { css = "[data-help=\"julix.panel.workspace\"] .iplot" }
 place = "bottom-right"
-dx = -87
-dy = -41
+dx = -73
+dy = -125
