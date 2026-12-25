@@ -5,8 +5,8 @@ name = "julix-see-results-panels"
 [shots]
 date = "2026-12-18T10:00:00"
 [shots.crop]
-on = [{ help = "julix.panel.figure" }, { help = "julix.panel.workspace" }]
-pad = 4
+on = [{ help = "julix.panel.figure" }, { label = "Hide Workspace" }]
+pad = 6
 
 [open]
 launch = "julix"

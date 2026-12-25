@@ -461,3 +461,17 @@ test("a shared hub's page reads an installed example: no path of the host, no hi
   signOut();
   assert.equal((await asks("GET /examples")).status, 401);
 });
+
+test("a guest reads the host's docs for F1, and nothing else of dist/ through them", {
+  skip: !fs.existsSync(new URL("../dist/docs/reader/help.json", import.meta.url)) && "no dist/docs (npm run build)",
+}, async (t) => {
+  const { asks, signOut } = await shared(t, false);
+  const help = await asks("GET /docs/reader/help.json");
+  assert.equal(help.status, 200);
+  assert.ok((await help.json()).help["julix.panel.files"]);
+  assert.equal((await asks("GET /docs/getting-started.html")).status, 200);
+  assert.equal((await asks("GET /docs/no-such-page.html")).status, 404);
+  assert.equal((await asks("GET /docs/..%2Findex.html")).status, 404);
+  signOut();
+  assert.equal((await asks("GET /docs/reader/help.json")).status, 401);
+});

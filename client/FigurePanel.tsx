@@ -70,7 +70,8 @@ export function FigurePanel({
         )
       }
     >
-      <div className="fbody">
+      {/* a press on the figure takes the keys, so that F1 there is the Figure's page (the kit's panels take none) */}
+      <div className="fbody" tabIndex={-1}>
         {shownFig ? (
           <Suspense
             fallback={

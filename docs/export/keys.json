@@ -218,8 +218,8 @@
       "keys": "F1",
       "mac": "F1",
       "command": "help.docs",
-      "label": "Julia's docs",
-      "does": "In the script or the REPL line: Julia's docs. On a panel or dialog: its page in the Interface reference. With nothing focused: Julia's docs",
+      "label": "Julix docs",
+      "does": "In the script or the REPL line: Julia's docs. On a panel or dialog: its page in the Interface reference. With nothing focused: shows or hides Julix's docs",
       "menu": "Help",
       "where": "window"
     },

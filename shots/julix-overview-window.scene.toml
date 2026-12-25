@@ -23,6 +23,12 @@ click = { label = "Figure width" }
 [[step]]
 press = "ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft"
 [[step]]
+sleep = 1
+[[step]]
+click = { text = "Reset view" }
+[[step]]
 eval = "document.activeElement.blur()"
+[[step]]
+hover = { help = "julix.panel.console" }
 [[step]]
 sleep = 3

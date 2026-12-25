@@ -45,13 +45,15 @@ The panel shows the last figure of a run. For the first one, click **→ figure*
 
 ## Measure between two points
 
-Press **A/B** below the plot, or {kbd}`C`. Two upright lines appear. Drag the line A to the first crossing and B to the last one, and read below the plot how far they are apart and what every curve does between them.
+Press **A/B** (5) below the plot, or {kbd}`C`. Two upright lines appear. Drag the line A to the first crossing and B to the last one, and read below the plot how far they are apart and what every curve does between them.
 
 ![Three falling curves and a rising dashed one, with two upright lines through two of the crossings.](../../shots/julix-look-at-a-figure-cursors-light.webp)
 
 *Measuring with A and B. From the slowest to the fastest speed the flow grows by 7.2 l/min, and the pressure in the pipe from 1.04 to 2.33 bar (6).*
 
 `Δx` is the distance from A to B, and `1/Δx` its inverse. When A and B stand on two neighbouring peaks of a swing, `1/Δx` is its frequency.
+
+The top of the panel says which figure you see (1). The buttons beside it bring back the view that the script drew (2), [[guides/share/save-a-figure|save the figure]] (3) and [[guides/organise/delete-figures|clear it]] (4).
 
 ## Turn a plot with three axes
 
@@ -73,7 +75,7 @@ The **Figures** tab of the **Workspace** lists every figure, by the run that dre
 
 ![The Figures tab with a list of runs and the figures each one drew.](../../shots/julix-look-at-a-figure-list-light.webp)
 
-*The figures of every run, newest first. A click shows a figure again.*
+*The figures of every run (1), newest first. A click on a figure (2) shows it again, and its **×** (3) deletes it.*
 
 {kbd}`Ctrl K` lists them as well, each with its script and the time of the run.
 

@@ -77,10 +77,6 @@ The run goes on and stops once more, at the first gap for which the condition is
 | `reading` | 6.0 |
 | `gap` | −346.2 |
 
-![A script stopped at a breakpoint, with the wrong value in the list of local variables.](../shots/julix-find-a-wrong-value-paused-light.webp)
-
-*The run waits where the value goes wrong (1). **Locals** shows the wrong gap (2), and **Watch** the right one (3).*
-
 Here is the reason. The ship has gone past north, from 352 to 6 degrees, a turn of 14 degrees to the right. The subtraction knows nothing of the circle and gives 346 degrees to the left. So the heading starts to go all the way round, over west, south and east.
 
 ## Try the repair where the run waits
@@ -92,6 +88,10 @@ rem(gap, 360, RoundNearest)
 ```
 
 It shows 13.8, the short way round. An expression under **Watch** is worked out with the values at the stop, so you can try a repair there until it gives the right number.
+
+![A script stopped at a breakpoint, with the wrong value in the list of local variables.](../shots/julix-find-a-wrong-value-paused-light.webp)
+
+*The run waits where the value goes wrong (1). **Locals** shows the wrong gap (2), and **Watch** the right one (3).*
 
 ## Correct the script
 

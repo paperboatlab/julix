@@ -1,6 +1,8 @@
+# corners 14
 version = 1
 app = "julix"
 name = "julix-make-a-package-dialog"
+size = [1440, 979]
 
 [shots]
 date = "2026-12-18T10:00:00"
@@ -33,6 +35,9 @@ press = "Control+a"
 type = "tank-models"
 [[step]]
 eval = "document.activeElement.blur()"
+# only the dialog: what lies behind it would show at its rounded corners
+[[step]]
+eval = "(() => { const d = document.querySelector('[data-help=\"julix.dialog.make-package\"]'); for (const e of document.body.children) e.style.visibility = 'hidden'; d.style.visibility = 'visible'; })()"
 [[step]]
 sleep = 3
 

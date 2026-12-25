@@ -1,12 +1,10 @@
 version = 1
 app = "julix"
 name = "julix-build-a-board-cards"
+size = [1440, 700]
 
 [shots]
 date = "2026-12-18T10:00:00"
-[shots.crop]
-on = [{ text = "Julix" }, { help = "julix.panel.board" }, { label = "Back to the script (Alt B)" }, { label = "Panels: show or hide" }]
-pad = 0
 
 [open]
 launch = "julix"
@@ -50,7 +48,7 @@ n = 3
 on = { text = "52.7" }
 place = "right"
 dy = 60
-dx = -15
+dx = -8
 
 [[mark]]
 kind = "number"
@@ -58,7 +56,7 @@ n = 4
 on = { text = "2001-element Float64" }
 place = "left"
 dy = -2
-dx = -166
+dx = -157
 
 [[mark]]
 kind = "number"

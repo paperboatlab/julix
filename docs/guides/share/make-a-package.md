@@ -37,9 +37,9 @@ The text in triple quotes is a function's documentation, which Julix shows in **
 
 1. In **Files**, click `response.jl`, then click `fit.jl` with {kbd}`Ctrl` held. A folder that you choose stands for the files in it.
 2. Right-click one of them and choose **Make a package from these…**.
-3. Type the **Name**, `tank-models`. It can have lower-case letters, digits and hyphens. Under **It becomes** you see what Julia gets: a package `TankModels`.
-4. Check the **Licence** and choose **Where** the package goes. In a [hub](pb:paperboat/concepts/hubs), a folder that Paperboat keeps as one project, that is the hub's own `packages` folder, and the package travels with the hub. It can also be any other folder.
-5. Leave **Install it for me now** on, and press **Make package**.
+3. Type the **Name** (1), `tank-models`. It can have lower-case letters, digits and hyphens. Under **It becomes** you see what Julia gets: a package `TankModels`.
+4. Check the **Licence** (4) and choose **Where** (5) the package goes. In a [hub](pb:paperboat/concepts/hubs), a folder that Paperboat keeps as one project, that is the hub's own `packages` folder, and the package travels with the hub. It can also be any other folder.
+5. Leave **Install it for me now** (6) on, and press **Make package**.
 
 ![The dialog Make a package with two scripts, the name tank-models, a licence and the place in the hub.](../../shots/julix-make-a-package-dialog-light.webp)
 

@@ -36,6 +36,7 @@ import {
 import { editorOf, editorPatch, type EditorSettings } from "@paperboatlab/ui/editor";
 import { extOf, fileStepMenu, trashMenuItem } from "@paperboatlab/ui/files";
 import { type ShotFile, useScreenshot } from "@paperboatlab/ui/annotate";
+import { DocsWindow } from "@paperboatlab/ui/reader";
 import {
   Morph,
   openInApp,
@@ -55,7 +56,7 @@ import { redo, undo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { type Access, guestCommand, hubPage, signOutCommands, useGuest } from "./guest.tsx";
+import { type Access, guestCommand, hubPage, offered, signOutCommands, useGuest } from "./guest.tsx";
 import {
   api,
   events,
@@ -87,7 +88,7 @@ import { FigurePanel } from "./FigurePanel.tsx";
 import { useFigureRemoval } from "./figure/useFigureRemoval.ts";
 import type { FigureRef } from "./state/figures.ts";
 import type { How } from "./state/tabs.ts";
-import { APP, GUIDE_ITEMS, HELP, docsAt, toast } from "./help.ts";
+import { APP, GUIDE_ITEMS, HELP, docsAt, docsWindow, openDocs, toast } from "./help.ts";
 import { SETTING_PAGES } from "./SettingsDialog.tsx";
 import { saveFigure } from "./figure/saveFigure.ts";
 import { ScriptPanel } from "./ScriptPanel.tsx";
@@ -96,6 +97,7 @@ import { Console } from "./Console.tsx";
 import { RunNotch } from "./RunNotch.tsx";
 import { WorkspacePanel, type WorkspaceTab } from "./WorkspacePanel.tsx";
 import { useServerEvents } from "./useServerEvents.ts";
+import { useScriptNeeds } from "./useScriptNeeds.tsx";
 import { OtherPlace } from "./OtherPlace.tsx";
 import { waitsShort } from "./waits.ts";
 import { isAway, isOtherPlace, onPlace } from "./place.ts";
@@ -557,8 +559,18 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const unsavedAt = guest
     ? (p: string) => guest.doc?.path === p && guest.connection?.session.status().head !== "saved"
     : localUnsaved;
+  // the line over a script that names packages you don't have
+  const script = guest ? guest.path : doc?.path;
+  const needs = useScriptNeeds({
+    path: !blocked && script && !doc?.notText && extOf(script) === "jl" ? script : null,
+    here: !!doc,
+    text: textNow,
+    guest: !!guest,
+    fail,
+  });
   // live: files (anyone's changes), runs, the variables, the session
   useServerEvents({
+    needs: needs.heard,
     dispatch,
     current: currentRef,
     starting,
@@ -880,6 +892,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
         api.manageRuntimes().catch(fail);
       },
       make: () => setMaking(chosenFiles),
+      docs: openDocs,
       help: () => setDialog("help"),
       // Ctrl / in the script is the editor's (comment the lines); everywhere else it opens Settings › Shortcuts
       shortcuts: () => {
@@ -902,7 +915,9 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     },
   });
   const commands = (
-    guest ? [...registry.map((c) => guestCommand(c, guest)), ...signOutCommands(guest)] : registry.concat(shot.commands)
+    guest
+      ? [...registry.filter(offered(guest)).map((c) => guestCommand(c, guest)), ...signOutCommands(guest)]
+      : registry.concat(shot.commands)
   ).map((c) => {
     if (!boards.on || c.id !== "edit.undo") return c;
     return {
@@ -1128,6 +1143,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     onCopy={copyExample}
                   />
                 )}
+                {needs.line}
                 <Split
                   className={`top${laid.f || !figureOpen ? " fig-hidden" : ""}${figureOpen ? "" : " fig-away"}`}
                   sized="end"
@@ -1360,6 +1376,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
             }}
           />
         )}
+        <DocsWindow docs={docsWindow} shortcuts={() => settings("shortcuts")} />
         <Toasts toasts={toasts} onDismiss={dismiss} />
         {!guest && (
           <HelpScope id={HELP["server-gone"]}>

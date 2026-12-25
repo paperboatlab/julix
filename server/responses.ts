@@ -86,7 +86,9 @@ export function json(req: http.IncomingMessage, limit = 32 << 20): Promise<any> 
 }
 
 /** The page's files (dist/). The bundle's are named by their content's hash (scripts/build.ts): the browser keeps
- *  them; index.html and the mark's frames it asks again (an ETag answers 304 when they're the same). */
+ *  them; index.html and the docs (dist/docs, whose names an update doesn't change) it asks again each time, and the
+ *  mark's frames after an hour (an ETag answers 304 when they're the same). A file that isn't there is a 404, never the
+ *  page. */
 export function file(
   req: http.IncomingMessage,
   res: http.ServerResponse,
@@ -118,7 +120,7 @@ export function file(
     etag,
     "cache-control": hashed
       ? "public, max-age=31536000, immutable"
-      : rel === "index.html"
+      : rel === "index.html" || rel.startsWith("docs/")
         ? "no-cache"
         : "max-age=3600",
   };
