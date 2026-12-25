@@ -30,7 +30,7 @@ fig
 
 ![A swing that gets smaller, below the dashed line of its envelope](../../shots/julix-draw-a-figure-labels-light.webp)
 
-`Axis(fig[1, 1])` puts a plot, with its axes and labels, in the first row and column of the figure. A function whose name ends in `!` draws into a plot that is there, so every further line is one more `lines!`. `axislegend` makes a legend from the labels. A label alone doesn't show.
+`Axis(fig[1, 1])` puts a plot, with its axes and labels, in the first row and column of the figure. A function whose name ends in `!` draws into a plot that is there, so every further line is one more `lines!`. `axislegend` makes a legend from the labels. A label alone doesn't show. The legend stands at the top right; where it hides a curve there, give it another place, such as `axislegend(ax; position = :rb)` for the bottom right.
 
 ## Put plots below each other
 
@@ -74,6 +74,58 @@ fig
 
 ![Two step responses, and the same response as a surface over time and damping](../../shots/julix-draw-a-figure-surface-light.webp)
 
+## Draw a part from a file
+
+A mesh file, `.stl`, `.obj` or `.ply`, holds the surface of a part as corners and the faces between them. CAD programs and 3D scanners write them. This is a small one: an angle bracket, 60 mm long, 30 mm wide and 40 mm high. Save it as `bracket.obj`:
+
+```text
+# an angle bracket, in millimetres
+v  0  0  0
+v 60  0  0
+v 60  0  8
+v  8  0  8
+v  8  0 40
+v  0  0 40
+v  0 30  0
+v 60 30  0
+v 60 30  8
+v  8 30  8
+v  8 30 40
+v  0 30 40
+f 1 2 3 4
+f 1 4 5 6
+f 7 10 9 8
+f 7 12 11 10
+f 1 7 8 2
+f 2 8 9 3
+f 3 9 10 4
+f 4 10 11 5
+f 5 11 12 6
+f 6 12 7 1
+```
+
+A line with `v` is a corner, with its x, y and z. A line with `f` is a face, with the numbers of its corners. Save this script beside the file and run it:
+
+```julia
+using JulixPlot
+
+mesh(load("bracket.obj"))
+```
+
+`load` reads the file, and `mesh` draws the part in a plot with three axes, which you [[guides/see-results/look-at-a-figure#turn-a-plot-with-three-axes|turn and zoom]]. Both come with JulixPlot.
+
+![An angle bracket drawn in three dimensions, with the line that drew it in the REPL.](../../shots/julix-draw-a-figure-part-light.webp)
+
+*A click on `bracket.obj` shows the part, and the REPL has the line that drew it.*
+
+To look at a part you need no script: click the file in **Files**, and Julix shows it in the **Figure** panel. The line that it runs stands in the REPL, to copy into a script.
+
+```julia
+import JulixPlot; JulixPlot.mesh(JulixPlot.load("./bracket.obj"))
+```
+
+Some OBJ files name their materials, in a line that begins with `mtllib`. In your script, write such a file's name with `./` before it, as this line does: `load("./bracket.obj")`. Without it, `load` stops with an error.
+
 ## Choose the kind of plot
 
 Each of these also has a form with `!` that draws into a plot.
@@ -93,7 +145,6 @@ For the arguments of a function, press {kbd}`F1` in the script and type its name
 ## Tips
 
 - Names stand in the figure as you write them, also `theta_dot`. For an index, write `xlabel = rich("t", subscript("end"), " (s)")`. For a formula, add the package LaTeXStrings and write `L"\dot{\theta}"`.
-- `mesh` draws a part from an STL, OBJ or PLY file too. Add the packages FileIO and MeshIO, load them beside JulixPlot, and write `mesh(load("part.stl"))`.
 - Figures have a white background, in a dark window as well. For dark ones, write `set_theme!(theme_dark())` before you draw.
 - `Figure(size = (900, 400))` sets the width and the height, which count when you [[guides/share/save-a-figure|save the figure]]. In the window the figure fills its panel.
 - Plots.jl, CairoMakie and any other package that makes SVG or PNG work too. Their figures show as pictures, without zoom and readings.

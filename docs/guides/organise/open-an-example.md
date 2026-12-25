@@ -24,7 +24,7 @@ To keep only the script, use {menu}`File > Save as…`.
 
 ## Find more examples
 
-The list also holds the examples of packages. The ones you have show the package's name beside them. The others stand below **Examples in packages to install**: choose one, and Julix says what the package adds before it installs it and opens the example.
+The list also holds the examples of other apps and of packages. An example of another app shows the app's name and opens in that app. The examples of the packages you have show the package's name beside them. The others stand below **Examples in packages to install**: choose one, and Julix says what the package adds before it installs it and opens the example.
 
 The same from a terminal:
 

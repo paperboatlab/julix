@@ -22,6 +22,8 @@ Choose {menu}`File > Connect to a hub…`. The **Hubs** window lists your hubs a
 
 Hubs come with Malachite, Paperboat's app for notes, so the scripts of a hub lie beside its notes and flows.
 
+A folder that you make a hub keeps its Boards, the figures of earlier runs and its trash: Julix [[reference/formats#what-julix-keeps-in-a-folder|moves them]] to the hub the next time you open it.
+
 ## Go back to an earlier folder
 
 {menu}`File > Open recent` and the Start page list the places you had open last, in Julix or in another Paperboat app. {menu}`File > Close folder` leaves the folder and brings you to the Start page.
@@ -45,6 +47,7 @@ In a browser, two tabs with the same address show the same folder and the same v
 | There is no **Connect to a hub…** in the **File** menu | You have no hub yet: [make one](pb:paperboat/guides/hubs/create) in the Launcher. Or you use Julix in a browser, where the **Hubs** window can't open: choose **Open folder…** and type the path of the hub's folder. |
 | Julix asks you to type a path | You use Julix in a browser, which can't show the system's dialog. Type the whole path. `~` stands for your home folder. |
 | An entry of the recent list doesn't open | The folder was moved or its drive isn't there. The entry says why. |
+| *tank isn't a hub*, or *can't read tank's settings* | The hub's folder is on a synced or network drive that hasn't loaded all of it yet. Julix doesn't open it as a plain folder. Wait for the drive, and open the hub again. If it stays, see [the message](../../reference/messages.md#julix.msg.not-a-hub). |
 
 ## See also
 

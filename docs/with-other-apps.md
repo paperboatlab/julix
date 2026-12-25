@@ -8,7 +8,7 @@ Your scripts, figures and results are ordinary files, and the other Paperboat ap
 
 ## Go to another app
 
-{kbd}`Alt A` lists the other apps. The one you choose opens on the same folder or [hub](pb:paperboat/concepts/hubs), and {kbd}`Alt Left` takes you back. In **Files** you see the files of all apps: click a model or a flow, and Julix shows what it is, with a button that opens it in its own app. [Switch to another app](pb:paperboat/guides/organise/switch-app) has more on this.
+{kbd}`Alt A` lists the other apps. The one you choose opens on the same folder or [hub](pb:paperboat/concepts/hubs), and {kbd}`Alt Left` takes you back. The search ({kbd}`Ctrl K`) finds the other apps and their examples too. In **Files** you see the files of all apps: click a model or a flow, and Julix shows what it is, with a button that opens it in its own app. [Switch to another app](pb:paperboat/guides/organise/switch-app) has more on this.
 
 ## Use a script's values in a flow
 

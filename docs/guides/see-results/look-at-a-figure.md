@@ -57,13 +57,13 @@ The top of the panel says which figure you see (1). The buttons beside it bring 
 
 ## Turn a plot with three axes
 
-In a plot such as the surface on the page [[guides/see-results/draw-a-figure#draw-a-surface|Draw a figure]], a drag turns the view and the wheel zooms. Click a side of the small cube to look straight at that side.
+In a plot such as the surface on the page [[guides/see-results/draw-a-figure#draw-a-surface|Draw a figure]], a drag turns the view and the wheel zooms. Click a side of the small cube to look straight at that side. Once you have clicked in the plot, the arrow keys turn it too.
 
 | To | In a flat plot | In a plot with three axes |
 | --- | --- | --- |
 | Move the view | Drag | Drag with the right button |
-| Turn it | | Drag |
-| Zoom | Scroll, or {kbd}`Ctrl` and drag a box | Scroll |
+| Turn it | | Drag, or the arrow keys |
+| Zoom | Scroll, or {kbd}`Ctrl` and drag a box | Scroll, or {kbd}`+` and {kbd}`-` |
 | Read a point | Click | Click |
 | Measure from A to B | {kbd}`C` | |
 | Show or hide the grid | {kbd}`G` | **Grid** |
@@ -91,7 +91,7 @@ The **Figures** tab of the **Workspace** lists every figure, by the run that dre
 | --- | --- |
 | There is no **Figure** panel | It comes with the first figure. After that, {kbd}`Ctrl Alt F` shows and hides it. |
 | The figure doesn't zoom | It is a picture, SVG or PNG, from Plots.jl, CairoMakie or another package. Those show as they came. |
-| {kbd}`C` or {kbd}`G` does nothing | The keys belong to the plot you clicked last. Click the plot first. |
+| {kbd}`C`, {kbd}`G` or an arrow key does nothing | The keys belong to the plot you clicked last. Click the plot first. |
 
 ## See also
 
