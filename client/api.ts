@@ -289,7 +289,7 @@ export const api = {
   /** Of the packages a script names, those to offer and their installs on their way (server/needs.ts). One lookup
    *  runs at a time for each script of this window. */
   needs: (names: string[], script: string) =>
-    own<{ missing: string[]; installs: Record<string, Install> }>("POST", "/api/needs", {
+    own<{ missing: string[]; unknown?: true; installs: Record<string, Install> }>("POST", "/api/needs", {
       names,
       script,
       window: THIS_WINDOW,

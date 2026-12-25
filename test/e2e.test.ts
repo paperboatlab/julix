@@ -790,11 +790,11 @@ test("what a script names and this session can't load is found, installed for it
     // a registry that can't be asked makes nothing missing: it has to answer here, else this says why it didn't
     const info = (await paperboat(["package", "info", "julia", "Example"], 60_000)) as { name?: string };
     assert.equal(info.name, "Example");
-    assert.deepEqual(await missingPackages(folder.root, s, names), ["Example"]);
+    assert.deepEqual(await missingPackages(folder.root, s, names), { missing: ["Example"] });
     installs.add("Example"); // the sandbox's Paperboat: its home and its depot
     while (!["done", "failed"].includes(steps.at(-1)?.state ?? "")) await new Promise((z) => setTimeout(z, 200));
     assert.equal(steps.at(-1)?.state, "done", JSON.stringify(steps));
-    assert.deepEqual(await missingPackages(folder.root, s, names), []);
+    assert.deepEqual(await missingPackages(folder.root, s, names), { missing: [] });
     const used = await done(s.run("console", "console", 'using Example; println(hello("there"))'));
     assert.deepEqual(used.outputs, [{ type: "stream", name: "stdout", text: "Hello, there\n" }]);
   } finally {
