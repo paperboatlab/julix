@@ -3,6 +3,7 @@ import path from "node:path";
 import { ChangeSet } from "@codemirror/state";
 import { common, diff, matchesPosition, OrderedSession, type Scope, type Batch } from "@paperboatlab/collab/core";
 import { unfit } from "@paperboatlab/collab/file";
+import { type Hold, held } from "@paperboatlab/collab/hold";
 import { inPackages, packageDirs } from "@paperboatlab/collab/hub";
 import { type LiveRoute, type Answer, type Adapter, STEPS } from "@paperboatlab/collab/session";
 import { writeNew, writeWhole } from "@paperboatlab/ui/write-server";
@@ -134,6 +135,7 @@ export function liveDocument(
       state = read(raw),
       written = 0,
       sequence = 0,
+      holding: Hold | undefined, // while `whileHeld` runs what may write
       // the file as it last came from outside, and the lines of the live text that weren't in it: those typed here
       outside = raw;
     const typed = new Set<string>();
@@ -147,6 +149,24 @@ export function liveDocument(
       ...(written !== order.version && { why: "Write failed. Retry Save or download a copy." }),
     });
     const snapshot = () => ({ ...head(), text: adapter.write(state) });
+    /** Runs `work` with the file held, from reading it to writing it: the host's own window writes it too, and neither
+     *  takes back what the other wrote. */
+    function whileHeld<T>(work: () => T): T {
+      let abs: string;
+      try {
+        abs = destination(folder, at);
+      } catch {
+        return work(); // gone, or not one to edit: `work` says so
+      }
+      return held(abs, (hold) => {
+        holding = hold;
+        try {
+          return work();
+        } finally {
+          holding = undefined;
+        }
+      });
+    }
     // A recovery is a separate, content-addressed copy, never a successful save.
     function keep(text: string) {
       const copy = path.join(folder.data, "recovery", hashOf(at), hashOf(text) + (path.extname(at) || ".txt"));
@@ -215,7 +235,9 @@ export function liveDocument(
         writeWhole(abs, text, {
           within: folder.root,
           check: () => {
+            holding?.keep();
             if (disk() !== raw) throw new Error("Replaced");
+            if (holding?.stands() === false) throw new Error("Held by another program");
           },
         });
         raw = text;
@@ -235,6 +257,10 @@ export function liveDocument(
     function handle(scope: Scope, route: LiveRoute, b: Fields): Answer {
       if (!order.permits(scope)) return reply(403);
       if (route === "leave" && !b.flush) return reply(200);
+      const writes = route === "steps" || route === "save" || route === "leave";
+      return writes ? whileHeld(() => answer(scope, route, b)) : answer(scope, route, b);
+    }
+    function answer(scope: Scope, route: LiveRoute, b: Fields): Answer {
       try {
         if (route === "keep" && typeof b.text === "string") return reply(200, { kept: keep(b.text) });
         refresh();
@@ -289,10 +315,12 @@ export function liveDocument(
       at = to;
       trashed = undefined;
       node = nodeOf(folder.resolve(to));
-      refresh();
-      if (written !== order.version) return persist();
-      sequence++;
-      emit({ type: "live-saved", ...head() });
+      whileHeld(() => {
+        refresh();
+        if (written !== order.version) return persist();
+        sequence++;
+        emit({ type: "live-saved", ...head() });
+      });
     }
     /** The file went to the trash, as `entry`: nothing is written until it is back. */
     function trash(entry: string) {
