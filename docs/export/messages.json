@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-messages/1",
   "app": "julix",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "messages": [
     {
       "id": "julix.msg.julia-starting",
@@ -31,10 +31,22 @@
       "title": "Starting Julia",
       "detail": "{step}\nOnce on this computer. It can take a couple of minutes.",
       "params": {
-        "step": "the step: Installing JulixPlot"
+        "step": "the step: Installing JulixPlot, or JulixBase"
       },
-      "meaning": "JulixPlot, which draws Julix's figures, is being installed for you, for every folder, before Julia starts: once on this computer.",
+      "meaning": "A package that comes with Julix (JulixPlot, which draws its figures, or JulixBase, its session layer) is being installed for you, for every folder, before Julia starts: once on this computer.",
       "fix": "Nothing to do. The next start doesn't install it again."
+    },
+    {
+      "id": "julix.msg.comes-missing",
+      "level": "warning",
+      "from": "page",
+      "title": "{name} isn't installed",
+      "detail": "it comes with Julix: paperboat package doctor --fix installs it",
+      "params": {
+        "name": "the package: JulixBase"
+      },
+      "meaning": "A package that comes with Julix isn't there, and Julix couldn't install it: without a connection, or with package indexes that don't have it yet. Scripts run, but `using` it fails.",
+      "fix": "Run paperboat package doctor --fix in a terminal while connected, then run the script again."
     },
     {
       "id": "julix.msg.julia-ready",

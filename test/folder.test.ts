@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { Folder, FolderError, hashOf, watchTree } from "../server/folder.ts";
+import { otherWriter } from "./otherWriter.ts";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "julix-"));
 
@@ -110,6 +111,26 @@ test("a save names the text it was made over: refused once the file holds someth
   assert.equal(f.read("a.jl"), "mine\n");
   f.write("new.jl", "x\n", hashOf("gone")); // nothing there: nothing to write over
   assert.equal(f.read("new.jl"), "x\n");
+});
+
+test("a save waits for another program that is writing the file, and is refused over what that wrote", async () => {
+  const f = new Folder(tmp()),
+    file = path.join(f.root, "a.jl");
+  f.write("a.jl", "x = 1\n");
+  fs.symlinkSync("a.jl", path.join(f.root, "link.jl"));
+  for (const name of ["a.jl", "link.jl"]) {
+    const was = f.read("a.jl"),
+      other = await otherWriter(file, "1", "12");
+    assert.throws(
+      () => f.write(name, "y = 2\n", hashOf(was)),
+      (e: FolderError) => e.status === 409,
+    );
+    assert.equal(await other.done, 0);
+    assert.equal(f.read("a.jl"), was.replace("1", "12"));
+  }
+  assert.deepEqual(fs.readdirSync(f.root).sort(), ["a.jl", "link.jl"]);
+  f.write("new/b.jl", "z = 3\n"); // in a folder that isn't there yet
+  assert.deepEqual(fs.readdirSync(path.join(f.root, "new")), ["b.jl"]);
 });
 
 /** What `watchTree` reports while `act` runs, once it has gone quiet. */

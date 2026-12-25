@@ -207,6 +207,8 @@ export type ServerEvent =
   /** The session's state; `detail`: the step it is on while starting (`once`: the step is JulixPlot's install, done
    *  once); `error`: why it didn't start. */
   | { type: "session"; state: SessionState; detail?: string; once?: true; error?: string; log?: string; waits?: Waits }
+  /** A package that comes with Julix isn't installed, and installing it failed. */
+  | { type: "missing"; name: string }
   /** paperboatd's own event, as it came (the page doesn't use it). */
   | { type: "runtime"; event: Record<string, unknown> }
   /** Packages came or went: the toast that says so, and whether a restart is needed to use them. */
