@@ -936,6 +936,7 @@ test("shared Edit keys stay local and use the same editor and save command", { s
     await key(a, mode).click();
     await editor.focus();
   };
+  let typed = 0;
   for (const [mode, marker] of [
     ["Vim", "vim"],
     ["Helix", "helix"],
@@ -953,7 +954,10 @@ test("shared Edit keys stay local and use the same editor and save command", { s
     await b.locator(".cm-line").filter({ hasText: marker }).waitFor();
     const text = w.folder.read(file);
     assert.ok(text.includes(marker));
-    assert.ok(!text.includes(`i${marker}`) && !text.includes(":w"));
+    // neither `i` nor `:w` is text: by the length, as `helix` lands inside `vim`, where the change of keys left the caret
+    typed += marker.length;
+    assert.equal(text.length, start.length + typed);
+    assert.ok(!text.includes(":w"));
   }
   await menu(b);
   assert.equal(await key(b, "Standard").getAttribute("aria-checked"), "true");

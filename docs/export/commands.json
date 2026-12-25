@@ -652,19 +652,35 @@
     },
     {
       "id": "help.docs",
-      "label": "Julia's docs",
+      "label": "Julix docs",
       "menu": [
         "Help"
       ],
       "keys": [
         "F1"
       ],
-      "description": "What a Julia function or type does, from its own docs.",
+      "description": "Julix's guide and reference, in a window over your work.",
       "alias": [
         "help",
         "manual",
         "documentation",
-        "tutorial"
+        "tutorial",
+        "guide"
+      ]
+    },
+    {
+      "id": "help.julia",
+      "label": "Julia's docs",
+      "menu": [
+        "Help"
+      ],
+      "keys": [],
+      "description": "What a Julia function or type does, from its own docs.",
+      "alias": [
+        "help",
+        "docstring",
+        "documentation",
+        "function reference"
       ]
     },
     {

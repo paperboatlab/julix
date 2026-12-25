@@ -211,7 +211,7 @@ export function useRunKeys(o: {
   paused: unknown;
   debugging: boolean;
   command: (c: DebugCommand) => void;
-  /** Help opens (F1 with nothing focused, or in the script's text). */
+  /** Help with Julia's docs opens (F1 in the script's text or the console line). */
   setDialog: (d: "help") => void;
 }) {
   const { run, paused, debugging, command, setDialog } = o;
@@ -251,8 +251,8 @@ export function useRunKeys(o: {
         run("file");
         return;
       }
-      // F1: the docs' page of the panel or dialog with the focus (its help id); in the script's text, or with nothing
-      // focused, Help with Julia's docs
+      // F1: the docs window at the page of the panel or dialog with the focus (its help id), shown or hidden with nothing
+      // that has one focused; in the script's text and the console line, Help with Julia's docs
       if (e.key === "F1") {
         e.preventDefault();
         f1(() => setDialog("help"));

@@ -85,7 +85,8 @@ esac
       "example open julix/nope --json",
       `example copy julix/01-matrices --to ${work} --open --json`,
       "example copy julix/01-matrices --to /there --open --json",
-      `example open julix/01-matrices --to ${work} --json`, // a plain folder opens without asking for the hubs
+      "hub list --json", // a folder without a hub.toml: is it a hub the list knows, its file not there yet?
+      `example open julix/01-matrices --to ${work} --json`,
       "example open julix/01-matrices --to /there --json",
       "example open julix/01-matrices --json",
     ]);

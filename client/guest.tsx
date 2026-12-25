@@ -425,6 +425,8 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     work,
     recent: openRecent,
     ended,
+    /** The file the window shows, also while its text is still joining (`doc` is null then). */
+    path,
     doc,
     renamed,
     open,
@@ -486,6 +488,7 @@ export function guestCommand(c: Command, guest: Guest): Command {
     c.id.startsWith("example:") ||
     [
       "view.search",
+      "help.docs",
       "hub.files",
       "hub.switch",
       "file.settings",
