@@ -733,7 +733,7 @@
       "level": "error",
       "from": "server",
       "title": "no such figure",
-      "meaning": "The figure is gone: a restart or a newer run cleared it.",
+      "meaning": "The figure is gone: somebody deleted it, or its files are no longer in Julix's folder.",
       "fix": "Run the script again."
     },
     {
@@ -817,41 +817,6 @@
       "fix": "Correct the file, or remove it; the Board's file is a plain TOML file."
     },
     {
-      "id": "julix.msg.board-card-removed",
-      "level": "done",
-      "from": "page",
-      "title": "{card} removed from {board}",
-      "params": {
-        "card": "the card's name (a variable, or Figure n)",
-        "board": "the Board's name"
-      },
-      "meaning": "A card was taken off the Board (its ×, or Delete on it), and the Board's file in .julix/boards/ (in a hub, .paperboat/julix/boards/) was written without it. The variable or figure itself is not touched.",
-      "fix": "Undo puts the card back where it was, at its size."
-    },
-    {
-      "id": "julix.msg.board-removed",
-      "level": "done",
-      "from": "page",
-      "title": "{board} removed",
-      "params": {
-        "board": "the Board's name"
-      },
-      "meaning": "The Board was removed (its ⋯ › Remove board), and its file in .julix/boards/ (in a hub, .paperboat/julix/boards/) with it.",
-      "fix": "Undo brings the Board back, with every card on it."
-    },
-    {
-      "id": "julix.msg.board-card-added",
-      "level": "done",
-      "from": "page",
-      "title": "{card} added to {board}",
-      "params": {
-        "card": "the card's name (a variable, or Figure n)",
-        "board": "the Board's name"
-      },
-      "meaning": "A variable or a figure dragged out of the Workspace panel was let go on a Board, and the Board's file in .julix/boards/ (in a hub, .paperboat/julix/boards/) was written with it. The card follows each run.",
-      "fix": "Show goes to the Board, where the card settles in its place; Undo takes it off again."
-    },
-    {
       "id": "julix.msg.board-card-split",
       "level": "done",
       "from": "page",
@@ -928,53 +893,6 @@
       },
       "meaning": "Another page on the same folder, or an editor, changed the Board after this page read it. The page makes its own change again on the Board as it is now, so neither change is lost.",
       "fix": "Nothing to do."
-    },
-    {
-      "id": "julix.msg.board-gone",
-      "level": "warning",
-      "from": "page",
-      "title": "{board} was removed, so this change isn't kept",
-      "params": {
-        "board": "the Board's name"
-      },
-      "meaning": "Another page on the same folder removed the Board (or renamed it, or its file was deleted) before this page's change reached it. Julix doesn't write the Board again, so the removal holds; the page takes it off too.",
-      "fix": "Undo the removal where it was made, if it shouldn't have gone, then make the change again."
-    },
-    {
-      "id": "julix.msg.board-write-failed",
-      "level": "error",
-      "from": "server",
-      "title": "{board} isn't saved: {why}",
-      "detail": "Julix keeps the change and tries again until it is written",
-      "params": {
-        "board": "the Board's name",
-        "why": "why its file couldn't be written"
-      },
-      "meaning": "The Board's file in .julix/boards/ (in a hub, .paperboat/julix/boards/) couldn't be written (the file or its folder is read-only, or the disk is full). Julix keeps the Board as it shows and tries again every few seconds while it is open; a note says when it is saved.",
-      "fix": "Make the folder writable again, or free some room. Closing Julix before then loses the change."
-    },
-    {
-      "id": "julix.msg.board-write-saved",
-      "level": "done",
-      "from": "page",
-      "title": "{board} is saved",
-      "params": {
-        "board": "the Board's name"
-      },
-      "meaning": "A Board that couldn't be written before is written now, with every change made meanwhile.",
-      "fix": "Nothing to do."
-    },
-    {
-      "id": "julix.msg.board-card-there",
-      "level": "done",
-      "from": "page",
-      "title": "{card} is on {board} already",
-      "params": {
-        "card": "the variable's name",
-        "board": "the Board's name"
-      },
-      "meaning": "A variable dragged to a Board that has its live card already: no second card is added. Show goes to the card there. A figure always makes a card of its own, even one with the name of a card there.",
-      "fix": "Nothing to do. To have a variable twice, pin one card and drop it again."
     },
     {
       "id": "julix.msg.results-file",

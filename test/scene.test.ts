@@ -59,6 +59,28 @@ test("a 2D axis: its plots in order, each with its own data, and the axis's labe
   assert.ok(axes, "the plot's axes");
 });
 
+test("a legend only where the script asks for one, as in Makie: a line's label alone makes none", () => {
+  const [ax] = axes2d(read("lines"));
+  assert.equal(axis2dToPlotProps(ax).axes.legend?.show, true, "axislegend(ax) asked");
+  // no axislegend: the labels wait for a Legend beside the plot, or for nothing
+  assert.deepEqual(axis2dToPlotProps({ ...ax, legends: [] }).axes.legend, { show: false });
+});
+
+test("a figure's text is shown as written; only what the scene names as TeX is typeset, as in Makie", () => {
+  const [ax] = axes2d(read("lines"));
+  const named = { ...ax, title: "x_dot", xlabel: "T_ref [K]", ylabel: "$\\dot\\theta$" };
+  const typeset = { "$\\dot\\theta$": "latex" as const };
+  const { axes } = axis2dToPlotProps(named, undefined, typeset);
+  assert.deepEqual(
+    [axes.title, axes.xlabel, axes.ylabel, axes.legend].map((t) => t?.interpreter),
+    ["none", "none", "latex", "none"],
+  );
+  // an older JulixPlot names nothing: TeX throughout, as before
+  assert.equal(axis2dToPlotProps(named).axes.xlabel?.interpreter, "tex");
+  const { scene } = JSON.parse(fs.readFileSync(path.join(DIR, "lines.json"), "utf8"));
+  assert.deepEqual(unpackScene({ ...scene, typeset }).typeset, typeset);
+});
+
 test("bars, bands, lines across the axis, text and an annotation", () => {
   const kinds = axes2d(read("bars"))[0].plots.map((p) => p.kind);
   for (const k of [

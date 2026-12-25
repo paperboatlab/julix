@@ -331,86 +331,6 @@ body {
   white-space: pre-wrap;
   overflow: auto;
 }
-.frun {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 16px 4px;
-  font: var(--size-3xs) var(--font-mono);
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-.frun b {
-  font-weight: 500;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.frun span {
-  margin-left: auto;
-}
-.frow {
-  all: unset;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 54px 1fr;
-  gap: 10px;
-  align-items: center;
-  width: calc(100% - 16px);
-  margin: 0 8px;
-  padding: 6px;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-.frow:hover {
-  background: var(--row-hover);
-}
-.frow.on {
-  background: color-mix(in srgb, var(--accent) var(--tint), transparent);
-}
-.frow .fth {
-  width: 54px;
-  height: 38px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-screen);
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-}
-.frow .fth img {
-  max-width: 100%;
-  max-height: 100%;
-}
-.frow b {
-  font-weight: 500;
-  display: block;
-}
-.frow small {
-  font: var(--size-3xs) var(--font-mono);
-  color: var(--text-muted);
-}
-/* a figure's card and its ×: the key shows while the pointer is over the card or the focus is in it (a touch screen has
-   no pointer to wait for), as a Board's card does */
-.fcard {
-  position: relative;
-}
-.fcard > .remove {
-  position: absolute;
-  top: 8px;
-  right: 14px;
-  opacity: 0;
-  transition: opacity var(--motion);
-}
-.fcard:hover > .remove,
-.fcard:focus-within > .remove,
-.fcard > .remove:focus-visible {
-  opacity: 1;
-}
-@media (hover: none) {
-  .fcard > .remove {
-    opacity: 1;
-  }
-}
 
 /* dialogs */
 
@@ -631,10 +551,6 @@ body {
   gap: 5px;
   white-space: nowrap;
 }
-.frow .fth.scene {
-  font: var(--size-label) var(--font-mono);
-  color: var(--text-on-screen-muted);
-}
 
 /* Settings: a path in a row keeps its end, the name beside it keeps its width (as the kit's HubSettings) */
 .settings-page .set-row .sl {
@@ -691,10 +607,6 @@ body {
     width var(--slide),
     border-width 0s var(--slide-time),
     visibility 0s var(--slide-time);
-}
-.frow .fth.paper {
-  background: var(--surface-raised);
-  border: 1px solid var(--line);
 }
 
 /* the Debug tab: start, the waiting run's keys, call stack, locals, watch, breakpoints */
@@ -892,63 +804,6 @@ button.drow.on {
 .ws-switch > .board-layer > .ws {
   flex: 1;
 }
-.board-view {
-  flex: 1;
-  min-height: 0;
-}
-.board-view:focus {
-  outline: none;
-}
-.board-head {
-  gap: 8px;
-}
-/* the Boards' tabs, in a span that takes a drop on them (stage 6) */
-.board-tabs-drop {
-  display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
-  align-self: stretch;
-}
-.board-tabs-drop > .tabs {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  height: auto;
-  align-self: stretch;
-  padding: 0;
-  border-bottom: 0;
-}
-.board-head .tabs button {
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.board-head > .tools {
-  flex: none;
-}
-.board-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--text-muted);
-}
-.board-title b {
-  color: var(--text);
-}
-.board-head .board-name {
-  height: 26px;
-  min-width: 0;
-  width: 240px;
-  padding: 0 8px;
-  font: var(--size-sm) var(--font-sans);
-}
-/* a Board is one page: its tabs are the folder's Boards, so Arrange offers none of its own */
-.board-view .board-arrange [role="group"][aria-label="Tabs"] {
-  display: none;
-}
 /* a card's screen is the kit's Instrument's, not the Figure pane's .screen above */
 .board-view .instrument > .screen {
   display: block;
@@ -1013,83 +868,15 @@ button.drow.on {
   height: 100%;
   object-fit: contain;
 }
-/* the Board's head keys (its ⋯, its tabs), and the slim bars' keys at its sides, at least 32 px for a finger; a card's keys
-   and Arrange's are the kit Board's own (touch) */
-.board-view .board-head .key,
-.board-view .board-head .tabs button,
+/* the slim bars' keys at the Board's sides, at least 32 px for a finger */
 .board-ws .panel-slim .key,
 .board-ws .panel-slim button {
   min-width: 32px;
   min-height: 32px;
 }
-/* a read-only example's Boards: where they are kept; a file in the Boards' folder that isn't a Board: said, left as it is */
-.board-where,
-.board-unsaved,
-.board-bad li {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin: 8px 12px 0;
-  font-size: var(--size-2xs);
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-.board-where .pb-icon,
-.board-unsaved .pb-icon,
-.board-bad .pb-icon {
-  flex: none;
-  margin-top: 1px;
-}
-.board-where code {
-  font: var(--size-3xs) var(--font-mono);
-  color: var(--text);
-}
-.board-bad {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.board-bad li,
-.board-unsaved {
-  color: var(--text);
-}
-/* a pinned card: its pin key held down in the accent, and the pin before its run's time in the caption */
-.board-view .key.board-pin.on {
-  color: var(--accent-text);
-  border-color: var(--accent);
-}
-.board-view .board-pinned {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--text);
-}
-/* while a card is dragged to the Board: let go here to cancel (Esc does the same) */
-.board-cancel {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 34px;
-  margin: 10px 12px 0;
-  border: 1.5px dashed var(--line-strong);
-  border-radius: var(--radius-md);
-  font-size: var(--size-2xs);
-  color: var(--text-muted);
-}
-.board-cancel.over {
-  border-color: var(--text);
-  color: var(--text);
-  background: var(--surface-sunken);
-}
-.board-cancel kbd {
-  font: var(--size-3xs) var(--font-mono);
-}
-/* a variable's row and a figure's card, dragged to a Board: the kit's rows are `all: unset`, which takes away the
-   browser's own drag of a draggable element */
-.board-layer-work .var-row-head[draggable="true"],
-.board-layer-work .frow[draggable="true"] {
+/* a variable's row, dragged to a Board: the kit's rows are `all: unset`, which takes away the browser's own drag of a
+   draggable element */
+.board-layer-work .var-row-head[draggable="true"] {
   -webkit-user-drag: element;
   user-select: none;
 }

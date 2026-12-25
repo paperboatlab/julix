@@ -16,6 +16,10 @@ let key = Symbol({{NAME}})
       else
         raw
       end
+      # A series of plain numbers widens to take a missing sample; a missing time, the constructor refuses.
+      if x === missing
+        col == 0 ? (t = convert(Array{Union{Missing, Float64}}, t)) : (y = convert(Array{Union{Missing, eltype(y)}}, y))
+      end
       if col == 0
         t[row] = x
         dt = nothing

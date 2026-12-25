@@ -5,9 +5,8 @@
 // run kept beside the Board, its caption saying which run (the pin and its time). A card with nothing to show keeps
 // its frame, greyed and dashed, saying why (its variable or figure gone, its copy missing), and fills again when it
 // comes back.
-import { Icon, Spinner } from "@paperboatlab/ui";
-import type { Placed } from "@paperboatlab/ui/board";
-import { BoardGone } from "@paperboatlab/ui/board";
+import { Spinner } from "@paperboatlab/ui";
+import { BoardGone, PinnedRun, type Placed } from "@paperboatlab/ui/board";
 import { GraphInstrument, Instrument, TexText } from "@paperboatlab/ui/plot";
 import { type CSSProperties, Suspense, lazy, memo, useCallback, useEffect, useState } from "react";
 import { readVariable } from "../variableAccess.ts";
@@ -25,12 +24,7 @@ const BoardFigure = lazy(() => import("./BoardFigure.tsx").then((m) => ({ defaul
 function RunTime({ time, pinned }: { time: string; pinned?: boolean }) {
   const t = runTime(time);
   if (!pinned) return t || null;
-  return (
-    <span className="board-pinned" title={`Pinned to the run of ${new Date(time).toLocaleString()}`}>
-      <Icon name="pin" />
-      {t}
-    </span>
-  );
+  return <PinnedRun title={`Pinned to the run of ${new Date(time).toLocaleString()}`}>{t}</PinnedRun>;
 }
 
 /** What a figure or plot card draws now, and the key its figure's plots are known by: figure n of its script's latest

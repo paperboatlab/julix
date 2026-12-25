@@ -1,8 +1,9 @@
 // Taking figures away (julix#266, #277), pure: which Boards a figure is on, and the words the question and the notes
 // use. No React and no page, so test/figureRemoval.test.ts runs it without a browser.
+import { putBack, takeOff } from "@paperboatlab/ui/board";
 import type { Board, BoardCard, BoardFile } from "../../shared/boards.ts";
 import type { Figure } from "../../shared/types.ts";
-import { figureOf, sourceName, withCard, withoutCard } from "../board/model.ts";
+import { figureOf, sourceName } from "../board/model.ts";
 
 /** Whether `card` shows `f`: a live card follows figure `n` of its script's latest run (as the Board draws it); a card
  *  pinned keeps the run of its time; a card that keeps a REPL run follows that run. */
@@ -57,9 +58,9 @@ export function withoutCards(
   ids: readonly string[],
 ): { board: Board; was: { card: BoardCard; index: number }[] } {
   const was = b.cards.flatMap((card, index) => (ids.includes(card.id) ? [{ card, index }] : []));
-  return { board: ids.reduce(withoutCard, b), was };
+  return { board: ids.reduce(takeOff, b), was };
 }
 
 /** The Board with those cards back where they stood (oldest place first, so each index holds). */
 export const withCardsBack = (b: Board, was: readonly { card: BoardCard; index: number }[]): Board =>
-  was.reduce((x, w) => withCard(x, w.card, w.index), b);
+  was.reduce((x, w) => putBack(x, w.card, w.index), b);

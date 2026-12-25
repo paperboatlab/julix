@@ -5,7 +5,15 @@ import { formatCoord, paperClass, TexText } from "@paperboatlab/ui/plot";
 import { SceneView, type SceneCameraState, type ScenePlotPick } from "@paperboatlab/ui/stage";
 import type { ViewAxisState } from "./FigureView.tsx";
 import { angleText, axis3HomeView, axis3View, type Projection } from "./axis3.ts";
-import { axis3CameraFor, axis3ToSceneData, cameraToAzEl, sceneYUpToXYZ, type SceneAxis3D } from "./scene.ts";
+import {
+  axis3CameraFor,
+  axis3ToSceneData,
+  cameraToAzEl,
+  interpreterOf,
+  sceneYUpToXYZ,
+  type SceneAxis3D,
+  type Typeset,
+} from "./scene.ts";
 
 /** A CSS colour laid over `under`, as the one opaque hex three.js reads (the dark paper's grid has alpha). */
 function opaque(color: string, under: string): string {
@@ -21,18 +29,43 @@ function opaque(color: string, under: string): string {
   return `#${((1 << 24) | (r << 16) | (gr << 8) | b).toString(16).slice(1)}`;
 }
 
+/** Whether the frame has its size: the same in five frames running, as the Figure pane slides open round it. */
+function useStill(frame: RefObject<HTMLElement | null>): boolean {
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    let [size, same, next] = ["", 0, 0];
+    const look = () => {
+      const { clientWidth = 0, clientHeight = 0 } = frame.current ?? {};
+      const now = `${clientWidth} ${clientHeight}`;
+      same = now === size && clientWidth > 0 ? same + 1 : 0;
+      size = now;
+      if (same < 4) next = requestAnimationFrame(look);
+      else setStill(true);
+    };
+    look();
+    return () => cancelAnimationFrame(next);
+  }, [frame]);
+  return still;
+}
+
 /** The axis's view as the user moves it: the camera (its angles written straight into the foot, not redrawn),
  *  Persp or Iso, the grid, a picked point, the reset; each change goes out through `onAxisViewChange`. */
 function useAxis3View(
   ax: SceneAxis3D,
+  stageRef: RefObject<HTMLElement | null>,
+  still: boolean,
   globalResetKey: number,
   onAxisViewChange: (patches: ViewAxisState[], modified: boolean) => void,
 ) {
-  const homeCam = useMemo(() => axis3CameraFor(ax), [ax]);
+  const [localReset, setLocalReset] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the frame is measured when it stands still and at each reset
+  const homeCam = useMemo(() => {
+    const { clientWidth = 0, clientHeight = 0 } = stageRef.current ?? {};
+    return axis3CameraFor(ax, still ? clientWidth / Math.max(clientHeight, 1) : undefined);
+  }, [ax, still, globalResetKey, localReset]);
   const initialGrid = ax.xgridvisible || ax.ygridvisible || ax.zgridvisible;
   const [projection, setProjection] = useState<Projection>(homeCam.projection);
   const [grid, setGrid] = useState(initialGrid);
-  const [localReset, setLocalReset] = useState(0);
   const [picked3d, setPicked3d] = useState<{ scene: [number, number, number]; data: [number, number, number] } | null>(
     null,
   );
@@ -190,15 +223,19 @@ function Axis3Foot({
 
 export function Axis3Cell({
   ax,
+  typeset,
   background,
   globalResetKey,
   onAxisViewChange,
 }: {
   ax: SceneAxis3D;
+  typeset?: Typeset;
   background: string;
   globalResetKey: number;
   onAxisViewChange: (patches: ViewAxisState[], modified: boolean) => void;
 }) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const still = useStill(stageRef);
   const {
     homeCam,
     projection,
@@ -212,12 +249,11 @@ export function Axis3Cell({
     toggleProj,
     toggleGrid,
     reset3d,
-  } = useAxis3View(ax, globalResetKey, onAxisViewChange);
+  } = useAxis3View(ax, stageRef, still, globalResetKey, onAxisViewChange);
 
   const bgColor = ax.backgroundcolor !== "transparent" ? ax.backgroundcolor : background;
   const stageBg = bgColor !== "transparent" ? bgColor : "#ffffff";
   // the axis's ink and grid are its paper's (--paper-ink, --paper-grid under .pb-paper-*), as Plot2D's
-  const stageRef = useRef<HTMLDivElement>(null);
   const [paper, setPaper] = useState<{ ink: string; grid: string } | null>(null);
   useLayoutEffect(() => {
     if (!stageRef.current) return;
@@ -240,11 +276,11 @@ export function Axis3Cell({
     <div className="fig-ax3-cell">
       {ax.title ? (
         <div className="fig-ax3-title">
-          <TexText text={ax.title} />
+          <TexText text={ax.title} interpreter={interpreterOf(typeset, ax.title)} />
         </div>
       ) : null}
       <div ref={stageRef} className={`fig-ax3-stage ${paperClass(stageBg)}`}>
-        {sceneData && (
+        {still && sceneData && (
           <div className="scene-wrap">
             <SceneView
               key={`${ax.index}:${globalResetKey}:${localReset}`}

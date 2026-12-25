@@ -55,7 +55,7 @@ test("which files are meshes, and the line that shows one", () => {
     false,
     false,
   ]);
-  assert.equal(meshLine("meshes/arm.stl"), 'import FileIO, JulixPlot; JulixPlot.mesh(FileIO.load("arm.stl"))');
+  assert.equal(meshLine("meshes/arm.stl"), 'import JulixPlot; JulixPlot.mesh(JulixPlot.load("arm.stl"))');
   assert.match(meshLine('a/$1 "b".stl'), /load\("\\\$1 \\"b\\"\.stl"\)/);
 });
 

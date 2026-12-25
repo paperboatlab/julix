@@ -197,6 +197,7 @@ export type FigureScene = {
   height: number;
   background: string;
   layout: SceneGridBlock;
+  typeset?: Typeset;
 };
 
 const isBufRef = (v: unknown): v is BufRef => typeof v === "object" && v !== null && (v as BufRef).buf === true;
@@ -611,11 +612,26 @@ export function unpackScene(raw: Record<string, unknown>, bytes?: Uint8Array): F
     height: Number(raw.height ?? 450),
     background: String(raw.background ?? "#ffffff"),
     layout: unpackBlock((raw.layout as RawRec) ?? { kind: "grid" }, bytes) as SceneGridBlock,
+    ...(raw.typeset ? { typeset: raw.typeset as Typeset } : {}),
   };
 }
 
-const textOf = (s: string, interpreter: Interpreter = "tex"): PlotText | undefined =>
-  s ? { text: s, interpreter } : undefined;
+/** Which of a scene's strings are TeX, by the string: JulixPlot's `typeset` ("latex" an `L"…"`, "tex" rich text's
+ *  scripts). */
+export type Typeset = Record<string, "tex" | "latex">;
+
+/** How a string of the figure is read: as written unless the scene names it as TeX, as in Makie. A scene of an older
+ *  JulixPlot names nothing and is read as TeX throughout. */
+export function interpreterOf(typeset: Typeset | undefined, text: string): Interpreter {
+  if (!typeset) return "tex";
+  return Object.hasOwn(typeset, text) ? typeset[text] : "none";
+}
+
+/** The kit's legend inside a plot reads all its names one way: as TeX if one of them is. */
+function legendInterpreter(typeset: Typeset | undefined, lg: SceneLegend): Interpreter {
+  const all = lg.entries.map((e) => interpreterOf(typeset, e.label));
+  return all.includes("latex") ? "latex" : all.includes("tex") ? "tex" : "none";
+}
 
 const scaleOf = (s: string): "linear" | "log" => (s === "log10" || s === "log2" || s === "ln" ? "log" : "linear");
 
@@ -630,12 +646,18 @@ const toPlotLegendEntries = (lg: SceneLegend): PlotLegendEntry[] =>
   }));
 
 /** Convert one 2D Julia `Axis` (plus optional right-hand overlaid `twinx` `Axis`) into `Plot2D` props. */
-export function axis2dToPlotProps(ax: SceneAxis2D, twinx?: SceneAxis2D): { layers: Plot2DLayer[]; axes: PlotAxes } {
+export function axis2dToPlotProps(
+  ax: SceneAxis2D,
+  twinx?: SceneAxis2D,
+  typeset?: Typeset,
+): { layers: Plot2DLayer[]; axes: PlotAxes } {
   const layers: Plot2DLayer[] = [...ax.plots];
   if (twinx) {
     for (const p of twinx.plots) layers.push({ ...p, secondaryY: true });
   }
   const lg = ax.legends[0] ?? twinx?.legends[0];
+  const textOf = (s: string): PlotText | undefined =>
+    s ? { text: s, interpreter: interpreterOf(typeset, s) } : undefined;
   const axes: PlotAxes = {
     title: textOf(ax.title),
     subtitle: textOf(ax.subtitle),
@@ -676,18 +698,23 @@ export function axis2dToPlotProps(ax: SceneAxis2D, twinx?: SceneAxis2D): { layer
           position: undefined,
           location: lg.position,
           entries: toPlotLegendEntries(lg),
+          interpreter: legendInterpreter(typeset, lg),
         } as PlotAxes["legend"] & { location?: string })
-      : undefined,
+      : // as in Makie, only axislegend or a Legend makes one: the plot's own, from the lines' labels, would be a second
+        { show: false },
     interpreter: "tex",
   };
   return { layers, axes };
 }
 
-/** Convert Julia `(azimuth, elevation)` spherical camera to Three.js Y-up `eye`/`target`/`fov`/`projection`. */
+/** Room round an axis's box for the numbers and names on its edges, in the box's own units (axis3ToSceneData). */
+const LABEL_ROOM = 0.15;
+
+/** Convert Julia `(azimuth, elevation)` spherical camera to Three.js Y-up `eye`/`target`/`fov`/`projection`: far enough
+ *  for the whole box and its labels to stand in a frame of this aspect (its width over its height). */
 export function axis3CameraFor(
   ax: SceneAxis3D,
-  az = ax.azimuth,
-  el = ax.elevation,
+  aspect = 1.5,
 ): {
   fov: number;
   eye: [number, number, number];
@@ -695,16 +722,27 @@ export function axis3CameraFor(
   projection: "persp" | "iso";
 } {
   const [hx, hy, hz] = ax.half;
-  const radius = Math.hypot(hx, hy, hz);
   const persp = ax.perspectiveness ?? 0.5;
   const fov = persp > 0.05 ? Math.max(22, Math.min(60, Math.round(20 + 35 * persp))) : 40;
-  const dist = Math.max(1.95, radius * 2.18);
-  const ce = Math.cos(el);
+  const projection = persp <= 0.05 ? "iso" : "persp";
+  const [sa, ca] = [Math.sin(ax.azimuth), Math.cos(ax.azimuth)];
+  const [se, ce] = [Math.sin(ax.elevation), Math.cos(ax.elevation)];
+  const slope = Math.tan((fov * Math.PI) / 360); // half the frame's height, one unit away
+  let dist = Math.max(1.95, Math.hypot(hx, hy, hz) * 2.18);
+  for (const x of [-hx - LABEL_ROOM, hx + LABEL_ROOM])
+    for (const y of [-hz - LABEL_ROOM, hz + LABEL_ROOM])
+      for (const z of [-hy - LABEL_ROOM, hy + LABEL_ROOM]) {
+        // the corner as the camera sees it: how far to the side, how far up, how much nearer than the middle
+        const side = Math.abs(sa * x + ca * z);
+        const up = Math.abs(ce * y - se * (ca * x - sa * z));
+        const near = se * y + ce * (ca * x - sa * z);
+        dist = Math.max(dist, Math.max(up, side / aspect) / slope + (projection === "persp" ? near : 0));
+      }
   return {
     fov,
-    eye: [dist * ce * Math.cos(az), dist * Math.sin(el), -dist * ce * Math.sin(az)],
+    eye: [dist * ce * ca, dist * se, -dist * ce * sa],
     target: [0, 0, 0],
-    projection: persp <= 0.05 ? "iso" : "persp",
+    projection,
   };
 }
 

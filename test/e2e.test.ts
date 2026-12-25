@@ -12,7 +12,7 @@ import { Examples, scratchFor } from "../server/examples.ts";
 import { Folder } from "../server/folder.ts";
 import { depsVolumes } from "../server/packages.ts";
 import { JuliaSession } from "../server/session.ts";
-import type { Run } from "../shared/types.ts";
+import type { Run, ServerEvent } from "../shared/types.ts";
 
 const daemon =
   process.env.PAPERBOATD ??
@@ -65,6 +65,14 @@ test("a script runs in a Julia session lease: output, figures, variables, errors
         `${kind}: ${JSON.stringify(r.outputs)}`,
       );
     }
+    // a file run whole starts in its folder again, whatever `cd` the run before it made; a cell goes on where it was
+    const where = 'println(basename(pwd())); cd(ENV["PAPERBOAT_PROJECT"])';
+    for (const run of [1, 2]) {
+      const r = await done(s.run("file", "sub/b.jl", where));
+      assert.deepEqual(r.outputs[0], { type: "stream", name: "stdout", text: "sub\n" }, `file run ${run}`);
+    }
+    const cell = await done(s.run("cell", "sub/b.jl", 'println(pwd() == realpath(ENV["PAPERBOAT_PROJECT"]))', 3));
+    assert.deepEqual(cell.outputs, [{ type: "stream", name: "stdout", text: "true\n" }], "a cell stays");
     const k = await done(
       s.run(
         "console",
@@ -275,6 +283,106 @@ test("clear() starts the session afresh mid-run, clc() clears the console, as th
     assert.equal(bad.state, "failed");
     const err = bad.outputs.at(-1) as { type: "error"; error: { traceback?: string } };
     assert.match(err.error.traceback ?? "", /a\.jl:3/);
+  } finally {
+    s.close();
+  }
+});
+
+test("a debug run goes through clear() and clc(): breakpoints, a step and Stop hold across them", {
+  skip: !daemon && "no paperboatd",
+  timeout: 600_000,
+}, async () => {
+  const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "julix-e2e-")));
+  fs.writeFileSync(
+    path.join(folder.root, "Project.toml"),
+    '[deps]\nJulixPlot = "00000000-0000-0000-0000-000000000000"\n',
+  );
+  const events: ServerEvent[] = [];
+  const s = new JuliaSession(folder, new Control(), (e) => events.push(e));
+  const stops = () => events.flatMap((e) => (e.type === "debug" && e.paused ? [e.paused] : []));
+  // the next place it waits ([line, reason]), or how the run ended when it waits nowhere
+  let seen = 0;
+  const next = async (r: Run) => {
+    while (stops().length === seen && r.state !== "done" && r.state !== "failed")
+      await new Promise((z) => setTimeout(z, 20));
+    const p = stops()[seen];
+    if (p) seen++;
+    return p ? [p.line, p.reason] : [r.state, JSON.stringify(r.outputs)];
+  };
+  const at = (...lines: number[]) => ({ breakpoints: lines.map((line) => ({ line, enabled: true, condition: "" })) });
+  try {
+    const code = [
+      "clear()", // 1
+      "clc()",
+      "x = 1", // 3
+      'println("before")',
+      "clc()",
+      "# a comment, and", // 6
+      "#= a block",
+      "   of them =#",
+      "y = 2", // 9
+      "clear()",
+      "z = 3", // 11
+      'println(isdefined(@__MODULE__, :y), " ", z)', // 12
+    ].join("\n");
+    const r = s.run("file", "a.jl", code, 1, at(3, 11));
+    assert.deepEqual(await next(r), [3, "breakpoint"]);
+    await s.debug("over");
+    assert.deepEqual(await next(r), [4, "step"]);
+    // a step over the last statement before a clc() stops at the first one after it
+    await s.debug("over");
+    assert.deepEqual(await next(r), [9, "step"]);
+    // breakpoints changed while it waits hold after the next clear(): 11 gone, 12 new
+    await s.debug("breakpoints", { file: "a.jl", ...at(12) });
+    await s.debug("continue");
+    assert.deepEqual(await next(r), [12, "breakpoint"]);
+    await s.debug("continue");
+    await done(r);
+    assert.equal(r.state, "done", JSON.stringify(r.outputs));
+    assert.deepEqual(r.outputs, [{ type: "stream", name: "stdout", text: "false 3\n" }]);
+    assert.deepEqual(
+      s.variables.map((v) => v.name),
+      ["z"],
+    );
+
+    // Stop before a clc(): nothing after it runs
+    const t = s.run("file", "a.jl", "x = 1\nclc()\nlater = 2", 1, at(1));
+    assert.deepEqual(await next(t), [1, "breakpoint"]);
+    await s.debug("stop");
+    await done(t);
+    assert.deepEqual(t.outputs, [{ type: "stream", name: "stdout", text: "debugging stopped\n" }]);
+    assert.ok(!s.variables.some((v) => v.name === "later"));
+  } finally {
+    s.close();
+  }
+});
+
+test("Help finds a person's own functions, documented or not", {
+  skip: !daemon && "no paperboatd",
+  timeout: 600_000,
+}, async () => {
+  const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "julix-e2e-")));
+  // as above: nothing to add or instantiate
+  fs.writeFileSync(
+    path.join(folder.root, "Project.toml"),
+    '[deps]\nJulixPlot = "00000000-0000-0000-0000-000000000000"\n',
+  );
+  const s = new JuliaSession(folder, new Control(), () => {});
+  try {
+    const code = '"Twice x."\nzz_twice(x) = 2x\nzz_half(x) = x / 2\nstruct Zz_Point end\nzz_number = 3';
+    const r = await done(s.run("file", "a.jl", code));
+    assert.equal(r.state, "done", JSON.stringify(r.outputs));
+    // its functions and types; its variables are in the Workspace
+    assert.deepEqual(
+      (await s.helpItems("zz_")).map((i) => [i.id, i.kind]),
+      [
+        ["Session.Zz_Point", "type"],
+        ["Session.zz_half", "function"],
+        ["Session.zz_twice", "function"],
+      ],
+    );
+    assert.match(await s.helpPage("Session.zz_twice"), /Twice x\./);
+    assert.match(await s.helpPage("Session.zz_half"), /zz_half/);
   } finally {
     s.close();
   }

@@ -3,8 +3,10 @@ import fs from "node:fs";
 import type http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { BoardError } from "@paperboatlab/ui/boards-server";
 import { WriteError } from "@paperboatlab/ui/write-server";
 import { say, type MessageId } from "../shared/messages.ts";
+import { BOARD_IDS } from "./boards.ts";
 import { ControlError } from "./control.ts";
 import { FolderError } from "./folder.ts";
 import { PackageError } from "./packages.ts";
@@ -44,6 +46,8 @@ export function respond(res: http.ServerResponse, out: unknown) {
 /** What a route threw, as its answer. */
 export function failed(res: http.ServerResponse, e: unknown, told = (text: string) => text) {
   if (e instanceof FolderError) return send(res, e.status, { error: told(e.message), id: e.id });
+  // the kit's refusal of a Board
+  if (e instanceof BoardError) return send(res, e.status, { error: told(e.message), id: BOARD_IDS[e.reason] });
   // a save the kit refused or the disk didn't take, in the kit's words: a read-only file, a full disk
   if (e instanceof WriteError)
     return send(res, e.status, {
