@@ -831,8 +831,8 @@ export const MESSAGES = msg([
     title: "{name} is a results file",
     params: { name: "the file's name" },
     meaning:
-      "A .pbr is a results file (a zip of tables, signals and views), not text, so Julix doesn't open it in the editor. One saved from a Board opens as a Board again.",
-    fix: "Open in Board, where it offers it; else open it in Paperboat's results viewer.",
+      "A .pbr is a results file (a zip of tables, signals and views), not text, so Julix doesn't open it in the editor. While Julia runs, opening it loads it as a variable, and the Workspace lists its signals; before that you are asked, as loading it starts Julia. One saved from a Board opens as a Board again.",
+    fix: "Load as a variable, or Open in Board, where it offers them; else open it in Paperboat's results viewer.",
   },
   {
     id: "julix.msg.board-opened",

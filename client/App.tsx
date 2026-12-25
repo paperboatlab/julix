@@ -82,7 +82,7 @@ import { FILES_W, ROW_FIXED, SCRIPT_MIN, WORKSPACE_W, isHidden } from "./panelLa
 import { FigurePanel } from "./FigurePanel.tsx";
 import { useFigureRemoval } from "./figure/useFigureRemoval.ts";
 import type { FigureRef } from "./state/figures.ts";
-import type { How } from "./state/tabs.ts";
+import { type How, isResults } from "./state/tabs.ts";
 import { HELP, docsAt, toast } from "./help.ts";
 import { saveFigure } from "./figure/saveFigure.ts";
 import { ScriptPanel } from "./ScriptPanel.tsx";
@@ -380,17 +380,30 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       onOpenChange={on ? setDockOpen : undefined}
     />
   );
-  // a results file (.pbr) isn't text: it says so, and one saved from a Board opens as a Board again (once: opened
-  // again, the Board it made is shown while it is there)
+  // a results file (.pbr) isn't text: it is loaded as a variable of the session, whose signals the Workspace lists. With
+  // no Julia running it is offered first, as loading it runs code; and one saved from a Board opens as a Board again
+  // (once: opened again, the Board it made is shown while it is there)
   const adopted = useRef(new Map<string, string>());
+  const loadResults = (p: string) =>
+    api.loadResults(p).then(() => {
+      setWorkspaceTab("vars");
+      setHidden((h) => (h.r ? { ...h, r: false } : h));
+    }, fail);
+  const reading = useRef(new Set<string>()); // a double click opens it once
   const openResults = (p: string) => {
+    if (reading.current.has(p)) return;
+    reading.current.add(p);
     const name = baseName(p);
+    const load = { label: "Load as a variable", run: () => void loadResults(p) };
     resultsFiles
       .open(p)
       .manifest()
-      .then((r) => boardOf(r.manifest))
-      .catch(() => null)
-      .then((board) =>
+      .then(
+        ({ manifest }) => ({ board: boardOf(manifest), loads: !blocked && manifest.kind === "results" }),
+        () => ({ board: null, loads: false }),
+      )
+      .then(async ({ board, loads }) => {
+        if (loads && !board && page.session.state !== "stopped") return loadResults(p);
         show({
           ...toast("julix.msg.results-file", { name }),
           actions: board
@@ -408,12 +421,19 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     show(toast("julix.msg.board-opened", { name, board: made.name }));
                   },
                 },
+                ...(loads ? [load] : []),
               ]
-            : [],
-        }),
-      );
+            : loads
+              ? [{ ...load, primary: true }]
+              : [],
+        });
+      })
+      .finally(() => reading.current.delete(p));
   };
   const { open, keep } = useOpen(editor.previewTabs, openResults);
+  /** A file that a guest opens: a results file as on the desktop, where they may run code; any other, or without that
+   *  permission, in the hub's own way (its app shows it). */
+  const openInHub = (p: string) => (isResults(p) && !blocked ? openResults(p) : void guest?.open(p));
   // a script shown for a run (where it failed or stopped): in a shared hub by its own way of showing one
   const showScript = useCallback(
     (p: string, how?: How) => {
@@ -746,7 +766,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     settle: guest ? guest.work.settle : settle,
     moved: guest ? guest.work.moved : moved,
     unsavedAt,
-    open: guest ? (p) => void guest.open(p) : open,
+    open: guest ? openInHub : open,
     focusWhenShown: guest?.work.focusWhenShown ?? focusWhenShown,
     keep,
     closeTabs: guest?.work.closeTabs ?? closeTabs,
@@ -894,7 +914,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     variables,
     figures,
     commands,
-    open: (p) => (guest ? void guest.open(p) : void openAny(p, "look")),
+    open: (p) => (guest ? openInHub(p) : void openAny(p, "look")),
     showVariables: () => {
       setWorkspaceTab("vars");
       toggle("r", false);
@@ -1051,7 +1071,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                   "-",
                   trashMenuItem(trashList?.list.length ?? 0, () => setDialog("trash")),
                 ]}
-                actions={guest ? { ...treeActions, onOpen: (e) => void guest.open(e.path) } : treeActions}
+                actions={guest ? { ...treeActions, onOpen: (e) => openInHub(e.path) } : treeActions}
                 menu={menuFor}
                 reveal={revealed}
                 treeView={treeView}

@@ -297,3 +297,55 @@ test("a flow run's recorded series are listed and read by their names", {
   assert.deepEqual(w.t, [0, 0.5, 1]);
   assert.deepEqual(w.channels, [{ label: "w_meas", unit: "rad/s", values: [0, 1.5, 2] }]);
 });
+
+test("loaded results say which file of the folder they are, and a results file's variable gets a name nothing has", {
+  skip: !project && "set JULIX_SERIES_PROJECT to the instantiated test/series project",
+  timeout: 120_000,
+}, () => {
+  const tmp = tempDir("julix-loaded-"),
+    dir = path.join(tmp, "ws");
+  fs.mkdirSync(path.join(dir, "runs"), { recursive: true });
+  // an example's session has a copy of the folder: a file of it is the example's until a script writes it again
+  const input = `using JulixBase
+ ENV["PAPERBOAT_PROJECT"] = ${JSON.stringify(dir)}
+ rows(n) = (t = [0.0, 1.0], x = [n, n])
+ cd(${JSON.stringify(dir)})
+ save_results("runs/a.pbr", rows(1.0))
+ save_results("runs/b.pbr", rows(1.0))
+ save_results("../elsewhere.pbr", rows(1.0))
+ inside, outside = load_results("runs/a.pbr"), load_results("../elsewhere.pbr")
+ cp(pwd(), "../copy")
+ cd("../copy")
+ copied = load_results("runs/a.pbr")
+ save_results("runs/b.pbr", rows(2.0))
+ changed = load_results("runs/b.pbr")
+ ${julia("series-info", { VARIABLES: "inside, outside, copied" })}
+ print("|||")
+ ENV["JULIX_SCRATCH"] = pwd()
+ ${julia("series-info", { VARIABLES: "copied, changed" })}
+ taken = 1
+ for names in (["motor", "motor_2"], ["taken", "taken_2"], ["step", "step_2"], ["end", "end_2"])
+   print("|||")
+   ${julia("load-results", { NAMES: "names...", FILE: '"runs/a.pbr"' })}
+ end
+ cd("runs")
+ print("|||")
+ ${julia("load-results", { NAMES: '"motor"', FILE: '"runs/a.pbr"' })}`;
+  try {
+    const printed = execFileSync("julia", ["--startup-file=no", `--project=${project}`, "-"], {
+      input,
+      encoding: "utf8",
+      env: { ...process.env, PAPERBOAT_PBR: "" },
+    });
+    const [there, scratch, ...names] = printed.split("|||");
+    assert.deepEqual(there.trim().split("\n"), ['1\t{"results":"runs/a.pbr"}'], "only a file of the folder");
+    assert.deepEqual(scratch.trim().split("\n"), ['1\t{"results":"runs/a.pbr"}'], "and one that is still as it was");
+    const from = ["runs/a.pbr", "runs/a.pbr", "runs/a.pbr", "runs/a.pbr", "a.pbr"];
+    assert.deepEqual(
+      names,
+      ["motor", "taken_2", "step_2", "end_2", "motor"].map((name, i) => `${name}\t${from[i]}`),
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

@@ -99,7 +99,7 @@ The head counts the runs. {kbd}`Ctrl J` hides or shows it; hidden, it keeps its 
 
 The session, at the right: its head names the runtime, `julia 1.11.9`. Three tabs:
 
-- **Variables**: every variable of the session with its type and value, **Filter variables** above. A row opens to its value, a plot of a vector or a heatmap of a matrix, **Open…** and **Copy value**; a double click opens the editor, which changes numbers in the session.
+- **Variables**: every variable of the session with its type and value, **Filter variables** above. A row opens to its value, a plot of a vector or a heatmap of a matrix, **Open…** and **Copy value**; a double click opens the editor, which changes numbers in the session. Under a variable loaded from a results file (`.pbr`) are the file's signals, each with its size, its unit and a small curve; one opens to its plot. They follow the file while a run writes it and when it is edited; the variable keeps what it was loaded with.
 - **Debug**: **Start debugging**; while a run waits, the **Call stack**, the frame's **Locals**, **Watch** and every **Breakpoint** (on or off, its condition, remove).
 - **Figures**: every run's figures, newest run first, with the script, the time and the count; **×** closes a run's figures.
 

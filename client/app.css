@@ -896,6 +896,18 @@ button.drow.on {
 .var-recorded {
   margin-left: var(--space-4);
 }
+/* a results file's signals under its variable: a line that says how the file is, and an open signal's plot */
+.var-results-note {
+  margin: 0;
+  padding: 2px 8px;
+  color: var(--text-muted);
+  font-size: var(--size-meta);
+}
+.var-results-plot {
+  display: flex;
+  height: 260px;
+  min-width: 0;
+}
 .series-fields {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);

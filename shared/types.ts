@@ -80,6 +80,8 @@ export type Variable = {
   series?: SeriesRow;
   /** A flow run's: the series its To series blocks recorded, listed under it (`out.name`). */
   recorded?: (SeriesRow & { name: string })[];
+  /** Loaded from a results file (.pbr) of the folder: its path there. The page reads its signals from it. */
+  results?: string;
 };
 /** What a series' row says without its samples. */
 export type SeriesRow = { size: number[]; unit: string | null; span: string };
