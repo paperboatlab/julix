@@ -76,8 +76,11 @@ export type SessionCtx = Pick<
   "body" | "url" | "q" | "str" | "res" | "emit" | "folder" | "session" | "permit" | "by"
 >;
 
-/** What a Board route needs, but for saving one to a path: a shared hub has this much for its guests too. */
-export type BoardCtx = Pick<FolderCtx, "body" | "params" | "q" | "str" | "folder" | "session" | "boards">;
+/** What a Board route needs, but for saving one to a path: a shared hub has this much for its guests too. `check`: a
+ *  shared hub's, for a file that is read (`Folder.bytes`): it refuses what the hub doesn't show. */
+export type BoardCtx = Pick<FolderCtx, "body" | "params" | "q" | "str" | "folder" | "session" | "boards"> & {
+  check?: (at: string) => void;
+};
 
 /** An answer other than 200 OK with JSON. */
 export class Reply {
