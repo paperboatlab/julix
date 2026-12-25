@@ -642,7 +642,7 @@ export class JuliaSession {
       this.debugging = debug;
       out.send();
       t0 = Date.now();
-      await this.enterFolder(s, run.source);
+      await this.enterFolder(s, run);
       run.runtime = {
         name: s.rt.hello?.runtime.name ?? "",
         version: s.rt.hello?.runtime.version ?? "",
@@ -685,9 +685,10 @@ export class JuliaSession {
     out.send();
   }
 
-  /** The session in `source`'s folder (`enter`), unless it is there already; its cell is the file's path there. */
-  private async enterFolder(s: Session, source: string) {
-    if (s.source === source) return;
+  /** The session in the run's folder (`enter`); its cell is the file's path there. A file run whole starts there
+   *  each time; a cell, a line or the console's next line goes on where the code before it left the session. */
+  private async enterFolder(s: Session, { source, kind }: Run) {
+    if (s.source === source && kind !== "file") return;
     let cell = "";
     await s.rt.request(
       "eval",
@@ -718,7 +719,7 @@ export class JuliaSession {
         guard();
         await s.rt.request("reset"); // a fresh namespace: no variables
         s.source = undefined;
-        await this.enterFolder(s, run.source);
+        await this.enterFolder(s, run);
         await this.refreshVariables();
       } else if (part.then === "clc") {
         out.clc();

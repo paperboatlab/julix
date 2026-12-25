@@ -65,6 +65,14 @@ test("a script runs in a Julia session lease: output, figures, variables, errors
         `${kind}: ${JSON.stringify(r.outputs)}`,
       );
     }
+    // a file run whole starts in its folder again, whatever `cd` the run before it made; a cell goes on where it was
+    const where = 'println(basename(pwd())); cd(ENV["PAPERBOAT_PROJECT"])';
+    for (const run of [1, 2]) {
+      const r = await done(s.run("file", "sub/b.jl", where));
+      assert.deepEqual(r.outputs[0], { type: "stream", name: "stdout", text: "sub\n" }, `file run ${run}`);
+    }
+    const cell = await done(s.run("cell", "sub/b.jl", 'println(pwd() == realpath(ENV["PAPERBOAT_PROJECT"]))', 3));
+    assert.deepEqual(cell.outputs, [{ type: "stream", name: "stdout", text: "true\n" }], "a cell stays");
     const k = await done(
       s.run(
         "console",
