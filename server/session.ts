@@ -160,6 +160,18 @@ const INTERRUPT_GRACE_MS = 3000;
 const OUTPUT_MS = 50; // after an interrupt with no reply, the session restarts (paperboat docs/runtime.md)
 const OWNER = (f: Pick<Folder, "root">) => `julix:${f.root}`;
 
+/** The names a results file's variable may have, the first that is free (server/julia/load-results.jl): the file's own name
+ *  as Julia can spell it, then with a number after it. */
+export function resultsNames(file: string): string[] {
+  const stem = path.posix.basename(file).replace(/\.pbr$/i, "");
+  const word = stem
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{N}_]+/gu, "_")
+    .replace(/^_+|_+$/g, "");
+  const name = /^\p{L}/u.test(word) ? word : `results${word && `_${word}`}`;
+  return [name, ...Array.from({ length: 98 }, (_, i) => `${name}_${i + 2}`)];
+}
+
 /** The session's lease. The folder the user opened is theirs: its scripts write into it (`save("figure.svg", fig)`, a
  *  CSV), as the user, beside the script (`policy.writable_project`, as Articula's omc asks; the owner, 2026-12-08).
  *  An example opened in place is read-only instead (`readonly`, paperboat#85). */
@@ -612,6 +624,7 @@ export class JuliaSession {
     debug?: { breakpoints: Breakpoint[] },
     permit?: () => boolean,
     by?: Pick<Run, "by" | "actor">,
+    named?: () => Promise<string>,
   ): Run {
     const run: Run = {
       // Shared mounts and the desktop can plot in the same folder and second.
@@ -633,13 +646,27 @@ export class JuliaSession {
       if (permit && (generation !== this.generation || !permit()))
         throw new Error("Run cancelled or permission withdrawn");
     };
-    this.queue = this.queue.then(() => this.execute(run, out, guard, debug));
+    this.queue = this.queue.then(() => this.execute(run, out, guard, debug, named));
     return run;
   }
 
+  /** A results file of the folder as a variable of the session, as if typed in the Console: under the name it was loaded
+   *  by before, else one of its own that is free as its turn comes. */
+  loadResults(file: string, permit?: () => boolean, by?: Pick<Run, "by" | "actor">): Run {
+    const code = (from: string, name = "") =>
+      `using JulixBase: load_results\n${name && `${name} = `}load_results(${jl(from)})`;
+    return this.run("console", "console", code(file), 1, undefined, permit, by, async () => {
+      const had = this.variables.find((v) => v.results === file)?.name;
+      const NAMES = resultsNames(file).map(jl).join(", ");
+      const told = await this.quietNow(julia("load-results", { NAMES, FILE: jl(file) }), "load results");
+      const [name, from] = told.split("\t", 2);
+      return from ? code(from, had ?? name) : code(file, had);
+    });
+  }
+
   /** A run, its turn come: in the session (started first if need be), in its file's folder, its parts one after
-   *  another; then its variables, and the run as it ended. */
-  private async execute(run: Run, out: RunOutput, guard: () => void, debug?: Debugging) {
+   *  another; then its variables, and the run as it ended. `named`: its code, when only the session can say it, asked in the folder it runs in. */
+  private async execute(run: Run, out: RunOutput, guard: () => void, debug?: Debugging, named?: () => Promise<string>) {
     let state: "done" | "failed";
     let t0 = Date.now();
     try {
@@ -654,6 +681,10 @@ export class JuliaSession {
       out.send();
       t0 = Date.now();
       await this.enterFolder(s, run);
+      if (named) {
+        run.code = await named();
+        this.emit({ type: "run", run });
+      }
       run.runtime = {
         name: s.rt.hello?.runtime.name ?? "",
         version: s.rt.hello?.runtime.version ?? "",
@@ -814,7 +845,7 @@ export class JuliaSession {
     } catch {
       return;
     }
-    const series = this.variables.filter((v) => /^(JulixBase\.)?(Series|FlowRun)\b/.test(v.type));
+    const series = this.variables.filter((v) => /^(JulixBase\.)?(Series|FlowRun|Results)\b/.test(v.type));
     if (series.length) {
       const code = julia("series-info", { VARIABLES: series.map((v) => ref(v.name)).join(",") });
       let text = "";
@@ -828,6 +859,7 @@ export class JuliaSession {
           if (!v) continue;
           const row = JSON.parse(json);
           if (row.recorded) v.recorded = row.recorded;
+          else if (row.results) v.results = row.results;
           else v.series = row;
         }
       } catch {

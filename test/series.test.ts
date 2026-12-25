@@ -297,3 +297,109 @@ test("a flow run's recorded series are listed and read by their names", {
   assert.deepEqual(w.t, [0, 0.5, 1]);
   assert.deepEqual(w.channels, [{ label: "w_meas", unit: "rad/s", values: [0, 1.5, 2] }]);
 });
+
+test("loaded results say which file of the folder they are, and a results file's variable gets a name nothing has", {
+  skip: !project && "set JULIX_SERIES_PROJECT to the instantiated test/series project",
+  timeout: 120_000,
+}, () => {
+  const tmp = tempDir("julix-loaded-"),
+    dir = path.join(tmp, "ws");
+  fs.mkdirSync(path.join(dir, "runs"), { recursive: true });
+  // an example's session has a copy of the folder: a file of it is the example's until a script writes it again
+  const input = `using JulixBase
+ ENV["PAPERBOAT_PROJECT"] = ${JSON.stringify(dir)}
+ rows(n) = (t = [0.0, 1.0], x = [n, n])
+ cd(${JSON.stringify(dir)})
+ save_results("runs/a.pbr", rows(1.0))
+ save_results("runs/b.pbr", rows(1.0))
+ save_results("../elsewhere.pbr", rows(1.0))
+ inside, outside = load_results("runs/a.pbr"), load_results("../elsewhere.pbr")
+ cp(pwd(), "../copy")
+ cd("../copy")
+ copied = load_results("runs/a.pbr")
+ save_results("runs/b.pbr", rows(2.0))
+ changed = load_results("runs/b.pbr")
+ ${julia("series-info", { VARIABLES: "inside, outside, copied" })}
+ print("|||")
+ ENV["JULIX_SCRATCH"] = pwd()
+ ${julia("series-info", { VARIABLES: "copied, changed" })}
+ taken = 1
+ for names in (["motor", "motor_2"], ["taken", "taken_2"], ["step", "step_2"], ["end", "end_2"])
+   print("|||")
+   ${julia("load-results", { NAMES: "names...", FILE: '"runs/a.pbr"' })}
+ end
+ cd("runs")
+ print("|||")
+ ${julia("load-results", { NAMES: '"motor"', FILE: '"runs/a.pbr"' })}`;
+  try {
+    const printed = execFileSync("julia", ["--startup-file=no", `--project=${project}`, "-"], {
+      input,
+      encoding: "utf8",
+      env: { ...process.env, PAPERBOAT_PBR: "" },
+    });
+    const [there, scratch, ...names] = printed.split("|||");
+    assert.deepEqual(there.trim().split("\n"), ['1\t{"results":"runs/a.pbr"}'], "only a file of the folder");
+    assert.deepEqual(scratch.trim().split("\n"), ['1\t{"results":"runs/a.pbr"}'], "and one that is still as it was");
+    const from = ["runs/a.pbr", "runs/a.pbr", "runs/a.pbr", "runs/a.pbr", "a.pbr"];
+    assert.deepEqual(
+      names,
+      ["motor", "taken_2", "step_2", "end_2", "motor"].map((name, i) => `${name}\t${from[i]}`),
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+/** A guide page's `julia` blocks in their order, each with the output the page shows after it; of its section `of`
+ *  alone, where one is named. */
+function pageCode(page: string, of?: string) {
+  const text = fs.readFileSync(new URL(`../docs/${page}`, import.meta.url), "utf8");
+  const part = of === undefined ? text : text.split(/^## /m).find((s) => s.startsWith(`${of}\n`));
+  assert.ok(part, `${page} has its section ${of}`);
+  return [...part.matchAll(/```julia\n([\s\S]*?)```\n(?:\n```text\n([\s\S]*?)```)?/g)].map((m) => ({
+    code: m[1],
+    says: m[2]?.trim(),
+  }));
+}
+
+test("the guide's script saves its results files and reads them back as the page says", {
+  skip: !project && "set JULIX_SERIES_PROJECT to the instantiated test/series project",
+  timeout: 120_000,
+}, () => {
+  const tmp = tempDir("julix-guide-");
+  const blocks = [
+    ...pageCode("guides/share/save-results.md"),
+    ...pageCode("guides/see-results/inspect-a-time-series.md", "Look at a results file"),
+  ];
+  assert.equal(blocks.length, 4);
+  // each block as a cell of a new script: what it is worth is shown as the REPL shows it
+  const input = `cd(${JSON.stringify(tmp)})
+ shown = []
+ for code in ${JSON.stringify(blocks.map((b) => b.code)).replaceAll("$", "\\$")}
+   value = include_string(Main, code)
+   push!(shown, sprint(show, MIME"text/plain"(), value))
+ end
+ ${julia("series-info", { VARIABLES: "tank" })}
+ join(stdout, ("|||" * s for s in shown))
+ print("|||", join(keys(tank), " "), "|||")
+ fit_read = load_results("fit.pbr")
+ print(fit_read["level"].unit, " ", join((p.name * "=" * p.value * p.unit for p in fit_read.parameters), " "))`;
+  try {
+    const printed = execFileSync("julia", ["--startup-file=no", `--project=${project}`, "-"], {
+      input,
+      encoding: "utf8",
+      env: { ...process.env, PAPERBOAT_PBR: "", PAPERBOAT_PROJECT: tmp },
+    });
+    const [rows, ...said] = printed.split("|||");
+    assert.equal(rows.trim(), '1\t{"results":"tank.pbr"}', "Julix lists the file's signals under `tank`");
+    assert.deepEqual(
+      blocks.map((b, i) => b.says && said[i]),
+      blocks.map((b) => b.says),
+    );
+    assert.ok(blocks.some((b) => b.says));
+    assert.deepEqual(said.slice(blocks.length), ["level flow", "cm K=4.97cm tau=1.42s"]);
+    assert.deepEqual(fs.readdirSync(tmp).sort(), ["fit.pbr", "tank.pbr"]);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

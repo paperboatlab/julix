@@ -54,7 +54,7 @@ No code is needed for the cards of a [[guides/see-results/build-a-board|Board]].
 
 | Where | What it does with the file |
 | --- | --- |
-| Julix | [[reference/functions/load-results\|load_results]] reads any results file. One that was saved from a Board opens as a Board again: click it in **Files**, and press **Open in Board**. |
+| Julix | [[reference/functions/load-results\|load_results]] reads any results file. A click on it in **Files** does the same, and [[guides/see-results/inspect-a-time-series#look-at-a-results-file\|lists its signals]] in the Workspace. One that was saved from a Board opens as a Board again: click it, and press **Open in Board**. |
 | [Simplicial](pb:simplicial/index) | The block **From series** plays a signal of the file in a flow. |
 | [Malachite](pb:malachite/index) | The line `![[tank.pbr]]` in a note draws the signals as a plot, in which you can zoom and measure: [Show a results file](pb:malachite/guides/see-results/show-a-results-file). |
 | Python | `paperboat.results` reads and writes it: [Results in Python and C++](pb:paperboat/develop/results). |
@@ -65,7 +65,7 @@ No code is needed for the cards of a [[guides/see-results/build-a-board|Board]].
 
 | Problem | Cause and fix |
 | --- | --- |
-| *tank.pbr is a results file* | You clicked the file in **Files**. It isn't text, so it doesn't open in the editor. Read it with `load_results`. |
+| *tank.pbr is a results file* | You clicked the file in **Files**, and Julia hasn't started yet. Press **Load as a variable**. For a Board, press **Open in Board**. |
 | *every Series in a multi-series vector must have a non-empty name* | The file keeps the series by name. Give each one a `name`. |
 
 ## See also

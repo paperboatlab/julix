@@ -217,7 +217,7 @@ What the session holds, at the right of the window. {kbd}`Ctrl Alt B` hides and 
 
 Every variable with its name, its type and its value. **Filter variables** finds one by its name.
 
-A click on a row opens it in place: a vector or a matrix shows a table, and a time series its curve. **Open…** or a double click opens the editor, and **Copy value** copies the value. What a run of a flow recorded is listed below the run. You can drag a row to a Board.
+A click on a row opens it in place: a vector or a matrix shows a table, and a time series its curve. **Open…** or a double click opens the editor, and **Copy value** copies the value. What a run of a flow recorded is listed below the run, and the signals of a [[guides/see-results/inspect-a-time-series#look-at-a-results-file|results file]] below the variable it was loaded into. You can drag a row to a Board.
 
 Tasks: [[guides/see-results/inspect-a-variable|Look at and change a variable]], [[guides/see-results/inspect-a-time-series|Look at and edit a time series]].
 

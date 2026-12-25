@@ -51,6 +51,20 @@ The **Time** tab tells you where the series starts and ends, how many samples it
 
 The result of [[reference/functions/simulate|simulate]] opens in the same way, with a line for each output. When a flow has run, the series it recorded are listed under it, and you open them one by one. They are for reading only.
 
+## Look at a results file
+
+A results file, `.pbr`, holds the signals of a run, from a script or from another app. Click one in **Files**, for example the `tank.pbr` of the page [[guides/share/save-results|Save results]]. Julix loads it as a variable with the name of the file, and the REPL shows the call:
+
+```julia
+tank = load_results("tank.pbr")
+```
+
+When Julia hasn't started yet, a notification asks first. Press **Load as a variable** in it.
+
+The signals of the file are listed below the row `tank` in the **Variables** tab, each with the number of its samples, its unit and a small curve. Click a signal to see its plot, and choose **Export** in the plot's **⋯** menu to save it as a picture or as numbers. **Filter variables** finds a signal by its name.
+
+The list shows the file as it is now. While a run is still writing it, the curves grow. The variable keeps what it was loaded with, so click the file again to give your script the new samples.
+
 ## Troubleshooting
 
 | Problem | Cause and fix |

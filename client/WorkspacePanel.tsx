@@ -15,6 +15,7 @@ import { Plot2D } from "@paperboatlab/ui/plot";
 import { type DragEvent, Fragment, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, guestMode, type Figure, type Values, type Variable } from "./api.ts";
 import { readVariable, type VariableAccess } from "./variableAccess.ts";
+import { matches, ResultsRows } from "./ResultsRows.tsx";
 import { SeriesInspector } from "./SeriesInspector.tsx";
 import { FIGURE, type SeriesRow } from "../shared/types.ts";
 
@@ -60,14 +61,18 @@ export function WorkspacePanel({
   onDragOut?: (d: Dragged, e: DragEvent) => void;
 }) {
   const [filter, setFilter] = useState("");
+  // the signals of the results files that variables were loaded from, by the file's path, as ResultsRows reads them
+  const [signals, setSignals] = useState<Record<string, string[]>>({});
   const vars = useMemo(
     () =>
       variables.filter((v) =>
-        [v.name, ...(v.recorded ?? []).map((r) => `${v.name}.${r.name}`)].some((n) =>
-          n.toLowerCase().includes(filter.toLowerCase()),
-        ),
+        [
+          v.name,
+          ...(v.recorded ?? []).map((r) => `${v.name}.${r.name}`),
+          ...((v.results && signals[v.results]) || []),
+        ].some((n) => matches(n, filter)),
       ),
-    [variables, filter],
+    [variables, signals, filter],
   );
   const runs = useMemo(() => {
     const m = new Map<string, Figure[]>();
@@ -163,9 +168,11 @@ export function WorkspacePanel({
                         : v.recorded
                           ? // without its module's name, so the count fits the row
                             `${short(v.type.replace(/^JulixBase\./, ""))} · ${v.recorded.length} series`
-                          : `${short(v.type)}${v.size !== undefined && !/^\d/.test(v.summary) ? ` · ${v.size}` : ""}`
+                          : v.results
+                            ? `Results${v.results in signals ? ` · ${signals[v.results].length} signals` : ""}`
+                            : `${short(v.type)}${v.size !== undefined && !/^\d/.test(v.summary) ? ` · ${v.size}` : ""}`
                     }
-                    value={v.series?.span ?? v.summary}
+                    value={v.series?.span ?? v.results ?? v.summary}
                     open={sel === v.name}
                     onOpen={() => {
                       setSel(v.name);
@@ -183,6 +190,20 @@ export function WorkspacePanel({
                     />
                   </VariableRow>
                 </div>
+                {v.results && (
+                  <ResultsRows
+                    v={v}
+                    path={v.results}
+                    filter={matches(v.name, filter) ? "" : filter}
+                    open={sel?.startsWith(`${v.name}\n`) ? sel.slice(v.name.length + 1) : null}
+                    onOpen={(id) => {
+                      setSel(`${v.name}\n${id}`);
+                      setOpenSeries(null);
+                    }}
+                    onSignals={(names) => setSignals((all) => ({ ...all, [v.results as string]: names }))}
+                    onError={onError}
+                  />
+                )}
                 {v.recorded && (
                   // what the run recorded, listed under it (MATLAB's out.name)
                   <div className="var-recorded">

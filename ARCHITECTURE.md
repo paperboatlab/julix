@@ -103,7 +103,7 @@ flowchart LR
 | `client/cells.ts`, `client/results.ts` | Pure helpers: where cells start and end; what each top-level line of a run made. |
 | `client/Console.tsx`, `client/complete.ts`, `client/traceback.ts` | The console: every run's output and a REPL line; Tab completion; tracebacks cut to the user's code. |
 | `client/RunNotch.tsx`, `client/notchState.ts` | The run notch (Run, Interrupt, Restart, a debug run's keys) on the bottom edge of the middle bay; `notchState.ts` is its pure state. |
-| `client/WorkspacePanel.tsx`, `client/Debug.tsx` | The Workspace card (`WorkspacePanel`): Variables, the Debug tab, Figures. |
+| `client/WorkspacePanel.tsx`, `client/ResultsRows.tsx`, `client/Debug.tsx` | The Workspace card (`WorkspacePanel`): Variables (with the signals of the results file a variable was loaded from, read by Paperboat's results service: `ResultsRows`), the Debug tab, Figures. |
 | `client/JuliaRuntimes.tsx` | The runtimes key in the top bar (`JuliaRuntimes`). |
 | `client/MakePackage.tsx`, `client/makeWords.ts` | Make a package: the kit's dialog with Julix's calls and words. |
 | `client/help.ts` | Help ids for every panel, page and dialog (`INTERFACE`), and F1 and Learn more into the docs window, on the docs the build made (`dist/docs`). |

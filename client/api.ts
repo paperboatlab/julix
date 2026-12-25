@@ -283,6 +283,8 @@ export const api = {
   /** Starts the folder's session (Retry, after one that didn't start); the server starts it as the folder opens. */
   startSession: () => own("POST", "/api/session/start", {}),
   variables: () => own<Variable[]>("GET", "/api/variables"),
+  /** A results file of the folder as a variable of the session, as a run of the Console. */
+  loadResults: (path: string) => own<Run>("POST", "/api/results/load", { path }),
   runs: () => own<Run[]>("GET", "/api/runs"),
   /** Of the packages a script names, those to offer and their installs on their way (server/needs.ts). One lookup
    *  runs at a time for each script of this window. */
