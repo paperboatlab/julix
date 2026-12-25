@@ -113,7 +113,7 @@ Julix writes its own files into the folder `.julix`, which **Files** doesn't sho
 | `figures` | A folder for each run, with its date and time in UTC |
 | `trash` | What you deleted in **Files**, for 30 days. A hub has its trash in `.paperboat/trash` |
 | `figures-undo` | The figures that you deleted last, until **Undo** can't bring them back any more |
-| `recovery` | Text of a [[concepts/shared-hubs\|shared]] script that couldn't be saved |
+| `recovery` | Text of a [[concepts/shared-hubs\|shared]] script that couldn't be saved, or that another program saved an older text over |
 
 In the folder of a run, `1.json` is the first figure, drawn with JulixPlot, and `1.thumb.png` its small picture for the list. A figure of another package is `1.svg` or `1.png`. `run.json` has the text of the script as it ran, the version of Julia, and how long the run took.
 

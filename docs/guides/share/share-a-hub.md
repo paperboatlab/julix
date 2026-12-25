@@ -64,6 +64,7 @@ Choose {menu}`File > Sign out of shared hub`. If you typed something that isn't 
 | *Julix is not shared. Update Julix to share it.* | The Julix on the host's computer can't be shared. The host updates it in the Launcher. |
 | The run controls say *Edit only* | The hub was shared without `--run-code`. The REPL says *Running Julia needs host permission.* |
 | *Could not copy* the example | The hub has a folder with this name. Type another one. |
+| A line that you typed is gone | Another program on the host's computer, such as Git, saved an older text over the script. A copy of the text as it was is in the hub on that computer, in the folder `.paperboat/julix/recovery`. Its name says nothing, so take the newest file there. |
 | *Disconnected* in the bar | The connection broke, or the host stopped sharing. You can go on typing, and Julix sends it as soon as the connection is back. **Download copy** beside it saves your text on your computer. |
 | *Access ended. Sign in again to reopen Julix.* | The host stopped sharing and began again, or your sign-in is more than a week old. If the page offers **Download copy**, it has text that the hub doesn't have, so take that first. Then open the address again. |
 
