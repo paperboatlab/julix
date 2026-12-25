@@ -23,6 +23,7 @@ import { bundled } from "./bundle.ts";
 import { hearServer } from "./figurePage.ts";
 import { tempDir } from "./helpers.ts";
 import type * as Kit from "./pbrKit.ts";
+import { noService } from "./pbrService.ts";
 
 async function theme(page: Page, name: "Light" | "Dark") {
   const value = name.toLowerCase();
@@ -86,13 +87,16 @@ async function seriesInk(page: Page) {
   return { color, hits };
 }
 
-test("edit a series, drop it, pin, reload and save the pinned signal", { skip, timeout: 90000 }, async () => {
+test("edit a series, drop it, pin, reload and save the pinned signal", {
+  skip: skip || noService,
+  timeout: 90000,
+}, async () => {
   const tmp = tempDir("series-board-"),
     ws = path.join(tmp, "ws");
   fs.mkdirSync(ws);
   fs.writeFileSync(path.join(ws, "a.jl"), "x = 1\n");
   seedBoard(ws, "test", { name: "Test", columns: 6, cards: [] });
-  const app = await startApp(ws, { tmp, bin: path.join(tmp, "no-paperboat") });
+  const app = await startApp(ws, { tmp, bin: path.join(tmp, "no-paperboat"), results: true });
   try {
     const page = await app.page({ viewport: { width: 1400, height: 860 }, go: false });
 
