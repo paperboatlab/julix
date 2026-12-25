@@ -1,6 +1,7 @@
 // Julix's help ids and its way into the docs (paperboat-ui docs/export.md): every panel, page and dialog has a stable
 // id; F1 with the focus in one opens its page in the docs' Interface reference, and a message's Learn more its entry in
-// Messages, both at the docs of the version running (`next` for a build that isn't a release: the server's `docs`).
+// Messages. Both open the kit's docs window on the docs this build made of docs/ (dist/docs, scripts/build.ts), so they
+// are this version's and need no connection.
 // `npm run docs:export` writes INTERFACE and the catalogue (shared/messages.ts) to docs/export/help-ids.json.
 import { appDocs, type GuidePage, guideItems } from "@paperboatlab/ui";
 import type { HelpEntry } from "@paperboatlab/ui/export";
@@ -43,14 +44,15 @@ export const INTERFACE = [
   { id: "julix.dialog.save-figure", kind: "dialog", title: "Save the figure" },
 ] as const satisfies readonly HelpEntry[];
 
-/** F1 in the script's text and in the console line stays Julia's docs (Help): both ask Julia, not the docs. */
+/** F1 in the script's text and in the console line stays Julia's docs (Help): both ask Julia, not Julix's docs. */
 export const keepsF1 = (el: Element) => !!el.closest(".cm-editor, .cin");
 
-/** The ids by name (`HELP.files`), the docs at the server's version (`setDocsVersion`: a release's own, else "next"),
- *  and a catalogue message as a toast with Learn more (`failed` for what went wrong: the first line of its words, and
- *  Details for all of them): the kit's appDocs, from Julix's ids and messages. */
+/** The ids by name (`HELP.files`), a catalogue message as a toast with Learn more (`failed` for what went wrong: the
+ *  first line of its words, and Details for all of them), F1 and the docs window (`docsWindow`, `openDocs`): the kit's
+ *  appDocs, from Julix's ids and messages. `docsAt` and `docsUrl` name a message's page by its address on the docs site,
+ *  at the server's version (`setDocsVersion`: a release's own, else "next"), which Learn more reads the id from. */
 const docs = appDocs({ app: APP, ids: INTERFACE, messages: MESSAGES, keep: keepsF1 });
-export const { HELP, docsAt, docsUrl, setVersion: setDocsVersion, toast, failed, f1 } = docs;
+export const { HELP, docsAt, docsUrl, setVersion: setDocsVersion, toast, failed, f1, openDocs, docsWindow } = docs;
 
 declare const __GUIDE__: GuidePage[]; // scripts/build.ts: the pages in docs/
 /** Ctrl K's rows for the guide's pages. */

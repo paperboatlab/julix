@@ -60,7 +60,7 @@ test("Ctrl K starts with what can run, finds a command by another word, and says
     await page.getByRole("treeitem", { name: /^swing_up/ }).waitFor();
     await page.keyboard.press("ControlOrMeta+k");
     await field.waitFor();
-    assert.deepEqual(await names(), ["New script", "Board", "Open folder…", "Julia's docs"]);
+    assert.deepEqual(await names(), ["New script", "Board", "Open folder…", "Julix docs"]);
     await page.keyboard.press("Escape");
 
     await page.getByRole("treeitem", { name: /^swing_up/ }).click();

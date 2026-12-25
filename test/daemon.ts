@@ -5,17 +5,21 @@ import path from "node:path";
 
 /** A paperboatd whose Julia answers everything at once; `leases` are the modes of the leases asked for, `warmups` how
  *  often Julia was told to load the folder's packages. `on` is what a test does as one of these happens; a warm-up it
- *  answers with `false` says JulixPlot didn't load; what `eval` gives for a run's code is what the run shows. */
+ *  answers with `false` says JulixPlot didn't load; what `eval` gives for a run's code is what the run shows; `ps` and
+ *  `logs` are the leases it lists and what every lease's log says. */
 export async function daemon(dir: string) {
   const sock = path.join(dir, "d.sock"),
     ipc = path.join(dir, "ipc");
   fs.mkdirSync(ipc);
   const leases: string[] = [],
     warmups: true[] = [],
-    open = new Set<net.Socket>();
+    open = new Set<net.Socket>(),
+    asking = new Set<net.Socket>(); // the control connections
   const on: {
     /** A promise holds the answer back till it settles: a lease whose runtime is still starting. */
     control?: (op: string, mode?: string) => void | Promise<void>;
+    ps?: () => object[];
+    logs?: () => string;
     warmup?: () => boolean;
     eval?: (code: string, cell: string) => Record<string, string> | Promise<Record<string, string>> | undefined;
   } = {};
@@ -53,6 +57,7 @@ export async function daemon(dir: string) {
   });
   const control = net.createServer((c) => {
     open.add(c);
+    asking.add(c);
     c.setEncoding("utf8");
     c.on("error", () => {});
     c.on("data", (d: string) => {
@@ -65,8 +70,8 @@ export async function daemon(dir: string) {
             acquire: { id: m.args?.mode, state: "running", ipc },
             "runtimes.list": { runtimes: [{ name: "julia", version: "1.11.9", modes: ["session", "exec"] }] },
             volumes: [],
-            ps: [],
-            logs: { text: "JULIX-DONE\n" },
+            ps: on.ps?.() ?? [],
+            logs: { text: on.logs?.() ?? "JULIX-DONE\n" },
           }[m.op as string] ?? {};
         const answer = () => c.write(`${JSON.stringify({ id: m.id, ok: true, result })}\n`);
         if (held) void held.then(answer);
@@ -81,6 +86,10 @@ export async function daemon(dir: string) {
     leases,
     warmups,
     on,
+    /** Sends an event of paperboatd's to whoever is connected. */
+    tell: (event: object) => {
+      for (const c of asking) if (!c.destroyed) c.write(`${JSON.stringify(event)}\n`);
+    },
     close: () => {
       for (const c of open) c.destroy();
       control.close();
