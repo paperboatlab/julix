@@ -1,6 +1,7 @@
-// A long 3D figure in the Figure pane, which is higher than wide: once the pane has slid open the whole of its box
-// stands in the frame, and again after Reset in a pane of another width. Needs the built page (npm run build) and a
-// Chrome, as figurePane.test.ts; no Julia (the figure is JulixPlot's surface, made long).
+// A 3D figure in the Figure pane. A long one, in a pane higher than wide: once the pane has slid open the whole of its
+// box stands in the frame, and again after Reset in a pane of another width. Its small cube names the axes as the figure
+// has them. Needs the built page (npm run build) and a Chrome, as figurePane.test.ts; no Julia (the figure is
+// JulixPlot's surface).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -32,7 +33,8 @@ const drawn = (page: Page) =>
     return { all, edge, aspect: width / height };
   });
 
-test("a long 3D figure stands whole in the narrow pane", { skip, timeout: 120_000 }, async () => {
+/** A page showing JulixPlot's surface in the Figure pane, its box `half` as wide as given. */
+async function surface(half?: [number, number, number]) {
   const tmp = tempDir("julix-fig3d-");
   const ws = path.join(tmp, "ws");
   fs.mkdirSync(ws);
@@ -40,7 +42,7 @@ test("a long 3D figure stands whole in the narrow pane", { skip, timeout: 120_00
   seedFigures(ws, "r1", 1);
   const figures = path.join(ws, ".julix/figures/r1");
   const figure = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fixtures/scenes/surface.json"), "utf8"));
-  figure.scene.layout.items[0].block.half = [1, 0.2, 0.05];
+  if (half) figure.scene.layout.items[0].block.half = half;
   fs.rmSync(path.join(figures, "1.svg"));
   fs.writeFileSync(path.join(figures, "1.json"), JSON.stringify(figure));
   const app = await startApp(ws, { tmp, bin: path.join(tmp, "no-paperboat") });
@@ -55,6 +57,17 @@ test("a long 3D figure stands whole in the narrow pane", { skip, timeout: 120_00
       type: "run",
       run: { id: "r1", kind: "file", source: "a.jl", line: 1, code: "surface()", state: "done", outputs },
     });
+    await page.locator(".fig-ax3-stage canvas").first().waitFor();
+    return { app, page };
+  } catch (e) {
+    await app.close();
+    throw e;
+  }
+}
+
+test("a long 3D figure stands whole in the narrow pane", { skip, timeout: 120_000 }, async () => {
+  const { app, page } = await surface([1, 0.2, 0.05]);
+  try {
     const whole = async (when: string) => {
       await page.locator(".fig-ax3-stage canvas").first().waitFor();
       await page.waitForTimeout(900);
@@ -68,6 +81,45 @@ test("a long 3D figure stands whole in the narrow pane", { skip, timeout: 120_00
     await page.waitForTimeout(700);
     await page.getByRole("button", { name: "Reset 3D camera" }).or(page.getByTitle("Reset 3D camera")).first().click();
     await whole("reset");
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  } finally {
+    await app.close();
+  }
+});
+
+/** Where the highest pixel of each axis's colour stands under the view cube, from the cube's top. */
+const highest = (page: Page) =>
+  page.locator(".fig-ax3-stage").evaluate((stage) => {
+    const c = stage.querySelector<HTMLCanvasElement>(".scene > canvas")!;
+    const cube = stage.querySelector(".view-cube")!.getBoundingClientRect();
+    const at = c.getBoundingClientRect();
+    const k = c.width / at.width;
+    const [w, h] = [Math.round(cube.width * k), Math.round(cube.height * k)];
+    const g = Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d")!;
+    g.drawImage(c, (cube.left - at.left) * k, (cube.top - at.top) * k, w, h, 0, 0, w, h);
+    const { data } = g.getImageData(0, 0, w, h);
+    const top: { x?: number; y?: number; z?: number } = {};
+    for (let y = h - 1; y >= 0; y--)
+      for (let x = 0; x < w; x++) {
+        const [r, gr, b, a] = data.subarray(4 * (y * w + x));
+        const [most, least] = [Math.max(r!, gr!, b!), Math.min(r!, gr!, b!)];
+        if (a! < 200 || most - least < 80) continue; // grey, or not drawn
+        // red is x, green is y, blue is z (the kit's AXIS_COLORS)
+        top[most === r ? "x" : most === gr ? "y" : "z"] = y;
+      }
+    return top;
+  });
+
+test("the small cube of a 3D figure names the axes as the figure has them", { skip, timeout: 120_000 }, async () => {
+  const { app, page } = await surface();
+  try {
+    await page.waitForTimeout(900);
+    await page.locator(".view-cube").hover(); // small and faint till the pointer is on it
+    await page.waitForTimeout(600);
+    const top = await highest(page);
+    // z points up: its arrow and letter reach higher than y's, which lies flat
+    assert.ok(top.x !== undefined && top.y !== undefined && top.z !== undefined, JSON.stringify(top));
+    assert.ok(top.z + 8 < top.y && top.z < top.x, JSON.stringify(top));
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   } finally {
     await app.close();
