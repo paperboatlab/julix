@@ -1,4 +1,5 @@
-// The control client: a missing paperboatd fails at once, says what to do, and doesn't end the server.
+// The control client: a missing paperboatd fails at once, says what to do, and doesn't end the server; a client that
+// was closed opens no connection again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -68,6 +69,42 @@ test("follow hears a paperboatd that starts later or again, says that the list m
     for (const c of conns) c.destroy();
     server.close();
     restore();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a closed connection stays closed, whoever still asks through it: a start of Julia goes on for a while", {
+  timeout: 20_000,
+}, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-control-")),
+    sock = path.join(dir, "control.sock");
+  let opened = 0;
+  const paperboatd = net.createServer((c) => {
+    opened++;
+    c.on("error", () => {});
+    c.on("data", (d) => {
+      for (const line of String(d).split("\n").filter(Boolean))
+        c.write(`${JSON.stringify({ id: JSON.parse(line).id, ok: true, result: {} })}\n`);
+    });
+  });
+  await new Promise<void>((r) => paperboatd.listen(sock, r));
+  try {
+    const control = new Control(sock, false),
+      gone = new Promise<void>((r) => (control.onClose = r));
+    await control.call("volumes");
+    control.close();
+    await gone;
+    await assert.rejects(control.call("volumes"), /paperboatd/);
+    await control.follow(20);
+    assert.equal(opened, 1);
+    // closed while it opens
+    const late = new Control(sock, false),
+      opening = late.connect();
+    late.close();
+    await assert.rejects(opening, /paperboatd/);
+    assert.equal(late.connected, false);
+  } finally {
+    await new Promise((r) => paperboatd.close(r)); // it ends once no connection is left
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
