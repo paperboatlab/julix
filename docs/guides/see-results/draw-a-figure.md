@@ -93,6 +93,7 @@ For the arguments of a function, press {kbd}`F1` in the script and type its name
 ## Tips
 
 - Names stand in the figure as you write them, also `theta_dot`. For an index, write `xlabel = rich("t", subscript("end"), " (s)")`. For a formula, add the package LaTeXStrings and write `L"\dot{\theta}"`.
+- `mesh` draws a part from an STL, OBJ or PLY file too. Add the packages FileIO and MeshIO, load them beside JulixPlot, and write `mesh(load("part.stl"))`.
 - Figures have a white background, in a dark window as well. For dark ones, write `set_theme!(theme_dark())` before you draw.
 - `Figure(size = (900, 400))` sets the width and the height, which count when you [[guides/share/save-a-figure|save the figure]]. In the window the figure fills its panel.
 - Plots.jl, CairoMakie and any other package that makes SVG or PNG work too. Their figures show as pictures, without zoom and readings.
