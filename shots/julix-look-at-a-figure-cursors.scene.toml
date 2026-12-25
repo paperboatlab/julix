@@ -47,14 +47,16 @@ kind = "number"
 n = 1
 on = { text = "pump.jl", in = { help = "julix.panel.figure" } }
 place = "right"
-dx = 14
+dy = 0
+dx = 26
 
 [[mark]]
 kind = "number"
 n = 2
 on = { text = "Reset view" }
 place = "left"
-dx = -26
+dy = 0
+dx = -10
 
 [[mark]]
 kind = "number"
@@ -82,5 +84,5 @@ kind = "number"
 n = 6
 on = { help = "julix.panel.figure" }
 place = "bottom-right"
-dx = -70
-dy = -60
+dx = -120
+dy = -102

@@ -43,17 +43,21 @@ kind = "number"
 n = 1
 on = { text = "run tank.jl" }
 place = "right"
-dx = -460
+dy = 19
+dx = -624
 
 [[mark]]
 kind = "number"
 n = 2
 on = { text = "37.69670832051545" }
 place = "right"
-dx = -460
+dy = -19
+dx = -634
 
 [[mark]]
 kind = "number"
 n = 3
 on = { label = "Julia expression" }
 place = "center"
+dy = 0
+dx = -50

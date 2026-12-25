@@ -58,8 +58,8 @@ kind = "number"
 n = 2
 on = { css = ".fcard", nth = 4 }
 place = "center"
-dx = 24
-dy = -18
+dx = 2
+dy = -8
 
 [[mark]]
 kind = "number"

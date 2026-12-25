@@ -33,17 +33,21 @@ kind = "number"
 n = 1
 on = { lines = 6 }
 place = "top-right"
-dx = -60
+dy = -89
+dx = -589
 
 [[mark]]
 kind = "number"
 n = 2
 on = { lines = 12 }
 place = "right"
-dx = -60
+dy = -119
+dx = -566
 
 [[mark]]
 kind = "number"
 n = 3
 on = { css = ".efoot" }
 place = "center"
+dy = 3
+dx = -200

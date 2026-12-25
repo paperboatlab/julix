@@ -40,6 +40,8 @@ kind = "number"
 n = 1
 on = { text = "A", in = { label = "A" }, nth = 1 }
 place = "top"
+dy = -12
+dx = 24
 
 [[mark]]
 kind = "number"

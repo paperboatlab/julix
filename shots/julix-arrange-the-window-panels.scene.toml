@@ -32,14 +32,16 @@ kind = "number"
 n = 1
 on = { label = "Panels: show or hide" }
 place = "bottom"
-dy = -4
+dx = -1
+dy = 14
 
 [[mark]]
 kind = "number"
 n = 2
 on = { help = "julix.panel.files" }
 place = "center"
-dx = 30
+dy = -301
+dx = 0
 
 [[mark]]
 kind = "number"

@@ -25,28 +25,29 @@ kind = "number"
 n = 1
 on = { label = "New script (Ctrl N)" }
 place = "bottom"
-dx = -6
-dy = 4
+dx = -2
+dy = 12
 
 [[mark]]
 kind = "number"
 n = 2
 on = { label = "New folder" }
 place = "bottom"
-dx = 6
-dy = 4
+dx = -1
+dy = 12
 
 [[mark]]
 kind = "number"
 n = 3
 on = { label = "More in Files" }
 place = "bottom"
-dx = 8
-dy = 4
+dx = 0
+dy = 12
 
 [[mark]]
 kind = "number"
 n = 4
 on = { css = "[role=menu]" }
 place = "right"
-dx = -30
+dy = -186
+dx = -174

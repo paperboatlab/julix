@@ -31,21 +31,24 @@ kind = "number"
 n = 1
 on = { label = "Filter variables" }
 place = "right"
-dx = -40
+dy = 0
+dx = -125
 
 [[mark]]
 kind = "number"
 n = 2
 on = { text = "201-element Float64" }
 place = "right"
-dx = -110
+dy = 0
+dx = -94
 
 [[mark]]
 kind = "number"
 n = 3
 on = { css = ".ivalues" }
 place = "right"
-dx = -40
+dy = -71
+dx = -30
 
 [[mark]]
 kind = "number"
@@ -59,4 +62,5 @@ kind = "number"
 n = 5
 on = { text = "Copy value" }
 place = "right"
-dx = 4
+dy = 25
+dx = -42

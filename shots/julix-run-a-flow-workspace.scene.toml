@@ -35,20 +35,21 @@ kind = "number"
 n = 1
 on = { text = "r", in = { help = "julix.panel.workspace" } }
 place = "top"
-dx = 20
-dy = 8
+dx = -79
+dy = 17
 
 [[mark]]
 kind = "number"
 n = 2
 on = { text = "x", in = { help = "julix.panel.workspace" } }
 place = "center"
-dx = 20
+dy = 9
+dx = -96
 
 [[mark]]
 kind = "number"
 n = 3
 on = { css = "[data-help=\"julix.panel.workspace\"] .iplot" }
 place = "top-right"
-dx = -6
-dy = -6
+dx = -53
+dy = -25

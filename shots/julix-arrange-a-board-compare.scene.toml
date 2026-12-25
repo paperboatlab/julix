@@ -72,18 +72,21 @@ kind = "number"
 n = 2
 on = { text = "S", nth = 1 }
 place = "left"
-dx = -22
+dy = -41
+dx = 89
 
 [[mark]]
 kind = "number"
 n = 3
 on = { text = "Figure 1 (2)" }
 place = "right"
-dx = 300
+dy = 1
+dx = 72
 
 [[mark]]
 kind = "number"
 n = 4
 on = { text = "Figure 1" }
 place = "right"
-dx = 300
+dy = 1
+dx = 76

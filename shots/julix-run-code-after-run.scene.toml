@@ -27,14 +27,16 @@ kind = "number"
 n = 1
 on = { lines = 7 }
 place = "right"
-dx = -190
+dy = 0
+dx = -149
 
 [[mark]]
 kind = "number"
 n = 2
 on = { text = "run level.jl" }
 place = "right"
-dx = -460
+dy = 20
+dx = -618
 
 [[mark]]
 kind = "number"

@@ -31,7 +31,8 @@ kind = "number"
 n = 1
 on = { text = "Unit" }
 place = "right"
-dx = -30
+dy = -16
+dx = -43
 
 [[mark]]
 kind = "number"
@@ -52,5 +53,5 @@ kind = "number"
 n = 4
 on = { css = "[data-help=\"julix.panel.workspace\"] .iplot" }
 place = "bottom-right"
-dx = -30
-dy = -40
+dx = -87
+dy = -41

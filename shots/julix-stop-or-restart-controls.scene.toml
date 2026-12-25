@@ -30,25 +30,29 @@ kind = "number"
 n = 1
 on = { css = ".run-notch button[aria-label^=\"Interrupt\"], .run-notch button.key:not(.round)" }
 place = "top"
-dy = -62
+dx = 0
+dy = -50
 
 [[mark]]
 kind = "number"
 n = 2
 on = { css = ".run-notch .rn-time" }
 place = "top"
-dy = -62
+dx = 0
+dy = -56
 
 [[mark]]
 kind = "number"
 n = 3
 on = { label = "Restart the Julia session" }
 place = "top"
-dy = -62
+dx = 0
+dy = -50
 
 [[mark]]
 kind = "number"
 n = 4
 on = { css = ".rn-rt" }
 place = "top"
-dy = -62
+dx = 0
+dy = -52

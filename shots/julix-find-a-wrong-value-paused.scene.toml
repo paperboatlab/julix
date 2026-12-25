@@ -58,18 +58,21 @@ kind = "number"
 n = 1
 on = { lines = 13 }
 place = "right"
-dx = -470
+dy = 0
+dx = -502
 
 [[mark]]
 kind = "number"
 n = 2
 on = { text = "gap", nth = 3 }
 place = "right"
-dx = 150
+dy = -46
+dx = 38
 
 [[mark]]
 kind = "number"
 n = 3
 on = { css = ".dbg .dhead", nth = 3 }
 place = "right"
-dx = -190
+dy = 4
+dx = -317

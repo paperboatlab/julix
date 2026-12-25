@@ -33,29 +33,32 @@ kind = "number"
 n = 1
 on = { label = "Back to the script (Alt B)" }
 place = "left"
-dx = -6
+dy = 26
+dx = 46
 
 [[mark]]
 kind = "number"
 n = 2
 on = { label = "Figure 1 of spring.jl" }
 place = "bottom-right"
-dx = -40
-dy = -70
+dx = -746
+dy = -11
 
 [[mark]]
 kind = "number"
 n = 3
 on = { text = "52.7" }
 place = "right"
-dx = 20
+dy = 60
+dx = -15
 
 [[mark]]
 kind = "number"
 n = 4
 on = { text = "2001-element Float64" }
 place = "left"
-dx = -10
+dy = -2
+dx = -166
 
 [[mark]]
 kind = "number"

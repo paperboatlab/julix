@@ -52,13 +52,16 @@ kind = "number"
 n = 3
 on = { help = "julix.panel.files" }
 place = "center"
+dy = -390
+dx = -47
 
 [[mark]]
 kind = "number"
 n = 4
 on = { lines = 21 }
 place = "center"
-dx = 60
+dy = -432
+dx = -94
 
 [[mark]]
 kind = "number"
@@ -80,13 +83,16 @@ kind = "number"
 n = 7
 on = { help = "julix.panel.console" }
 place = "right"
-dx = -30
+dy = 100
+dx = -780
 
 [[mark]]
 kind = "number"
 n = 8
 on = { help = "julix.panel.workspace" }
 place = "center"
+dy = -396
+dx = -40
 
 [[mark]]
 kind = "number"

@@ -31,7 +31,8 @@ kind = "number"
 n = 1
 on = { label = "New script (Ctrl N)" }
 place = "bottom"
-dy = 4
+dx = 0
+dy = 10
 
 [[mark]]
 kind = "number"
@@ -45,4 +46,5 @@ kind = "number"
 n = 3
 on = { lines = 3 }
 place = "right"
-dx = -200
+dy = 1
+dx = -676

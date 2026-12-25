@@ -49,39 +49,45 @@ kind = "number"
 n = 1
 on = { lines = 7 }
 place = "right"
-dx = -830
+dy = 0
+dx = -796
 
 [[mark]]
 kind = "number"
 n = 2
 on = { help = "julix.panel.run-notch" }
 place = "center"
-dx = -130
+dy = 6
+dx = -84
 
 [[mark]]
 kind = "number"
 n = 3
 on = { css = ".dbg .dhead", nth = 1 }
 place = "right"
-dx = -120
+dy = 4
+dx = -185
 
 [[mark]]
 kind = "number"
 n = 4
 on = { css = ".dbg .dhead", nth = 2 }
 place = "right"
-dx = -120
+dy = 4
+dx = -213
 
 [[mark]]
 kind = "number"
 n = 5
 on = { css = ".dbg .dhead", nth = 3 }
 place = "right"
-dx = -120
+dy = 4
+dx = -221
 
 [[mark]]
 kind = "number"
 n = 6
 on = { css = ".dbg .dhead", nth = 4 }
 place = "right"
-dx = -120
+dy = 4
+dx = -180

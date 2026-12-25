@@ -33,25 +33,29 @@ kind = "number"
 n = 1
 on = { label = "Run tank.jl (F5)" }
 place = "top"
-dy = -62
+dx = 0
+dy = -50
 
 [[mark]]
 kind = "number"
 n = 2
 on = { label = "Run the selection, or the cell at the cursor (Ctrl Enter)" }
 place = "top"
-dy = -62
+dx = 0
+dy = -50
 
 [[mark]]
 kind = "number"
 n = 3
 on = { label = "Restart the Julia session" }
 place = "top"
-dy = -62
+dx = -1
+dy = -50
 
 [[mark]]
 kind = "number"
 n = 4
 on = { css = ".rn-rt" }
 place = "top"
-dy = -62
+dx = 0
+dy = -52
