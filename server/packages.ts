@@ -1,7 +1,7 @@
 // Before a folder's first session its packages are made ready, the platform's way (the CLI's `package add`
 // recipe): a short exec lease with the network for that step only; they land in the folder's deps volume
-// (paperboatd keeps one per runtime and project path), which the session loads from. JulixPlot comes with
-// Julix: app.toml pins the julixplot package, so it is in every folder's sessions and no project needs to list it.
+// (paperboatd keeps one per runtime and project path), which the session loads from. JulixPlot and JulixBase come
+// with Julix: app.toml pins their packages, so they are in every folder's sessions and no project needs to list them.
 // A Manifest whose packages neither the deps
 // volume nor the shared depot holds (an example, a copied or moved folder, a fresh install) is instantiated, with
 // the project left read-only: the Manifest stays as it is. Every other package is managed in Paperboat Launcher ›
@@ -27,60 +27,84 @@ export class PackageError extends Error {
   }
 }
 
-/** Whether the user has JulixPlot from the julixplot package: its julia-package add-on is recorded, owned by the
- *  package (then it is in every folder's sessions, paperboat's user scope, and no project needs to list it). A
- *  julixplot whose add-on was skipped (a paperboat before #260) brought nothing: the name alone isn't JulixPlot. */
-export async function userHasJulixPlot(): Promise<boolean> {
+/** The user's `julia-package` add-ons of one name: installed, so in every folder's sessions (paperboat's user
+ *  scope). None when paperboat can't say. */
+async function addons(name: string): Promise<{ owner?: unknown }[]> {
   try {
     const list = await paperboat(["addon", "list", "julia-package"], 30_000);
-    return (
-      Array.isArray(list) &&
-      list.some((a) => a?.name === "JulixPlot" && a?.owner === "julixplot" && (a?.state ?? "installed") === "installed")
-    );
+    return Array.isArray(list) ? list.filter((a) => a?.name === name && (a?.state ?? "installed") === "installed") : [];
   } catch {
-    return false;
+    return [];
   }
 }
 
-/** Installs the julixplot package for the user (`paperboat package install julixplot`) when the pin didn't (an app
- *  install that was offline, a Julix run from its checkout), only when it brings JulixPlot; false when this paperboat
- *  can't, and the session goes on without JulixPlot. Nothing is attempted that is expected to fail: a failed install is an error in the Launcher (julix#151's QA), and indexes without julixplot are
- *  a miss Julix expects. So the indexes are searched first (read-only, quiet on a miss), and the dry run must say
- *  JulixPlot's add-on installs (an older paperboat skips a git julia-package). */
-export async function installJulixPlotPackage(): Promise<boolean> {
+/** Whether the user has JulixPlot from the julixplot package: its julia-package add-on is recorded, owned by the
+ *  package (then no project needs to list it). A julixplot whose add-on was skipped (a paperboat before #260)
+ *  brought nothing: the name alone isn't JulixPlot. */
+export async function userHasJulixPlot(): Promise<boolean> {
+  return (await addons("JulixPlot")).some((a) => a.owner === "julixplot");
+}
+
+/** Installs a package that comes with Julix (`paperboat package install <pkg>`) when the pin didn't (an app install
+ *  that was offline, a Julix run from its checkout), only when it brings the Julia package `name`; false when this
+ *  paperboat can't, and the session goes on without it. Nothing is attempted that is expected to fail: a failed install
+ *  is an error in the Launcher (julix#151's QA), and indexes without the package are a miss Julix expects. So the
+ *  indexes are searched first (read-only, quiet on a miss), and the dry run must say the add-on installs (an older
+ *  paperboat skips a git julia-package). */
+async function installComes(pkg: string, name: string): Promise<boolean> {
   try {
-    const found = await paperboat(["package", "search", "julixplot"], 60_000);
+    const found = await paperboat(["package", "search", pkg], 60_000);
     const listed =
       Array.isArray(found) &&
       found.some(
         (p) =>
-          p?.name === "julixplot" &&
+          p?.name === pkg &&
           !p?.shadowed &&
           Array.isArray(p?.addons) &&
-          p.addons.some(
-            (a: { kind?: unknown; name?: unknown }) => a?.kind === "julia-package" && a?.name === "JulixPlot",
-          ),
+          p.addons.some((a: { kind?: unknown; name?: unknown }) => a?.kind === "julia-package" && a?.name === name),
       );
     if (!listed) return false;
-    const plan = (await paperboat(["package", "install", "julixplot", "--dry-run"], 5 * 60_000)) as {
+    const plan = (await paperboat(["package", "install", pkg, "--dry-run"], 5 * 60_000)) as {
       addons?: { name?: unknown; state?: unknown }[];
     };
-    if (!plan?.addons?.some((a) => a?.name === "JulixPlot" && a?.state === "install")) return false;
-    await paperboat(["package", "install", "julixplot"], 30 * 60_000);
+    if (!plan?.addons?.some((a) => a?.name === name && a?.state === "install")) return false;
+    await paperboat(["package", "install", pkg], 30 * 60_000);
   } catch {
     return false;
   }
-  return userHasJulixPlot();
+  return (await addons(name)).some((a) => a.owner === pkg);
 }
 
-/** Whether the folder's project lists JulixPlot (whether it is installed is `missing`'s question). */
-export function hasJulixPlot(root: string): boolean {
+export const installJulixPlotPackage = () => installComes("julixplot", "JulixPlot");
+
+/** JulixBase before the first session: nothing to do when it is there, from anywhere (added by its address, or a
+ *  folder of the user's own, too); else its package is installed (`installing` first). Its name when it is still
+ *  missing, for the page to say. */
+export async function julixBaseFirst(installing?: () => void): Promise<"JulixBase" | null> {
+  if ((await addons("JulixBase")).length) return null;
+  installing?.();
+  return (await installComes("julixbase", "JulixBase")) ? null : "JulixBase";
+}
+
+/** Julia's error for a `using` of a package that comes with Julix and isn't there suggests `Pkg.add`, which finds no
+ *  such package: Julix says what puts it right instead. */
+export function withComes<E extends { message: string }>(error: E): E {
+  const name = /Package (JulixBase) not found in current path/.exec(error.message)?.[1];
+  if (!name) return error;
+  const said = say("julix.msg.comes-missing", { name });
+  return { ...error, message: `${said.title}; ${said.detail}` };
+}
+
+/** Whether the folder's project lists a package itself (whether it is installed is `missing`'s question). */
+export function lists(root: string, name: string): boolean {
   try {
-    return /^\s*JulixPlot\s*=/m.test(fs.readFileSync(path.join(root, "Project.toml"), "utf8"));
+    return new RegExp(`^\\s*${name}\\s*=`, "m").test(fs.readFileSync(path.join(root, "Project.toml"), "utf8"));
   } catch {
     return false;
   }
 }
+
+export const hasJulixPlot = (root: string) => lists(root, "JulixPlot");
 
 const LIST =
   'for p in values(Pkg.dependencies()); p.is_direct_dep && println("PKG ", p.name, " ", something(p.version, "")); end; println("JULIX-DONE")';

@@ -164,6 +164,11 @@
       "title": "Starting Julia"
     },
     {
+      "id": "julix.msg.comes-missing",
+      "kind": "message",
+      "title": "{name} isn't installed"
+    },
+    {
       "id": "julix.msg.julia-ready",
       "kind": "message",
       "title": "Julia is ready"
