@@ -67,13 +67,16 @@ paperboat package doctor --fix
 
 ### A JulixBase that you added yourself
 
-If you added JulixBase from its address before it came with Julix, your copy stays: an update of Julix leaves it alone, and your scripts go on using it. To get the one that comes with Julix, remove yours before you update Julix:
+If you added JulixBase from its address before it came with Julix, your copy stays: an update of Julix leaves it alone, and your scripts go on using it. To use the one that comes with Julix, take yours out:
 
 ```sh
 paperboat addon remove julia-package JulixBase
 ```
 
-If you have updated Julix already and the command refuses, remove Julix, run the command, and install Julix again. Your folders stay as they are.
+When you can do this depends on your version of Paperboat, which `paperboat --version` prints:
+
+- **0.17.0 or later:** at any time. If you have updated Julix already, the one that comes with it takes the place of yours at once.
+- **Older than 0.17.0:** only before you update Julix. After that the command refuses. [Update Paperboat](pb:paperboat/guides/install/update) and run it again, or remove Julix, run the command, and install Julix again. Your folders stay as they are.
 
 ## Use the versions a folder asks for
 
