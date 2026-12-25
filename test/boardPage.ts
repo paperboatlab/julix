@@ -6,9 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import type { Locator, Page } from "playwright-core";
-import { readBoard } from "../shared/boards.ts";
-import type { Board, BoardCard } from "../shared/boards.ts";
-import { parseToml, writeBoard } from "../server/boardToml.ts";
+import { type Board, type BoardCard, BOARDS } from "../shared/boards.ts";
 import { serverSays } from "./figurePage.ts";
 
 /** Where a folder's Boards are: `.paperboat/julix/boards` in a hub (it has `.paperboat/hub.toml`), else `.julix/boards`. */
@@ -21,12 +19,12 @@ export const boardsIn = (ws: string) =>
 export function seedBoard(ws: string, file: string, board: Board) {
   const dir = boardsIn(ws);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `${file}.toml`), writeBoard(board));
+  fs.writeFileSync(path.join(dir, `${file}.toml`), BOARDS.writeBoard(board));
 }
 
 /** A Board's file as it is on disk now, read as a Board. */
 export const boardOnDisk = (ws: string, file: string): Board =>
-  readBoard(parseToml(fs.readFileSync(path.join(boardsIn(ws), `${file}.toml`), "utf8")));
+  BOARDS.parseBoard(fs.readFileSync(path.join(boardsIn(ws), `${file}.toml`), "utf8"));
 
 /** Waits until the Board's file holds what `ok` looks for (the server gathers a burst of changes into one write). */
 export async function onDisk(ws: string, file: string, ok: (b: Board) => boolean, why: string): Promise<Board> {

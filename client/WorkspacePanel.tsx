@@ -1,5 +1,5 @@
 // The Workspace card: the session's variables (filtered by name), the debugger (Debug.tsx), and every
-// figure kept, by run. A variable's row and a figure's card are dragged out of it to a Board (board/useBoardDrag.ts).
+// figure kept, by run. A variable's row and a figure's card are dragged out of it to a Board (the kit's useFolderBoards).
 import {
   clockTime,
   Key,

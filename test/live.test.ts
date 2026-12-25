@@ -8,8 +8,7 @@ import { fileText } from "@paperboatlab/collab/text";
 import { Folder } from "../server/folder.ts";
 import { liveDocument } from "../server/liveDocument.ts";
 import { serveShared, type Access } from "../server/shared.ts";
-import { parseToml, writeBoard } from "../server/boardToml.ts";
-import { readBoard } from "../shared/boards.ts";
+import { BOARDS } from "../shared/boards.ts";
 import { download, twoEdits } from "./draftCopy.ts";
 import { launch, skip } from "./browser.ts";
 import { listening, portOf } from "./server.ts";
@@ -23,7 +22,7 @@ function fixture() {
   folder.create(file, start);
   folder.create("other.jl", "a = 3\n");
   folder.create("src/third.jl", "z = 4\n");
-  folder.create(board, writeBoard({ name: "Plots", columns: 6, cards: [] }));
+  folder.create(board, BOARDS.writeBoard({ name: "Plots", columns: 6, cards: [] }));
   return folder;
 }
 
@@ -649,7 +648,7 @@ test("two signed-in windows type, undo locally, reconnect, change the hub's Boar
   await b.getByRole("tab", { name: /Runs/, selected: true }).waitFor();
   // an empty Board says where it is kept in the hub, not on the host's computer
   await a.getByText(/Its cards are kept in the folder, in \.paperboat\/julix\/boards\/(plots|runs)\.toml\./).waitFor();
-  const made = () => readBoard(parseToml(w.folder.read(".paperboat/julix/boards/runs.toml"))).name;
+  const made = () => BOARDS.parseBoard(w.folder.read(".paperboat/julix/boards/runs.toml")).name;
   assert.equal(made(), "Runs");
   await a.reload();
   await a.locator(".cm-content").waitFor();
