@@ -972,6 +972,8 @@ export class JuliaSession {
   /** Which of `names` this session could load; null when there is none to ask now (stopped, starting or running code,
    *  which this never waits for): what is recorded says then (server/needs.ts). */
   async loadable(names: string[]): Promise<string[] | null> {
+    // the answer changes as packages come and go: that is heard from here on, whether or not Julia runs (none is started)
+    void this.control.follow();
     if (this.state !== "running" || this.busy()) return null;
     const code = julia("loadable", { NAMES: names.map(jl).join(", ") });
     const lines = (await this.quiet(code, "packages").catch(() => "")).split("\n");

@@ -13,7 +13,8 @@ export async function daemon(dir: string) {
   fs.mkdirSync(ipc);
   const leases: string[] = [],
     warmups: true[] = [],
-    open = new Set<net.Socket>();
+    open = new Set<net.Socket>(),
+    asking = new Set<net.Socket>(); // the control connections
   const on: {
     control?: (op: string, mode?: string) => void;
     ps?: () => object[];
@@ -55,6 +56,7 @@ export async function daemon(dir: string) {
   });
   const control = net.createServer((c) => {
     open.add(c);
+    asking.add(c);
     c.setEncoding("utf8");
     c.on("error", () => {});
     c.on("data", (d: string) => {
@@ -81,6 +83,10 @@ export async function daemon(dir: string) {
     leases,
     warmups,
     on,
+    /** Sends an event of paperboatd's to whoever is connected. */
+    tell: (event: object) => {
+      for (const c of asking) if (!c.destroyed) c.write(`${JSON.stringify(event)}\n`);
+    },
     close: () => {
       for (const c of open) c.destroy();
       control.close();

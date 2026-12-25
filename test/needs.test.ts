@@ -176,3 +176,18 @@ test("a refused install says why; one refused because Paperboat is busy waits an
   // it is over: asked again, it may be pressed again
   assert.deepEqual((await s.call("POST", "/api/needs", { names: ["CSV"] })).json, { missing: ["CSV"], installs: {} });
 });
+
+test("after a lookup a package that comes is heard of, whether or not Julia runs", async (t) => {
+  const { s, d, page } = await julix(t, { general: ["Example"] });
+  await s.call("POST", "/api/needs", { names: ["Example"] });
+  for (let i = 0; !page.count("packages"); i++) {
+    assert.ok(i < 250, "no word of the package");
+    d.tell({
+      event: "packages.changed",
+      kinds: ["julia-package"],
+      added: [{ kind: "julia-package", name: "Example", version: "0.5.5" }],
+    });
+    await delay(20);
+  }
+  assert.deepEqual(d.leases, []); // and nothing was started for it
+});
