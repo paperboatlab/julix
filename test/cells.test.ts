@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cellAround, cellAt, cells, isHead } from "../shared/cells.ts";
-import { atLine, enter, splitAt } from "../server/session.ts";
+import { atLine, enter, firstLine, splitAt } from "../server/session.ts";
 import { ours } from "../client/traceback.ts";
 
 const text = "using LinearAlgebra\n\n## Build\nA = rand(3, 3)\n\n## Solve\nx = A \\ b\n##not a head\n";
@@ -96,4 +96,12 @@ test("clear() and clc() split a run where they stand at the top level, the parts
   // indented (in a function, a block), called with arguments, or another name: left to Julia
   for (const code of ["function f()\n    clear()\nend", "clear(:x)", "clearall()", "y = clc()"])
     assert.deepEqual(splitAt(code), [{ code, line: 1 }]);
+});
+
+test("a part's first statement is found past blank lines and comments, for a step that goes on into it", () => {
+  assert.equal(firstLine("x = 1"), 1);
+  assert.equal(firstLine("\n  # a comment\n#= a block\n  #= nested =#\n =#\ny = 2"), 6);
+  assert.equal(firstLine("#= one line =# z = 3"), 1);
+  assert.equal(firstLine("#=\n=#\t; w"), 2);
+  assert.equal(firstLine("# only\n\n"), 0);
 });

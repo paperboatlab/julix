@@ -197,6 +197,7 @@ export type FigureScene = {
   height: number;
   background: string;
   layout: SceneGridBlock;
+  typeset?: Typeset;
 };
 
 const isBufRef = (v: unknown): v is BufRef => typeof v === "object" && v !== null && (v as BufRef).buf === true;
@@ -611,11 +612,26 @@ export function unpackScene(raw: Record<string, unknown>, bytes?: Uint8Array): F
     height: Number(raw.height ?? 450),
     background: String(raw.background ?? "#ffffff"),
     layout: unpackBlock((raw.layout as RawRec) ?? { kind: "grid" }, bytes) as SceneGridBlock,
+    ...(raw.typeset ? { typeset: raw.typeset as Typeset } : {}),
   };
 }
 
-const textOf = (s: string, interpreter: Interpreter = "tex"): PlotText | undefined =>
-  s ? { text: s, interpreter } : undefined;
+/** Which of a scene's strings are TeX, by the string: JulixPlot's `typeset` ("latex" an `L"…"`, "tex" rich text's
+ *  scripts). */
+export type Typeset = Record<string, "tex" | "latex">;
+
+/** How a string of the figure is read: as written unless the scene names it as TeX, as in Makie. A scene of an older
+ *  JulixPlot names nothing and is read as TeX throughout. */
+export function interpreterOf(typeset: Typeset | undefined, text: string): Interpreter {
+  if (!typeset) return "tex";
+  return Object.hasOwn(typeset, text) ? typeset[text] : "none";
+}
+
+/** The kit's legend inside a plot reads all its names one way: as TeX if one of them is. */
+function legendInterpreter(typeset: Typeset | undefined, lg: SceneLegend): Interpreter {
+  const all = lg.entries.map((e) => interpreterOf(typeset, e.label));
+  return all.includes("latex") ? "latex" : all.includes("tex") ? "tex" : "none";
+}
 
 const scaleOf = (s: string): "linear" | "log" => (s === "log10" || s === "log2" || s === "ln" ? "log" : "linear");
 
@@ -630,12 +646,18 @@ const toPlotLegendEntries = (lg: SceneLegend): PlotLegendEntry[] =>
   }));
 
 /** Convert one 2D Julia `Axis` (plus optional right-hand overlaid `twinx` `Axis`) into `Plot2D` props. */
-export function axis2dToPlotProps(ax: SceneAxis2D, twinx?: SceneAxis2D): { layers: Plot2DLayer[]; axes: PlotAxes } {
+export function axis2dToPlotProps(
+  ax: SceneAxis2D,
+  twinx?: SceneAxis2D,
+  typeset?: Typeset,
+): { layers: Plot2DLayer[]; axes: PlotAxes } {
   const layers: Plot2DLayer[] = [...ax.plots];
   if (twinx) {
     for (const p of twinx.plots) layers.push({ ...p, secondaryY: true });
   }
   const lg = ax.legends[0] ?? twinx?.legends[0];
+  const textOf = (s: string): PlotText | undefined =>
+    s ? { text: s, interpreter: interpreterOf(typeset, s) } : undefined;
   const axes: PlotAxes = {
     title: textOf(ax.title),
     subtitle: textOf(ax.subtitle),
@@ -676,6 +698,7 @@ export function axis2dToPlotProps(ax: SceneAxis2D, twinx?: SceneAxis2D): { layer
           position: undefined,
           location: lg.position,
           entries: toPlotLegendEntries(lg),
+          interpreter: legendInterpreter(typeset, lg),
         } as PlotAxes["legend"] & { location?: string })
       : // as in Makie, only axislegend or a Legend makes one: the plot's own, from the lines' labels, would be a second
         { show: false },

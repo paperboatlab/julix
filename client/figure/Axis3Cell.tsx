@@ -5,7 +5,15 @@ import { formatCoord, paperClass, TexText } from "@paperboatlab/ui/plot";
 import { SceneView, type SceneCameraState, type ScenePlotPick } from "@paperboatlab/ui/stage";
 import type { ViewAxisState } from "./FigureView.tsx";
 import { angleText, axis3HomeView, axis3View, type Projection } from "./axis3.ts";
-import { axis3CameraFor, axis3ToSceneData, cameraToAzEl, sceneYUpToXYZ, type SceneAxis3D } from "./scene.ts";
+import {
+  axis3CameraFor,
+  axis3ToSceneData,
+  cameraToAzEl,
+  interpreterOf,
+  sceneYUpToXYZ,
+  type SceneAxis3D,
+  type Typeset,
+} from "./scene.ts";
 
 /** A CSS colour laid over `under`, as the one opaque hex three.js reads (the dark paper's grid has alpha). */
 function opaque(color: string, under: string): string {
@@ -215,11 +223,13 @@ function Axis3Foot({
 
 export function Axis3Cell({
   ax,
+  typeset,
   background,
   globalResetKey,
   onAxisViewChange,
 }: {
   ax: SceneAxis3D;
+  typeset?: Typeset;
   background: string;
   globalResetKey: number;
   onAxisViewChange: (patches: ViewAxisState[], modified: boolean) => void;
@@ -266,7 +276,7 @@ export function Axis3Cell({
     <div className="fig-ax3-cell">
       {ax.title ? (
         <div className="fig-ax3-title">
-          <TexText text={ax.title} />
+          <TexText text={ax.title} interpreter={interpreterOf(typeset, ax.title)} />
         </div>
       ) : null}
       <div ref={stageRef} className={`fig-ax3-stage ${paperClass(stageBg)}`}>
