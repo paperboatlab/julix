@@ -49,5 +49,5 @@ kind = "number"
 n = 3
 on = { css = ".efoot" }
 place = "center"
-dy = 3
+dy = -1
 dx = -200
