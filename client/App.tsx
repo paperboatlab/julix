@@ -209,7 +209,9 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   // the Figure pane is there only once there is a figure to look at: a run that plotted, or a figure's card (or a
   // "→ figure n" link) clicked. Its Hide key, or its card clicked again, takes it away until then; not kept (a new
   // page, a new folder: none). While away it takes no room in the panel fit, and no slim bar is left.
-  const [figureOpen, setFigureOpen] = useState(false);
+  const [figureKept, setFigureOpen] = useState(false);
+  // who may not run code has no figures: the pane is away meanwhile, and back with the right, as the Workspace is
+  const figureOpen = figureKept && !blocked;
   const opening = useRef(false); // the pane opened just now: its panel fit, as a panel shown, once it is in the fit
   // the panels as laid out: those the window has no room for folded, one opened again lying over the script
   const fit = usePanelFit({
@@ -524,12 +526,21 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     stopped,
     fail,
   });
+  // the right is gone: what said a session was starting, or didn't, would stay up for good
+  const unsaid = useCallback(() => {
+    if (starting.current !== null) dismiss(starting.current);
+    starting.current = null;
+    cleared();
+    // nor has a question about stopping or starting Julia anything left to do
+    setAsk((a) => (a && ["Stop", "Restart", "Start Julia"].includes(a.ok) ? null : a));
+  }, [dismiss, cleared]);
   useSharedSession({
     on: !!access && !guest?.ended,
-    may: !!access?.execute,
+    may: !!guest && !guest.blocked,
     actor: access?.actor,
     reloadFigures,
     stopped,
+    unsaid,
   });
 
   const {

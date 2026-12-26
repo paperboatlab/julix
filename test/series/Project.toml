@@ -2,4 +2,4 @@
 JulixBase = "72d29053-f956-442a-9faf-58a0ffe5c22e"
 
 [sources]
-JulixBase = {url = "https://github.com/paperboatlab/JulixBase.jl", rev = "6a4e7f8cfef86745fd808f71d11cb0098d4d0ddf"}
+JulixBase = {url = "https://github.com/paperboatlab/JulixBase.jl", rev = "e862e4d83b50c3cbf033c9161d207d0bac5b2fc3"}

@@ -15,13 +15,16 @@ export const sharesTheHub = true;
  *  app they are left to (a `.mo` in Articula). `paperboat share` shares Articula beside a Julix that says so. */
 export const leaves = true;
 
-/** The hub `root` for the people who sign in: all of it to edit, and Julia when `grant.execute`. `grant.home` is the
- *  share's own folder: what their runs leave is kept there, not among the host's. `grant.leave`: file types (`mo`)
- *  another app edits. */
+/** The hub `root` for the people who sign in: all of it to edit, and Julia for who may run code. Paperboat says that of
+ *  each person (`may`, with what `authenticate` answers, and it changes while they are in); one from before that says it
+ *  once for everybody (`grant.execute`). `grant.home` is the share's own folder: what their runs leave is kept there,
+ *  not among the host's. `grant.leave`: file types (`mo`) another app edits. */
 export async function mountShared(
   root: string,
   grant: { execute: boolean; home?: string; leave?: string[] },
-  authenticate: (request: IncomingMessage) => (Omit<Access, "execute"> & { actor: string }) | undefined,
+  authenticate: (
+    request: IncomingMessage,
+  ) => (Omit<Access, "execute"> & { actor: string; may?: "edit" | "run" }) | undefined,
 ) {
   // a Paperboat that still grants a list of scripts would be giving the whole hub without knowing it
   // one with no folder of the share's own would leave its people's runs among the host's
@@ -32,12 +35,14 @@ export async function mountShared(
   const folder = new Folder(root, { hub: true, locked: (p) => examples.locked(p), leave: grant.leave });
   if (folder.root !== root) throw new Error("Invalid Julix workspace");
   packageDirs(root); // read once while the hub is known to be whole: the list to keep if it can't be read later
-  const control = grant.execute === true ? new Control() : undefined;
+  // neither starts anything by being made: paperboatd and Julia start when somebody who may run code first needs them
+  const control = grant.home ? new Control() : undefined;
   const backend = serveShared(
     folder,
     (req) => {
       const person = authenticate(req);
-      return person && { ...person, execute: !!control };
+      const may = person?.may ? person.may === "run" : grant.execute === true;
+      return person && { ...person, execute: !!control && may };
     },
     control,
     grant.home,
