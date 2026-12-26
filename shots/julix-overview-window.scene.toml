@@ -21,7 +21,7 @@ sleep = 3
 [[step]]
 click = { label = "Figure width" }
 [[step]]
-press = "ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft"
+press = "ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft"
 [[step]]
 sleep = 1
 [[step]]

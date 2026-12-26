@@ -23,6 +23,7 @@ Julix opens other files too:
 | Other text, such as `.csv`, `.toml`, `.txt` or `.mx` | You read and edit it |
 | A web page, `.html` | You edit its source. **Open in browser** shows the page, with the pictures and pages it links to in the folder. A guest of a [[guides/share/share-a-hub\|shared hub]] has the source only |
 | A flow, a model or a note | You look at it, and **Open in** hands it to its app |
+| A mesh, `.stl`, `.obj` or `.ply` | It shows as a 3D figure: [[guides/see-results/draw-a-figure#draw-a-part-from-a-file\|Draw a part from a file]] |
 | A picture | You can't edit it here |
 
 Text in another encoding than UTF-8 isn't opened, because saving it could change letters.
@@ -116,6 +117,8 @@ Julix writes its own files into the folder `.julix`, which **Files** doesn't sho
 | `recovery` | Text of a [[concepts/shared-hubs\|shared]] script that couldn't be saved, or that another program replaced by an older text |
 
 In the folder of a run, `1.json` is the first figure, drawn with JulixPlot, and `1.thumb.png` its small picture for the list. A figure of another package is `1.svg` or `1.png`. `run.json` has the text of the script as it ran, the version of Julia, and how long the run took.
+
+When you make the folder a hub, the next time Julix opens it, the Boards with their pinned copies, the figures of earlier runs and the trash move to where a hub keeps them, so none of them is lost.
 
 You can delete `.julix`. Your files stay, and the figures, the Boards and the trash are gone. An example can't be written to, so what belongs to it is in a temporary folder.
 

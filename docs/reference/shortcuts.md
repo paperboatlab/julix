@@ -50,6 +50,8 @@ These work in figures of JulixPlot with two axes. Click the plot first.
 | {kbd}`A` | Goes back to the view that the script drew |
 | {kbd}`Esc` | Lets a marked point go |
 
+In a plot with three axes, the arrow keys turn it, and {kbd}`+` and {kbd}`-` zoom.
+
 ## In a table of values
 
 The table opens when you [[guides/see-results/inspect-a-variable|edit a variable]].
@@ -76,8 +78,9 @@ A few keys do what fits the place where you are.
 | | Elsewhere | Shows the list of keys |
 | {kbd}`F5` | At most times | Runs the script |
 | | While a debug run waits | Goes on to the next breakpoint |
-| {kbd}`F1` | In the script or the REPL | Opens [[reference/interface#help\|Help]] |
-| | In a panel or a dialog | Opens its section in [[reference/interface\|Interface]] |
+| {kbd}`F1` | In the script or the REPL | Opens [[reference/interface#help\|Julia's docs]] |
+| | In a panel or a dialog | Opens [[reference/interface#julix-docs\|Julix's docs]] at its section |
+| | In no panel | Opens Julix's docs at the page you left, or closes them |
 | {kbd}`Ctrl Z` | In the script | Takes back what you typed |
 | | In **Files** | Takes back the last move, new name or deletion |
 | {kbd}`Del` | In **Files** | Moves the file to the trash |

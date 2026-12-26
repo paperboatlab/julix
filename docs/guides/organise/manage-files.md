@@ -29,6 +29,12 @@ The trash keeps deleted files. Choose **Trash** in the **⋮** menu of **Files**
 
 A folder keeps its trash for 30 days, a hub as long as its settings say. [Get back what you deleted](pb:paperboat/guides/organise/trash) in the Paperboat guide says more; the trash is the same in every app.
 
+## Look at a part
+
+A click on a mesh file, `.stl`, `.obj` or `.ply`, shows the part in the **Figure** panel as a 3D figure that you can turn and zoom. There is nothing to install. The line that draws it stands in the REPL, for a script of yours; [[guides/see-results/draw-a-figure#draw-a-part-from-a-file|Draw a part from a file]] shows both.
+
+Julia does the drawing. In a folder where it hasn't started yet, Julix asks first: press **Start Julia**.
+
 ## Open the files of other apps
 
 A click on a note, a flow or a model shows a preview of it, with a button that opens it in its own app. To go to the app at once, choose **Straight to the app** in the [[reference/settings|Settings]], under **Other apps**. Pictures show in Julix.

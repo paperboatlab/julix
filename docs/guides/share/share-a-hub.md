@@ -30,18 +30,21 @@ To compute together with the others, open the address in your browser too, and s
 
 ## Work together
 
-You see what the others type as they type it, and their cursors with their names. In the bar a disc stands for each of them. Click the discs to see who has which file open, and choose a person to go to their file.
+You see what the others type as they type it, and their cursors. A cursor shows its name for a few seconds after it moves. In the bar a disc stands for each of them. Click the discs to see who has which file open, and choose a person to go to their file.
 
 Everybody can make, rename and move files, and change the hub's Boards. To bring a file from your computer into a hub that somebody else shares, drag it into **Files**. To get one out, right-click it and choose **Download**.
 
 With permission to run code you share the Julia session. A variable that Mei's run sets is in your **Workspace** too, and the REPL says whose run it was. Runs wait for each other. Before you stop somebody else's run or restart Julia, Julix asks, because it takes something from the others.
+
+You can [[guides/run/debug-a-script|debug a script]] too. Your breakpoints are your own. The session is everybody's, so while your debug run waits at a line, the runs of the others wait as well.
 
 | | With `--run-code` | Without |
 | --- | --- | --- |
 | Edit scripts and Boards, manage files | yes | yes |
 | Run code, use the REPL | yes | no |
 | See variables and figures of the session | yes | no |
-| Set breakpoints, add packages, manage runtimes, make a package, look at a web page with **Open in browser** | only on the computer that shares | only on the computer that shares |
+| Set breakpoints and debug | yes | no |
+| Add packages, manage runtimes, make a package, look at a web page with **Open in browser** | only on the computer that shares | only on the computer that shares |
 
 A figure you save, your browser downloads. A Board's results go into the hub, as a file you name there.
 
