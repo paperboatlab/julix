@@ -136,18 +136,8 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
       c.close();
     };
   }, [access, target, revoked, dispatch]);
-  useEffect(() => {
-    if (!connection) return;
-    const c = connection;
-    function unload(e: BeforeUnloadEvent) {
-      if (unsent(c)) {
-        e.preventDefault();
-        e.returnValue = true;
-      }
-    }
-    window.addEventListener("beforeunload", unload);
-    return () => window.removeEventListener("beforeunload", unload);
-  }, [connection]);
+  // drawn again as long as the page has the connection, also once access ended: its copies may still come
+  useEffect(() => connection?.subscribe(() => update((n) => n + 1)), [connection]);
 
   const [asking, setAsking] = useState<Ask | null>(null);
   const focusNext = useRef("");
@@ -159,6 +149,18 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   }, [connection, joined]);
   const [failed, setFailed] = useState("");
   if (!access) return;
+  // for the Launcher's question (useUnsaved.ts): the file with work only this page has, and its Save
+  const unsaved = connection && unsent(connection) ? [connection.at.split("/").pop() ?? ""] : [];
+  async function saveUnsaved() {
+    const c = connection;
+    if (!c) return;
+    const r: { saved: boolean; why?: string } = await c.session.save();
+    if (c.session.status().away) throw new Error("Disconnected");
+    if (lone(c)) throw new Error("The hub has not saved what you typed yet.");
+    // without a reason it is no failure: others typed on while the hub was asked, and the hub has their words
+    const why = r.why ?? c.session.status().why;
+    if (!r.saved && why) throw new Error(why);
+  }
   const { actor } = access;
   const active = target.path && connection?.session.path === target.path ? connection : undefined;
   const session = active?.session;
@@ -435,6 +437,8 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     signOut: actor ? signOut : undefined,
     hubData: actor ? hubPage.hubData : undefined,
     leave,
+    unsaved,
+    saveUnsaved,
     /** The shown note is sealed: it is only read. */
     sealed: !!s?.sealed,
     /** Why this person may not run code; undefined where they may. */

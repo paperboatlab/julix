@@ -2,13 +2,15 @@
 // all, whatever shows meanwhile, till a save does (julix#320); closing, moving and leaving it ask or wait. Saves of
 // one file go one after the other (julix#324), and one on its way when Julix asks about its file neither asks again
 // nor answers (julix#339); Save as onto a file with unsaved typing asks, and that typing goes with it (julix#340).
+// A Paperboat window is told the files that would lose work, and can save them.
 // Needs the built page (npm run build) and a Chrome or Chromium: set CHROME. Skipped without either.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { skip, startApp } from "./browser.ts";
+import { named, saveNamed, skip, startApp, TOLD } from "./browser.ts";
+import { boardKey, seedBoard, variable } from "./boardPage.ts";
 import { tempDir } from "./helpers.ts";
 
 const folder = () => {
@@ -411,6 +413,126 @@ test("Save as onto an open file with unsaved text asks, and that text goes with 
     fs.writeFileSync(b, "x = 1 # two\n");
     await page.getByRole("dialog", { name: "b.jl changed on disk" }).waitFor();
     assert.equal(onB(), "x = 1 # two\n");
+  } finally {
+    await app.close();
+  }
+});
+
+test("closing the window: each file with unsaved work is named, and Save writes them or says why it can't", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const { tmp, ws } = folder();
+  const a = path.join(ws, "a.jl"),
+    b = path.join(ws, "b.jl");
+  seedBoard(ws, "compare", { name: "Compare", columns: 6, cards: [variable("v1", "x", { at: [0, 0] })] });
+  const app = await startApp(ws, { tmp });
+  try {
+    const page = await app.page({ viewport: { width: 1400, height: 860 }, go: false });
+    await page.addInitScript(TOLD);
+    let full = true,
+      away = false;
+    await page.route("**/api/file?*", (r) =>
+      full && r.request().method() === "PUT"
+        ? r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"no space left on device"}' })
+        : r.continue(),
+    );
+    await page.route("**/api/boards/*", (r) => (away && r.request().method() === "PUT" ? r.abort() : r.continue()));
+    await page.goto(app.url);
+    const { tab, shows, type, open, asksToLeave } = pageOf(page);
+    await open("a.jl");
+    await shows("x = 1");
+    await named(page, []);
+    assert.ok(!(await asksToLeave()));
+
+    // one file
+    await type(" # one");
+    await page.locator(".toast", { hasText: "Couldn't save a.jl" }).waitFor();
+    await named(page, ["a.jl"]);
+    assert.ok(await asksToLeave());
+    assert.match(await saveNamed(page), /no space left on device/);
+    await named(page, ["a.jl"]);
+
+    // several, one of them not shown
+    await open("b.jl");
+    await shows("y = 2");
+    await type(" # two");
+    await named(page, ["a.jl", "b.jl"]);
+    assert.match(await saveNamed(page), /no space left on device/);
+    full = false;
+    assert.equal(await saveNamed(page), "saved");
+    await named(page, []);
+    assert.equal(fs.readFileSync(a, "utf8"), "x = 1 # one\n");
+    assert.equal(fs.readFileSync(b, "utf8"), "y = 2 # two\n");
+    assert.ok(!(await asksToLeave()));
+
+    // changed on disk: it waits for an answer, and Save says so
+    await tab("b.jl").click(); // the one that couldn't be saved showed
+    await shows("y = 2 # two");
+    full = true;
+    await type(" # mine");
+    await named(page, ["b.jl"]);
+    fs.writeFileSync(b, "y = 3\n");
+    full = false;
+    assert.equal(await saveNamed(page), "b.jl changed on disk");
+    await named(page, ["b.jl"]);
+    const asked = page.getByRole("dialog", { name: /changed on disk/ });
+    await asked.getByRole("button", { name: /^Load from disk/ }).click();
+    await named(page, []);
+
+    // a Board's change the server hasn't taken
+    away = true;
+    await boardKey(page).click();
+    await page.locator(".board-layer-board .board-cell").first().click();
+    await page.keyboard.press("Delete");
+    await named(page, ["a Board"]);
+    assert.ok(await asksToLeave());
+    away = false;
+    assert.equal(await saveNamed(page), "saved");
+    await named(page, []);
+  } finally {
+    await app.close();
+  }
+});
+
+test("Save from a Paperboat window: a script that another save finishes meanwhile gets no other script's text", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const { tmp, ws } = folder();
+  const app = await startApp(ws, { tmp });
+  try {
+    const page = await app.page({ go: false });
+    await page.addInitScript(TOLD);
+    // each script's first write waits till it is let go
+    const held = new Map<string, () => void>();
+    await page.route("**/api/file?*", async (r) => {
+      const p = new URL(r.request().url()).searchParams.get("path")!;
+      if (r.request().method() === "PUT" && !held.has(p)) await new Promise<void>((go) => held.set(p, go));
+      await r.continue();
+    });
+    await page.goto(app.url);
+    const { tab, shows, type, open } = pageOf(page);
+    await open("a.jl");
+    await open("b.jl");
+    await tab("a.jl").click();
+    await shows("x = 1");
+    await type(" # a");
+    await tab("b.jl").click(); // a's save is on its way
+    await shows("y = 2");
+    await type(" # b");
+    await named(page, ["a.jl", "b.jl"]);
+    await waitFor(() => held.has("a.jl"), "a.jl's save sent");
+    const saving = saveNamed(page);
+    await waitFor(() => held.has("b.jl"), "b.jl's save sent");
+    held.get("a.jl")!();
+    await named(page, ["b.jl"]);
+    held.get("b.jl")!();
+    assert.equal(await saving, "saved");
+    await named(page, []);
+    await page.waitForTimeout(500);
+    assert.equal(fs.readFileSync(path.join(ws, "a.jl"), "utf8"), "x = 1 # a\n");
+    assert.equal(fs.readFileSync(path.join(ws, "b.jl"), "utf8"), "y = 2 # b\n");
   } finally {
     await app.close();
   }

@@ -37,6 +37,26 @@ export const launch = (o: LaunchOptions = {}) => chromium.launch({ executablePat
 /** The window keys of a Paperboat window, for `addInitScript`: the page then draws its own minimise, maximise and close. */
 export const PAPERBOAT_WINDOW = `window.paperboatWindow = { platform: "linux", minimize() {}, toggleMaximize() {}, close() {}, setZoom() {}, onMaximized(fn) { fn(false); return () => {}; } };`;
 
+/** A Paperboat window that keeps what it is told is unsaved, and how to save that. */
+export const TOLD = `${PAPERBOAT_WINDOW} window.paperboatWindow.unsaved = (names, save) => Object.assign(window, { named: names, saveNamed: save });`;
+export type Told = { named?: string[]; saveNamed: () => Promise<unknown> };
+
+/** What the window was told is unsaved, in any order, within five seconds. */
+export const named = (page: Page, names: string[]) =>
+  page.waitForFunction(
+    (want) => JSON.stringify([...((window as unknown as Told).named ?? [])].sort()) === want,
+    JSON.stringify([...names].sort()),
+    { timeout: 5000 },
+  );
+/** The window's Save: "saved", or why it couldn't. */
+export const saveNamed = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as Told).saveNamed().then(
+      () => "saved",
+      (e: Error) => e.message,
+    ),
+  );
+
 export interface App extends Started {
   browser: Browser;
   /** A new page in a context of its own (no storage shared with the others), at `url` unless `go` is false. */
