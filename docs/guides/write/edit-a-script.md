@@ -56,6 +56,8 @@ Julix underlines what Julia couldn't read, such as a bracket that is never close
 
 What you type is saved as you pause, and before each run. Until then the script's tab has a dot. {kbd}`Ctrl S` saves at once, and {menu}`File > Save as…` keeps a copy under another name.
 
+If you close Julix's window before some of your typing is saved, it asks *Save changes to swingup.jl?*, with **Save**, **Don't save** and **Cancel**. For more than one file the title gives their number, and their names stand below it. When a file can't be written, the window stays open and the question says why. When Julix runs in a tab of a browser, the browser shows a warning of its own, which names no file.
+
 {kbd}`Ctrl Z` takes a change back and {kbd}`Ctrl Shift Z` does it again. Each open script has its own history.
 
 When another editor or git changes an open script, Julix takes the new text in as one step, and {kbd}`Ctrl Z` brings yours back. If you have typed something that isn't saved yet, Julix asks whether to load the text from disk or keep yours.
@@ -71,7 +73,6 @@ When another editor or git changes an open script, Julix takes the new text in a
 | --- | --- |
 | You can't type in the script | It belongs to an example, which can't be changed. [[guides/organise/open-an-example\|Copy the example]] and work in the copy. |
 | Symbols are completed, but no names | Julia hasn't started. Run something, or see [[troubleshooting\|Troubleshooting]]. |
-| The list has names without their help | Your Paperboat is an older one, whose Julia sends the names only. [Update Paperboat](pb:paperboat/guides/install/update). |
 | *Not a text file* | Julix edits UTF-8 text only. Open the file in the program that made it. |
 
 ## See also

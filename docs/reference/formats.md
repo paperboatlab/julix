@@ -38,7 +38,7 @@ A figure that you [[guides/share/save-a-figure|save]] is an `.svg` or `.png` fil
 
 ## Results files
 
-A `.pbr` file keeps the signals of a run with their times and units, its parameters and events, and what made it. It is a zip archive of plain text, or a folder with the same files in it. JulixBase [[reference/functions/save-results|writes]] and [[reference/functions/load-results|reads]] it, a click on it in **Files** [[guides/see-results/inspect-a-time-series#look-at-a-results-file|loads it as a variable]], and [[guides/see-results/arrange-a-board#give-the-board-to-someone|a Board]] saves one with the numbers behind its cards. The Paperboat guide says [what else reads it](pb:paperboat/concepts/results).
+A `.pbr` file keeps the signals of a run with their times and units, its parameters and events, and what made it. It is a zip archive of plain text, or a folder with the same files in it. JulixBase [[reference/functions/save-results|writes]] and [[reference/functions/load-results|reads]] it, a click on it in **Files** [[guides/see-results/look-at-a-results-file|loads it as a variable]], and [[guides/see-results/arrange-a-board#give-the-board-to-someone|a Board]] saves one with the numbers behind its cards. What looks like a password, a key or a token is [[reference/functions/save-results#what-is-left-out|left out]], and a change to a file [[reference/functions/rewrite-results|leaves a mark]] in it. The Paperboat guide says [what else reads it](pb:paperboat/concepts/results).
 
 ## Board files
 

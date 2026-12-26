@@ -46,7 +46,7 @@ You can [[guides/run/debug-a-script|debug a script]] too. Your breakpoints are y
 | Set breakpoints and debug | yes | no |
 | Add packages, manage runtimes, make a package, look at a web page with **Open in browser** | only on the computer that shares | only on the computer that shares |
 
-A figure you save, your browser downloads. A Board's results go into the hub, as a file you name there.
+A figure you save, your browser downloads. **Save board as…** on a Board asks for a name and puts the results file into the hub. With permission to run code, a click on a results file in **Files** loads it into the shared session: [[guides/see-results/look-at-a-results-file|Look at a results file]].
 
 ## Start from an example
 
@@ -54,14 +54,14 @@ The examples on the host's computer can be copied into the hub. Press {kbd}`Ctrl
 
 ## Leave
 
-Choose {menu}`File > Sign out of shared hub`. If you typed something that isn't in the hub yet, the page stays and offers it with **Download copy**.
+Choose {menu}`File > Sign out of shared hub`. If you typed something that isn't in the hub yet, the page stays and offers it with **Download copy**. When you close the tab at such a moment, your browser asks first.
 
 ## Troubleshooting
 
 | Problem | Cause and fix |
 | --- | --- |
 | *Julix is not shared. Update Julix to share it.* | The Julix on the host's computer can't be shared. The host updates it in the Launcher. |
-| The run controls say *Edit only* | The hub was shared without `--run-code`. The REPL says *Running Julia needs host permission.* |
+| The run controls say *Edit only* | The hub was shared without `--run-code`. The REPL says *The host hasn't let you run code in this hub. Ask the host to allow it.* |
 | *Could not copy* the example | The hub has a folder with this name. Type another one. |
 | A line that you typed is gone | Another program on the host's computer, such as Git, saved an older text over the script. A copy of the text as it was is in the hub on that computer, in the folder `.paperboat/julix/recovery`. Its name says nothing, so take the newest file there. |
 | *Disconnected* in the bar | The connection broke, or the host stopped sharing. You can go on typing, and Julix sends it as soon as the connection is back. **Download copy** beside it saves your text on your computer. |

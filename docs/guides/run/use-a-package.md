@@ -30,14 +30,18 @@ The 20 in `find_zero` is the time where the search starts. The package is there 
 
 ### When the line comes
 
-Julix reads the `using` and `import` lines of the script when you open it, when you leave such a line that you changed, when a run starts, when the text is changed from outside, and when packages come or go. It doesn't look while you type, and opening or running never waits for it.
+Julix reads the `using` and `import` lines of the script when you open it, when you leave such a line that you changed, when a run starts, when the text is changed from outside, and when packages come or go. It doesn't look while you type, and a `using` line that you are still writing is left alone, also when somebody else changes the script meanwhile. Opening and running never wait for it.
+
+Sometimes Julix can't ask about a name at once: a computer's first question to Julia's public list of packages can take long, and GitHub, where the list is kept, answers only so many requests an hour. Julix then looks again by itself while the script is open, after half a minute, after 2 minutes and then every 10, and the line comes when the answer is there.
 
 No line comes for:
 
 - a package that the script can load already, such as Julia's own, JulixPlot and JulixBase, one that you added, or one that the folder's [project files](#use-the-versions-a-folder-asks-for) bring
 - a name that isn't in Julia's General registry, the public list of packages: a module of your own, or a package that you add from its address
 - a script that calls `Pkg.activate`, which chooses its own list of packages
-- a computer that can't ask the registry, for example without a connection
+- a computer that can't ask the registry, for example without a connection, for as long as it can't
+
+In a low window the rows of the packages give way, so that three lines of the script stay in view, and only the head of the line is left. **Install all**, which is there from two packages on, stays in it.
 
 **×** hides the line until the script opens again. When an install is refused, its row says *can't be installed* and why, **Details** shows all of it, and nothing on your computer changed. Open the script again, and the **Install** button is back. An install that writes nothing new for ten minutes is stopped, and you can try again.
 
@@ -99,10 +103,7 @@ If you added JulixBase from its address before it came with Julix, your copy sta
 paperboat addon remove julia-package JulixBase
 ```
 
-When you can do this depends on your version of Paperboat, which `paperboat --version` prints:
-
-- **0.17.0 or later:** at any time. If you have updated Julix already, the one that comes with it takes the place of yours at once.
-- **Older than 0.17.0:** only before you update Julix. After that the command refuses. [Update Paperboat](pb:paperboat/guides/install/update) and run it again, or remove Julix, run the command, and install Julix again. Your folders stay as they are.
+You can do this at any time. If you have updated Julix already, the one that comes with it takes the place of yours at once.
 
 ## Use the versions a folder asks for
 
@@ -117,6 +118,7 @@ Both are done in the same place of the Launcher. Julia keeps what it has loaded 
 | Problem | Cause and fix |
 | --- | --- |
 | *Package … not found in current path* | The package isn't installed. Press **Install** in the [line above the script](#install-what-a-script-names), or add it in the Launcher or with `paperboat`. `Pkg.add` in a script can't install it, because the session has no network. |
+| The line above the script has no **Install** button | The window is too low to show the rows of the packages. Make it taller. |
 | **Julia packages…** in the **Kernel** menu is grey | Julix has no package manager of its own. **Manage runtimes…**, beside it, opens the Launcher's **Runtimes**. |
 | *Julia's package manager stopped* | The packages in the folder's `Project.toml` don't go together, or there was no network. The REPL has all that Julia's package manager printed. See [the message](../../reference/messages.md#julix.msg.package-manager-stopped). |
 
