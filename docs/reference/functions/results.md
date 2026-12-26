@@ -102,6 +102,8 @@ JulixBase.results_table(r, "main2")
 | `manifest` | Everything the file says about itself, in its order. |
 | `hashes` | For each part, whether it fits its checksum: `:ok`, `:wrong`, or `:unchecked` when there is none. |
 | `stopped` | `true` when the program that wrote the file stopped before it was done. |
+| `edits` | The marks that changes of the file left, the oldest first: [[reference/functions/rewrite-results\|rewrite_results]] leaves one. |
+| `edited` | `true` when the data was changed since the run. A new title or description doesn't count. |
 | `unknown` | What a newer file has that this version of JulixBase doesn't know. |
 
 The rows of `parameters`, `events` and `log` are named tuples. In them `t` is a number, every other cell is text, and an empty cell is `missing`.

@@ -26,6 +26,8 @@ save_results(…; name = value, …)
 
 A file that is already there is replaced. Folders in `path` that don't exist are made.
 
+A results file is made to be passed on, so what looks like a password, a key or a token isn't written into it: `[removed]` stands in its place, and the log's last line says how many there were. This goes for the log, the parameters and run settings, the events, text in a column and what the file says about itself. A file among the `sources` that holds such a value is listed, but not copied.
+
 ## Examples
 
 ### Save two signals together
@@ -65,6 +67,26 @@ end
 ```text
 K = 4.97 cm
 tau = 14.2 s
+```
+
+### What is left out
+
+A value is taken for a secret by its name, such as a parameter whose name ends in `password`, `token` or `api_key`, or by its look, such as the keys that many services give out:
+
+```julia
+save_results("rig.pbr", (t = 0:2, level = [0.0, 1.1, 2.0]);
+    parameters = [(name = "gain", value = 4.97), (name = "db_password", value = "open-sesame")])
+r = load_results("rig.pbr")
+for p in r.parameters
+    println(p.name, " = ", p.value)
+end
+println(r.log[end].text)
+```
+
+```text
+gain = 4.97
+db_password = [removed]
+1 secret removed
 ```
 
 ### Keep a gap in the data

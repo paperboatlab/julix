@@ -29,6 +29,8 @@ close(w)
 
 `close(w)` finishes the file. Until then the rows are in a folder beside it, named `.<file name>.writing`. This folder can be read like a results file.
 
+`JulixBase.write_log!`, `write_events!` and `write_parameters!` add their rows to those before, so you can call them as often as something happens while the run goes on. Of a very long log, the first 10,000 and the last 1,000 lines are kept.
+
 ## Examples
 
 ### Write a long calculation as it goes
@@ -77,6 +79,37 @@ Series(T: 13 samples, °C, linear, 0–120 s)
 ```
 
 A row is a tuple here, in round brackets. In square brackets Julia would make a number of `true`.
+
+### Keep messages and events as they happen
+
+Each reading adds a line to the log, and each turn of the valve an event:
+
+```julia
+using JulixBase, Dates
+w = JulixBase.ResultsWriter("fill.pbr")
+rows = JulixBase.open_table(w, "main", ["t", "level"])
+JulixBase.write_events!(w, [(t = 0, kind = "mark", name = "valve open")])
+for t in 0:10:30
+    push!(rows, [t, 5 * (1 - exp(-t / 14))])
+    JulixBase.write_log!(w,
+        [(wall = now(UTC), level = "info", source = "rig", text = "read at $t s")])
+end
+JulixBase.write_events!(w, [(t = 30, kind = "mark", name = "valve closed")])
+close(w)
+r = load_results("fill.pbr")
+for line in r.log
+    println(line.text)
+end
+println(length(r.events), " events")
+```
+
+```text
+read at 0 s
+read at 10 s
+read at 20 s
+read at 30 s
+2 events
+```
 
 ### Read what a stopped script left
 
@@ -127,12 +160,14 @@ The next run of the same script refuses to write over this folder. When you have
 | --- | --- |
 | `open_table(w, id, names)` | Opens a table to write row by row. |
 | `write_table!(w, id, columns)` | Writes a whole table at once, `t` first. |
-| `write_parameters!(w, rows)` | Writes the parameters, rows as in [[reference/functions/save-results#keyword-arguments\|save_results]]. |
-| `write_events!(w, rows)` | Writes the events. |
-| `write_log!(w, rows)` | Writes the messages. |
+| `write_parameters!(w, rows)` | Adds parameters, rows as in [[reference/functions/save-results#keyword-arguments\|save_results]]. |
+| `write_events!(w, rows)` | Adds events. |
+| `write_log!(w, rows)` | Adds messages. |
 | `add_source!(w, path, data; role)` | Copies a text file into the results. |
 | `close(w; form = :zip)` | Finishes the file; with `form = :folder` it stays a folder with the parts. |
 | `abort!(w)` | Stops without a file and removes the folder. |
+
+What looks like a password, a key or a token is [[reference/functions/save-results#what-is-left-out|left out]] here as with `save_results`.
 
 ## See also
 
