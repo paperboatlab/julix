@@ -99,22 +99,31 @@ test("a right taken away and given back while the page is open: it follows by it
 
   const figure = (page: Page) => page.locator(".figp:not(.away)");
 
-  d.on.eval = (code: string, cell: string) =>
-    !cell.startsWith("julix:") && code.includes("plotit")
-      ? {
-          "image/png":
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpBbwAAAABJRU5ErkJggg==",
-        }
-      : undefined;
+  let release = () => {};
+  d.on.eval = (code: string, cell: string) => {
+    if (cell.startsWith("julix:")) return;
+    // a run that goes on until the test ends it
+    if (code.includes("holdit")) {
+      return new Promise<Record<string, string>>((done) => {
+        release = () => done({});
+      });
+    }
+    if (!code.includes("plotit")) return;
+    return {
+      "image/png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpBbwAAAABJRU5ErkJggg==",
+    };
+  };
   await run(ada, "first = 1");
   await said(bo, "first = 1");
   await run(bo, "plotit");
   for (const page of [bo, second]) await figure(page).locator("img").waitFor();
   await line(bo).fill("rest = 1");
-  // a question about the session, open in their other window as the right goes
+  // a question about another's run, open in their other window as the right goes
+  await run(ada, "holdit");
+  await said(second, "holdit");
   await second.getByRole("menubar").getByRole("menuitem", { name: "Kernel", exact: true }).click();
-  await second.getByRole("menuitem", { name: "Restart the Julia session" }).click();
-  const asked = second.getByRole("heading", { name: "Restart Julia?" });
+  await second.getByRole("menuitem", { name: "Interrupt" }).click();
+  const asked = second.getByRole("dialog").getByText("ada is running a REPL line. Stop it?");
   await asked.waitFor();
 
   await typeAndChange(false, "# typed while away");
@@ -128,6 +137,7 @@ test("a right taken away and given back while the page is open: it follows by it
     assert.equal(await page.locator(".cons .clines").getByText("first = 1").count(), 0);
   }
   assert.equal(await asked.count(), 0, "the question stayed");
+  release();
   assert.equal(await line(bo).inputValue(), "rest = 1");
   await inScript(ada, "# typed while away");
   await run(ada, "meanwhile = 2");
