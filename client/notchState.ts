@@ -72,7 +72,11 @@ export function kernelOf({
   runtime?: string;
   guest?: { runs: boolean };
 }): { word: KernelWord; lines: string[] } {
-  if (guest && !guest.runs) return { word: "Edit only", lines: ["Edit only. Running Julia needs host permission."] };
+  if (guest && !guest.runs)
+    return {
+      word: "Edit only",
+      lines: ["Edit only. The host hasn't let you run code in this hub. Ask the host to allow it."],
+    };
   const going = runs.find((r) => r.state === "running"),
     word = session === "starting" ? "Starting" : session === "stopped" ? "Stopped" : going ? "Running" : "Idle",
     last = going ? undefined : lastRun(runs);

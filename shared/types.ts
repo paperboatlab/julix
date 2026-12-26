@@ -186,6 +186,8 @@ export type PackageNews = {
 /** Every event the server sends on `/events` (server/main.ts `emit`; the page's `listen` in client/api.ts). The kit's
  *  own first event, who the server is (`{ type: "server", id }`), never reaches `listen`. */
 export type ServerEvent =
+  /** A shared hub's page, first on each stream of the session: whether its person may run code now. */
+  | { type: "access"; execute: boolean }
   /** Files changed on disk, by anyone: their paths in the workspace. */
   | { type: "files"; changed: string[] }
   /** The server is on this folder or hub now, by its root ("": none, the Start page). `now`: not a switch, only said

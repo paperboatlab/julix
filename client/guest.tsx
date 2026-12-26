@@ -2,7 +2,7 @@ import { editorView } from "./useDocument.ts";
 import { addRecent, parseRecent, recentFor, recentMenu, sharedHubPage, useSharedHub } from "@paperboatlab/ui/workspace";
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AskDialog, Banner, download, DraftKeys, Key, type Ask, type Command } from "@paperboatlab/ui";
-import { addToHub, exampleToHub } from "./api.ts";
+import { addToHub, events, exampleToHub } from "./api.ts";
 import type { Doc } from "./useDraft.ts";
 import type { Entry, Workspace } from "./api.ts";
 import { connect, type Connection } from "./live.ts";
@@ -13,9 +13,9 @@ import { initialGuestPath, openable } from "./guestInput.ts";
 
 /** The shared hub as the server lists it: its tree, the files of it Julix edits live, and its notes. */
 export type Listing = { tree: Entry[]; live: string[]; notes: string[] };
-/** Who this page is in the hub; `execute`: the host lets them run code. */
+/** Who this page is in the hub; `execute`: the host lets them run code, as the page opened. */
 export type Access = Listing & { actor?: string; name: string; execute: boolean };
-const NEEDS_PERMISSION = "Running Julia needs host permission.";
+const NEEDS_PERMISSION = "The host hasn't let you run code in this hub. Ask the host to allow it.";
 /** The files of this hub opened in this browser, the newest first: Open recent, and what an address without a name opens. */
 const RECENT = () => `julix.recent:${location.pathname}`;
 /** How many of a page's copies its person has agreed to leave behind. */
@@ -75,6 +75,10 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     lost = mine?.lost;
   const [signOutError, setSignOutError] = useState(false);
   const hub = useSharedHub(access ? "julix" : undefined, path);
+  // the host gives and takes the right while the page is open: the session's stream says it each time it opens. Kept
+  // apart from `access`, which the file that is open hangs on: what is typed there stays
+  const [execute, setExecute] = useState(!!access?.execute);
+  useEffect(() => events((e) => void (e.type === "access" && setExecute(e.execute))), []);
   useEffect(() => {
     if (!access || !path) return;
     const next = addRecent(readRecent(), { kind: "file", app: "julix", path, at: Math.floor(Date.now() / 1000) });
@@ -308,8 +312,9 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     async settle(dir?: string) {
       if (!session || !path || !s?.joined || active?.trashed || active?.lost) return true;
       if (dir !== undefined && !under(path, dir)) return true;
-      const { saved } = await session.save();
-      return saved && !session.pending;
+      // `movedOn`, a script's only: the hub took what was asked, and newer words came since, another's as they type
+      const { saved, movedOn }: { saved: boolean; movedOn?: boolean } = await session.save();
+      return !!movedOn || (saved && !session.pending);
     },
     moved(from: string, to: string) {
       if (!active || !path || !under(path, from)) return;
@@ -453,7 +458,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     /** The shown note is sealed: it is only read. */
     sealed: !!s?.sealed,
     /** Why this person may not run code; undefined where they may. */
-    blocked: access.execute ? undefined : NEEDS_PERMISSION,
+    blocked: execute ? undefined : NEEDS_PERMISSION,
     me: actor,
     /** Somebody else is in the hub now: a restart takes their variables too. */
     others: !!hub?.visible.some((p) => p.id !== actor && p.state !== "lost"),

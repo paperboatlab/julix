@@ -1063,6 +1063,41 @@ test("shared Edit keys stay local and use the same editor and save command", { s
   assert.equal(w.folder.read(file).length, whole);
 });
 
+test("a run starts when the other person types while its save is answered", { skip }, async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "pbd-"));
+  const d = await daemon(home);
+  const w = await windows({ control: new Control(d.sock, false), home });
+  t.after(async () => {
+    await w.close();
+    d.close();
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const a = await w.open("Rae", 1, undefined, true);
+  const b = await w.open("Sam", 2);
+  for (const p of [a, b]) await p.locator(".ed .cm-content").waitFor();
+  await a.locator(".cm-content").focus();
+  await a.keyboard.press("ControlOrMeta+End");
+  await a.keyboard.insertText("# mine");
+  await a.getByText("saved", { exact: true }).waitFor();
+  // the answer to the run's save is on its way while Sam's words come in
+  await a.route(
+    "**/save",
+    async (route) => {
+      const response = await route.fetch();
+      assert.equal((await response.json()).saved, true);
+      await b.locator(".cm-content").focus();
+      await b.keyboard.press("ControlOrMeta+Home");
+      await b.keyboard.insertText("theirs ");
+      await a.locator(".cm-line").filter({ hasText: "theirs" }).waitFor();
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const run = a.waitForRequest("**/api/run", { timeout: 5000 });
+  await a.keyboard.press("F5");
+  await run;
+});
+
 test("a guest who may run code sets breakpoints; one who may not is offered no debugger", { skip }, async (t) => {
   // the hub's session is a stand-in paperboatd's: nothing here runs
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pbd-"));
@@ -1223,7 +1258,7 @@ test("a guest who may only edit is told why once: Edit only in the dock, one lin
   t.after(() => w.close());
   const page = await w.open("Rae", 1);
   await page.locator(".cm-content").waitFor();
-  const why = "Running Julia needs host permission.";
+  const why = "The host hasn't let you run code in this hub. Ask the host to allow it.";
   await page.locator(".cons .clines").getByText(why).waitFor();
   assert.equal(await page.evaluate((s) => document.body.innerText.split(s).length - 1, why), 1, "said once");
   const line = page.getByLabel("Julia expression");
