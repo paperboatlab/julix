@@ -88,6 +88,14 @@ test("what a script misses is what nothing records and the General registry has"
   assert.equal((await s.call("POST", "/api/needs", { names: "Example" })).status, 400);
 });
 
+test("an answer says when a name couldn't be asked, and the next look has it", async (t) => {
+  const { s } = await julix(t, { general: ["Later"], late: ["Later"] });
+  t.mock.method(console, "error", () => {});
+  const ask = async () => (await s.call("POST", "/api/needs", { names: ["Later"] })).json;
+  assert.deepEqual(await ask(), { missing: [], unknown: true, installs: {} });
+  assert.deepEqual(await ask(), { missing: ["Later"], installs: {} });
+});
+
 test("installs go one after the other, each once, and say how far they are", async (t) => {
   const { s, d, hears, installs, adds, go } = await julix(t, { general: ["Example", "Compat"] });
   let log = "";
@@ -204,7 +212,13 @@ test("the names are asked four at a time, and after the end what was found by th
     assert.deepEqual(asked().trim().split("\n").sort(), ["B", "C", "D", "E"]);
     fs.writeFileSync(path.join(tmp, "go-info-C"), "");
     // what the session has said before it can load is not missing, and what has no answer yet is left out
-    assert.deepEqual(await answer, ["A", "C"]);
+    assert.deepEqual(await answer, { missing: ["A", "C"], unknown: true });
+    // the ones on their way go on: the next look has them, and asks only for what none has asked
+    for (const n of ["B", "D", "E", "F"]) fs.writeFileSync(path.join(tmp, `go-info-${n}`), "");
+    assert.deepEqual(await missingPackages(tmp, busy as unknown as JuliaSession, names), {
+      missing: ["A", "B", "C", "D", "E", "F"],
+    });
+    assert.deepEqual(asked().trim().split("\n").sort(), ["B", "C", "D", "E", "F"]);
   } finally {
     for (const n of names) fs.writeFileSync(path.join(tmp, `go-info-${n}`), "");
     restore();
@@ -262,8 +276,8 @@ test("a registry that can't be asked offers nothing, and the server's log says w
   t.after(restore);
   const log = t.mock.method(console, "error", () => {});
   const session = busy as unknown as JuliaSession;
-  assert.deepEqual(await missingPackages(tmp, session, ["Ask1", "Ask2"]), []);
-  assert.deepEqual(await missingPackages(tmp, session, ["Ask3"]), []);
+  assert.deepEqual(await missingPackages(tmp, session, ["Ask1", "Ask2"]), { missing: [], unknown: true });
+  assert.deepEqual(await missingPackages(tmp, session, ["Ask3"]), { missing: [], unknown: true });
   assert.deepEqual(
     log.mock.calls.map((c) => c.arguments),
     [[`julix: missing packages aren't offered, Julia's General registry couldn't be asked: ${why}`]],

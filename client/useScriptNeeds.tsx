@@ -1,7 +1,8 @@
 // The line over a script that names packages this computer doesn't have (client/scriptNames.ts, server/needs.ts): the
 // kit's NeedsNotice, a row per package, each installed on a press. Looked up when a script opens, when the caret leaves
 // a `using` or `import` that changed, when the text is changed from outside, when a run starts and as packages come and
-// go: never while one is typed, and opening and running never wait for it.
+// go: never while one is typed, and opening and running never wait for it. While a name couldn't be asked, the script
+// shown is looked up again by itself, less and less often.
 import type { Language } from "@codemirror/language";
 import type { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
@@ -34,6 +35,9 @@ function work(name: string, i: Install): NeedRow["work"] {
   if (i.state === "failed") return refusedWork(name, i.why ?? "");
   return { state: "working", text: i.step ? `installing: ${i.step}` : "installing" };
 }
+
+/** How long after a lookup that left a name unknown the next one comes: the last goes on. */
+const AGAIN = [30_000, 2 * 60_000, 10 * 60_000];
 
 const going = (i: Install) => i.state === "waits" || i.state === "installing";
 const without = (all: Record<string, Install>, drop: (name: string, i: Install) => boolean) =>
@@ -123,10 +127,13 @@ export function useScriptNeeds(o: {
   const turns = useRef(new Map<string, number>());
   const ran = useRef("");
   const still = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The look that comes by itself. */
+  const nextLook = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** The refusals the line has shown. */
   const refused = useRef(new Set<string>());
 
-  const ask = (script: string, names: string[]) => {
+  const ask = (script: string, names: string[], looks = 0) => {
+    clearTimeout(nextLook.current);
     const turn = (turns.current.get(script) ?? 0) + 1;
     turns.current.set(script, turn);
     const found = (missing: string[]) => setFounds((f) => ({ ...f, [script]: { path: script, names, missing } }));
@@ -135,6 +142,8 @@ export function useScriptNeeds(o: {
       (r) => {
         if (turns.current.get(script) !== turn) return; // asked again since
         found(r.missing);
+        if (r.unknown && shown.current === script)
+          nextLook.current = setTimeout(() => ask(script, names, looks + 1), AGAIN[Math.min(looks, AGAIN.length - 1)]);
         // one on its way is as the server says, one that ended unheard is forgotten, and so is a refusal of one that
         // is there now
         setInstalls((all) => ({
@@ -164,9 +173,11 @@ export function useScriptNeeds(o: {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `path` and `here` are when
   useLayoutEffect(() => {
     clearTimeout(still.current);
+    clearTimeout(nextLook.current);
     if (path === null || !o.here) asked.current = null;
     else lookUp(path, imports(textNow.current()));
   }, [path, o.here]);
+  useEffect(() => () => clearTimeout(nextLook.current), []);
 
   /** The statement under the caret, if no lookup has seen it as it is now. */
   const fresh = (view: EditorView, found: Import[]) => {

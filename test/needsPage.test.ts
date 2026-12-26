@@ -237,6 +237,38 @@ test("a using line changed on disk, with as many lines as before, is looked up a
   }
 });
 
+test("a package that couldn't be asked about is looked up again by itself, and its line comes", {
+  skip,
+  timeout: 120_000,
+}, async (t) => {
+  t.mock.method(console, "error", () => {});
+  const tmp = tempDir("julix-line-again-"),
+    lab = path.join(tmp, "lab");
+  put(lab, "a.jl", "using Latecomer\ny = 2\n"); // a name of its own: the server keeps what it was told of others
+  const d = await daemon(tmp);
+  const bin = standIn(tmp, { general: ["Latecomer"], late: ["Latecomer"] });
+  const app = await startApp(lab, { tmp, bin, daemon: d.sock });
+  try {
+    const page = await app.page({ go: false });
+    await page.clock.install();
+    let asked = 0;
+    page.on("request", (r) => new URL(r.url()).pathname === "/api/needs" && asked++);
+    const answered = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/needs");
+    await page.goto(`${app.url}?open=a.jl`);
+    assert.deepEqual(await (await answered).json(), { missing: [], unknown: true, installs: {} });
+    await page.clock.runFor(20_000);
+    assert.deepEqual([asked, await page.locator(".needs-notice").count()], [1, 0], "not before half a minute");
+    await page.clock.runFor(15_000);
+    await titled(page, "a.jl needs 1 package.").waitFor();
+    // every name is known: no look comes by itself any more
+    await page.clock.runFor(20 * 60_000);
+    assert.equal(asked, 2);
+  } finally {
+    await app.close();
+    d.close();
+  }
+});
+
 test("another script's line stays a moment at most, and × is the script's that it names", {
   skip,
   timeout: 120_000,

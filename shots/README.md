@@ -25,6 +25,8 @@ Look at every picture, light and dark, at full size before you commit it.
 - `shots render <scene>` draws the numbers again over the last raw pictures, without taking them again.
 - `julix-share-a-hub-guest` needs two guests: `guest/guest.mjs` shares a hub and drives two browsers.
 - `take.sh` joins the three `julix-interface-workspace-*` takes into one picture, `julix-interface-workspace`.
+- `julix-use-a-package-needs` needs a test copy without the package Roots, and its first look asks GitHub for Julia's
+  registry, which GitHub refuses when the hour's requests are used up.
 - A panel that one scene closed stays closed in the next, so a scene that needs it opens it itself.
 
 ## The scenes
@@ -36,12 +38,14 @@ Look at every picture, light and dark, at full size before you commit it.
 | `build-a-board-cards` | `spring/tank` | `guides/see-results/build-a-board`, `reference/interface` |
 | `compare-on-a-board-result` | `oven/oven` | `index`, `tutorials/compare-on-a-board`, `tutorials/index` |
 | `debug-a-script-paused` | `debug/tank` | `guides/run/debug-a-script` |
+| `draw-a-figure-part` | `parts` | `guides/see-results/draw-a-figure` |
 | `edit-a-script-completion` | `tank` | `guides/write/edit-a-script` |
 | `find-a-wrong-value-paused` | `ship/ship` | `tutorials/find-a-wrong-value` |
 | `getting-started-window` | `tank` | `getting-started` |
 | `inspect-a-time-series-graph` | `series/tank` | `guides/see-results/inspect-a-time-series` |
 | `inspect-a-variable-editor` | `vectors/tank` | `guides/see-results/inspect-a-variable` |
 | `inspect-a-variable-table` | `tank` | `guides/see-results/inspect-a-variable` |
+| `interface-help` | `tank` | `reference/interface` |
 | `interface-window` | `hub/Furuta Lab` | `reference/interface` |
 | `interface-workspace-debug` | `debug/tank` | `reference/interface` |
 | `interface-workspace-figures` | `tank` | `reference/interface` |
@@ -67,5 +71,6 @@ Look at every picture, light and dark, at full size before you commit it.
 | `tutorials-notebook` | `ex2/02-notebook` | `tutorials/index` |
 | `tutorials-numerics` | `ex1/01-numerics` | `tutorials/index` |
 | `tutorials-swing-up` | `ex4/04-cart-pole-casadi` | `tutorials/index` |
+| `use-a-package-needs` | `needs/tank` | `guides/run/use-a-package` |
 | `use-the-repl-entry` | `tank` | `guides/run/use-the-repl`, `reference/interface` |
 | `write-script` | `write/tank` | `guides/write/index` |

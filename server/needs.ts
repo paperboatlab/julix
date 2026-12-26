@@ -88,19 +88,28 @@ function couldNotAsk(name: string, e: Refused) {
   said.add(reason);
   console.error(`julix: missing packages aren't offered, Julia's General registry couldn't be asked: ${e.message}`);
 }
-/** Whether Julia's General registry has a package of just this name. Paperboat keeps what it fetched for a day, and so
- *  does Julix, a "no such package" too; with no connection and nothing kept: no. */
-async function inGeneral(name: string): Promise<boolean> {
+/** The names on their way: one is asked once at a time. */
+const asking = new Map<string, Promise<boolean | undefined>>();
+/** Whether Julia's General registry has a package of just this name; undefined: it couldn't be asked. Paperboat keeps
+ *  what it fetched for a day, and so does Julix, a "no such package" too. */
+function inGeneral(name: string): Promise<boolean | undefined> {
   const kept = general.get(name);
-  if (kept && kept.until > Date.now()) return kept.yes;
+  if (kept && kept.until > Date.now()) return Promise.resolve(kept.yes);
+  const on = asking.get(name) ?? askGeneral(name).finally(() => asking.delete(name));
+  asking.set(name, on);
+  return on;
+}
+/** Paperboat's first fetch of the registry can take longer than a lookup waits: the command goes on, so that the next
+ *  look has what it fetched. */
+async function askGeneral(name: string): Promise<boolean | undefined> {
   let yes = false;
   try {
-    const info = (await paperboat(["package", "info", "julia", name], 30_000)) as { name?: unknown };
+    const info = (await paperboat(["package", "info", "julia", name], 5 * 60_000)) as { name?: unknown };
     yes = info?.name === name; // it answers another spelling's package too
   } catch (e) {
     if ((e as Refused).extra?.msg !== "paperboat.msg.no-registry-package") {
       couldNotAsk(name, e as Refused);
-      return false;
+      return undefined;
     }
   }
   general.set(name, { yes, until: Date.now() + 24 * 3600_000 });
@@ -110,6 +119,10 @@ async function inGeneral(name: string): Promise<boolean> {
 /** Names asked of Paperboat side by side. */
 const AT_ONCE = 4;
 
+/** What a lookup found: the packages that are missing, and `unknown` when a name couldn't be asked or the time ran out,
+ *  so that it is worth another look. */
+export type Missing = { missing: string[]; unknown?: true };
+
 /** Which of `names` a script can't load and Paperboat could install, in the script's order: asked of the session when it
  *  can say, else read from what Paperboat and the folder record. After `within`, what was found by then. */
 export async function missingPackages(
@@ -117,19 +130,26 @@ export async function missingPackages(
   session: JuliaSession,
   names: string[],
   within = 30_000,
-): Promise<string[]> {
+): Promise<Missing> {
   const want = offerable(names);
-  if (!want.length) return [];
+  if (!want.length) return { missing: [] };
   const until = Date.now() + within;
   const missing = new Set<string>();
+  const open = new Set(want); // the names nothing is known of yet
   const look = async () => {
     const loadable = await session.loadable(want);
     const there = new Set(
       loadable ?? [...session.could, ...(await installed()), ...projectHas(root, await session.juliaVersion())],
     );
-    const ask = want.filter((n) => !there.has(n));
+    for (const n of want) if (there.has(n)) open.delete(n);
+    const ask = [...open];
     const next = async () => {
-      for (let n = ask.shift(); n && Date.now() < until; n = ask.shift()) if (await inGeneral(n)) missing.add(n);
+      for (let n = ask.shift(); n && Date.now() < until; n = ask.shift()) {
+        const has = await inGeneral(n);
+        if (has === undefined) continue;
+        if (has) missing.add(n);
+        open.delete(n);
+      }
     };
     await Promise.all(Array.from({ length: AT_ONCE }, next));
   };
@@ -138,7 +158,7 @@ export async function missingPackages(
     timer = setTimeout(r, within);
   });
   await Promise.race([look(), end]).finally(() => clearTimeout(timer));
-  return want.filter((n) => missing.has(n));
+  return { missing: want.filter((n) => missing.has(n)), ...(open.size ? { unknown: true } : {}) };
 }
 
 /** One lookup at a time for each asker (a script in a window): one asked for meanwhile waits, and a newer one takes its

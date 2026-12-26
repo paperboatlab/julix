@@ -16,7 +16,7 @@ The scripts of the [packages](pb:paperboat/concepts/packages) that the hub bring
 
 A script that Mei runs is a program on your computer. It uses your processor and your memory, and it can read and change what your own scripts can. That is a bigger thing to allow than changing a text, so it needs your word: nobody runs code unless you share the hub with `--run-code`.
 
-Without it, Julix is an editor for the others. The run controls say *Edit only*, the **REPL** says why, and the **Workspace** and the **Figure** panel aren't there.
+Without it, Julix is an editor for the others. The run controls say *Edit only*, the **REPL** says why, and the **Workspace**, the **Figure** panel, breakpoints and the debugger aren't there.
 
 ## One session for everybody
 

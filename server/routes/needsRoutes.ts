@@ -1,7 +1,7 @@
 // What the open script needs that isn't installed, and installing it (server/needs.ts).
 import { say } from "../../shared/messages.ts";
 import { FolderError } from "../folder.ts";
-import { type Installs, missingPackages, OneAtATime, offerable } from "../needs.ts";
+import { type Installs, type Missing, missingPackages, OneAtATime, offerable } from "../needs.ts";
 import type { FolderCtx, Routes, SessionCtx } from "./context.ts";
 
 const names = (v: unknown) => {
@@ -10,7 +10,7 @@ const names = (v: unknown) => {
   return v as string[];
 };
 
-const lookups = new OneAtATime<string[]>();
+const lookups = new OneAtATime<Missing>();
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -21,8 +21,8 @@ export const needsRoutes: Routes<SessionCtx & { installs?: Installs }> = {
   "POST /api/needs": async ({ body, folder, session, installs }) => {
     const want = names(body.names);
     const asker = `${folder.root}\0${text(body.script)}\0${text(body.window)}`;
-    const missing = await lookups.run(asker, () => missingPackages(folder.root, session, want));
-    return { missing, installs: installs?.state(offerable(want)) ?? {} };
+    const found = await lookups.run(asker, () => missingPackages(folder.root, session, want));
+    return { ...found, installs: installs?.state(offerable(want)) ?? {} };
   },
 };
 
