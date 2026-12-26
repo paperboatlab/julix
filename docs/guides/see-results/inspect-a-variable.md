@@ -58,7 +58,7 @@ The editor works like a small spreadsheet. **+ row**, **+ column**, **− row** 
 | A number | Its value. Double-click the row to change it |
 | A vector or matrix of numbers | A table with the first 200 rows and 12 columns, and an editor for all of it |
 | A time series, or a run of a station | [[guides/see-results/inspect-a-time-series\|A graph over its times]] |
-| A results file | [[guides/see-results/inspect-a-time-series#look-at-a-results-file\|Its signals]], each with a small curve that opens to a plot |
+| A results file that was loaded | [[guides/see-results/look-at-a-results-file\|Its signals]], listed below it, each with a small curve and a plot |
 | Anything else, such as text or a figure | As Julia prints it, to read only |
 
 ## Troubleshooting

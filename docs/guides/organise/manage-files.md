@@ -35,6 +35,10 @@ A click on a mesh file, `.stl`, `.obj` or `.ply`, shows the part in the **Figure
 
 Julia does the drawing. In a folder where it hasn't started yet, Julix asks first: press **Start Julia**.
 
+## Look at a results file
+
+A click on a results file, `.pbr`, loads it as a variable, and the **Workspace** lists its signals with a small curve each. In a folder where Julia isn't running, Julix asks first: press **Load as a variable**. [[guides/see-results/look-at-a-results-file|Look at a results file]] has the rest.
+
 ## Open the files of other apps
 
 A click on a note, a flow or a model shows a preview of it, with a button that opens it in its own app. To go to the app at once, choose **Straight to the app** in the [[reference/settings|Settings]], under **Other apps**. Pictures show in Julix.

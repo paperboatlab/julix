@@ -45,7 +45,7 @@ When the folder is a hub, Malachite also keeps the earlier versions of the scrip
 
 ## Pass signals on in a results file
 
-A results file, `.pbr`, holds signals with their times, names and units. Simplicial saves the signals of a run in one, and `load_results` reads it in a script. The other way, `save_results` writes one, and a flow plays its signals. [[guides/share/save-results|Save results]] shows both functions.
+A results file, `.pbr`, holds signals with their times, names and units. Simplicial saves the signals of a run in one, and `load_results` reads it in a script. The other way, `save_results` writes one, and a flow plays its signals. [[guides/share/save-results|Save results]] shows both functions, and [[guides/see-results/look-at-a-results-file|Look at a results file]] how to see the signals without a script.
 
 ## See also
 

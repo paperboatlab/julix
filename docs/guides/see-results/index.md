@@ -4,6 +4,8 @@ Look at variables, time series and figures, and compare runs on a Board.
 
 What a run made stays in the session, and Julix shows it in three places. The **Workspace** lists the variables: you open one to read its values, and change them there. The **Figure** panel shows what your code drew, and you pan, zoom and turn it with the mouse. A *Board* is a page you put together from both: drag figures and variables on it, and they follow your next runs, or pin one to keep it as it is and compare.
 
+A run that was saved to a results file, `.pbr`, opens in the **Workspace** too, signal by signal.
+
 ![A figure of a tank's level, and beside it the list of variables with the vector h open.](../../shots/julix-see-results-panels-light.webp)
 
 *The figure a script drew, and the variables it left. The row `h` is open to its values.*
@@ -15,10 +17,12 @@ What a run made stays in the session, and Julix shows it in three places. The **
 ```toctree hidden
 [[guides/see-results/inspect-a-variable]]
 [[guides/see-results/inspect-a-time-series]]
+[[guides/see-results/look-at-a-results-file]]
 ```
 
 - [[guides/see-results/inspect-a-variable|Look at and change a variable]]: read all its numbers, and try another value without editing the script
 - [[guides/see-results/inspect-a-time-series|Look at and edit a time series]]: see a measurement as a graph, and correct a sample by hand
+- [[guides/see-results/look-at-a-results-file|Look at a results file]]: open a saved run, plot its signals and export a picture for a report
 
 ### Figures
 

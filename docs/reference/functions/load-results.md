@@ -103,12 +103,12 @@ fig
 
 ## Tips
 
-- A click on a results file in **Files** writes the call for you, and [[guides/see-results/inspect-a-time-series#look-at-a-results-file|lists the signals]] in the Workspace.
+- A click on a results file in **Files** writes the call for you. The **Workspace** lists the signals of the file below the variable, also when your own script loaded it: [[guides/see-results/look-at-a-results-file|Look at a results file]].
 - A file that isn't there, or that isn't a results file, stops the script. [[reference/functions/errors|Errors]] shows how to go on with the next file.
 - The whole file is read into memory. When you need only one short piece of a very long run, let Simplicial save that piece.
 
 ## See also
 
 - **Functions:** [[reference/functions/results|Results]], [[reference/functions/save-results|save_results]], [[reference/functions/lines|lines, lines!]]
-- **Topics:** [[guides/share/save-results|Save results]]
+- **Topics:** [[guides/share/save-results|Save results]], [[guides/see-results/look-at-a-results-file|Look at a results file]]
 - **Reference:** [[reference/formats|File formats]]
