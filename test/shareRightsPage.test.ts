@@ -97,9 +97,25 @@ test("a right taken away and given back while the page is open: it follows by it
     await bos.setOffline(false);
   }
 
+  const figure = (page: Page) => page.locator(".figp:not(.away)");
+
+  d.on.eval = (code: string, cell: string) =>
+    !cell.startsWith("julix:") && code.includes("plotit")
+      ? {
+          "image/png":
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpBbwAAAABJRU5ErkJggg==",
+        }
+      : undefined;
   await run(ada, "first = 1");
   await said(bo, "first = 1");
+  await run(bo, "plotit");
+  for (const page of [bo, second]) await figure(page).locator("img").waitFor();
   await line(bo).fill("rest = 1");
+  // a question about the session, open in their other window as the right goes
+  await second.getByRole("menubar").getByRole("menuitem", { name: "Kernel", exact: true }).click();
+  await second.getByRole("menuitem", { name: "Restart the Julia session" }).click();
+  const asked = second.getByRole("heading", { name: "Restart Julia?" });
+  await asked.waitFor();
 
   await typeAndChange(false, "# typed while away");
   for (const page of [bo, second]) {
@@ -107,9 +123,11 @@ test("a right taken away and given back while the page is open: it follows by it
     assert.ok(await line(page).isDisabled());
     assert.equal((await page.locator(".cons .notch-peek").innerText()).trim(), "Edit only");
     assert.equal(await workspace(page).count(), 0);
+    assert.equal(await figure(page).count(), 0, "the Figure pane stayed");
     // none of the session stays on their page
     assert.equal(await page.locator(".cons .clines").getByText("first = 1").count(), 0);
   }
+  assert.equal(await asked.count(), 0, "the question stayed");
   assert.equal(await line(bo).inputValue(), "rest = 1");
   await inScript(ada, "# typed while away");
   await run(ada, "meanwhile = 2");
@@ -120,6 +138,7 @@ test("a right taken away and given back while the page is open: it follows by it
     await said(page, "meanwhile = 2");
     await said(page, "first = 1");
     await workspace(page).waitFor();
+    await figure(page).locator("img").waitFor();
     assert.ok(await line(page).isEnabled());
   }
   await inScript(ada, "# and again");
