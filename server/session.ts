@@ -672,7 +672,7 @@ export class JuliaSession {
 
   /** A mesh file of the folder as its figure, by one line as if typed in the Console in its folder. A folder whose own
    *  JulixPlot is too old to read one is told that instead of the line's error. */
-  drawMesh(file: string, permit?: () => boolean, by?: Pick<Run, "by" | "actor">): Run {
+  drawMesh(file: string, permit?: Permit, by?: Pick<Run, "by" | "actor">): Run {
     const line = meshLine(file);
     return this.run("console", file, line, 1, undefined, permit, by, async () => {
       const old = await this.quietNow(julia("plot-version", { NEEDS: MESH_NEEDS }), "JulixPlot's version");
