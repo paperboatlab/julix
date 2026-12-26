@@ -38,13 +38,9 @@ The name is spelt as Julia allows, so `motor-test.pbr` becomes `motor_test`. Whe
 
 The **Variables** tab has the row `tank`, and below it a row for each signal: its name, how many samples it has, its unit and a small curve.
 
-> [!note] Picture: julix-look-at-a-results-file-signals
-> **Shows:** the Workspace after `tank.pbr` was loaded: the variable `tank` with its two signals `level` and `flow` and their small curves.
-> **State:** a folder `tank` with `save.jl` of this page, run once with F5, so Julia runs; `tank.pbr` clicked in **Files**; **Variables** tab; no signal open.
-> **Labels:** 1 the row of the variable `tank`, 2 the row of the signal `level`, 3 the small curve of `flow`, 4 the field **Filter variables**.
-> **Crop:** the Workspace, from its head to a little below the last signal.
-> **Alt:** The Workspace with a variable and, below it, two signals with their sizes, units and curves.
-> **Caption:** The variable of the file (1) and its signals: each row has the name, the number of samples and the unit (2), and a curve (3). **Filter variables** (4) finds a signal by its name.
+![The Workspace with a variable and, below it, two signals with their sizes, units and curves.](../../shots/julix-look-at-a-results-file-signals-light.webp)
+
+*The variable of the file (1) and its signals: each row has the name, the number of samples and the unit (2), and a curve (3). **Filter variables** (4) finds a signal by its name.*
 
 **Filter variables** finds a signal by its name, or by what the file calls it. At most 50 signals of a file are listed. A line below them says how many there are, and you filter for one of the others.
 
@@ -54,13 +50,9 @@ A script that loads a results file of the folder, as in `r = load_results("tank.
 
 Click the row `level`. The plot opens below it, with its keys above it.
 
-> [!note] Picture: julix-look-at-a-results-file-plot
-> **Shows:** the signal `level` open as a plot, with the buttons above it and the legend below.
-> **State:** as for `julix-look-at-a-results-file-signals`, then a click on the row `level`; the view as it opens, no cursors.
-> **Labels:** 1 the choice time, x–y, fft, 2 cursors, 3 zoom, pan and the button that shows all the data, 4 signals, 5 the ⋮ menu.
-> **Crop:** the Workspace, the open signal with its plot and legend.
-> **Alt:** The level of the tank plotted over ten seconds, with the buttons of the plot above it.
-> **Caption:** A signal open as a plot: what is drawn against what (1), the cursors (2), zoom and pan (3), the signals shown (4) and the menu with the exports (5).
+![The level of the tank plotted over ten seconds, with the buttons of the plot above it.](../../shots/julix-look-at-a-results-file-plot-light.webp)
+
+*A signal open as a plot: what is drawn against what (1), the cursors (2), zoom and pan (3), the signals shown (4) and the menu with the exports (5).*
 
 | Button and key | What it does |
 | --- | --- |
