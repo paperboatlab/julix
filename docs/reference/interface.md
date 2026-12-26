@@ -115,6 +115,8 @@ A click on a script shows it in the preview tab, and a double click keeps the ta
 
 A click on a mesh file, `.stl`, `.obj` or `.ply`, shows the part as a 3D figure in the [Figure](#figure) panel. The line that draws it stands in the [REPL](#repl), to copy into a script. Julia does the drawing, so in a folder where it hasn't started yet, Julix asks first: **Start Julia**. As long as the file stays as it is, another click shows the same figure again. A guest who may not run code gets a message instead. See [[guides/see-results/draw-a-figure#draw-a-part-from-a-file|Draw a part from a file]].
 
+A click on a results file, `.pbr`, loads it into the session as a variable, and the [Workspace](#workspace) lists its signals. In a folder where Julia isn't running, Julix offers **Load as a variable** first, and a file that was saved from a Board offers **Open in Board**. Task: [[guides/see-results/look-at-a-results-file|Look at a results file]].
+
 Choose several files with {kbd}`Ctrl` or {kbd}`Shift` and a click, or with {kbd}`Shift Up` and {kbd}`Shift Down`. {kbd}`Esc` lets them go. At the foot stands where the folder is, and for a hub *history kept*.
 
 In an example nothing can be changed, so most entries are grey. A guest of a [[guides/share/share-a-hub|shared hub]] has a shorter menu: **Download** saves a file on their own computer, and **Open to the side**, **Open in browser**, **Run**, **Reveal in file manager** and **Make a package from these…** are left out. Task: [[guides/organise/manage-files|Manage files]].
@@ -153,7 +155,7 @@ When a script names packages with `using` or `import` that this computer doesn't
 | **Install all** | Installs all of them, one after the other. The button is there from two packages on |
 | **×** | Hides the line until the script opens again |
 
-Julix looks when the script opens, when you leave a `using` or `import` line that you changed, and when a run starts. A script that calls `Pkg.activate` gets no line. [[guides/run/use-a-package#install-what-a-script-names|Use a Julia package]] has the rest.
+Julix looks when the script opens, when you leave a `using` or `import` line that you changed, and when a run starts, and it leaves a line that you are still writing alone. When it couldn't ask about a name, it looks again by itself: after half a minute, after 2 minutes and then every 10. A script that calls `Pkg.activate` gets no line. In a low window the rows of the packages give way, so that three lines of the script stay in view. [[guides/run/use-a-package#install-what-a-script-names|Use a Julia package]] has the rest.
 
 ![A script with three cells, the second one tinted.](../shots/julix-split-into-cells-rules-light.webp)
 
@@ -187,6 +189,8 @@ A page of cards with figures and values. It fills the window: **Files** and the 
 | The pin of a card | Keeps this run, while the other cards follow the next one |
 | **⋮** of a card | **Split into separate plots**, **Pin this run** or **Unpin**, **Export…**, **Remove** |
 | **×** of a card | Takes the card off. {kbd}`Ctrl Z` brings it back |
+
+**Save board as…** and **Export…** write a results file. In the browser of a [[concepts/shared-hubs|shared hub]] they ask for a name and put the file into the hub.
 
 Tasks: [[guides/see-results/build-a-board|Build a Board of results]], [[guides/see-results/arrange-a-board|Arrange a Board and compare runs]].
 
@@ -257,9 +261,11 @@ What the session holds, at the right of the window. {kbd}`Ctrl Alt B` hides and 
 
 Every variable with its name, its type and its value. **Filter variables** finds one by its name.
 
-A click on a row opens it in place: a vector or a matrix shows a table, and a time series its curve. **Open…** or a double click opens the editor, and **Copy value** copies the value. What a run of a flow recorded is listed below the run, and the signals of a [[guides/see-results/inspect-a-time-series#look-at-a-results-file|results file]] below the variable it was loaded into. You can drag a row to a Board.
+A click on a row opens it in place: a vector or a matrix shows a table, and a time series its curve. **Open…** or a double click opens the editor, and **Copy value** copies the value. What a run of a flow recorded is listed below the run. You can drag the row of a variable to a Board.
 
-Tasks: [[guides/see-results/inspect-a-variable|Look at and change a variable]], [[guides/see-results/inspect-a-time-series|Look at and edit a time series]].
+A variable that holds a [[guides/see-results/look-at-a-results-file|results file]] of the folder has a row for each signal below it, with the number of its samples, its unit and a small curve. A click on a signal opens its plot, which saves as a picture or as numbers. **Filter variables** finds a signal too, and at most 50 of a file are listed.
+
+Tasks: [[guides/see-results/inspect-a-variable|Look at and change a variable]], [[guides/see-results/inspect-a-time-series|Look at and edit a time series]], [[guides/see-results/look-at-a-results-file|Look at a results file]].
 
 ### Debug
 
@@ -353,6 +359,8 @@ A folder keeps what you delete for 30 days, and a hub as long as its settings sa
 ## Save changes?
 
 Asks when you close a script, a folder or a hub before the last changes are in the file. **Save** writes them, **Don't save** drops them, and **Cancel** closes nothing.
+
+Closing the whole window asks too. If you close Julix's window before your work is saved, it asks *Save changes to swingup.jl?*, with **Save**, **Don't save** and **Cancel**. For more than one file the title gives their number, and their names stand below it. When a file can't be written, the window stays open and the question says why. When Julix runs in a tab of a browser, the browser shows a warning of its own, which names no file.
 
 ## Changed on disk
 

@@ -13,14 +13,14 @@ Below its words, each entry says what kind it is:
 | Warning | It worked in part, or in another way than you may expect |
 | Error | It didn't work. The entry says why, and what helps |
 
-Names in braces, such as `{name}`, stand for what the message fills in. These are the messages behind most questions:
+A name in italics or in braces stands for what the message fills in. These are the messages behind most questions:
 
 | About | Messages |
 | --- | --- |
 | Julia | [Julia didn't start](messages.md#julix.msg.julia-not-started), [Julia can't run now](messages.md#julix.msg.julia-cant-run), [the package manager stopped](messages.md#julix.msg.package-manager-stopped) |
-| Your files | [Couldn't save](messages.md#julix.msg.save-failed), [changed on disk](messages.md#julix.msg.changed-on-disk), [is an example](messages.md#julix.msg.example-locked) |
+| Your files | [Couldn't save](messages.md#julix.msg.save-failed), [changed on disk](messages.md#julix.msg.changed-on-disk), [is an example](messages.md#julix.msg.example-locked), [is a results file](messages.md#julix.msg.results-file) |
 | Figures | [Not saved as JPG](messages.md#julix.msg.figure-format-refused), [only the newest figures save as SVG](messages.md#julix.msg.figure-svg-not-kept) |
-| Boards | [isn't a Board file](messages.md#julix.msg.board-file-bad), [another file has the name](messages.md#julix.msg.board-pbr-exists) |
+| Boards | [isn't a Board file](messages.md#julix.msg.board-file-bad), [another file has the name](messages.md#julix.msg.board-pbr-exists), [the results service doesn't answer](messages.md#julix.msg.results-service) |
 | Packages | [JulixBase isn't installed](messages.md#julix.msg.comes-missing), [the package of an example wasn't installed](messages.md#julix.msg.example-package-failed) |
 
 ## All messages
