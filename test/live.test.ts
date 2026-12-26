@@ -783,12 +783,17 @@ test("closing a shared hub's window: the script the hub hasn't written is named,
 }, async (t) => {
   const w = await windows();
   t.after(() => w.close());
-  // while set, a Save waits on its way to the host; `cut`: it never gets there
+  // while set, a Save waits on its way to the host; `cut`: it never gets there; `joining`: nor does the page's next join
   let hold: Promise<void> | undefined,
+    joining: Promise<void> | undefined,
     asked = false,
     cut = false;
   const a = await w.open("Rae", 1, async (page) => {
     await page.addInitScript(TOLD);
+    await page.route("**/join", async (route) => {
+      await joining;
+      await route.continue();
+    });
     await page.route("**/save", async (route) => {
       if (cut) return route.abort();
       if (hold) {
@@ -813,12 +818,38 @@ test("closing a shared hub's window: the script the hub hasn't written is named,
   assert.equal(w.folder.read(file), start);
   cut = true;
   assert.equal(await saveNamed(a), "Disconnected");
+  let joined!: () => void;
+  joining = new Promise<void>((r) => {
+    joined = r;
+  });
   cut = false;
   await a.waitForFunction(() => !document.querySelector("header [role=status]")?.textContent?.includes("Disconnected"));
   fs.chmodSync(target, 0o644);
-  assert.equal(await saveNamed(a), "saved");
+  // a Save while the page is still joining again: it waits for the hub's answer, not the earlier write's
+  const again = saveNamed(a);
+  await a.waitForTimeout(500);
+  joined();
+  assert.equal(await again, "saved");
   await named(a, []);
   assert.equal(w.folder.read(file), start.replace("x", "heldx"));
+
+  // the Retry save key likewise, pressed once while the page joins again
+  fs.chmodSync(target, 0o444);
+  await type(a, "more");
+  await a.getByText(/Write failed/).waitFor();
+  cut = true;
+  assert.equal(await saveNamed(a), "Disconnected");
+  joining = new Promise<void>((r) => {
+    joined = r;
+  });
+  cut = false;
+  await a.waitForFunction(() => !document.querySelector("header [role=status]")?.textContent?.includes("Disconnected"));
+  fs.chmodSync(target, 0o644);
+  await a.getByText("Retry save", { exact: true }).click();
+  await a.waitForTimeout(500);
+  joined();
+  await named(a, []);
+  assert.equal(w.folder.read(file), start.replace("x", "heldmorex"));
 
   // another types on before the Save gets there: the hub has what was asked for, so that is no failure
   const b = await w.open("Sam", 2);

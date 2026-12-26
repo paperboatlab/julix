@@ -24,6 +24,17 @@ const agreed = new WeakMap<Connection, number>();
 const lone = (c: Connection) => c.recovery.size > (agreed.get(c) ?? 0);
 /** Text of a live file the hub hasn't saved, or a draft of it still in this page. */
 const unsent = (c: Connection) => lone(c) || (c.session.status().joined && c.session.status().head !== "saved");
+/** A Save that is answered for itself. While the page joins again, or while others type on, the session gets no word of
+ *  the hub for it, and what it says meanwhile may be of an earlier write: it is asked again, for a few seconds. */
+async function saveAnswered(session: Connection["session"]): Promise<{ saved: boolean; why?: string }> {
+  const till = Date.now() + 5000;
+  let r: { saved: boolean; why?: string } = await session.save();
+  while (!r.saved && !r.why && !session.status().away && Date.now() < till) {
+    await new Promise((done) => setTimeout(done, 200));
+    r = await session.save();
+  }
+  return r;
+}
 /** The hub this page is served under: what it holds, and its sign-out. */
 export const hubPage = sharedHubPage("../");
 function readRecent() {
@@ -154,7 +165,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   async function saveUnsaved() {
     const c = connection;
     if (!c) return;
-    const r: { saved: boolean; why?: string } = await c.session.save();
+    const r = await saveAnswered(c.session);
     if (c.session.status().away) throw new Error("Disconnected");
     if (lone(c)) throw new Error("The hub has not saved what you typed yet.");
     // without a reason it is no failure: others typed on while the hub was asked, and the hub has their words
@@ -318,7 +329,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     copyExample,
   };
   const save = () => {
-    if (s?.joined && !s.away && !s.off) void session?.save();
+    if (session && s?.joined && !s.away && !s.off) void saveAnswered(session);
   };
   // What takes a sentence stands above the text, in its own panel: a file that was trashed or deleted, with what can be
   // done, or why what was typed isn't in the file. The top bar keeps its place for one word.
