@@ -29,6 +29,7 @@ import {
 } from "./packages.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
 import { say } from "../shared/messages.ts";
+import { MESH_NEEDS, meshLine } from "../shared/meshes.ts";
 import { elementType, type Num, readNum } from "../shared/numbers.ts";
 import {
   type Breakpoint,
@@ -669,6 +670,17 @@ export class JuliaSession {
     });
   }
 
+  /** A mesh file of the folder as its figure, by one line as if typed in the Console in its folder. A folder whose own
+   *  JulixPlot is too old to read one is told that instead of the line's error. */
+  drawMesh(file: string, permit?: Permit, by?: Pick<Run, "by" | "actor">): Run {
+    const line = meshLine(file);
+    return this.run("console", file, line, 1, undefined, permit, by, async () => {
+      const old = await this.quietNow(julia("plot-version", { NEEDS: MESH_NEEDS }), "JulixPlot's version");
+      if (old) throw new Error(say("julix.msg.mesh-old-julixplot", { version: old, needs: MESH_NEEDS }).title);
+      return line;
+    });
+  }
+
   /** A run, its turn come: in the session (started first if need be), in its file's folder, its parts one after
    *  another; then its variables, and the run as it ended. `named`: its code, when only the session can say it, asked
    *  in the folder it runs in. */
@@ -687,15 +699,15 @@ export class JuliaSession {
       out.send();
       t0 = Date.now();
       await this.enterFolder(s, run);
-      if (named) {
-        run.code = await named();
-        this.emit({ type: "run", run });
-      }
       run.runtime = {
         name: s.rt.hello?.runtime.name ?? "",
         version: s.rt.hello?.runtime.version ?? "",
         backend: s.lease.backend,
       };
+      if (named) {
+        run.code = await named();
+        this.emit({ type: "run", run });
+      }
       const result = await this.evalParts(s, run, out, guard, debug);
       if (result?.data?.[FIGURE]) {
         // a run's last value: kept from `ans` (the keep prints its count, `ans` stays)

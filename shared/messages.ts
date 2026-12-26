@@ -846,6 +846,18 @@ export const MESSAGES = msg([
     fix: "Run the scripts to fill the cards.",
   },
 
+  // ── meshes ──
+  {
+    id: "julix.msg.mesh-old-julixplot",
+    level: "error",
+    from: "server",
+    title: "This folder uses JulixPlot {version}. A 3D model needs {needs} or newer.",
+    params: { version: "the JulixPlot the folder's environment has", needs: "the first that reads a mesh file" },
+    meaning:
+      "A mesh file (.stl, .obj or .ply) was opened, and the folder's own environment pins a JulixPlot that can't read one.",
+    fix: "Update JulixPlot in the folder's environment, then restart the Julia session.",
+  },
+
   // ── Make a package ──
   {
     id: "julix.msg.package-name",

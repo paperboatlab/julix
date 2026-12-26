@@ -29,13 +29,16 @@ async function folder() {
   quietCli(bin);
   const d = await daemon(tmp);
   const hold = { until: Promise.resolve() };
+  // what the session answers when asked whether its JulixPlot is too old: its version then
+  const plot: { old?: string } = {};
+  d.on.print = (_, cell) => (cell === "julix: JulixPlot's version" ? plot.old : undefined);
   d.on.eval = (code, cell) => {
     if (!code.includes("JulixPlot.mesh(")) return;
     ran.push({ code, cell });
     return hold.until.then(() => ({ "text/plain": "FigureAxisPlot()", [FIGURE]: SCENE }));
   };
   const options: ServerOptions = { tmp, bin, daemon: d.sock };
-  return { dir, ran, hold, options, close: d.close };
+  return { dir, ran, hold, plot, options, close: d.close };
 }
 
 const ended = async (app: Started, id: string) => {
@@ -89,6 +92,39 @@ test("a mesh is drawn once: again when the file changed, not while its run is on
     assert.equal((await mesh("main.jl")).status, 400);
     assert.ok((await mesh("../arm.stl")).status >= 400);
     assert.equal(f.ran.length, 2);
+  } finally {
+    await app.close();
+    f.close();
+  }
+});
+
+test("a folder whose JulixPlot can't read a mesh is told so in place of the line's error", async () => {
+  const f = await folder();
+  const app = await startServer(f.dir, f.options);
+  try {
+    const mesh = async () => (await app.call("POST", "/api/mesh", { path: "meshes/arm.obj" })).json.run.id as string;
+    f.plot.old = "0.2.1";
+    const run = await ended(app, await mesh());
+    assert.deepEqual(
+      [run.state, run.code, run.outputs],
+      [
+        "failed",
+        meshLine("arm.obj"),
+        [
+          {
+            type: "error",
+            error: { type: "julix", message: "This folder uses JulixPlot 0.2.1. A 3D model needs 0.2.5 or newer." },
+          },
+        ],
+      ],
+    );
+    assert.equal(f.ran.length, 0); // the line wasn't run
+    assert.equal(run.runtime?.version, "1.11.9"); // the Workspace is headed by it, as after any run
+
+    // updated: the next click draws it
+    f.plot.old = undefined;
+    assert.equal((await ended(app, await mesh())).state, "done");
+    assert.equal(f.ran.length, 1);
   } finally {
     await app.close();
     f.close();

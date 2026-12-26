@@ -579,6 +579,11 @@
       "title": "{name} opened as {board}"
     },
     {
+      "id": "julix.msg.mesh-old-julixplot",
+      "kind": "message",
+      "title": "This folder uses JulixPlot {version}. A 3D model needs {needs} or newer."
+    },
+    {
       "id": "julix.msg.package-name",
       "kind": "message",
       "title": "{name} isn't a package name: a-z, 0-9 and -"

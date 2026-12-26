@@ -5,8 +5,8 @@ import path from "node:path";
 
 /** A paperboatd whose Julia answers everything at once; `leases` are the modes of the leases asked for, `warmups` how
  *  often Julia was told to load the folder's packages. `on` is what a test does as one of these happens; a warm-up it
- *  answers with `false` says JulixPlot didn't load; what `eval` gives for a run's code is what the run shows; `ps` and
- *  `logs` are the leases it lists and what every lease's log says. */
+ *  answers with `false` says JulixPlot didn't load; what `eval` gives for a run's code is what the run shows, what
+ *  `print` gives is what it prints; `ps` and `logs` are the leases it lists and what every lease's log says. */
 export async function daemon(dir: string) {
   const sock = path.join(dir, "d.sock"),
     ipc = path.join(dir, "ipc");
@@ -22,6 +22,7 @@ export async function daemon(dir: string) {
     logs?: () => string;
     warmup?: () => boolean;
     eval?: (code: string, cell: string) => Record<string, string> | Promise<Record<string, string>> | undefined;
+    print?: (code: string, cell: string) => string | undefined;
   } = {};
   const frame = (c: net.Socket, m: object) => {
     const body = Buffer.from(JSON.stringify(m));
@@ -44,6 +45,8 @@ export async function daemon(dir: string) {
           warmups.push(true);
           loads = on.warmup?.() ?? true;
         }
+        const printed = m.op === "eval" ? on.print?.(m.args.code, m.args.cell) : undefined;
+        if (printed) frame(c, { type: "stream", id: m.id, name: "stdout", text: printed });
         void Promise.resolve(m.op === "eval" ? on.eval?.(m.args.code, m.args.cell) : undefined).then((data) =>
           frame(
             c,
