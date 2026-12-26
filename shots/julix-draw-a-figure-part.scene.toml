@@ -1,0 +1,49 @@
+version = 1
+app = "julix"
+name = "julix-draw-a-figure-part"
+
+[shots]
+date = "2026-12-18T10:00:00"
+
+[open]
+launch = "julix"
+folder = "parts"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "bracket.obj" }
+# Julix asks before it starts Julia; the second theme finds it running
+[[step]]
+eval = "new Promise((ok) => setTimeout(() => { [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Start Julia')?.click(); ok(1); }, 3000))"
+[[step]]
+eval = "new Promise((ok, no) => { const t0 = Date.now(), t = setInterval(() => { if (document.querySelector('[data-help=\"julix.panel.figure\"] canvas')) { clearInterval(t); ok(1); } else if (Date.now() - t0 > 280000) { clearInterval(t); no(new Error('no figure')); } }, 1000); })"
+[[step]]
+sleep = 5
+[[step]]
+click = { label = "Hide Workspace" }
+[[step]]
+sleep = 2
+# a click in the plot, then + brings the part closer
+[[step]]
+click = { css = "[data-help=\"julix.panel.figure\"] canvas" }
+[[step]]
+press = "+"
+[[step]]
+press = "+"
+[[step]]
+press = "+"
+# the part is the picture: the Figure panel takes half of the room beside Files
+[[step]]
+click = { label = "Figure width" }
+[[step]]
+press = "Shift+ArrowLeft"
+[[step]]
+press = "Shift+ArrowLeft"
+[[step]]
+press = "Shift+ArrowLeft"
+[[step]]
+eval = "document.activeElement.blur()"
+[[step]]
+hover = { help = "julix.panel.console" }
+[[step]]
+sleep = 2

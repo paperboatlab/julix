@@ -110,6 +110,7 @@ import { BoardView } from "./board/BoardView.tsx";
 import { saveBoard } from "./board/saveBoard.ts";
 import { boardOf } from "./board/boardResults.ts";
 import { useBoards } from "./board/useBoards.ts";
+import { useUnsaved } from "./useUnsaved.ts";
 import { isMesh } from "../shared/meshes.ts";
 
 /** Screenshot and annotate's files, as base64 for the server (POST /api/screenshots). */
@@ -560,8 +561,10 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     moved,
     unsavedAt: localUnsaved,
     unsavedTexts,
+    whyNot,
     resume: resumeDocument,
     letGo,
+    letGone,
     textNow: localTextNow,
     text: localText,
     focusWhenShown,
@@ -1015,6 +1018,9 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const julia = runs.findLast((r) => r.runtime)?.runtime;
   // in a window too narrow for the bar's keys: icons only (the kit's useBarFit; the menus one Menu key)
   const bar = useBarFit();
+
+  // what closing the window would lose, said to whoever closes it (useUnsaved.ts)
+  useUnsaved({ unsaved: unsavedTexts, whyNot, settle, letGone, boards: () => boardsNow.current, guest });
 
   if (guest?.ended) return guest.ended;
   return (

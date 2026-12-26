@@ -12,7 +12,7 @@ import { serveShared, type Access } from "../server/shared.ts";
 import { BOARDS } from "../shared/boards.ts";
 import { daemon } from "./daemon.ts";
 import { download, twoEdits } from "./draftCopy.ts";
-import { launch, skip } from "./browser.ts";
+import { launch, named, saveNamed, skip, TOLD } from "./browser.ts";
 import { otherWriter } from "./otherWriter.ts";
 import { listening, portOf } from "./server.ts";
 
@@ -775,6 +775,68 @@ test("a replacement during Save survives a delayed failure, retry and reopen", {
   await a.reload();
   await a.locator(".cm-line").filter({ hasText: "nextfresh" }).waitFor();
   assert.equal(w.folder.read(file), `next${replacement}`);
+});
+
+test("closing a shared hub's window: the script the hub hasn't written is named, and Save writes it or says why it can't", {
+  skip,
+  timeout: 45_000,
+}, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  // while set, a Save waits on its way to the host; `cut`: it never gets there
+  let hold: Promise<void> | undefined,
+    asked = false,
+    cut = false;
+  const a = await w.open("Rae", 1, async (page) => {
+    await page.addInitScript(TOLD);
+    await page.route("**/save", async (route) => {
+      if (cut) return route.abort();
+      if (hold) {
+        asked = true;
+        await hold;
+      }
+      await route.continue();
+    });
+  });
+  await a.getByText("saved", { exact: true }).waitFor();
+  await named(a, []);
+  const type = async (page: typeof a, text: string) => {
+    await page.locator(".cm-content").focus();
+    await page.keyboard.insertText(text);
+  };
+  const target = w.folder.resolve(file);
+  fs.chmodSync(target, 0o444);
+  await type(a, "held");
+  await a.getByText(/Write failed/).waitFor();
+  await named(a, [file]);
+  assert.notEqual(await saveNamed(a), "saved");
+  assert.equal(w.folder.read(file), start);
+  cut = true;
+  assert.equal(await saveNamed(a), "Disconnected");
+  cut = false;
+  await a.waitForFunction(() => !document.querySelector("header [role=status]")?.textContent?.includes("Disconnected"));
+  fs.chmodSync(target, 0o644);
+  assert.equal(await saveNamed(a), "saved");
+  await named(a, []);
+  assert.equal(w.folder.read(file), start.replace("x", "heldx"));
+
+  // another types on before the Save gets there: the hub has what was asked for, so that is no failure
+  const b = await w.open("Sam", 2);
+  await b.locator(".cm-content").waitFor();
+  let release!: () => void;
+  hold = new Promise<void>((r) => {
+    release = r;
+  });
+  await type(a, "mine");
+  await named(a, [file]);
+  const saving = saveNamed(a);
+  for (let i = 0; i < 100 && !asked; i++) await a.waitForTimeout(50);
+  assert.ok(asked, "the Save is on its way");
+  await type(b, "theirs");
+  await a.waitForFunction(() => document.querySelector(".cm-content")?.textContent?.includes("theirs"));
+  release();
+  assert.equal(await saving, "saved");
+  await named(a, []);
 });
 
 test("joining a held edit cannot claim Saved and a replacement wins after retry", { skip }, async (t) => {

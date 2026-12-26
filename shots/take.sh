@@ -11,6 +11,10 @@ mkdir -p "$here/../docs/shots"
 failed=()
 # one scene; the shared hub with two guests needs two browsers, which guest/guest.mjs drives before shots draws
 take() {
+  # what an earlier scene leaves in the test copy: empty folders that Shots won't write over, and a hub on the list at
+  # ~/tank, where Julix then opens no plain folder
+  rmdir "$HOME/plots" "$HOME/cart-pole" 2>/dev/null
+  paperboat hub remove /home/mei/tank --yes > /dev/null 2>&1
   if [ "$1" = julix-share-a-hub-guest ]; then
     "$(dirname "$(dirname "$(command -v shots)")")/bin/inhome" node "$here/guest/guest.mjs" > /dev/null &&
       shots render "$here/$1.scene.toml" > /dev/null

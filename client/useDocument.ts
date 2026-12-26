@@ -8,6 +8,7 @@ import { DocStates } from "@paperboatlab/ui/editor";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { EditorView } from "@codemirror/view";
 import { type RefObject, useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { api, type Workspace } from "./api.ts";
 import { toast } from "./help.ts";
 import { isAway, isOtherPlace } from "./place.ts";
@@ -83,6 +84,8 @@ export function useDocument(o: DocumentOf) {
   /** How many times `p` has been asked about: a save made before a later question is out of date. */
   const questions = (p: string) => asked.current.get(p)?.times ?? 0;
   const unsaved = useRef(new Map<string, number>()); // a file that failed to save: its toast, till a save goes through
+  // why the last save of a file didn't write it, for whoever asked to save all before closing the window
+  const whys = useRef(new Map<string, string>());
   // the window's kept editor states (paperboat-ui#205): a script's undo, cursor and scroll while another shows
   const [docStates] = useState(() => new DocStates());
   // a file's writes on their way: the next one waits for them, so a request held back can't land over newer text
@@ -111,14 +114,19 @@ export function useDocument(o: DocumentOf) {
   // their tabs never go to make room for another
   // biome-ignore lint/correctness/useExhaustiveDependencies: leftNow says `left` changed
   useEffect(() => dispatch({ type: "tabs/held", paths: [...left.current.keys()] }), [leftNow, dispatch]);
+  /** The script the draft is of: for a moment after another shows, not the shown one. */
+  const drafted = () => (draftRef.current === null ? null : draftOf.current);
   /** Whether the script has typing that isn't on disk, shown or not: its tab's dot. */
-  const unsavedAt = (p: string) => left.current.has(p) || (p === currentRef.current && draftRef.current !== null);
+  const unsavedAt = (p: string) => left.current.has(p) || drafted() === p;
   const unsavedPaths = () => {
-    const c = currentRef.current;
-    return c && draftRef.current !== null ? [c, ...left.current.keys()] : [...left.current.keys()];
+    const d = drafted();
+    return d === null ? [...left.current.keys()] : [d, ...[...left.current.keys()].filter((p) => p !== d)];
   };
+  /** What is typed in `p`, else its text as read; "" for a script that is neither typed in nor shown. */
   const textOf = (p: string) =>
-    (p === currentRef.current ? draftRef.current : null) ?? left.current.get(p)?.text ?? docRef.current?.text ?? "";
+    (drafted() === p ? draftRef.current : null) ??
+    left.current.get(p)?.text ??
+    (docRef.current?.path === p ? docRef.current.text : "");
   /** The text on disk shown: a new file mounts with it; the one that shows takes it in place
    *  as one step Ctrl Z takes back, and it isn't unsaved typing. */
   const fromDisk = useCallback(
@@ -193,15 +201,21 @@ export function useDocument(o: DocumentOf) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it
   const write = useCallback(
     async (p: string, text: string, since: number) => {
+      whys.current.delete(p);
       if (readOnly) {
         show(toast("julix.msg.example-no-save", { name: baseName(p) }));
         return false;
       }
-      if (p === currentRef.current && asking()) return false; // the page asks which stays first
+      const changed = () => whys.current.set(p, toast("julix.msg.changed-on-disk", { path: baseName(p) }).title);
+      if (p === currentRef.current && asking()) {
+        changed();
+        return false; // the page asks which stays first
+      }
       if (isAway() || gone.current) return false; // kept here till this window's folder or hub is open again, or let go
       const id = unsaved.current.get(p);
       // asked since this save was made: the same text on disk is not asked about again, whatever the answer was
       const ask = (d: Doc) => {
+        changed();
         const again = questions(p) !== since && asked.current.get(p)?.hash === d.hash;
         if (currentRef.current === p && !again) setTheirs(d);
       };
@@ -248,13 +262,9 @@ export function useDocument(o: DocumentOf) {
           return false;
         }
         // autosave retries on the next pause; one toast per file, not one per try
-        unsaved.current.set(
-          p,
-          show({
-            id,
-            ...toast("julix.msg.save-failed", { name: baseName(p), error: String((e as Error).message ?? e) }),
-          }),
-        );
+        const error = String((e as Error).message ?? e);
+        whys.current.set(p, error);
+        unsaved.current.set(p, show({ id, ...toast("julix.msg.save-failed", { name: baseName(p), error }) }));
         return false;
       }
     },
@@ -301,8 +311,10 @@ export function useDocument(o: DocumentOf) {
   // Discard changes, on another folder or hub than the window's (OtherPlace.tsx): nothing more of it is saved, and
   // loading the page again asks nothing
   const gone = useRef(false);
+  const [letGone, setLetGone] = useState(false);
   const letGo = () => {
     gone.current = true;
+    flushSync(() => setLetGone(true)); // at once: the page is loaded next, and nothing may ask about that
   };
   // save what is typed after a pause (700 ms after the last key); the file is the record
   const autosave = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -324,14 +336,6 @@ export function useDocument(o: DocumentOf) {
   }, [ws, current, load]);
   // before a script with unsaved typing closes, alone or with its folder or hub, Unsaved asks: Save, Don't save,
   // Cancel; one script at a time
-  const dirty = unsavedPaths().length > 0;
-  // and leaving the page (a reload, a morph, the window closing) asks while one is, unless all of them were let go
-  useEffect(() => {
-    if (!dirty) return;
-    const ask = (e: BeforeUnloadEvent) => void (gone.current || e.preventDefault());
-    addEventListener("beforeunload", ask);
-    return () => removeEventListener("beforeunload", ask);
-  }, [dirty]);
   const guard = (what: string | undefined, then: () => void) => {
     const path = unsavedPaths()[0];
     if (path) setClosing({ path, what, run: () => guard(what, then) });
@@ -350,6 +354,7 @@ export function useDocument(o: DocumentOf) {
   };
   /** Unsaved's Save: true once it is on disk; else the script shows, with why (or what changed there). */
   const saveOf = async (p: string) => {
+    if (!unsavedAt(p)) return true; // written by now, by a save that was on its way: nothing of it to write
     const ok = await save(p, textOf(p));
     if (!ok && p !== currentRef.current) dispatch({ type: "tabs/open", path: p, keep: true });
     return ok;
@@ -430,8 +435,11 @@ export function useDocument(o: DocumentOf) {
     moved,
     unsavedAt,
     unsavedTexts: () => unsavedPaths().map((path) => ({ path, text: textOf(path) })),
+    /** Why the last save of `p` didn't write it. */
+    whyNot: (p: string) => whys.current.get(p),
     resume,
     letGo,
+    letGone,
     textNow,
     text,
     focusWhenShown,
