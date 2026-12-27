@@ -570,6 +570,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const {
     doc: localDoc,
     docRef,
+    editorKey,
     docStates,
     fromDisk,
     reread,
@@ -735,9 +736,10 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const saveNow = () => (guest ? guest.save() : saveShown());
   // Save as onto another file of the folder. What is unsaved there goes with it, which no picker's own Replace knows:
   // asked here, first (julix#340)
-  const saveOver = (p: string, body: string) => {
+  const saveOver = (p: string, body: string, saved?: () => void) => {
     const go = () =>
       saveOnto(p, body).then(() => {
+        saved?.();
         reload();
         open(p);
       }, fail);
@@ -751,6 +753,21 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
         danger: true,
         wait: true,
         run: go,
+      });
+  };
+  // the hub picker's Save. A script that is in the trash or gone leaves its tab to the new file, as a guest's does
+  const savePicked = (p: string) => {
+    const from = current,
+      body = textNow();
+    if (!from || !scripts.astray(from)) {
+      if (p === from) save(p, body);
+      else saveOver(p, body);
+    } else if (p === from)
+      saveOnto(p, body).then(() => reread(p), fail); // made anew under its own name
+    else
+      saveOver(p, body, () => {
+        discard(from);
+        dispatch({ type: "tabs/close", paths: [from] });
       });
   };
   // Save as…: in a hub, our picker over it; in a Paperboat window, the system's dialog; in a browser, a download
@@ -1244,6 +1261,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     readOnly={readOnly}
                     onNewScript={() => newScript("")}
                     doc={doc}
+                    editorKey={editorKey}
                     docStates={docStates}
                     text={textNow()}
                     onEdit={edited}
@@ -1255,6 +1273,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     onBreakpointsMoved={moveBreakpoints}
                     onFigure={(run, n) => showFigure({ run, n })}
                     appTheme={appTheme}
+                    onSaveAs={saveAs}
                     run={{
                       cell: (c, l) => run("cell", c, l),
                       line: (c, l) => run("line", c, l),
@@ -1413,10 +1432,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
               files={tree.files}
               current={current}
               onOpen={(p) => open(p)}
-              onSave={(p) => {
-                if (p === current) save(current, textNow());
-                else saveOver(p, textNow());
-              }}
+              onSave={savePicked}
               onFolder={(p) => switchTo({ name: baseName(p), path: p }, () => api.workIn({ kind: "folder", path: p }))}
               onCopy={copyTo}
               onFile={openAbs}

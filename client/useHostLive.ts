@@ -2,7 +2,8 @@
 // shown joins it (server/hostShare.ts passes the requests on), the editor sends what is typed there and takes what the
 // others type, and the share writes the file. When the share ends, or the script is left, the page saves it itself
 // again. No word goes missing either way: what is typed by then goes into the next copy, and where both changed the
-// same lines the page asks, as for any change on disk.
+// same lines the page asks, as for any change on disk. A script whose file goes to the trash, or nowhere, is written by
+// nobody: its text stays under a line with Restore, and goes into the file once that is read again (useDocument.ts).
 import { ChangeSet, type EditorState, Transaction } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { FileTextSession, fileTextHistory, followView } from "@paperboatlab/collab/client";
@@ -13,7 +14,7 @@ import { peerLayer } from "@paperboatlab/ui/editor/peers";
 import { mediaOf } from "@paperboatlab/ui/files";
 import { type RefObject, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { api } from "./api.ts";
-import { saveAnswered } from "./guest.tsx";
+import { NOT_RESTORED, saveAnswered } from "./guest.tsx";
 import { connect, type Via } from "./live.ts";
 import { placeHeaders, placeQuery } from "./place.ts";
 import { editorText } from "./scriptText.ts";
@@ -30,6 +31,13 @@ function asFile(text: string, as: string) {
     changes = mergeSpec(file.editor, text, false)?.changes;
   return fileText.write(changes ? fileText.apply(file, ChangeSet.of(changes, doc.length), "local") : file);
 }
+
+/** The newest trash entry that has the file at `path`. */
+const trashEntry = (path: string) =>
+  api.trashed().then(
+    (t) => t.list.find((e) => path === e.path || path.startsWith(`${e.path}/`))?.id,
+    () => undefined,
+  );
 
 /** A session that knows what the file holds: the share says when it has written. */
 class HostSession extends FileTextSession {
@@ -119,6 +127,8 @@ export function useHostLive(o: {
     refused = useRef(""),
     /** A script whose file was in the trash or gone: asked for again once it is read again. */
     away = useRef("");
+  /** Why Restore didn't. */
+  const [failed, setFailed] = useState("");
   const [turn, again] = useReducer((n: number) => n + 1, 0);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
 
@@ -262,6 +272,7 @@ export function useHostLive(o: {
     if (c.at !== l.path) {
       const from = l.path,
         to = c.at;
+      latest.current.docs.docStates.rename(from, to); // the editor stays, under the new name
       latest.current.docs.moved(from, to);
       latest.current.renamed(from, to);
     }
@@ -330,7 +341,11 @@ export function useHostLive(o: {
     const session = c.session as HostSession;
     // left for another script: what waits goes to the share first, which writes it
     if (why === "left" && (await c.depart())) return;
-    const d = c.trashed || c.lost ? undefined : await api.file(l.path).catch(() => undefined);
+    const read = await api.file(l.path).catch((e: { status?: number }) => e.status);
+    const d = typeof read === "object" ? read : undefined;
+    // no file at this name any more: the share said where it went, or the trash is asked
+    const missing = !d && (read === 404 || !!c.trashed || c.lost);
+    const entry = missing ? (c.trashed ?? (await trashEntry(l.path))) : undefined;
     const o = latest.current,
       here = o.currentRef.current === l.path,
       shown = here ? editor.current : null;
@@ -339,14 +354,24 @@ export function useHostLive(o: {
     const typed = o.draftRef.current;
     if (here && shown !== v && typed !== null)
       mine = merge3(lines(o.docs.docRef.current?.text ?? ""), lines(typed), mine).text;
-    if (!d) {
-      // it can't be read now (another folder is open, or it is in the trash): what it held is what was typed over
-      const held = session.file ?? session.text,
-        now = asFile(mine, held);
-      o.docs.wrote(l.path, held);
-      o.docs.takeBack({ path: l.path, text: held, hash: "" }, now === held ? null : now);
-      return;
-    }
+    if (d) return putBack(l, session, d, mine, shown);
+    // it can't be read now (it is in the trash, or another folder is open): what it held is what was typed over
+    const held = session.file ?? session.text,
+      now = asFile(mine, held);
+    // nothing of a missing file is written: it goes into the file once that is read again
+    if (missing)
+      o.docs.lose(l.path, {
+        entry,
+        back: (file, typed) => putBack(l, session, file, lines(typed), editor.current),
+      });
+    o.docs.wrote(l.path, held);
+    o.docs.takeBack({ path: l.path, text: held, hash: "" }, now === held ? null : now);
+  }
+
+  /** The file holds `d`: what the page has, `mine`, goes into it, and is asked about where both changed the same lines. */
+  function putBack(l: Link, session: HostSession, d: Doc, mine: string, shown: EditorView | null) {
+    const o = latest.current,
+      here = o.currentRef.current === l.path;
     const disk = lines(d.text),
       written = lines(session.file ?? d.text);
     // the newest text of this page's that the file has, with whatever else came into it since
@@ -374,6 +399,7 @@ export function useHostLive(o: {
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the script shown changes
   useEffect(() => {
     refused.current = "";
+    setFailed("");
   }, [o.current]);
   const doc = o.docs.doc;
   // restored, or made again: the page has read it
@@ -390,6 +416,8 @@ export function useHostLive(o: {
     o.share > 0 &&
     o.current !== null &&
     mayBeLive(o.current) &&
+    // a file in the trash or gone has nothing to join
+    !o.docs.astray(o.current) &&
     doc?.path === o.current &&
     !doc.notText &&
     !o.theirs &&
@@ -421,9 +449,22 @@ export function useHostLive(o: {
     return () => window.removeEventListener("pagehide", gone);
   }, []);
 
+  const astray = o.current ? o.docs.astray(o.current) : undefined;
   return {
     onEditor,
     /** The live copy the editor is on. */
     connection: link.current?.ready ? link.current.c : undefined,
+    /** The shown script is in the trash or gone, and what Restore does. */
+    astray: astray && {
+      entry: astray.entry,
+      failed,
+      restore(entry: string) {
+        setFailed("");
+        api.restore(entry).then(
+          () => o.current && o.docs.reread(o.current),
+          () => setFailed(NOT_RESTORED),
+        );
+      },
+    },
   };
 }

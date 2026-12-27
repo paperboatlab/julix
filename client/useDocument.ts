@@ -35,6 +35,10 @@ export type LiveFile = {
   moved(from: string, to: string): void;
 };
 
+/** A script whose file is in the trash (`entry`) or nowhere: nothing writes it. `back` is given the file once it is read
+ *  again, and what was typed meanwhile. */
+export type Astray = { entry?: string; back(d: Doc, typed: string): void };
+
 /** What closes and what then, asked first about `path`'s unsaved typing. */
 export type Closing = { path: string; what?: string; run: () => void };
 
@@ -90,6 +94,9 @@ export function useDocument(o: DocumentOf) {
   const [doc, setDoc] = useState<Doc | null>(null);
   const docRef = useRef(doc);
   docRef.current = doc;
+  // the editor on the shown script: a new one for another script, the same one while the share renames it (moved)
+  const editor = useRef({ path: "", key: 0 });
+  if (doc && doc.path !== editor.current.path) editor.current = { path: doc.path, key: editor.current.key + 1 };
   // our own text on disk, not a change from elsewhere: a save's still on its way (its change may come back, or two
   // saves cross, autosave and :w), or the last one through (an outside write of that text loses nothing of theirs).
   // Each file's own: what was saved into one says nothing about another (julix#340)
@@ -130,6 +137,18 @@ export function useDocument(o: DocumentOf) {
   // their tabs never go to make room for another
   // biome-ignore lint/correctness/useExhaustiveDependencies: leftNow says `left` changed
   useEffect(() => dispatch({ type: "tabs/held", paths: [...left.current.keys()] }), [leftNow, dispatch]);
+  // scripts whose file went to the trash, or nowhere, while the hub was shared (useHostLive.ts): nothing of them is
+  // written till the file is read again, and `back` puts what was typed meanwhile into it
+  const astray = useRef(new Map<string, Astray>());
+  const lose = (p: string, a: Astray) => {
+    astray.current.set(p, a);
+    redraw();
+  };
+  const found = useCallback((p: string) => {
+    const a = astray.current.get(p);
+    if (a && astray.current.delete(p)) redraw();
+    return a;
+  }, []);
   /** The script the draft is of: for a moment after another shows, not the shown one. */
   const drafted = () => (draftRef.current === null ? null : draftOf.current);
   const liveAt = (p: string) => (live.current?.path === p ? live.current : undefined);
@@ -168,6 +187,8 @@ export function useDocument(o: DocumentOf) {
       api.file(p).then(
         (d) => {
           if (currentRef.current !== p) return;
+          const away = found(p);
+          if (away && draftRef.current !== null) return away.back(d, draftRef.current);
           if (draftRef.current === null) {
             if (docRef.current?.notText || docRef.current?.text !== d.text) fromDisk(d);
             // the same text in a file that was away meanwhile (trashed, then restored): known again
@@ -189,7 +210,7 @@ export function useDocument(o: DocumentOf) {
         },
       );
     },
-    [putDraft, setTheirs, fromDisk],
+    [putDraft, setTheirs, fromDisk, found],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it
   const load = useCallback(
@@ -213,16 +234,18 @@ export function useDocument(o: DocumentOf) {
       if (draftRef.current !== null && draftOf.current === p) return reread(p);
       api.file(p).then(
         (d) => {
-          if (currentRef.current === p) fromDisk(d);
+          if (currentRef.current !== p) return;
+          found(p);
+          fromDisk(d);
         },
         (e) => {
           const d = notText(p, e);
           setDoc(d);
-          if (!d) fail(e);
+          if (!d && !astray.current.has(p)) fail(e); // the line over a trashed script says it
         },
       );
     },
-    [fail, fromDisk, reread, keepLeft, putDraft],
+    [fail, fromDisk, reread, keepLeft, putDraft, found],
   );
   /** Writes `text` over the text it was typed over (the server checks). `since`: `questions(p)` when it was made. */
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it
@@ -239,6 +262,11 @@ export function useDocument(o: DocumentOf) {
         return false; // the page asks which stays first
       }
       if (isAway() || gone.current) return false; // kept here till this window's folder or hub is open again, or let go
+      const away = astray.current.get(p);
+      if (away) {
+        whys.current.set(p, away.entry ? "Moved to the trash" : "This file is no longer there");
+        return false; // kept here till the file is back
+      }
       const id = unsaved.current.get(p);
       // asked since this save was made: the same text on disk is not asked about again, whatever the answer was
       const ask = (d: Doc) => {
@@ -360,6 +388,7 @@ export function useDocument(o: DocumentOf) {
   const saveOnto = (p: string, text: string) =>
     inTurn(p, async () => {
       await api.save(p, text);
+      found(p); // made anew
       saved.current.set(p, text);
       keepLeft(p, null);
       const id = unsaved.current.get(p);
@@ -439,6 +468,7 @@ export function useDocument(o: DocumentOf) {
     live.current?.moved(from, to);
     // the editor on a share's copy isn't read again from its new name
     if (shared && under(shared, from) && docRef.current?.path === shared) {
+      editor.current.path = at(shared);
       docRef.current = { ...docRef.current, path: at(shared) };
       setDoc(docRef.current);
     }
@@ -487,6 +517,7 @@ export function useDocument(o: DocumentOf) {
   return {
     doc,
     docRef,
+    editorKey: editor.current.key,
     docStates,
     fromDisk,
     reread,
@@ -505,6 +536,10 @@ export function useDocument(o: DocumentOf) {
     adopt,
     takeBack,
     wrote,
+    lose,
+    /** What is known of a script that is in the trash or gone. */
+    astray: (p: string) => astray.current.get(p),
+    found,
     unsavedTexts: () => unsavedPaths().map((path) => ({ path, text: textOf(path) })),
     /** Why the last save of `p` didn't write it. */
     whyNot: (p: string) => whys.current.get(p),

@@ -37,6 +37,37 @@ async function type(p: Page, line: number, words: string) {
   await p.keyboard.press("End");
   await p.keyboard.type(words, { delay: 20 });
 }
+/** ` w0 w1 …`, `n` words. */
+const numbered = (n: number) => Array.from({ length: n }, (_, i) => ` w${i}`).join("");
+/** Puts the cursor at the end of line `line` (from 0) and marks the editor, to tell later that it is the same one. */
+async function cursorOn(p: Page, line: number) {
+  await p.locator(".ed .cm-line").nth(line).click();
+  await p.keyboard.press("End");
+  await p.locator(".ed .cm-content").evaluate((e: HTMLElement & { seen?: boolean }) => {
+    e.seen = true;
+  });
+}
+/** Whether the editor is the one `cursorOn` marked, and still has the keys. */
+const kept = (p: Page) =>
+  p.locator(".ed .cm-content").evaluate((e: HTMLElement & { seen?: boolean }) => ({
+    same: !!e.seen,
+    focused: document.activeElement === e,
+  }));
+/** In Files, as a person does. */
+async function rename(p: Page, from: string, to: string) {
+  await p.getByRole("treeitem", { name: from }).focus();
+  await p.keyboard.press("F2");
+  const ask = p.getByRole("dialog", { name: "Rename" });
+  await ask.locator("input").fill(to);
+  await p.keyboard.press("Enter");
+}
+async function trash(p: Page) {
+  await p.getByRole("treeitem", { name: script }).focus();
+  await p.keyboard.press("Delete");
+}
+/** The line over a script that is in the trash. */
+const inTrash = (p: Page) => p.locator(".file-strip").filter({ hasText: "Moved to the trash" });
+const restore = (p: Page) => inTrash(p).getByRole("button", { name: "Restore" }).click();
 /** The host's page says it is on the hub: its editor is on the share's copy. */
 const onShare = (p: Page) =>
   p.waitForResponse((r) => r.url().endsWith("/api/live/workspace") && r.status() === 200, { timeout: 20000 });
@@ -85,6 +116,11 @@ async function hub(t: TestContext) {
     root,
     paperboatd,
     file: (name = script) => fs.readFileSync(path.join(root, name), "utf8"),
+    scripts: () =>
+      fs
+        .readdirSync(root)
+        .filter((f) => f.endsWith(".jl"))
+        .sort(),
     async share() {
       for (let again = 0; ; again++) {
         const gate = await share(root, false);
@@ -273,7 +309,7 @@ for (const signal of ["SIGTERM", "SIGKILL"] as const)
       await type(sam, 2, " from Sam");
       const theirs = start.replace("# three", "# three from Rae").replace("# two", "# two from Sam");
       await shows(host, theirs);
-      const words = Array.from({ length: 60 }, (_, i) => ` w${i}`).join("");
+      const words = numbered(60);
       const typing = type(host, 0, words);
       await delay(1500);
       gate.child.kill(signal);
@@ -302,7 +338,7 @@ for (const signal of ["SIGTERM", "SIGKILL"] as const)
     },
   );
 
-test("the host renames the open file: a guest's next word is in the renamed one", options, async (t) => {
+test("the host renames the open file while a guest types: the guest goes on in the renamed one", options, async (t) => {
   const w = await hub(t);
   const gate = await w.share();
   const host = await w.host();
@@ -310,17 +346,14 @@ test("the host renames the open file: a guest's next word is in the renamed one"
   const rae = await w.guest(gate, "Rae"),
     sam = await w.guest(gate, "Sam");
   await live;
-  await host.getByRole("treeitem", { name: /main\.jl/ }).focus();
-  await host.keyboard.press("F2");
-  const ask = host.getByRole("dialog", { name: "Rename" });
-  await ask.locator("input").fill("renamed.jl");
-  await host.keyboard.press("Enter");
-  await until(
-    () => fs.existsSync(path.join(w.root, "renamed.jl")),
-    () => fs.readdirSync(w.root),
-  );
-  await type(rae, 2, " after the rename");
-  const next = start.replace("# two", "# two after the rename");
+  await cursorOn(rae, 2);
+  const words = numbered(60);
+  const typing = rae.keyboard.type(words, { delay: 20 });
+  await delay(500);
+  await rename(host, script, "renamed.jl");
+  await typing;
+  assert.deepEqual(await kept(rae), { same: true, focused: true });
+  const next = start.replace("# two", `# two${words}`);
   await until(
     () => fs.existsSync(path.join(w.root, "renamed.jl")) && w.file("renamed.jl") === next,
     () => fs.readdirSync(w.root),
@@ -336,6 +369,243 @@ test("the host renames the open file: a guest's next word is in the renamed one"
     () => w.file("renamed.jl"),
   );
   assert.ok(!fs.existsSync(path.join(w.root, script)));
+});
+
+test(
+  "a guest renames the script while the host types: the host's editor stays, with every word",
+  options,
+  async (t) => {
+    const w = await hub(t);
+    fs.writeFileSync(path.join(w.root, "other.jl"), "# other\n");
+    const gate = await w.share();
+    const host = await w.host();
+    const live = onShare(host);
+    const rae = await w.guest(gate, "Rae");
+    await live;
+    await cursorOn(host, 2);
+    const words = numbered(60);
+    const typing = host.keyboard.type(words, { delay: 20 });
+    await delay(500);
+    await rename(rae, script, "renamed.jl");
+    await typing;
+    assert.deepEqual(await kept(host), { same: true, focused: true });
+    const whole = start.replace("# two", `# two${words}`);
+    for (const p of [host, rae]) await shows(p, whole);
+    await until(
+      () => fs.existsSync(path.join(w.root, "renamed.jl")) && w.file("renamed.jl") === whole,
+      () => w.scripts(),
+    );
+    assert.deepEqual(w.scripts(), ["other.jl", "renamed.jl"]);
+    // its undo is kept under the new name, also while another script shows
+    await host.getByRole("treeitem", { name: "other.jl" }).click();
+    await shows(host, "# other\n");
+    await host.getByRole("tab", { name: /renamed\.jl/ }).click();
+    await shows(host, whole);
+    await host.locator(".ed .cm-content").focus();
+    for (let i = 0; i < 80 && (await shown(host)) !== start; i++) await host.keyboard.press("Control+z");
+    await shows(rae, start);
+  },
+);
+
+test(
+  "a guest trashes the script while the host types: a line says so, nothing is written till Restore",
+  options,
+  async (t) => {
+    const w = await hub(t);
+    fs.writeFileSync(path.join(w.root, "other.jl"), "# other\n");
+    const gate = await w.share();
+    const host = await w.host();
+    const live = onShare(host);
+    const rae = await w.guest(gate, "Rae"),
+      sam = await w.guest(gate, "Sam");
+    await live;
+    await cursorOn(host, 2);
+    const words = " typed as it goes to the trash";
+    const typing = host.keyboard.type(words, { delay: 100 });
+    await delay(600);
+    await trash(rae);
+    await typing;
+    await inTrash(host).waitFor();
+    await inTrash(sam).waitFor();
+    await type(host, 4, " and after");
+    const mine = start.replace("# two", `# two${words}`).replace("# three", "# three and after");
+    await shows(host, mine);
+    await delay(2000); // longer than a save waits
+    assert.deepEqual(w.scripts(), ["other.jl"]);
+    // away to another script and back: the line and the words are still there
+    await host.getByRole("treeitem", { name: "other.jl" }).click();
+    await shows(host, "# other\n");
+    assert.equal(await inTrash(host).count(), 0);
+    await host.getByRole("tab", { name: /main\.jl/ }).click();
+    await inTrash(host).waitFor();
+    await shows(host, mine);
+    await delay(1500);
+    assert.deepEqual(w.scripts(), ["other.jl"]);
+    const back = onShare(host);
+    await restore(host);
+    await until(
+      () => w.scripts().includes(script) && w.file() === mine,
+      () => `${w.scripts()}\n${w.scripts().includes(script) && w.file()}`,
+    );
+    await back;
+    assert.equal(await inTrash(host).count(), 0);
+    await shows(sam, mine);
+    assert.equal(await inTrash(sam).count(), 0);
+    // one file of the script, and the host is on the share's copy again
+    assert.deepEqual(w.scripts(), [script, "other.jl"]);
+    await type(sam, 0, " seen by the host");
+    await shows(host, mine.replace("# one", "# one seen by the host"));
+  },
+);
+
+for (const when of ["after", "before"] as const)
+  test(
+    `the share ends ${when} the host's page hears that the script is in the trash: nothing written till Restore`,
+    options,
+    async (t) => {
+      const w = await hub(t);
+      const gate = await w.share();
+      const host = await w.host();
+      const live = onShare(host);
+      const rae = await w.guest(gate, "Rae");
+      await live;
+      await type(host, 0, " h1");
+      const written = start.replace("# one", "# one h1");
+      await until(
+        () => w.file() === written,
+        () => w.file(),
+      );
+      await trash(rae);
+      await until(
+        () => !w.scripts().length,
+        () => w.scripts(),
+      );
+      if (when === "after") await inTrash(host).waitFor();
+      gate.child.kill("SIGKILL");
+      await gate.exited;
+      await inTrash(host).waitFor();
+      await type(host, 2, " typed without a share");
+      await delay(2000);
+      assert.deepEqual(w.scripts(), []);
+      const mine = written.replace("# two", "# two typed without a share");
+      await shows(host, mine);
+      await restore(host);
+      await until(
+        () => w.scripts().includes(script) && w.file() === mine,
+        () => `${w.scripts()}\n${w.scripts().includes(script) && w.file()}`,
+      );
+      assert.equal(await inTrash(host).count(), 0);
+      assert.deepEqual(w.scripts(), [script]);
+      await type(host, 4, " and on");
+      await until(
+        () => w.file() === mine.replace("# three", "# three and on"),
+        () => w.file(),
+      );
+    },
+  );
+
+test("the host reloads with words typed on a script in the trash: asked first, nothing written", options, async (t) => {
+  const w = await hub(t);
+  const gate = await w.share();
+  const host = await w.host();
+  const live = onShare(host);
+  const rae = await w.guest(gate, "Rae");
+  await live;
+  await type(host, 0, " h1");
+  const written = start.replace("# one", "# one h1");
+  await until(
+    () => w.file() === written,
+    () => w.file(),
+  );
+  await trash(rae);
+  await inTrash(host).waitFor();
+  await type(host, 2, " never written");
+  const asked: string[] = [];
+  host.on("dialog", (d) => {
+    asked.push(d.type());
+    void d.accept();
+  });
+  await host.reload();
+  await host.locator(".ed").waitFor();
+  await delay(1500);
+  assert.deepEqual(asked, ["beforeunload"]);
+  assert.deepEqual(w.scripts(), []);
+  await rae.getByRole("button", { name: "Undo", exact: true }).click();
+  await until(
+    () => w.scripts().includes(script),
+    () => w.scripts(),
+  );
+  await delay(1500);
+  assert.equal(w.file(), written);
+  assert.deepEqual(w.scripts(), [script]);
+});
+
+test(
+  "Save as… of a script in the trash: the new file takes its tab, the old one stays in the trash",
+  options,
+  async (t) => {
+    const w = await hub(t);
+    const gate = await w.share();
+    const host = await w.host();
+    const live = onShare(host);
+    const rae = await w.guest(gate, "Rae");
+    await live;
+    await trash(rae);
+    await inTrash(host).waitFor();
+    await type(host, 0, " kept elsewhere");
+    await inTrash(host).getByRole("button", { name: "Save as…" }).click();
+    const ask = host.getByRole("dialog", { name: "Save main.jl as" });
+    await ask.getByRole("textbox", { name: "File name" }).fill("kept.jl");
+    await ask.getByRole("textbox", { name: "File name" }).press("Enter");
+    const mine = start.replace("# one", "# one kept elsewhere");
+    await until(
+      () => w.scripts().includes("kept.jl") && w.file("kept.jl") === mine,
+      () => w.scripts(),
+    );
+    await shows(host, mine);
+    await until(
+      async () => (await host.getByRole("tab", { name: /main\.jl/ }).count()) === 0,
+      () => "main.jl still has a tab",
+    );
+    assert.equal(await inTrash(host).count(), 0);
+    await delay(1500);
+    assert.deepEqual(w.scripts(), ["kept.jl"]);
+  },
+);
+
+test("a run goes on as the share ends: its output comes, and the page saves the script itself", options, async (t) => {
+  const w = await hub(t);
+  let finish = () => {};
+  w.paperboatd.on.print = (code) => (code.includes("answer = 42") ? "started\n" : undefined);
+  w.paperboatd.on.eval = (code) =>
+    code.includes("answer = 42")
+      ? new Promise((done) => {
+          finish = () => done({ "text/plain": "42" });
+        })
+      : undefined;
+  const gate = await w.share();
+  const host = await w.host();
+  const live = onShare(host);
+  await w.guest(gate, "Rae");
+  await live;
+  await type(host, 1, "answer = 42");
+  await host.keyboard.press("F5");
+  await host.locator(".crun pre").filter({ hasText: "started" }).waitFor();
+  const running = host.getByRole("tab", { name: /main\.jl/ }).getByLabel("Running");
+  await running.waitFor();
+  gate.child.kill();
+  await gate.exited;
+  const typed = start.replace("# one\n", "# one\nanswer = 42");
+  await type(host, 2, " typed while it runs");
+  const whole = typed.replace("# two", "# two typed while it runs");
+  await until(
+    () => w.file() === whole,
+    () => w.file(),
+  );
+  finish();
+  await running.waitFor({ state: "detached" });
+  await shows(host, whole);
+  assert.equal(w.file(), whole);
 });
 
 test("a guest trashes the open file and brings it back: the host is on the share's copy again", options, async (t) => {
@@ -357,12 +627,14 @@ test("a guest trashes the open file and brings it back: the host is on the share
   await rae.getByRole("treeitem", { name: /main\.jl/ }).focus();
   await rae.keyboard.press("Delete");
   await left;
-  // the host's page, which typed nothing that isn't in the file, leaves it in the trash
+  // the host's page, which typed nothing that isn't in the file, says so and leaves it in the trash
+  await inTrash(host).waitFor();
   await delay(2000);
   assert.ok(!fs.existsSync(path.join(w.root, script)));
   const back = onShare(host);
   await rae.getByRole("button", { name: "Undo", exact: true }).click();
   await back;
+  assert.equal(await inTrash(host).count(), 0);
   // so it comes back under its own name
   assert.deepEqual(fs.readdirSync(w.root).sort(), [".paperboat", script]);
   await shows(rae, whole);

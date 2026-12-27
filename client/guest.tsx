@@ -234,7 +234,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id: entry }),
     }).catch(() => undefined);
-    setFailed(reply?.ok ? "" : "Could not restore it. Use Save as.");
+    setFailed(reply?.ok ? "" : NOT_RESTORED);
   }
   /** The shown file's text in a new file of the hub, which is then shown; `replaces`: the old tab goes. */
   function saveAs(from: string, text: () => string, replaces: boolean) {
@@ -345,33 +345,20 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   const banner = !held ? (
     sentence && <Banner className="file-strip">{sentence}</Banner>
   ) : active && s ? (
-    <Banner
-      className="file-strip"
-      keys={
-        <>
-          {trashed && (
-            <Key size="sm" onClick={() => void restore(trashed)}>
-              Restore
-            </Key>
-          )}
-          {s.joined && (
-            <>
-              <Key size="sm" onClick={() => saveAs(path ?? "", () => active.session.text, true)}>
-                Save as…
-              </Key>
-              <Key
-                size="sm"
-                onClick={() => download(at?.split("/").pop() ?? "draft.jl", new Blob([active.session.text]))}
-              >
-                Download copy
-              </Key>
-            </>
-          )}
-        </>
+    <GoneBanner
+      entry={trashed}
+      failed={failed}
+      restore={(entry) => void restore(entry)}
+      copy={
+        s.joined
+          ? {
+              name: at?.split("/").pop(),
+              text: () => active.session.text,
+              saveAs: () => saveAs(path ?? "", () => active.session.text, true),
+            }
+          : undefined
       }
-    >
-      {failed || (trashed ? "Moved to the trash" : "This file is no longer there")}
-    </Banner>
+    />
   ) : undefined;
   // Before the Launcher takes this window to another hub: text the hub hasn't saved is asked about first.
   const leave = (go: () => void) => {
@@ -414,12 +401,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
                     : (s.why ?? s.head)}
             </span>
           )}
-          {!held && s.joined && !s.off && s.head === "not saved" && (
-            <Key size="sm" onClick={save} disabled={s.away}>
-              Retry save
-            </Key>
-          )}
-          <Drafts connection={active} copy={!held} />
+          <SaveKeys connection={active} copy={!held} />
           {asking && <AskDialog ask={asking} onClose={() => setAsking(null)} />}
         </>
       )}
@@ -536,7 +518,68 @@ export function guestCommand(c: Command, guest: Guest): Command {
   return { ...c, enabled: false, why: "Available in desktop Julix.", run: () => {} };
 }
 
-/** `copy`: offer the text while it isn't saved (a file that is held offers it above its text instead). */
+export const NOT_RESTORED = "Could not restore it. Use Save as.";
+/** What stands over a script whose file was trashed or deleted, with what can be done: a guest's page, and the host's
+ *  while the hub is shared. */
+export function GoneBanner({
+  entry,
+  failed,
+  restore,
+  copy,
+}: {
+  /** The trash entry that has the file; without one the file is nowhere. */
+  entry?: string;
+  failed?: string;
+  restore: (entry: string) => void;
+  /** The text the page still has, to keep elsewhere. */
+  copy?: { name?: string; text: () => string; saveAs: () => void };
+}) {
+  return (
+    <Banner
+      className="file-strip"
+      keys={
+        <>
+          {entry && (
+            <Key size="sm" onClick={() => restore(entry)}>
+              Restore
+            </Key>
+          )}
+          {copy && (
+            <>
+              <Key size="sm" onClick={copy.saveAs}>
+                Save as…
+              </Key>
+              <Key size="sm" onClick={() => download(copy.name ?? "draft.jl", new Blob([copy.text()]))}>
+                Download copy
+              </Key>
+            </>
+          )}
+        </>
+      }
+    >
+      {failed || (entry ? "Moved to the trash" : "This file is no longer there")}
+    </Banner>
+  );
+}
+
+/** What can be done about text the file doesn't have: saved again, or copied out. A guest's page has it in its top bar,
+ *  the host's in a line over the script. `copy`: offered while it isn't saved (a file that is trashed or deleted offers
+ *  it above its text instead). */
+export function SaveKeys({ connection, copy = true }: { connection: Connection; copy?: boolean }) {
+  const { joined, off, away, head } = connection.session.status();
+  return (
+    <>
+      {copy && joined && !off && head === "not saved" && (
+        <Key size="sm" onClick={() => void saveAnswered(connection.session)} disabled={away}>
+          Retry save
+        </Key>
+      )}
+      <Drafts connection={connection} copy={copy} />
+    </>
+  );
+}
+
+/** `copy`: offer the text while it isn't saved. */
 export function Drafts({
   connection: { session, recovery, at },
   copy = true,

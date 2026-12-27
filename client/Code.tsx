@@ -565,10 +565,17 @@ export function Code({
   bpMenu.current = onBreakpointMenu;
   const points = useRef({ list: breakpoints, moved: onBreakpointsMoved });
   points.current = { list: breakpoints, moved: onBreakpointsMoved };
+  // under the name the file has now: an editor that stays through a rename counts on
+  const named = useRef(path);
+  if (named.current !== path) {
+    const was = counted.get(named.current);
+    if (was) counted.set(path, was);
+    named.current = path;
+  }
   const follow = (now: Text) => {
-    const was = counted.get(path),
+    const was = counted.get(named.current),
       { list, moved } = points.current;
-    counted.set(path, now);
+    counted.set(named.current, now);
     if (!was || !list?.length || was.eq(now)) return;
     const next = followLines(list, was.toString(), now.toString());
     if (!next) return;
