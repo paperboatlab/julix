@@ -161,10 +161,10 @@ jobs:
           # address is soon out of requests
           GH_TOKEN: ${{ github.token }}
 
-  # test/gateway.test.ts, Julix in a shared hub, which npm test skips here (no Paperboat gateway): the gateway
-  # (paperboat's apps/share) with this checkout's Julix, Malachite and Simplicial as the hub's apps, and a real Julia
-  # session for what the guests run, in a sandbox. scripts/releases.sh pins them. This job fails if a test skips
-  # or none ran.
+  # test/gateway.test.ts and test/hostWindow.test.ts, Julix in a shared hub, which npm test skips here (no Paperboat
+  # gateway): the gateway (paperboat's apps/share) with this checkout's Julix, Malachite and Simplicial as the hub's
+  # apps, and a real Julia session for what the guests run, in a sandbox. scripts/releases.sh pins them. This job fails
+  # if a test skips or none ran.
   gateway:
     if: ${{ startsWith(github.head_ref, 'together/') || (github.event_name != 'pull_request' && github.event_name != 'merge_group') }}
     runs-on: ubuntu-24.04
@@ -181,9 +181,9 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: |
           set -o pipefail  # bash -e alone would pass a failing test through tee
-          scripts/sandbox.sh -- node --test --test-reporter=tap test/gateway.test.ts | tee "$RUNNER_TEMP/gateway.log"
-          if grep -q '# SKIP' "$RUNNER_TEMP/gateway.log"; then echo "gateway.test.ts skipped" >&2; exit 1; fi
-          grep -q '^# pass [1-9]' "$RUNNER_TEMP/gateway.log" || { echo "gateway.test.ts: no test ran" >&2; exit 1; }
+          scripts/sandbox.sh -- node --test --test-concurrency=1 --test-reporter=tap test/gateway.test.ts test/hostWindow.test.ts | tee "$RUNNER_TEMP/gateway.log"
+          if grep -q '# SKIP' "$RUNNER_TEMP/gateway.log"; then echo "a gateway test skipped" >&2; exit 1; fi
+          grep -q '^# pass [1-9]' "$RUNNER_TEMP/gateway.log" || { echo "no gateway test ran" >&2; exit 1; }
         env:
           JULIX_SHARE_GATEWAY: ${{ runner.temp }}/gateway/paperboat/apps/share/dist/main.mjs
           JULIX_SHARE_PACKAGES: ${{ runner.temp }}/gateway/julia

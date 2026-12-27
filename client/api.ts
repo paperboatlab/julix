@@ -375,11 +375,22 @@ export const events: ReturnType<typeof eventStream> = guestMode
   : eventStream("/events");
 // which folder or hub is open, heard before anything else of an event
 if (!guestMode) events((e: ServerEvent) => void (e.type === "folder" && heard(e.workspace)));
+// Which share the open hub has (useHostLive.ts) is told as the page connects, and the stream is open before the page
+// draws: whoever listens later hears it then
+let share: ServerEvent | undefined;
+if (!guestMode)
+  events((e: ServerEvent) => {
+    if (e.type === "share") share = e;
+  });
 /** What is said to every window, whatever folder or hub it is on. */
 const EVERY = new Set<ServerEvent["type"]>(["folder", "settings", "runtime", "packages"]);
-export const listen: (on: (e: ServerEvent) => void) => () => void = (on) =>
+export const listen: (on: (e: ServerEvent) => void) => () => void = (on) => {
   // the rest is about the folder or hub that is open: a page on another takes none of it
-  events((e: ServerEvent) => void ((EVERY.has(e.type) || !isAway()) && on(e)));
+  const hears = (e: ServerEvent) => void ((EVERY.has(e.type) || !isAway()) && on(e));
+  const stop = events(hears);
+  if (share) hears(share);
+  return stop;
+};
 /** A shared hub's page hears the hub's Julia session from here on, as a desktop window does (only where it may run
  *  code): what it returns stops it. */
 export function hearSession(actor = "") {

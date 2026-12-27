@@ -80,7 +80,8 @@ import { pickedFiles, searchItems as searchItemsOf } from "./state/search.ts";
 import { readRun, useDeepLink, useFirstLoad, useNotStarted, useSharedSession } from "./useStartup.ts";
 import { useRunKeys, useRuns } from "./useRuns.ts";
 import { inside, leaveExample, opened, useHubsAndRecent, useWorkspace } from "./useWorkspace.ts";
-import { type Closing, editorView, useDocument } from "./useDocument.ts";
+import { type Closing, editorView, type LiveFile, useDocument } from "./useDocument.ts";
+import { useHostLive } from "./useHostLive.ts";
 import { OpenDialogs, TYPES } from "./OpenDialogs.tsx";
 import { files } from "./entries.ts";
 import { FILES_W, ROW_FIXED, SCRIPT_MIN, WORKSPACE_W, isHidden } from "./panelLayout.ts";
@@ -543,9 +544,33 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     unsaid,
   });
 
+  // the shown script's copy at the share, while the open hub is shared (useHostLive.ts)
+  const liveFile = useRef<LiveFile | null>(null);
+  const [share, setShare] = useState(0);
+  const scripts = useDocument({
+    ws: guest ? null : ws,
+    readOnly,
+    live: liveFile,
+    currentRef,
+    draft,
+    draftRef,
+    putDraft,
+    typedAt,
+    draftOf,
+    theirs,
+    setTheirs,
+    asking,
+    askedAt,
+    asked,
+    closing,
+    setClosing,
+    show,
+    fail,
+  });
   const {
     doc: localDoc,
     docRef,
+    editorKey,
     docStates,
     fromDisk,
     reread,
@@ -568,25 +593,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     textNow: localTextNow,
     text: localText,
     focusWhenShown,
-  } = useDocument({
-    ws: guest ? null : ws,
-    readOnly,
-    currentRef,
-    draft,
-    draftRef,
-    putDraft,
-    typedAt,
-    draftOf,
-    theirs,
-    setTheirs,
-    asking,
-    askedAt,
-    asked,
-    closing,
-    setClosing,
-    show,
-    fail,
-  });
+  } = scripts;
 
   const doc = guest ? guest.doc : localDoc;
   const text = guest ? (guest.doc?.text ?? "") : localText;
@@ -614,6 +621,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     reload,
     reread,
     reloadFigures,
+    shared: setShare,
     figureMade,
     stopped,
     notStarted,
@@ -662,6 +670,22 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     }
   }, [away, unsaved]);
 
+  const hostLive = useHostLive({
+    file: liveFile,
+    share,
+    on: !guest && ws?.kind === "hub" && !ws.readOnly && !away,
+    current,
+    currentRef,
+    docs: scripts,
+    draftRef,
+    theirs,
+    held,
+    setTheirs,
+    renamed: (from, to) => dispatch({ type: "tabs/moved", from, to }),
+  });
+  /** The shown script's words are written by the share. */
+  const onShare = !!hostLive.connection;
+
   // the one file workflow: the server switches the workspace (a folder, a hub, none), the page reloads on it
   const home = info?.home;
   const systemDialogs = guest ? undefined : shell();
@@ -705,15 +729,17 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     open,
     opener,
   });
-  const saveNow = () => {
-    if (guest) return guest.save();
-    if (current && draftRef.current !== null) save(current, draftRef.current);
+  /** The shown script saved, when something of it isn't in its file. */
+  const saveShown = () => {
+    if (current && (draftRef.current !== null || onShare)) save(current, textNow());
   };
+  const saveNow = () => (guest ? guest.save() : saveShown());
   // Save as onto another file of the folder. What is unsaved there goes with it, which no picker's own Replace knows:
   // asked here, first (julix#340)
-  const saveOver = (p: string, body: string) => {
+  const saveOver = (p: string, body: string, saved?: () => void) => {
     const go = () =>
       saveOnto(p, body).then(() => {
+        saved?.();
         reload();
         open(p);
       }, fail);
@@ -729,11 +755,26 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
         run: go,
       });
   };
+  // the hub picker's Save. A script that is in the trash or gone leaves its tab to the new file, as a guest's does
+  const savePicked = (p: string) => {
+    const from = current,
+      body = textNow();
+    if (!from || !scripts.astray(from)) {
+      if (p === from) save(p, body);
+      else saveOver(p, body);
+    } else if (p === from)
+      saveOnto(p, body).then(() => reread(p), fail); // made anew under its own name
+    else
+      saveOver(p, body, () => {
+        discard(from);
+        dispatch({ type: "tabs/close", paths: [from] });
+      });
+  };
   // Save as…: in a hub, our picker over it; in a Paperboat window, the system's dialog; in a browser, a download
   const saveAs = () => {
     if (guest) return guest.work.saveAs();
     if (!current) return;
-    const body = draftRef.current ?? doc?.text ?? "";
+    const body = textNow();
     if (ws?.kind === "hub") return setDialog("save");
     if (systemDialogs) {
       systemDialogs.pickSave(baseName(current), TYPES, "Save as").then((p) => {
@@ -762,8 +803,17 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     runConsole,
     runCellAtCursor,
   } = useRuns({
-    // a shared hub's page runs what it shows: what is typed there is saved first
-    before: guest ? () => (guest.blocked ? Promise.resolve(false) : guest.work.settle()) : undefined,
+    // a shared hub's page runs what it shows: what is typed there is saved first. So is the host's, on a share's copy,
+    // though a save that fails holds no run of theirs up
+    before: guest
+      ? () => (guest.blocked ? Promise.resolve(false) : guest.work.settle())
+      : onShare && current
+        ? () =>
+            save(current, textNow()).then(
+              () => true,
+              () => true,
+            )
+        : undefined,
     shared: guest ? { me: guest.me, others: guest.others } : undefined,
     asking,
     draftRef,
@@ -1196,6 +1246,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                 >
                   <ScriptPanel
                     guest={guest}
+                    live={guest ? undefined : hostLive}
                     unavailable={guest?.unavailable ?? false}
                     apps={apps}
                     openOther={(p) => void openAny(p, "keep", true)}
@@ -1210,6 +1261,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     readOnly={readOnly}
                     onNewScript={() => newScript("")}
                     doc={doc}
+                    editorKey={editorKey}
                     docStates={docStates}
                     text={textNow()}
                     onEdit={edited}
@@ -1221,12 +1273,12 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     onBreakpointsMoved={moveBreakpoints}
                     onFigure={(run, n) => showFigure({ run, n })}
                     appTheme={appTheme}
+                    onSaveAs={saveAs}
                     run={{
                       cell: (c, l) => run("cell", c, l),
                       line: (c, l) => run("line", c, l),
                       file: () => run("file"),
-                      save:
-                        guest?.save ?? (() => draftRef.current !== null && current && save(current, draftRef.current)),
+                      save: guest?.save ?? saveShown,
                     }}
                   />
 
@@ -1380,10 +1432,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
               files={tree.files}
               current={current}
               onOpen={(p) => open(p)}
-              onSave={(p) => {
-                if (p === current) save(current, textNow());
-                else saveOver(p, textNow());
-              }}
+              onSave={savePicked}
               onFolder={(p) => switchTo({ name: baseName(p), path: p }, () => api.workIn({ kind: "folder", path: p }))}
               onCopy={copyTo}
               onFile={openAbs}

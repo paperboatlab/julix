@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: scripts/fetch-gateway.sh <new or empty dir> : what test/gateway.test.ts needs beside this checkout (npm run build first; git, gh, julia on PATH)
+# usage: scripts/fetch-gateway.sh <new or empty dir> : what test/gateway.test.ts and test/hostWindow.test.ts need beside this checkout (npm run build first; git, gh, julia on PATH)
 # Into <dir>: Paperboat's gateway (apps/share, built at its release's tag), the paperboat and paperboatd of that release,
 # and the Julia packages of test/gateway/Project.toml. Into the sandbox, as apps: this checkout's Julix, and the Malachite
 # and Simplicial releases. releases.sh pins them all. Then:

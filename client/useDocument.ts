@@ -2,7 +2,8 @@
 // with (a change from elsewhere asks first: useDraft.ts's useTheirs), saved after a pause in typing and before another
 // script shows; closing it with unsaved typing asks first, as leaving the page does. What a save didn't write is kept
 // for its script till one does, whatever shows meanwhile (julix#320). The saves of one file go one after the other
-// (julix#324), and one made before a question about the file doesn't answer it or ask it again (julix#339).
+// (julix#324), and one made before a question about the file doesn't answer it or ask it again (julix#339). While
+// `paperboat share` shares the hub, the script shown is written by the share instead (useHostLive.ts).
 import type { useToasts } from "@paperboatlab/ui";
 import { DocStates } from "@paperboatlab/ui/editor";
 import { baseName } from "@paperboatlab/ui/workspace";
@@ -20,6 +21,23 @@ import type { Doc, useDraft, useTheirs } from "./useDraft.ts";
 type Toasts = ReturnType<typeof useToasts>;
 type Draft = ReturnType<typeof useDraft>;
 type Theirs = ReturnType<typeof useTheirs>;
+
+/** The shown script's copy at a share (useHostLive.ts): it is written there, not by this page. */
+export type LiveFile = {
+  path: string;
+  /** While the page goes over to that copy or back: a save waits for it. */
+  busy?: Promise<void>;
+  /** Its text; undefined while the page's own still counts. */
+  text(): string | undefined;
+  /** Typed here and not in the file yet. */
+  pending(): boolean;
+  save(): Promise<boolean>;
+  moved(from: string, to: string): void;
+};
+
+/** A script whose file is in the trash (`entry`) or nowhere: nothing writes it. `back` is given the file once it is read
+ *  again, and what was typed meanwhile. */
+export type Astray = { entry?: string; back(d: Doc, typed: string): void };
 
 /** What closes and what then, asked first about `path`'s unsaved typing. */
 export type Closing = { path: string; what?: string; run: () => void };
@@ -42,6 +60,7 @@ export type DocumentOf = Pick<Draft, "draft" | "draftRef" | "putDraft" | "typedA
   Pick<Theirs, "theirs" | "setTheirs" | "asking" | "askedAt" | "asked"> & {
     ws: Workspace | null;
     readOnly: boolean;
+    live: RefObject<LiveFile | null>;
     currentRef: RefObject<string | null>;
     closing: Closing | null;
     setClosing: (c: Closing | null) => void;
@@ -53,6 +72,7 @@ export function useDocument(o: DocumentOf) {
   const {
     ws,
     readOnly,
+    live,
     currentRef,
     draft,
     draftRef,
@@ -74,6 +94,9 @@ export function useDocument(o: DocumentOf) {
   const [doc, setDoc] = useState<Doc | null>(null);
   const docRef = useRef(doc);
   docRef.current = doc;
+  // the editor on the shown script: a new one for another script, the same one while the share renames it (moved)
+  const editor = useRef({ path: "", key: 0 });
+  if (doc && doc.path !== editor.current.path) editor.current = { path: doc.path, key: editor.current.key + 1 };
   // our own text on disk, not a change from elsewhere: a save's still on its way (its change may come back, or two
   // saves cross, autosave and :w), or the last one through (an outside write of that text loses nothing of theirs).
   // Each file's own: what was saved into one says nothing about another (julix#340)
@@ -114,17 +137,32 @@ export function useDocument(o: DocumentOf) {
   // their tabs never go to make room for another
   // biome-ignore lint/correctness/useExhaustiveDependencies: leftNow says `left` changed
   useEffect(() => dispatch({ type: "tabs/held", paths: [...left.current.keys()] }), [leftNow, dispatch]);
+  // scripts whose file went to the trash, or nowhere, while the hub was shared (useHostLive.ts): nothing of them is
+  // written till the file is read again, and `back` puts what was typed meanwhile into it
+  const astray = useRef(new Map<string, Astray>());
+  const lose = (p: string, a: Astray) => {
+    astray.current.set(p, a);
+    redraw();
+  };
+  const found = useCallback((p: string) => {
+    const a = astray.current.get(p);
+    if (a && astray.current.delete(p)) redraw();
+    return a;
+  }, []);
   /** The script the draft is of: for a moment after another shows, not the shown one. */
   const drafted = () => (draftRef.current === null ? null : draftOf.current);
+  const liveAt = (p: string) => (live.current?.path === p ? live.current : undefined);
   /** Whether the script has typing that isn't on disk, shown or not: its tab's dot. */
-  const unsavedAt = (p: string) => left.current.has(p) || drafted() === p;
+  const unsavedAt = (p: string) => left.current.has(p) || drafted() === p || !!liveAt(p)?.pending();
   const unsavedPaths = () => {
-    const d = drafted();
-    return d === null ? [...left.current.keys()] : [d, ...[...left.current.keys()].filter((p) => p !== d)];
+    const d = drafted(),
+      at = live.current?.pending() ? live.current.path : null;
+    return [...new Set([d, at, ...left.current.keys()].filter((p): p is string => p !== null))];
   };
   /** What is typed in `p`, else its text as read; "" for a script that is neither typed in nor shown. */
   const textOf = (p: string) =>
     (drafted() === p ? draftRef.current : null) ??
+    liveAt(p)?.text() ??
     left.current.get(p)?.text ??
     (docRef.current?.path === p ? docRef.current.text : "");
   /** The text on disk shown: a new file mounts with it; the one that shows takes it in place
@@ -145,11 +183,19 @@ export function useDocument(o: DocumentOf) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it
   const reread = useCallback(
     (p: string) => {
+      if (liveAt(p)) return; // the share has the change, or is asked for what it is
       api.file(p).then(
         (d) => {
           if (currentRef.current !== p) return;
+          const away = found(p);
+          if (away && draftRef.current !== null) return away.back(d, draftRef.current);
           if (draftRef.current === null) {
             if (docRef.current?.notText || docRef.current?.text !== d.text) fromDisk(d);
+            // the same text in a file that was away meanwhile (trashed, then restored): known again
+            else if (docRef.current.path === p && !docRef.current.hash) {
+              docRef.current = d;
+              setDoc(d);
+            }
             return;
           }
           if (d.text === draftRef.current) {
@@ -164,7 +210,7 @@ export function useDocument(o: DocumentOf) {
         },
       );
     },
-    [putDraft, setTheirs, fromDisk],
+    [putDraft, setTheirs, fromDisk, found],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it
   const load = useCallback(
@@ -175,6 +221,8 @@ export function useDocument(o: DocumentOf) {
         return;
       }
       if (!p.startsWith("@")) api.opened(p).catch(() => {}); // first in recent.json
+      const at = liveAt(p);
+      if (at && !at.busy) return; // renamed while it is shown: the editor is on the share's copy
       const k = left.current.get(p);
       if (k) {
         keepLeft(p, null);
@@ -186,16 +234,18 @@ export function useDocument(o: DocumentOf) {
       if (draftRef.current !== null && draftOf.current === p) return reread(p);
       api.file(p).then(
         (d) => {
-          if (currentRef.current === p) fromDisk(d);
+          if (currentRef.current !== p) return;
+          found(p);
+          fromDisk(d);
         },
         (e) => {
           const d = notText(p, e);
           setDoc(d);
-          if (!d) fail(e);
+          if (!d && !astray.current.has(p)) fail(e); // the line over a trashed script says it
         },
       );
     },
-    [fail, fromDisk, reread, keepLeft, putDraft],
+    [fail, fromDisk, reread, keepLeft, putDraft, found],
   );
   /** Writes `text` over the text it was typed over (the server checks). `since`: `questions(p)` when it was made. */
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it
@@ -212,6 +262,11 @@ export function useDocument(o: DocumentOf) {
         return false; // the page asks which stays first
       }
       if (isAway() || gone.current) return false; // kept here till this window's folder or hub is open again, or let go
+      const away = astray.current.get(p);
+      if (away) {
+        whys.current.set(p, away.entry ? "Moved to the trash" : "This file is no longer there");
+        return false; // kept here till the file is back
+      }
       const id = unsaved.current.get(p);
       // asked since this save was made: the same text on disk is not asked about again, whatever the answer was
       const ask = (d: Doc) => {
@@ -275,7 +330,10 @@ export function useDocument(o: DocumentOf) {
    *  the file has been asked about since: the answer saves or doesn't. */
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (refs) is read when it runs
   const save = useCallback(
-    (p: string, text: string) => {
+    (p: string, text: string): Promise<boolean> => {
+      const at = liveAt(p);
+      // as this save's turn comes: the share writes it, or it is this page's again
+      if (at) return at.busy ? at.busy.then(() => (unsavedAt(p) ? save(p, textOf(p)) : true)) : at.save();
       const since = questions(p);
       return inTurn(p, (waited) => {
         if (!waited) return write(p, text, since);
@@ -286,6 +344,36 @@ export function useDocument(o: DocumentOf) {
     },
     [inTurn, write],
   );
+  /** The script's writes on their way, done. */
+  const idle = (p: string) =>
+    Promise.resolve(writes.current.get(p)).then(
+      () => {},
+      () => {},
+    );
+  /** `d` is the shown script as the share's copy has it: nothing of it is this page's to save. */
+  const adopt = (d: Doc) => {
+    if (currentRef.current !== d.path) return;
+    keepLeft(d.path, null);
+    docRef.current = d;
+    setDoc(d);
+    putDraft(null);
+  };
+  /** A script is this page's to save again: its file holds `d`, and `typed` is what isn't in it. */
+  const takeBack = (d: Doc, typed: string | null) => {
+    if (currentRef.current === d.path) {
+      docRef.current = d;
+      setDoc(d);
+      draftOf.current = typed === null ? null : d.path;
+      typedAt.current = Date.now();
+      putDraft(typed);
+      return;
+    }
+    keepLeft(d.path, typed === null ? null : { text: typed, base: d });
+    // without a hash it isn't known what the file holds: left as unsaved, and asked about when it shows
+    if (typed !== null && d.hash) void save(d.path, typed);
+  };
+  /** The share wrote `text` to `p`: a save over it asks nothing. */
+  const wrote = (p: string, text: string) => void saved.current.set(p, text);
   /** Keep mine: what is typed was weighed against `theirs`, so it saves over that text and no other (changed once
    *  more meanwhile, it asks again). */
   const keepMine = (theirs: Doc) => {
@@ -300,6 +388,7 @@ export function useDocument(o: DocumentOf) {
   const saveOnto = (p: string, text: string) =>
     inTurn(p, async () => {
       await api.save(p, text);
+      found(p); // made anew
       saved.current.set(p, text);
       keepLeft(p, null);
       const id = unsaved.current.get(p);
@@ -375,6 +464,14 @@ export function useDocument(o: DocumentOf) {
   /** A file or folder moved: unsaved typing goes with it. */
   const moved = (from: string, to: string) => {
     const at = (p: string) => moveIn(p, from, to);
+    const shared = live.current?.path;
+    live.current?.moved(from, to);
+    // the editor on a share's copy isn't read again from its new name
+    if (shared && under(shared, from) && docRef.current?.path === shared) {
+      editor.current.path = at(shared);
+      docRef.current = { ...docRef.current, path: at(shared) };
+      setDoc(docRef.current);
+    }
     for (const [p, k] of [...left.current])
       if (under(p, from)) {
         keepLeft(p, null);
@@ -414,12 +511,13 @@ export function useDocument(o: DocumentOf) {
     editorView()?.focus();
   }, [doc]);
 
-  /** The script's text now (what is typed, else what was read). */
-  const textNow = () => draftRef.current ?? doc?.text ?? "";
+  /** The script's text now (what is typed, else what the share's copy or the file has). */
+  const textNow = () => draftRef.current ?? (doc && liveAt(doc.path)?.text()) ?? doc?.text ?? "";
   const text = draft ?? doc?.text ?? ""; // as drawn: it follows typing once it pauses
   return {
     doc,
     docRef,
+    editorKey: editor.current.key,
     docStates,
     fromDisk,
     reread,
@@ -434,6 +532,14 @@ export function useDocument(o: DocumentOf) {
     settle,
     moved,
     unsavedAt,
+    idle,
+    adopt,
+    takeBack,
+    wrote,
+    lose,
+    /** What is known of a script that is in the trash or gone. */
+    astray: (p: string) => astray.current.get(p),
+    found,
     unsavedTexts: () => unsavedPaths().map((path) => ({ path, text: textOf(path) })),
     /** Why the last save of `p` didn't write it. */
     whyNot: (p: string) => whys.current.get(p),

@@ -147,6 +147,22 @@ test("a file opened by its new name before the rename was noticed is still one d
   await told(rae.events, (e) => e.type === "file" && e.at === "model.jl");
 });
 
+test("a file opened as it comes back from the trash, before that was noticed, is still one document", async (t) => {
+  const w = await share(t);
+  const rae = await w.open("Rae");
+  const first = (await rae.join()).body;
+  w.folder.trash("main.jl");
+  const entry = w.trashed();
+  await told(rae.events, (e) => e.type === "file" && e.trash === entry);
+  w.folder.restore(entry);
+  const sam = await w.open("Sam");
+  assert.equal((await sam.join()).body.session, first.session);
+  await told(rae.events, (e) => e.type === "file" && e.at === "main.jl" && !e.trash);
+  assert.equal((await rae.type("# Rae\n")).status, 200);
+  await told(sam.events, (e) => e.type === "live-steps");
+  assert.equal(w.read("main.jl"), `# Rae\n${START}`);
+});
+
 test("a trashed file is held until it is back, and a new one of its name is another file", async (t) => {
   const w = await share(t);
   const rae = await w.open("Rae");

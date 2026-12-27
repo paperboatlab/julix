@@ -101,7 +101,7 @@ export function useRuns(o: RunsOf) {
       if (doc?.notText && doc.path === current) return; // no text to run: its tab says so
       if (before && doc?.path !== current) return; // a shared hub's page runs what it shows: not before it does
       if (asking()) return; // the script changed on disk: which text runs waits for the answer
-      const now = draftRef.current ?? doc?.text ?? "";
+      const now = textNow();
       if (draftRef.current !== null) save(current, draftRef.current);
       keep(current); // a running file's tab (its spinner) stays
       const dbg = debug ? { debug: true, breakpoints: breakpointsByFile[current] ?? [] } : {};

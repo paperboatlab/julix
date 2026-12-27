@@ -1,9 +1,7 @@
 // Opt in with JULIX_SHARE_GATEWAY pointing to the built gateway in a sandbox with the three packed apps.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { once } from "node:events";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
@@ -18,8 +16,8 @@ import { cardOn, onDisk, drop, row, figureCard, workspace } from "./boardPage.ts
 import { twoEdits } from "./draftCopy.ts";
 import { heldReply } from "./heldReply.ts";
 import { replacements, savedBytes } from "./scriptSaveFixture.ts";
+import { gateway, share } from "./shareGateway.ts";
 
-const gateway = process.env.JULIX_SHARE_GATEWAY;
 const board = ".paperboat/julix/boards/plots.toml";
 const script = "first.jl";
 const start = "\ufeffkeep = 7\r\nspeed = 4";
@@ -60,33 +58,6 @@ test("the private mount checks file boundaries and never exposes a desktop route
   assert.equal((await fetch(`${base}/events?window=${crypto.randomUUID()}&actor=old`, { headers })).status, 403);
   assert.equal((await fetch(`${base}/run`, { method: "POST", headers })).status, 403);
 });
-
-/** What `paperboat share <hub folder> [--run-code]` starts, on a port that is free now. `taken`: it ended saying the
- *  port no longer is (it listens only after its apps have started, and one of them may be given that port). */
-async function share(root: string, execute: boolean) {
-  const probe = net.createServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const { port } = probe.address() as net.AddressInfo;
-  probe.close();
-  await once(probe, "close");
-  const child = spawn(process.execPath, [gateway!, root, ...(execute ? ["--run-code"] : [])], {
-    stdio: ["ignore", "ignore", "pipe"],
-    env: { ...process.env, PAPERBOAT_SHARE_PORT: String(port) },
-  });
-  let said = "";
-  child.stderr.on("data", (chunk) => {
-    said += chunk;
-    process.stderr.write(chunk);
-  });
-  // one of its apps that outlives it holds the pipe open: that must not hold this process
-  (child.stderr as net.Socket).unref();
-  return {
-    child,
-    origin: `http://127.0.0.1:${port}`,
-    exited: once(child, "exit"),
-    taken: () => said.includes("paperboat share: listen EADDRINUSE"),
-  };
-}
 
 /** An Articula that only signs people in and says which file its page is asked for: `paperboat share` mounts it like
  *  the real one, which no release brings yet. Its page and its live text are its own tests' (articula test/shared/). */

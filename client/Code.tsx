@@ -32,6 +32,7 @@ import { api, type Breakpoint, type Variable } from "./api.ts";
 import { followLines } from "./breakpointLines.ts";
 import type { Result } from "./results.ts";
 import { editorText, scriptText } from "./scriptText.ts";
+import { shareSlot, toShare } from "./shareSlot.ts";
 import { scriptWatch } from "./scriptWatch.ts";
 
 function cellLines(view: EditorView): DecorationSet {
@@ -416,6 +417,7 @@ export type Runner = {
  *  cursor and scroll outlive the mount; a change on disk comes in with the kit's `reloadText`. */
 export function Code({
   connection,
+  onEditor,
   noDebug,
   onPeople,
   states,
@@ -440,6 +442,8 @@ export function Code({
 }: {
   onPeople?: (p: Person[]) => void;
   connection?: Connection;
+  /** The host's editor as it mounts and goes: while its hub is shared, it takes the share's copy (useHostLive.ts). */
+  onEditor?: (view: EditorView | null) => void;
   /** No breakpoint column and no F9: a shared hub's page whose person may not run code. */
   noDebug?: boolean;
   states?: DocStates;
@@ -547,6 +551,7 @@ export function Code({
   const typed = useMemo(
     () =>
       EditorView.updateListener.of((u) => {
+        if (u.state.facet(toShare)) return; // the share writes it
         if (u.transactions.some((t) => t.docChanged && !t.isUserEvent("reload")))
           edited.current(scriptText(u.state, file.current));
       }),
@@ -560,10 +565,17 @@ export function Code({
   bpMenu.current = onBreakpointMenu;
   const points = useRef({ list: breakpoints, moved: onBreakpointsMoved });
   points.current = { list: breakpoints, moved: onBreakpointsMoved };
+  // under the name the file has now: an editor that stays through a rename counts on
+  const named = useRef(path);
+  if (named.current !== path) {
+    const was = counted.get(named.current);
+    if (was) counted.set(path, was);
+    named.current = path;
+  }
   const follow = (now: Text) => {
-    const was = counted.get(path),
+    const was = counted.get(named.current),
       { list, moved } = points.current;
-    counted.set(path, now);
+    counted.set(named.current, now);
     if (!was || !list?.length || was.eq(now)) return;
     const next = followLines(list, was.toString(), now.toString());
     if (!next) return;
@@ -573,7 +585,7 @@ export function Code({
   // biome-ignore lint/correctness/useExhaustiveDependencies: rebuilt when the target of a busy state changes (busy?.to), not on each of its other changes
   const extra = useMemo(
     () => [
-      connection ? link.extensions : typed,
+      connection ? link.extensions : [shareSlot.of([]), typed],
       ...(language.id === "julia"
         ? [
             scriptWatch,
@@ -612,6 +624,7 @@ export function Code({
       value={link.session?.state.editor.doc.toString() ?? value}
       onView={(view) => {
         if (connection) link.view.current = view;
+        else onEditor?.(view);
         // where the breakpoints' lines are counted from. A shared script's editor is empty until it has joined: that
         // isn't a text with its lines taken away
         if (view && language.id === "julia" && (!connection || view.state.doc.length)) follow(view.state.doc);
