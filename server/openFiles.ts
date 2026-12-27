@@ -143,13 +143,16 @@ export function openFiles(
         const at = mine?.at ?? path,
           file = node(at);
         doc = documents.get(at);
-        // a file renamed a moment ago, opened by its new name: the document it has, not a second one
+        // a file renamed a moment ago, opened by its new name, or back from the trash a moment ago: the document it
+        // has, not a second one
         if (!doc && file) {
-          const renamed = [...documents.values()].find((d) => !d.trashed() && d.node() === file && !node(d.at()));
-          if (renamed)
+          const moved = [...documents.values()].find(
+            (d) => d.node() === file && (d.trashed() ? d.at() === at : !node(d.at())),
+          );
+          if (moved)
             try {
-              move(renamed, at);
-              doc = renamed;
+              move(moved, at);
+              doc = moved;
             } catch {
               return; // nothing Julix edits there
             }
