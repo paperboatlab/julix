@@ -242,9 +242,15 @@ export async function depsVolumes(
   };
 }
 
-/** Instantiates the folder's Manifest into its deps volume; `progress` gets Pkg's latest line. */
-export function instantiate(control: Control, folder: Folder, progress?: (line: string) => void): Promise<Package[]> {
-  return exec(control, folder, INSTANTIATE, { network: true }, progress);
+/** Instantiates the folder's Manifest into its deps volume; `progress` gets Pkg's latest line. `engine`: the container
+ *  it runs in, a share's. */
+export function instantiate(
+  control: Control,
+  folder: Folder,
+  progress?: (line: string) => void,
+  engine?: string,
+): Promise<Package[]> {
+  return exec(control, folder, INSTANTIATE, { network: true }, progress, engine);
 }
 
 /** For work on JulixPlot itself (JULIXPLOT=<checkout>): adds that checkout to the folder's project, which installs
@@ -279,8 +285,10 @@ async function exec(
   code: string,
   policy: Record<string, boolean>,
   progress?: (line: string) => void,
+  engine?: string,
 ): Promise<Package[]> {
   const lease = await control.call<Lease>("acquire", {
+    ...(engine ? { backend: engine } : {}),
     runtime: "julia",
     mode: "exec",
     project: folder.root,
