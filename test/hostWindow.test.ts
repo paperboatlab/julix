@@ -338,6 +338,42 @@ test("the host renames the open file: a guest's next word is in the renamed one"
   assert.ok(!fs.existsSync(path.join(w.root, script)));
 });
 
+test("a guest trashes the open file and brings it back: the host is on the share's copy again", options, async (t) => {
+  const w = await hub(t);
+  const gate = await w.share();
+  const host = await w.host();
+  const live = onShare(host);
+  const rae = await w.guest(gate, "Rae"),
+    sam = await w.guest(gate, "Sam");
+  await live;
+  await type(host, 0, " by the host");
+  const whole = start.replace("# one", "# one by the host");
+  for (const p of [rae, sam]) await shows(p, whole);
+  await until(
+    () => w.file() === whole,
+    () => w.file(),
+  );
+  const left = onShare(host); // the last it says of its place there
+  await rae.getByRole("treeitem", { name: /main\.jl/ }).focus();
+  await rae.keyboard.press("Delete");
+  await left;
+  // the host's page, which typed nothing that isn't in the file, leaves it in the trash
+  await delay(2000);
+  assert.ok(!fs.existsSync(path.join(w.root, script)));
+  const back = onShare(host);
+  await rae.getByRole("button", { name: "Undo", exact: true }).click();
+  await back;
+  // so it comes back under its own name
+  assert.deepEqual(fs.readdirSync(w.root).sort(), [".paperboat", script]);
+  await shows(rae, whole);
+  await type(rae, 2, " after the restore");
+  const next = whole.replace("# two", "# two after the restore");
+  for (const p of [rae, host, sam]) await shows(p, next);
+  await type(host, 4, " and the host");
+  for (const p of [rae, sam]) await shows(p, next.replace("# three", "# three and the host"));
+  assert.ok((await host.locator(".pb-text-peer-caret").count()) > 0);
+});
+
 test("without --run-code the host runs what is typed, and a guest can't run", options, async (t) => {
   const w = await hub(t);
   const ran: string[] = [];

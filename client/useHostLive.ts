@@ -37,7 +37,8 @@ class HostSession extends FileTextSession {
   file?: string;
   protected set(meta: Parameters<FileTextSession["set"]>[0]) {
     super.set(meta);
-    if (this.live.written === this.live.version) this.file = this.prefix(0);
+    // not before the join: the two are alike then too, and the text is empty
+    if (this.live.version >= 0 && this.live.written === this.live.version) this.file = this.prefix(0);
   }
   /** What the share may have written last, the newest first: with each of the changes it hasn't confirmed, then what
    *  it confirmed as written. */
@@ -115,7 +116,9 @@ export function useHostLive(o: {
     setView(v);
   }, []);
   const leaving = useRef(new Set<string>()),
-    refused = useRef("");
+    refused = useRef(""),
+    /** A script whose file was in the trash or gone: asked for again once it is read again. */
+    away = useRef("");
   const [turn, again] = useReducer((n: number) => n + 1, 0);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
 
@@ -214,8 +217,9 @@ export function useHostLive(o: {
       c = l.c,
       doc = latest.current.docs.docRef.current;
     if (link.current !== l || l.ready || !c || !v || doc?.path !== l.path || !c.session.status().joined) return;
-    const session = c.session;
+    const session = c.session as HostSession;
     flush(v);
+    if (session.status().head === "saved") session.file = session.text;
     const theirs = session.state.editor;
     const merged = merge3(lines(doc.text), v.state.doc.toString(), theirs.doc.toString());
     if (merged.clashes) return ask(l);
@@ -286,7 +290,8 @@ export function useHostLive(o: {
     link.current = null;
     for (const stop of l.stop.splice(0)) stop();
     const key = `${l.share}:${l.path}`;
-    if (why === "refused" || why === "lost") refused.current = key;
+    if (why === "refused" || why === "lost" || why === "gone") refused.current = key;
+    if (why === "gone") away.current = key;
     if (why === "lost")
       setTimeout(() => {
         if (refused.current !== key) return;
@@ -371,6 +376,15 @@ export function useHostLive(o: {
     refused.current = "";
   }, [o.current]);
   const doc = o.docs.doc;
+  // restored, or made again: the page has read it
+  useEffect(() => {
+    if (!doc?.hash || !away.current) return;
+    if (refused.current === away.current) {
+      refused.current = "";
+      again();
+    }
+    away.current = "";
+  }, [doc?.hash]);
   const want =
     o.on &&
     o.share > 0 &&

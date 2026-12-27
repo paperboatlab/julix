@@ -170,6 +170,11 @@ export function useDocument(o: DocumentOf) {
           if (currentRef.current !== p) return;
           if (draftRef.current === null) {
             if (docRef.current?.notText || docRef.current?.text !== d.text) fromDisk(d);
+            // the same text in a file that was away meanwhile (trashed, then restored): known again
+            else if (docRef.current.path === p && !docRef.current.hash) {
+              docRef.current = d;
+              setDoc(d);
+            }
             return;
           }
           if (d.text === draftRef.current) {
