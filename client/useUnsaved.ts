@@ -16,24 +16,18 @@ export function useUnsaved(o: {
   /** A shared hub's page: its one live file. */
   guest?: Guest;
 }) {
-  const boards = o.boards();
-  const names = [
-    ...o.unsaved().map((t) => baseName(t.path)),
-    ...[...boards.unsaved.keys()].map(baseName), // the server has the change and can't write the file
-    ...(boards.unsent() ? ["a Board"] : []), // a change the server hasn't taken: OtherPlace.tsx's words
-    ...(o.guest?.unsaved ?? []),
-  ];
+  const names = [...o.unsaved().map((t) => baseName(t.path)), ...o.boards().unsavedNames, ...(o.guest?.unsaved ?? [])];
   useUnsavedFiles(o.letGone ? [] : names, async () => {
     if (o.guest) return o.guest.saveUnsaved();
-    o.boards().resume();
+    // the Boards are saved beside the scripts, and a script's reason is said before a Board's
+    const boards = o.boards().save();
+    boards.catch(() => {});
     await o.settle();
-    // a Board's change on its way, or one the server didn't take: sent again within ten seconds (the kit's useBoards)
-    for (let i = 0; i < 120 && o.boards().unsent(); i++) await new Promise((r) => setTimeout(r, 100));
-    const why =
-      o
-        .unsaved()
-        .map((t) => o.whyNot(t.path))
-        .find(Boolean) ?? o.boards().unsaved.values().next().value;
+    const why = o
+      .unsaved()
+      .map((t) => o.whyNot(t.path))
+      .find(Boolean);
     if (why) throw new Error(why);
+    await boards;
   });
 }
