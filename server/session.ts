@@ -12,7 +12,7 @@ import { Figures, KEEP } from "./figures.ts";
 import { type Folder, FolderError } from "./folder.ts";
 import { SERIES_CHANNELS, channelLabel, validMeta, seriesWidth } from "../shared/series.ts";
 import { julia } from "./julia.ts";
-import { juliaState } from "./peek.ts";
+import { juliaState, sharedEngine } from "./peek.ts";
 import { Runtime, RuntimeError } from "./runtime.ts";
 import {
   depsVolumes,
@@ -364,7 +364,7 @@ export class JuliaSession {
   private eager: boolean;
   /** A shared hub's session, for guests with the host's permission to run code: it adds no package of its own, to the
    *  computer or to the hub's project (it installs what the hub's Manifest records), decides nothing for the host (its
-   *  starts are not remembered), and in a container can't write the hub's own folder. */
+   *  starts are not remembered), runs only in a container, and there can't write the hub's own folder. */
   private readonly guest: boolean;
 
   constructor(
@@ -428,16 +428,23 @@ export class JuliaSession {
     });
   }
 
-  /** The session's lease. A guest's can't write the hub's own folder: `.paperboat` read-only where a container can
-   *  keep it so, as for Malachite's cells, and the whole hub read-only where it can't. */
-  private async acquire() {
+  /** The session's lease. A guest's is in the container `engine` and can't write the hub's own folder: `.paperboat`
+   *  read-only where the container can keep it so, as for Malachite's cells, and the whole hub read-only where it
+   *  can't. */
+  private async acquire(engine?: string) {
     const asked = sessionLease(this.folder);
-    if (!this.guest) return this.control.call<Lease>("acquire", asked);
-    const lease = await this.control.call<Lease>("acquire", { ...asked, readonly_paths: [".paperboat"] });
-    if (lease.backend === "native" || lease.state === "failed" || lease.readonly_paths?.includes(".paperboat"))
-      return lease;
+    if (!engine) return this.control.call<Lease>("acquire", asked);
+    const lease = await this.control.call<Lease>("acquire", {
+      ...asked,
+      backend: engine,
+      readonly_paths: [".paperboat"],
+    });
+    if (lease.state === "failed" || lease.readonly_paths?.includes(".paperboat")) return lease;
     await this.control.call("release", { lease: lease.id, stop: true }).catch(() => {});
-    return this.control.call<Lease>("acquire", sessionLease({ root: this.folder.root, readOnly: true }));
+    return this.control.call<Lease>("acquire", {
+      ...sessionLease({ root: this.folder.root, readOnly: true }),
+      backend: engine,
+    });
   }
 
   private open(): Promise<Session> {
@@ -448,6 +455,8 @@ export class JuliaSession {
       // subscribed before anything that can start a Mac's Podman machine (`paperboat package install`): paperboatd says
       // engine.starting once, to who listens. If it can't be reached, the start goes on, and fails where it did
       await this.control.connect().catch(() => {});
+      // a share's Julia, its package installs too, runs in a container; the host's own window where paperboatd says
+      const engine = this.guest ? await sharedEngine(this.control) : undefined;
       // the folder's packages before the first session (server/packages.ts): what the Manifest records and the deps
       // volume lacks is instantiated (an example's too: into the deps volume, the project read-only)
       // JulixPlot and JulixBase come from their packages, for the user and every folder (paperboat#260; app.toml pins
@@ -504,7 +513,7 @@ export class JuliaSession {
           await still();
           // a Manifest that doesn't parse (a merge's conflict markers) can't be installed from: Julia starts anyway, and
           // the run's `include` says where the file is wrong, in one line, as before 0.4.2 (QA 0.4.2, F9)
-          await instantiate(this.control, this.folder, step).catch((e) => {
+          await instantiate(this.control, this.folder, step, engine).catch((e) => {
             if (!/Could not parse manifest/.test(String((e as Error)?.message))) throw e;
           });
         } else trusted = fs.existsSync(path.join(root, "Manifest.toml"));
@@ -517,7 +526,7 @@ export class JuliaSession {
         // an example's project is read-only (paperboat#85): paperboatd keeps the runtime from writing into it on every
         // backend (:ro in a container, Landlock natively), so a write by absolute path fails too; an older paperboatd
         // ignores it, and the scratch copy (enter) still keeps relative writes out of the example
-        const lease = await this.acquire();
+        const lease = await this.acquire(engine);
         if (lease.state === "failed")
           throw new Error(say("julix.msg.julia-failed", { error: lease.error ?? "Julia failed to start" }).title);
         const ended = new Promise<never>((_, reject) => this.starting.set(lease.id, reject));
@@ -551,7 +560,7 @@ export class JuliaSession {
         step("Reinstalling the Manifest's packages");
         await still();
         // a reinstall that fails starts Julia anyway, as one never tried would: the run then says what doesn't load
-        await instantiate(this.control, this.folder, step).catch(() => {});
+        await instantiate(this.control, this.folder, step, engine).catch(() => {});
         ({ lease, rt } = await start().catch(() => start()));
         rt.onClose = () => this.drop();
         step("Precompiling");

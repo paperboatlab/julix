@@ -117,6 +117,28 @@ test("Paperboat asks from nobody, and is told that each person's right is known 
   assert.deepEqual([probe.status, probe.headers.get("x-paperboat-rights")], [401, "1"]);
 });
 
+test("a share starts Julia in a container, and none where only the computer's own Julia runs", async (t) => {
+  const h = await hub(t, true);
+  const native = { usable: true, sessions: true };
+  h.daemon.on.backends = () => ({ native, podman: { usable: false, sessions: true } });
+  const ada = h.as("ada"),
+    heard = await ada.hear();
+  const needs = "Shared Julia needs a read-only Podman workspace.";
+  assert.equal((await ada.run("y = 2")).status, 200);
+  await until(() => state(heard, "y = 2") === "failed");
+  assert.deepEqual(runs(heard).get("y = 2")?.outputs, [{ type: "error", error: { type: "julix", message: needs } }]);
+  assert.ok(heard.some((e) => e.type === "session" && e.state === "stopped" && e.error === needs));
+  assert.deepEqual(h.daemon.leases, []);
+  assert.deepEqual(h.ran, []);
+
+  // Docker is a container too, and is asked for by name
+  h.daemon.on.backends = () => ({ native, podman: { usable: false }, docker: { usable: true, sessions: true } });
+  assert.equal((await ada.run("z = 3")).status, 200);
+  await until(() => state(heard, "z = 3") === "done");
+  assert.ok(h.daemon.engines.length);
+  assert.deepEqual(new Set(h.daemon.engines), new Set(["docker"]));
+});
+
 test("who may run code runs it; who may only edit starts nothing and hears nothing of the session", async (t) => {
   // as Paperboat mounts it while somebody in People may only edit: without the one grant for everybody
   const h = await hub(t, false, { ada: "run", bo: "edit" });

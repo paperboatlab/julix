@@ -107,6 +107,14 @@
       "fix": "Read the reason. Restart the session; if it stops again, check the runtime in Paperboat Launcher › Runtimes."
     },
     {
+      "id": "julix.msg.shared-julia-needs-podman",
+      "level": "error",
+      "from": "server",
+      "title": "Shared Julia needs a read-only Podman workspace.",
+      "meaning": "A shared hub runs Julia only in a container, and no container can run on the computer that shares it.",
+      "fix": "On the computer that shares the hub, install Podman (on a Mac, also run paperboat runtime machine init), then press Retry."
+    },
+    {
       "id": "julix.msg.julia-failed",
       "level": "error",
       "from": "server",
