@@ -13,6 +13,7 @@ import { PBR_ROUTE, pbrRelay } from "@paperboatlab/ui/app-server";
 import { failed, file, json, respond, send } from "./responses.ts";
 import { LIMIT, liveDocument, others } from "./liveDocument.ts";
 import { type Live, openFiles } from "./openFiles.ts";
+import { Installs } from "./needs.ts";
 import { JuliaSession } from "./session.ts";
 import { boardsOf } from "./boards.ts";
 import { unplaced } from "./paths.ts";
@@ -29,6 +30,8 @@ export type Access = {
   name: string;
   color: number;
   execute?: boolean;
+  /** As Paperboat says it; one that says none is a guest's. */
+  role?: "host" | "guest";
 };
 type Client = {
   id: string;
@@ -217,8 +220,10 @@ export function serveShared(
     const data = `data: ${JSON.stringify(e)}\n\n`;
     for (const [res, { who }] of consoles) {
       const user = who();
+      // how an install goes on the computer is the host's to hear: why one failed may name its folders
+      const hears = HUB.has(e.type) || (user?.execute && (e.type !== "install" || user.role === "host"));
       // one ended and not closed yet takes no more: a Board's last write may fail as the share closes
-      if (!res.writableEnded && user && (HUB.has(e.type) || user.execute)) res.write(data);
+      if (!res.writableEnded && user && hears) res.write(data);
     }
   };
   // the hub's Boards, kept as the desktop keeps them
@@ -239,6 +244,8 @@ export function serveShared(
         { guest: true, eager: true, kept: home && path.join(fs.realpathSync(home), "julix") },
       )
     : undefined;
+  // what the host installs for a script that names it, on this computer
+  const installs = control && new Installs(control, tell);
   const hub = lister(folder);
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1 << 20 });
   const allowed = (scope: Scope) => {
@@ -351,10 +358,15 @@ export function serveShared(
       return;
     }
     const found = guestRoute(req.method ?? "", url.pathname);
-    if (!found || !may(found.runs)) return send(res, 403, {});
+    // who is signed in now, where the route is theirs to ask
+    const entitled = () => {
+      const user = found && may(found.runs);
+      return user && (!found.host || user.role === "host") ? user : undefined;
+    };
+    if (!found || !entitled()) return send(res, 403, {});
     try {
       const body = req.method === "GET" ? {} : await json(req);
-      const user = may(found.runs);
+      const user = entitled();
       if (!user) return send(res, 403, {});
       const need = (value: unknown, key: string) => {
         if (typeof value === "string") return value;
@@ -369,6 +381,8 @@ export function serveShared(
         params: found.params,
         // none of the hub's own routes reads the session, which a share without paperboatd doesn't have
         session: kernel as JuliaSession,
+        // the host's, whose lookup says how theirs go; a share without paperboatd has none, and no route that needs them
+        installs: (user.role === "host" ? installs : undefined) as Installs,
         emit: tell,
         q: (key) => {
           const value = need(url.searchParams.get(key), key);
@@ -409,7 +423,8 @@ export function serveShared(
       }
       if (req.method === "GET" && url.pathname === "/access") {
         const execute = !!kernel && !!access.execute;
-        return send(res, 200, { name: access.name, actor: access.actor, execute, ...(await hub.list()) });
+        const person = { name: access.name, actor: access.actor, execute, host: access.role === "host" };
+        return send(res, 200, { ...person, ...(await hub.list()) });
       }
       if (req.method === "GET" && url.pathname === "/tree") {
         // `tab`: the files a page has open behind the one it shows, to follow them too
@@ -555,6 +570,7 @@ export function serveShared(
       for (const res of reading.keys()) res.destroy();
       watched.close();
       boards.close();
+      installs?.close();
       kernel?.close();
       server.close();
     },

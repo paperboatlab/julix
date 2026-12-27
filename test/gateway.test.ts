@@ -187,7 +187,10 @@ async function choose(p: Page, name: string) {
 }
 const post = (page: Page, route: string, body: object) =>
   page.evaluate(
-    async ({ route, body }) => (await fetch(route, { method: "POST", body: JSON.stringify(body) })).status,
+    async ({ route, body }) => {
+      const headers = { "content-type": "application/json" };
+      return (await fetch(route, { method: "POST", headers, body: JSON.stringify(body) })).status;
+    },
     { route, body },
   );
 /** A variable's row in the Workspace, showing that value. */

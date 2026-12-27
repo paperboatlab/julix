@@ -34,7 +34,7 @@ async function share(t: TestContext) {
   const url = `http://127.0.0.1:${portOf(shared.server)}`;
   async function open(who: string, file = "main.jl") {
     const window = crypto.randomUUID(),
-      headers = { cookie: who, origin: url },
+      headers = { cookie: who, origin: url, "content-type": "application/json" },
       events: Fields[] = [];
     let stream: AbortController;
     async function listen() {

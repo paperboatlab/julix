@@ -607,7 +607,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     path: !blocked && script && !doc?.notText && extOf(script) === "jl" ? script : null,
     here: !!doc,
     text: textNow,
-    guest: !!guest,
+    guest: !!guest && !guest.host,
     fail,
   });
   // live: files (anyone's changes), runs, the variables, the session

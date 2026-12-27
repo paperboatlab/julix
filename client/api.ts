@@ -67,7 +67,8 @@ export const guestMode = typeof document !== "undefined" && document.documentEle
 async function send<T>(method: string, url: string, body?: unknown, raw?: Blob | string): Promise<T> {
   const r = await fetch(url, {
     method,
-    headers: { ...placeHeaders(), ...(body ? { "content-type": "application/json" } : {}) },
+    // the server takes a writing request only as JSON, one without a body too
+    headers: { ...placeHeaders(), ...(method === "GET" || raw ? {} : { "content-type": "application/json" }) },
     body: body ? JSON.stringify(body) : raw,
   });
   const j = await r.json().catch(() => ({ error: r.statusText }));
@@ -295,7 +296,7 @@ export const api = {
       window: THIS_WINDOW,
     }),
   /** Installs them on this computer, one after the other; how far each is comes as `install` events. */
-  installNeeds: (names: string[]) => call("POST", "/api/needs/install", { names }),
+  installNeeds: (names: string[]) => own("POST", "/api/needs/install", { names }),
   values: (name: string, full = false, recorded?: string) =>
     own<Values | null>(
       "GET",

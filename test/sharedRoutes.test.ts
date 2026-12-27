@@ -13,7 +13,7 @@ import { JuliaSession } from "../server/session.ts";
 import { serveShared, type Access } from "../server/shared.ts";
 import { GUEST, guestRoute } from "../server/sharedRoutes.ts";
 import type { ServerEvent } from "../shared/types.ts";
-import { setEnv, tempDir } from "./helpers.ts";
+import { quietCli, setEnv, tempDir } from "./helpers.ts";
 import { boardNamed, noService, startService, titleOf } from "./pbrService.ts";
 
 test("every route of the desktop is listed for a shared hub, and only the open ones answer there", () => {
@@ -21,7 +21,9 @@ test("every route of the desktop is listed for a shared hub, and only the open o
   for (const route of ROUTES) {
     const [method, at] = route.split(" ");
     const found = guestRoute(method, at.replace(/:\w+/g, "x"));
-    assert.equal(found?.runs, GUEST[route] === "closed" ? undefined : GUEST[route] === "julia", route);
+    const need = GUEST[route];
+    assert.equal(found?.runs, need === "closed" ? undefined : need !== "hub", route);
+    assert.equal(found?.host, need === "closed" ? undefined : need === "host", route);
   }
 });
 
@@ -269,6 +271,19 @@ test("with the permission, the session's routes answer and the host's stay close
   assert.equal((await asks("GET /api/runs")).status, 401);
 });
 
+test("only the host of a share installs packages, and only where they may run code", async (t) => {
+  const { asks, user } = await shared(t, true);
+  // nothing to install: what is asked here is who may ask
+  const install = async () => (await asks("POST /api/needs/install", { names: [] })).status;
+  assert.equal(await install(), 403);
+  user.role = "guest";
+  assert.equal(await install(), 403);
+  user.role = "host";
+  assert.equal(await install(), 200);
+  user.execute = false;
+  assert.equal(await install(), 403);
+});
+
 test("a guest who may run code reads a flow run's recorded series, as at the desktop", async (t) => {
   const asked: unknown[][] = [];
   t.mock.method(JuliaSession.prototype, "values", async (...args: unknown[]) => {
@@ -280,6 +295,63 @@ test("a guest who may run code reads a flow run's recorded series, as at the des
   assert.deepEqual(asked, [["out", false, "w_meas"]]);
 });
 
+const PODMAN = { name: "julia", version: "1.11.9", modes: ["session", "exec"], backends: { podman: { usable: true } } };
+
+test("a share's Julia, its package installs too, is asked for in a container; the host's as before", async (t) => {
+  const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "guest-engine-")), { hub: true });
+  t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
+  folder.create(".paperboat/hub.toml", 'schema = 3\nname = "Test"\nid = "h_guest"\n');
+  // a package no depot holds: a start installs it before the session
+  folder.create(
+    "Manifest.toml",
+    '[[deps.Absent]]\ngit-tree-sha1 = "71aa551c5c33f1a4415867fe06b7844faadb0ae9"\nuuid = "159f3aea-2a34-519c-b102-8c37f9878175"\nversion = "1.0.0"\n',
+  );
+  // the host's own start looks for the packages that come with Julix: a command line that has none to say
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "guest-engine-bin-"));
+  const restore = setEnv({ PAPERBOAT_BIN: path.join(bin, "paperboat"), PAPERBOAT_HOME: path.join(bin, "home") });
+  quietCli(path.join(bin, "paperboat"));
+  t.after(() => {
+    restore();
+    fs.rmSync(bin, { recursive: true, force: true });
+  });
+  /** The lease requests of one start, which ends as its session lease fails. */
+  async function asked(guest: boolean) {
+    const control = new Control();
+    const leases: [string, string | undefined][] = [];
+    t.mock.method(control, "connect", async () => {});
+    t.mock.method(control, "call", async (op: string, args?: { mode?: string; backend?: string }) => {
+      if (op === "acquire") leases.push([args!.mode!, args!.backend]);
+      if (op === "runtimes.list") return { runtimes: [PODMAN], order: ["podman", "docker", "native"] };
+      if (op === "volumes" || op === "ps") return [];
+      if (op === "logs") return { text: "JULIX-DONE\n" };
+      return { id: "l", state: "failed", error: "ends here" };
+    });
+    let state = "";
+    const session = new JuliaSession(
+      folder,
+      control,
+      (e) => {
+        if (e.type === "session") state = e.state;
+      },
+      { guest },
+    );
+    session.start(true);
+    for (let i = 0; state !== "stopped"; i++) {
+      assert.ok(i < 500);
+      await delay(10);
+    }
+    return leases;
+  }
+  assert.deepEqual(await asked(true), [
+    ["exec", "podman"],
+    ["session", "podman"],
+    ["session", "podman"],
+  ]);
+  const hosts = await asked(false);
+  assert.ok(hosts.some(([mode]) => mode === "session"));
+  assert.ok(hosts.every(([, backend]) => backend === undefined));
+});
+
 test("a guest's start adds no package to the hub's project", async (t) => {
   const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "guest-start-")), { hub: true });
   t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
@@ -289,7 +361,7 @@ test("a guest's start adds no package to the hub's project", async (t) => {
   t.mock.method(control, "connect", async () => {});
   t.mock.method(control, "call", async (op: string, args?: { mode?: string }) => {
     if (op === "acquire") leases.push(args?.mode ?? "");
-    if (op === "runtimes.list") return { runtimes: [] };
+    if (op === "runtimes.list") return { runtimes: [PODMAN] };
     if (op === "volumes" || op === "ps") return [];
     return { id: "l", state: "failed", error: "ends here" };
   });

@@ -620,3 +620,65 @@ test("a shared hub: a guest who may run code sees the line with its keys greyed,
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("a shared hub: the host, signed in to the share, installs from the line, and a guest's keys stay greyed", {
+  skip: skip || (process.platform === "win32" && "a Unix socket"),
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("julix-line-host-");
+  const hub = path.join(tmp, "hub"),
+    home = path.join(tmp, "share");
+  put(hub, ".paperboat/hub.toml", 'schema = 3\nname = "Furuta Lab"\nid = "h_lab"\n');
+  put(hub, "lab.jl", "using Example, Compat\nx = 1\n");
+  fs.mkdirSync(home);
+  const restore = setEnv({
+    PAPERBOAT_BIN: standIn(tmp, { general: GENERAL }),
+    PAPERBOAT_HOME: path.join(tmp, "home"),
+    XDG_CONFIG_HOME: path.join(tmp, "config"),
+  });
+  const d = await daemon(tmp);
+  const people = new Map<string, Access>();
+  const shared = serveShared(
+    new Folder(hub, { hub: true }),
+    (req) => people.get(req.headers.cookie ?? ""),
+    new Control(d.sock, false),
+    home,
+  );
+  await listening(shared.server);
+  const url = `http://127.0.0.1:${portOf(shared.server)}/`;
+  const browser = await launch();
+  const open = async (name: string, role: "host" | "guest") => {
+    people.set(`session=${name}`, { name, role, color: 1, execute: true, session: crypto.randomUUID() });
+    const context = await browser.newContext();
+    await context.addCookies([{ name: "session", value: name, url, httpOnly: true }]);
+    const page = await context.newPage();
+    await page.goto(`${url}?open=lab.jl`);
+    await titled(page, "lab.jl needs 2 packages.").waitFor();
+    return page;
+  };
+  try {
+    const host = await open("Ada", "host");
+    const guest = await open("Rae", "guest");
+    const line = host.locator(".needs-notice");
+    assert.equal(await host.getByText("Only the host can install packages.").count(), 0);
+    await guest.getByText("Only the host can install packages.").waitFor();
+    assert.ok(await guest.getByRole("button", { name: "Install Example" }).isDisabled());
+
+    // how far it is, then installed, as in the host's desktop window; the guest's line follows
+    await line.getByRole("button", { name: "Install Example" }).click();
+    const row = line.locator('[data-need="Example"]');
+    await row.getByText("installing", { exact: true }).waitFor();
+    fs.writeFileSync(path.join(tmp, "go-Example"), "");
+    await row.getByText("installed", { exact: true }).waitFor();
+    d.tell(came("Example"));
+    await titled(host, "lab.jl needs 1 package.").waitFor();
+    await titled(guest, "lab.jl needs 1 package.").waitFor();
+    assert.equal(fs.readFileSync(path.join(tmp, "adds"), "utf8"), "Example\n");
+  } finally {
+    await browser.close();
+    shared.close();
+    d.close();
+    restore();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
