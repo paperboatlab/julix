@@ -279,7 +279,7 @@ test("a file type the share leaves to another app has no live text here, also af
     const post = async (route: string, body: object) => {
       const r = await fetch(`${base}/${route}`, {
         method: "POST",
-        headers: { origin: base },
+        headers: { origin: base, "content-type": "application/json" },
         body: JSON.stringify({ window, ...body }),
       });
       return { status: r.status, body: await r.json().catch(() => null) };

@@ -14,7 +14,7 @@ export async function heldReply(url: string, cookies: string[], root: string, fi
   const streams = new AbortController();
   const target = path.join(root, file);
   async function open(cookie: string) {
-    const headers = { cookie, origin: new URL(url).origin };
+    const headers = { cookie, origin: new URL(url).origin, "content-type": "application/json" };
     const window = crypto.randomUUID();
     const { actor } = (await (await fetch(`${url}access`, { headers })).json()) as { actor?: string };
     const register = async () => {
