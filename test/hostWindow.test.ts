@@ -134,8 +134,8 @@ async function hub(t: TestContext) {
         if (!gate.taken() || again > 3) throw Error("Gateway failed to start");
       }
     },
-    /** The host's own window: this checkout's Julix on the hub. */
-    async host() {
+    /** The host's own window: this checkout's Julix on the hub. `before` is done to its page before it loads. */
+    async host(before?: (p: Page) => Promise<unknown>) {
       server = await startServer(root, {
         tmp,
         home: false,
@@ -143,6 +143,7 @@ async function hub(t: TestContext) {
         env: { PAPERBOAT_RUNTIME_DIR: runtime },
       });
       const p = await page();
+      await before?.(p);
       await p.goto(`${server.url}?open=${script}`);
       await p.locator(".ed .cm-content").waitFor();
       return p;
@@ -255,6 +256,19 @@ test("the share runs first, then the host opens Julix: each sees the other's wor
     () => w.file() === whole,
     () => w.file(),
   );
+});
+
+test("the share is told before the host's page has drawn: its editor goes on it all the same", options, async (t) => {
+  const w = await hub(t);
+  await w.share();
+  // the page draws once it has its settings, and its event stream is open before that
+  const host = await w.host((p) =>
+    p.route("**/api/settings", async (route) => {
+      await delay(2000);
+      await route.fallback();
+    }),
+  );
+  await onShare(host);
 });
 
 test("both changed one line before the host's editor was on the share's copy: the page asks", options, async (t) => {
@@ -590,7 +604,11 @@ test("a run goes on as the share ends: its output comes, and the page saves the 
   await live;
   await type(host, 1, "answer = 42");
   await host.keyboard.press("F5");
-  await host.locator(".crun pre").filter({ hasText: "started" }).waitFor();
+  await host
+    .locator(".crun pre")
+    .filter({ hasText: "started" })
+    .waitFor()
+    .catch(async () => assert.fail(`no output of the run: ${await host.locator("body").innerText()}`));
   const running = host.getByRole("tab", { name: /main\.jl/ }).getByLabel("Running");
   await running.waitFor();
   gate.child.kill();
