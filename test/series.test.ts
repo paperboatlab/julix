@@ -369,7 +369,7 @@ test("the guide's script saves its results files and reads them back as the page
   const tmp = tempDir("julix-guide-");
   const blocks = [
     ...pageCode("guides/share/save-results.md"),
-    ...pageCode("guides/see-results/inspect-a-time-series.md", "Look at a results file"),
+    ...pageCode("guides/see-results/look-at-a-results-file.md", "Load it"),
   ];
   assert.equal(blocks.length, 4);
   // each block as a cell of a new script: what it is worth is shown as the REPL shows it
