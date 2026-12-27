@@ -1,4 +1,4 @@
-import { Key, Segmented, Tabs, VariableEditor, type ValueGridValue } from "@paperboatlab/ui";
+import { Key, Segmented, Tabs, TextField, VariableEditor, type ValueGridValue } from "@paperboatlab/ui";
 import { useRef, useState } from "react";
 import { readNum, toNumber, type Num } from "../shared/numbers.ts";
 import { SERIES_CHANNELS, seriesWidth } from "../shared/series.ts";
@@ -6,24 +6,20 @@ import type { SeriesValues, SeriesEdit, SeriesMeta } from "../shared/types.ts";
 import { SeriesGraph } from "./SeriesGraph.tsx";
 
 function Field({ label, value, save }: { label: string; value: string; save: (next: string) => void }) {
+  // saved with what the field had when it got the focus
   const commit = useRef(save);
   return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: TextField is the input
     <label>
       {label}
-      <input
+      <TextField
         className="well"
         aria-label={label}
-        defaultValue={value}
+        value={value}
         onFocus={() => {
           commit.current = save;
         }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") e.currentTarget.value = value;
-          if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
-        }}
-        onBlur={(e) => {
-          if (e.currentTarget.value !== value) commit.current(e.currentTarget.value);
-        }}
+        onDone={(text) => commit.current(text)}
       />
     </label>
   );
