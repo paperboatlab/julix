@@ -119,7 +119,7 @@ A click on a results file, `.pbr`, loads it into the session as a variable, and 
 
 Choose several files with {kbd}`Ctrl` or {kbd}`Shift` and a click, or with {kbd}`Shift Up` and {kbd}`Shift Down`. {kbd}`Esc` lets them go. At the foot stands where the folder is, and for a hub *history kept*.
 
-In an example nothing can be changed, so most entries are grey. In the window of a [[guides/share/share-a-hub|shared hub]] the menu is shorter: **Download** saves a file on their own computer, and **Open to the side**, **Open in browser**, **Run**, **Reveal in file manager** and **Make a package from these…** are left out. Task: [[guides/organise/manage-files|Manage files]].
+In an example nothing can be changed, so most entries are grey. In the window of a [[guides/share/share-a-hub|shared hub]] the menu is shorter: **Download** saves a file on your own computer, and **Open to the side**, **Open in browser**, **Run**, **Reveal in file manager** and **Make a package from these…** are left out. Task: [[guides/organise/manage-files|Manage files]].
 
 ![The Files panel with the menu of the script pump.jl.](../shots/julix-manage-files-menu-light.webp)
 
