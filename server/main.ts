@@ -12,6 +12,7 @@ import { Control } from "./control.ts";
 import { EngineState } from "./engineState.ts";
 import { Examples, scratchFor } from "./examples.ts";
 import { Folder, FolderError, watchTree } from "./folder.ts";
+import { HostShare } from "./hostShare.ts";
 import { say } from "../shared/messages.ts";
 import { Installs } from "./needs.ts";
 import { ownUserOnly, PAGE_ROUTE, PBR_ROUTE, pbrRelay, serverHello, servePage } from "@paperboatlab/ui/app-server";
@@ -146,6 +147,12 @@ export function serve(
   };
 
   control.onEvent = (event) => emit({ type: "runtime", event }); // until a folder's session takes them
+  // the open hub while `paperboat share` shares it: its files' live copy is the share's, and so is the page's typing
+  const hostShare = new HostShare(
+    () => (folder?.hub ? folder.root : undefined),
+    () => clients.size > 0,
+    (share) => emit({ type: "share", share }),
+  );
   // one for the server: what is installed is for every folder, and goes on when another is opened
   const installs = new Installs(control, emit);
 
@@ -223,6 +230,7 @@ export function serve(
       boards = folder && boardsOf(folder);
       boardsWatcher = boards && folder ? watchBoards(boards, folder) : null;
       if (eager) session?.start(); // Julia starts now, in the background (#43)
+      void hostShare.look();
     }
     const example = folder?.readOnly ? known.at(folder.root) : undefined;
     ws = folder && {
@@ -390,11 +398,17 @@ export function serve(
         clients.add(res);
         req.on("close", () => clients.delete(res));
         // what is open now, for a page that wasn't listening as it changed (once the folder of the start is open)
-        void ready.then(
-          () => void (clients.has(res) && res.write(sse({ type: "folder", workspace: folder?.root ?? "", now: true }))),
-        );
+        void ready.then(async () => {
+          if (!clients.has(res)) return;
+          res.write(sse({ type: "folder", workspace: folder?.root ?? "", now: true }));
+          await hostShare.look();
+          if (clients.has(res)) res.write(sse({ type: "share", share: hostShare.now }));
+        });
         return;
       }
+      // the page's live requests and event stream, while the open hub is shared: passed on to the share
+      if (url.pathname.startsWith("/api/live/"))
+        return isElsewhere(req, url) ? otherOpen(res) : await hostShare.handle(req, res, url);
       const q = (k: string) => {
         const v = url.searchParams.get(k);
         if (v === null) throw new FolderError(say("julix.msg.bad-request", { why: `missing ${k}` }));
@@ -453,6 +467,14 @@ export function serve(
     }
   });
   ownUserOnly(server, "Julix");
+  // the live WebSocket of a shared hub. A browser lets any page open one: only this server's own page may
+  server.on("upgrade", (req, socket, head) => {
+    const url = URL.parse(req.url ?? "/", "http://x"),
+      host = req.headers.host ?? "";
+    if (!url || !hosts().includes(host) || req.headers.origin !== `http://${host}` || isElsewhere(req, url))
+      return socket.destroy();
+    hostShare.upgrade(req, socket, head, url);
+  });
 
   // read only: what Julix writes of a .pbr it writes itself, where the person said (server/boardFile.ts)
   const pbr = pbrRelay(server, { folder: () => folder?.root, write: false });
@@ -461,6 +483,7 @@ export function serve(
   server.listen(port, "127.0.0.1");
   server.on("close", () => {
     clients.clear(); // their connections are gone: the news of the session closing goes to nobody
+    hostShare.stop();
     unwatch();
     share?.close();
     installs.close();

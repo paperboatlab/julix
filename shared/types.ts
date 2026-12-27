@@ -193,6 +193,9 @@ export type ServerEvent =
   /** The server is on this folder or hub now, by its root ("": none, the Start page). `now`: not a switch, only said
    *  to a page as its events start. */
   | { type: "folder"; workspace: string; now?: true }
+  /** The open hub is shared by `paperboat share` on this computer: a number that is another for each share, 0 once it
+   *  is over. Said to each new stream too. */
+  | { type: "share"; share: number }
   /** settings.json as it is now, after a change made anywhere. */
   | { type: "settings"; settings: Record<string, unknown> }
   /** A run started, or ended: the whole run. */

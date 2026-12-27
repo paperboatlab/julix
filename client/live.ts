@@ -2,13 +2,23 @@ import { SessionSocket, type Ask, type LiveOptions } from "@paperboatlab/collab/
 import { FileTextSession } from "@paperboatlab/collab/client";
 import type { connectNote } from "./noteLive.ts";
 
-export function connect(path: string, revoked: () => void, actor?: string) {
+/** Where a page's live requests go. A guest's are beside its page, in the share; the host's go to its own server, which
+ *  passes them on (useHostLive.ts). */
+export type Via = {
+  url(route: string, query?: Record<string, string>): string;
+  headers(): Record<string, string>;
+  open(options: LiveOptions): FileTextSession;
+};
+const BESIDE: Via = {
+  url: (route, query) => (query ? `${route}?${new URLSearchParams(query)}` : route),
+  headers: () => ({}),
+  open: (options) => new FileTextSession(options),
+};
+
+export function connect(path: string, revoked: () => void, actor?: string, via: Via = BESIDE) {
   let closed = false;
-  const query = new URLSearchParams();
-  if (actor) query.set("actor", actor);
   const id = crypto.randomUUID();
-  query.set("window", id);
-  const events = `events?${query}`;
+  const events = via.url("events", { ...(actor ? { actor } : {}), window: id });
   let stream = new EventSource(events);
   const online = () => stream.readyState === EventSource.OPEN;
   let detached = false;
@@ -39,10 +49,10 @@ export function connect(path: string, revoked: () => void, actor?: string) {
   const fallback: Ask = async (route, body, keepalive) => {
     if (closed) throw new Error("Session closed");
     if (route === "keep" && typeof body.text === "string") remember(body.text);
-    const response = await fetch(route, {
+    const response = await fetch(via.url(route), {
       method: "POST",
       body: JSON.stringify(body),
-      headers: { "content-type": "application/json" },
+      headers: { ...via.headers(), "content-type": "application/json" },
       keepalive,
       signal: AbortSignal.timeout(15000),
     });
@@ -75,7 +85,7 @@ export function connect(path: string, revoked: () => void, actor?: string) {
     online,
     fallback,
     connect: () => {
-      const url = new URL(`socket?window=${id}`, location.href);
+      const url = new URL(via.url("socket", { window: id }), location.href);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
       return new WebSocket(url);
     },
@@ -83,7 +93,7 @@ export function connect(path: string, revoked: () => void, actor?: string) {
     recover: () => session.again(),
   });
   const options: LiveOptions = { path, window: id, ask: socket.ask, connected: online, text: "", unkept: remember };
-  const session = new FileTextSession(options);
+  const session = via.open(options);
   const message = (e: MessageEvent) => {
     const event = JSON.parse(e.data);
     if (event.type === "revoked") return revoked();

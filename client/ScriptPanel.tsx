@@ -3,6 +3,7 @@
 import {
   PersonDisc,
   AppMark,
+  Banner,
   describe,
   isWebPage,
   Key,
@@ -21,7 +22,9 @@ import { type ComponentProps, useRef, useState, useSyncExternalStore } from "rea
 import { session as juliaSession, type Breakpoint } from "./api.ts";
 import type { Cell } from "../shared/cells.ts";
 import { Code, type Runner } from "./Code.tsx";
+import { Drafts } from "./guest.tsx";
 import { HELP } from "./help.ts";
+import type { Connection } from "./live.ts";
 import { usePage } from "./state/page.tsx";
 import { busyLines } from "./state/session.ts";
 import type { Cursor } from "./store.ts";
@@ -39,6 +42,30 @@ function Where({ cursor, cells }: { cursor: Cursor; cells: Cell[] }) {
   );
 }
 
+/** What the share says of the host's script that takes a sentence: why it isn't in the file, and the copies of words
+ *  that have no place in it. */
+function ShareNote({ connection }: { connection: Connection }) {
+  const { why, head } = connection.session.status();
+  if (!connection.recovery.size && !why?.endsWith(".")) return null;
+  return (
+    <Banner
+      className="file-strip"
+      keys={
+        <>
+          {head === "not saved" && (
+            <Key size="sm" onClick={() => void connection.session.save()}>
+              Retry save
+            </Key>
+          )}
+          <Drafts connection={connection} />
+        </>
+      }
+    >
+      {why ?? "Some of what you typed is not in this file."}
+    </Banner>
+  );
+}
+
 /** The breakpoint gutter's right-click menu, at the pointer and whole in the window. */
 function BreakpointMenu({ at, ...menu }: { at: { x: number; y: number } } & ComponentProps<typeof Menu>) {
   const box = useRef<HTMLDivElement>(null);
@@ -52,6 +79,7 @@ function BreakpointMenu({ at, ...menu }: { at: { x: number; y: number } } & Comp
 
 export function ScriptPanel({
   guest,
+  live,
   unavailable,
   apps,
   openOther,
@@ -81,6 +109,8 @@ export function ScriptPanel({
 }: {
   /** The tabs in their order (pinned first). */
   guest?: import("./guest.tsx").Guest;
+  /** The host's script while the hub is shared. */
+  live?: ReturnType<typeof import("./useHostLive.ts").useHostLive>;
   unavailable: boolean;
   apps: AppEntry[];
   openOther: (path: string) => void;
@@ -158,6 +188,7 @@ export function ScriptPanel({
       )}
       <div className="body">
         {current && guest?.banner}
+        {current && live?.connection && <ShareNote connection={live.connection} />}
         {!current && (
           <div className="empty-state">
             <div className="welcome">
@@ -195,6 +226,7 @@ export function ScriptPanel({
               <Code
                 key={guest?.connection?.id ?? doc.path}
                 connection={guest?.connection}
+                onEditor={live?.onEditor}
                 noDebug={!!guest?.blocked}
                 onPeople={guest ? setPeople : undefined}
                 states={docStates}

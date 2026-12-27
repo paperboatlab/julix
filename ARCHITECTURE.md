@@ -69,6 +69,7 @@ flowchart LR
 | `server/hubs.ts` | Calls to the `paperboat` CLI (`paperboat`, and `cli`/`cliFailed`, its refusal as a 502): hubs, examples, package install plans, installed apps. A missing CLI means no hubs and no examples. |
 | `server/make.ts` | Make a package from chosen files: gathers them; the `paperboat package make` / `install` commands do the work. |
 | `server/share.ts` | `Share`: sends the session's variables to every running Simplicial station over a WebSocket. |
+| `server/hostShare.ts` | `HostShare`: finds the `paperboat share` of the open hub and passes the page's `/api/live/…` requests, event stream and WebSocket on to it (`@paperboatlab/collab/share`). |
 | `server/store.ts` | The files every Paperboat app shares under `$PAPERBOAT_HOME`: `recent.json` (folders, hubs and files opened) and `settings.json` (theme, scale, editor settings). Writes to `settings.json` go through `paperboat settings set` (see `PUT /api/settings` in `server/routes/workspaceRoutes.ts`). |
 
 ## Page modules
@@ -78,6 +79,7 @@ flowchart LR
 | `client/main.tsx` | The entry: the kit's styles, `app.css`, then `App` inside `PageProvider`. |
 | `client/App.tsx` | The window and what ties its parts together: the workspace, the commands, menus, dialogs, the Start page with no workspace. |
 | `client/useDocument.ts` | The script shown as a document: read from disk and again as it changes there, saved over the text it was read with (a change from elsewhere asks first), autosave, the save before another script shows, and the Unsaved guard. |
+| `client/useHostLive.ts` | The shown script while the hub is shared: it joins the share's live copy, which writes the file, and goes back to the page's own saving when the share ends or another script shows. `client/shareSlot.ts` is where the editor takes it. |
 | `client/useServerEvents.ts` | The server's events to the page: the page's reducer takes runs, output, variables and the session; the hook reads the tree, the open file and the figures again, and shows the toasts. |
 | `client/useDraft.ts` | The open script's unsaved typing (`useDraft`) and a change on disk waiting for an answer (`useTheirs`), which save, autosave and reread in `App.tsx` use. |
 | `client/SettingsDialog.tsx`, `client/AboutJulix.tsx` | Settings (General, Julix, Editor, the hub's page, Shortcuts) and Help › About Julix. |

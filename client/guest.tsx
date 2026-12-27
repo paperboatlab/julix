@@ -26,9 +26,11 @@ const lone = (c: Connection) => c.recovery.size > (agreed.get(c) ?? 0);
 const unsent = (c: Connection) => lone(c) || (c.session.status().joined && c.session.status().head !== "saved");
 /** A Save that is answered for itself. While the page joins again, or while others type on, the session gets no word of
  *  the hub for it, and what it says meanwhile may be of an earlier write: it is asked again, for a few seconds. */
-async function saveAnswered(session: Connection["session"]): Promise<{ saved: boolean; why?: string }> {
+export async function saveAnswered(
+  session: Connection["session"],
+): Promise<{ saved: boolean; why?: string; movedOn?: boolean }> {
   const till = Date.now() + 5000;
-  let r: { saved: boolean; why?: string } = await session.save();
+  let r: { saved: boolean; why?: string; movedOn?: boolean } = await session.save();
   while (!r.saved && !r.why && !session.status().away && Date.now() < till) {
     await new Promise((done) => setTimeout(done, 200));
     r = await session.save();
@@ -533,7 +535,13 @@ export function guestCommand(c: Command, guest: Guest): Command {
 }
 
 /** `copy`: offer the text while it isn't saved (a file that is held offers it above its text instead). */
-function Drafts({ connection: { session, recovery, at }, copy = true }: { connection: Connection; copy?: boolean }) {
+export function Drafts({
+  connection: { session, recovery, at },
+  copy = true,
+}: {
+  connection: Connection;
+  copy?: boolean;
+}) {
   // For a held file the kit's keys show the recovery copies only.
   const shown = copy ? session : { path: session.path, text: "", status: () => ({ joined: false, head: "" }) };
   return <DraftKeys session={shown} recovery={recovery} name={at.split("/").pop()} />;
