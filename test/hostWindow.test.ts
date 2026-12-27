@@ -53,16 +53,18 @@ const kept = (p: Page) =>
     same: !!e.seen,
     focused: document.activeElement === e,
   }));
+/** A row of Files by its path: by name, a file the share is writing (`main.jl.<n>.tmp`) may match too. */
+const row = (p: Page, path: string) => p.locator(`[role=treeitem][data-path="${path}"]`);
 /** In Files, as a person does. */
 async function rename(p: Page, from: string, to: string) {
-  await p.getByRole("treeitem", { name: from }).focus();
+  await row(p, from).focus();
   await p.keyboard.press("F2");
   const ask = p.getByRole("dialog", { name: "Rename" });
   await ask.locator("input").fill(to);
   await p.keyboard.press("Enter");
 }
 async function trash(p: Page) {
-  await p.getByRole("treeitem", { name: script }).focus();
+  await row(p, script).focus();
   await p.keyboard.press("Delete");
 }
 /** The line over a script that is in the trash. */
@@ -87,6 +89,9 @@ async function hub(t: TestContext) {
     `\n[[hub]]\nid = "${id}"\npath = ${JSON.stringify(root)}\nplace = "local"\n`,
   );
   fs.writeFileSync(path.join(root, script), start);
+  // the hub lists Julix's two packages, so that no run first installs them with `paperboat`: minutes on a new computer
+  const none = "00000000-0000-0000-0000-000000000000";
+  fs.writeFileSync(path.join(root, "Project.toml"), `[deps]\nJulixBase = "${none}"\nJulixPlot = "${none}"\n`);
   const codes = await import(pathToFileURL(path.join(home, "apps/malachite/server/shareCode.ts")).href);
   const paperboatd = await daemon(tmp);
   const browser = await launch();
@@ -411,7 +416,7 @@ test(
     );
     assert.deepEqual(w.scripts(), ["other.jl", "renamed.jl"]);
     // its undo is kept under the new name, also while another script shows
-    await host.getByRole("treeitem", { name: "other.jl" }).click();
+    await row(host, "other.jl").click();
     await shows(host, "# other\n");
     await host.getByRole("tab", { name: /renamed\.jl/ }).click();
     await shows(host, whole);
@@ -447,7 +452,7 @@ test(
     await delay(2000); // longer than a save waits
     assert.deepEqual(w.scripts(), ["other.jl"]);
     // away to another script and back: the line and the words are still there
-    await host.getByRole("treeitem", { name: "other.jl" }).click();
+    await row(host, "other.jl").click();
     await shows(host, "# other\n");
     assert.equal(await inTrash(host).count(), 0);
     await host.getByRole("tab", { name: /main\.jl/ }).click();
@@ -642,7 +647,7 @@ test("a guest trashes the open file and brings it back: the host is on the share
     () => w.file(),
   );
   const left = onShare(host); // the last it says of its place there
-  await rae.getByRole("treeitem", { name: /main\.jl/ }).focus();
+  await row(rae, script).focus();
   await rae.keyboard.press("Delete");
   await left;
   // the host's page, which typed nothing that isn't in the file, says so and leaves it in the trash
@@ -654,7 +659,7 @@ test("a guest trashes the open file and brings it back: the host is on the share
   await back;
   assert.equal(await inTrash(host).count(), 0);
   // so it comes back under its own name
-  assert.deepEqual(fs.readdirSync(w.root).sort(), [".paperboat", script]);
+  assert.deepEqual(w.scripts(), [script]);
   await shows(rae, whole);
   await type(rae, 2, " after the restore");
   const next = whole.replace("# two", "# two after the restore");
