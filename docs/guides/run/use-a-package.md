@@ -45,7 +45,7 @@ In a low window the rows of the packages give way, so that three lines of the sc
 
 **×** hides the line until the script opens again. When an install is refused, its row says *can't be installed* and why, **Details** shows all of it, and nothing on your computer changed. Open the script again, and the **Install** button is back. An install that writes nothing new for ten minutes is stopped, and you can try again.
 
-In a [[concepts/shared-hubs|shared hub]], a guest who may run code sees the line, but installing changes your computer, so only you can press **Install**.
+In a [[concepts/shared-hubs|shared hub]], those who may run code see the line, but **Install** is grey, also for the host of a hub on a server: installing changes the computer that shares. Add the package on that computer, as below.
 
 ## Add a package
 

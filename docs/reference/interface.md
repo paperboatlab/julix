@@ -119,7 +119,7 @@ A click on a results file, `.pbr`, loads it into the session as a variable, and 
 
 Choose several files with {kbd}`Ctrl` or {kbd}`Shift` and a click, or with {kbd}`Shift Up` and {kbd}`Shift Down`. {kbd}`Esc` lets them go. At the foot stands where the folder is, and for a hub *history kept*.
 
-In an example nothing can be changed, so most entries are grey. A guest of a [[guides/share/share-a-hub|shared hub]] has a shorter menu: **Download** saves a file on their own computer, and **Open to the side**, **Open in browser**, **Run**, **Reveal in file manager** and **Make a package from these…** are left out. Task: [[guides/organise/manage-files|Manage files]].
+In an example nothing can be changed, so most entries are grey. In the window of a [[guides/share/share-a-hub|shared hub]] the menu is shorter: **Download** saves a file on their own computer, and **Open to the side**, **Open in browser**, **Run**, **Reveal in file manager** and **Make a package from these…** are left out. Task: [[guides/organise/manage-files|Manage files]].
 
 ![The Files panel with the menu of the script pump.jl.](../shots/julix-manage-files-menu-light.webp)
 
@@ -143,7 +143,7 @@ The open files in tabs, and below them the text of the one you work on.
 
 Up to twelve tabs stay open. Every script keeps its own undo, its cursor and its place.
 
-A file of another app shows **Open in** above it, and a web page **Open in browser**, except for a guest of a shared hub. An image, or a file that isn't UTF-8 text, can't be edited here. Tasks: [[guides/write/edit-a-script|Edit a script]], [[guides/run/run-code|Run a script, a cell or a line]].
+A file of another app shows **Open in** above it, and a web page **Open in browser**, except in a shared hub. An image, or a file that isn't UTF-8 text, can't be edited here. Tasks: [[guides/write/edit-a-script|Edit a script]], [[guides/run/run-code|Run a script, a cell or a line]].
 
 ### The line of missing packages
 
@@ -151,7 +151,7 @@ When a script names packages with `using` or `import` that this computer doesn't
 
 | Part | What it does |
 | --- | --- |
-| **Install** and the package's name | Installs it for every folder, and the row says how far it is. A guest of a shared hub can't press it |
+| **Install** and the package's name | Installs it for every folder, and the row says how far it is. In the window of a shared hub it is grey |
 | **Install all** | Installs all of them, one after the other. The button is there from two packages on |
 | **×** | Hides the line until the script opens again |
 
