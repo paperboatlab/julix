@@ -26,8 +26,8 @@ export const needsRoutes: Routes<SessionCtx & { installs?: Installs }> = {
   },
 };
 
-/** The host's alone: it changes this computer. */
-export const installRoutes: Routes<FolderCtx> = {
+/** The host's alone, in their desktop window or signed in to the share: it changes this computer. */
+export const installRoutes: Routes<Pick<FolderCtx, "body" | "installs">> = {
   "POST /api/needs/install": async ({ body, installs }) => {
     const want = offerable(names(body.names));
     for (const name of want) installs.add(name);

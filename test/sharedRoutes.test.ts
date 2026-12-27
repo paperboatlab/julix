@@ -21,7 +21,9 @@ test("every route of the desktop is listed for a shared hub, and only the open o
   for (const route of ROUTES) {
     const [method, at] = route.split(" ");
     const found = guestRoute(method, at.replace(/:\w+/g, "x"));
-    assert.equal(found?.runs, GUEST[route] === "closed" ? undefined : GUEST[route] === "julia", route);
+    const need = GUEST[route];
+    assert.equal(found?.runs, need === "closed" ? undefined : need !== "hub", route);
+    assert.equal(found?.host, need === "closed" ? undefined : need === "host", route);
   }
 });
 
@@ -267,6 +269,19 @@ test("with the permission, the session's routes answer and the host's stay close
   assert.equal((await asks("POST /api/run", { kind: "console", code: "1" }, "http://example.invalid")).status, 403);
   signOut();
   assert.equal((await asks("GET /api/runs")).status, 401);
+});
+
+test("only the host of a share installs packages, and only where they may run code", async (t) => {
+  const { asks, user } = await shared(t, true);
+  // nothing to install: what is asked here is who may ask
+  const install = async () => (await asks("POST /api/needs/install", { names: [] })).status;
+  assert.equal(await install(), 403);
+  user.role = "guest";
+  assert.equal(await install(), 403);
+  user.role = "host";
+  assert.equal(await install(), 200);
+  user.execute = false;
+  assert.equal(await install(), 403);
 });
 
 test("a guest who may run code reads a flow run's recorded series, as at the desktop", async (t) => {

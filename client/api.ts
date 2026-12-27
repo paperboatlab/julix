@@ -296,7 +296,7 @@ export const api = {
       window: THIS_WINDOW,
     }),
   /** Installs them on this computer, one after the other; how far each is comes as `install` events. */
-  installNeeds: (names: string[]) => call("POST", "/api/needs/install", { names }),
+  installNeeds: (names: string[]) => own("POST", "/api/needs/install", { names }),
   values: (name: string, full = false, recorded?: string) =>
     own<Values | null>(
       "GET",

@@ -105,7 +105,7 @@ export function useScriptNeeds(o: {
   /** Its text is here: a guest's joins a moment after the script is chosen. */
   here: boolean;
   text: () => string;
-  /** A shared hub's guest: installing is the host's. */
+  /** A shared hub's guest, not its host: installing is the host's. */
   guest: boolean;
   fail: (error: unknown) => void;
 }): { line: ReactNode; heard: (e: ServerEvent) => void } {
