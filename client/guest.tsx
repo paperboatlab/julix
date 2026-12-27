@@ -13,8 +13,8 @@ import { initialGuestPath, openable } from "./guestInput.ts";
 
 /** The shared hub as the server lists it: its tree, the files of it Julix edits live, and its notes. */
 export type Listing = { tree: Entry[]; live: string[]; notes: string[] };
-/** Who this page is in the hub; `execute`: the host lets them run code, as the page opened. */
-export type Access = Listing & { actor?: string; name: string; execute: boolean };
+/** Who this page is in the hub; `execute`: the host lets them run code, as the page opened; `host`: they are the host. */
+export type Access = Listing & { actor?: string; name: string; execute: boolean; host?: boolean };
 const NEEDS_PERMISSION = "The host hasn't let you run code in this hub. Ask the host to allow it.";
 /** The files of this hub opened in this browser, the newest first: Open recent, and what an address without a name opens. */
 const RECENT = () => `julix.recent:${location.pathname}`;
@@ -460,6 +460,8 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     /** Why this person may not run code; undefined where they may. */
     blocked: execute ? undefined : NEEDS_PERMISSION,
     me: actor,
+    /** This person is the host, signed in to the share of their own computer. */
+    host: !!access.host,
     /** Somebody else is in the hub now: a restart takes their variables too. */
     others: !!hub?.visible.some((p) => p.id !== actor && p.state !== "lost"),
   };
