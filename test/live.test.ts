@@ -1295,6 +1295,64 @@ test("a tab follows its file's new name, with the caret and what was typed", { s
   await saved(b);
 });
 
+/** A window that takes one channel's messages `ms` late, in their order; `html[data-socket]` once its socket is open. */
+const late = (channel: "EventSource" | "WebSocket", ms: number) => async (page: import("playwright-core").Page) => {
+  await page.addInitScript(
+    ([name, ms]) => {
+      const Base = (window as any)[name];
+      const held = (f: (e: Event) => void) => (e: Event) => void setTimeout(() => f(e), ms);
+      (window as any)[name] = class extends Base {
+        constructor(...args: unknown[]) {
+          super(...args);
+          if (name === "WebSocket")
+            super.addEventListener("open", () => document.documentElement.setAttribute("data-socket", ""));
+        }
+        set onmessage(f: ((e: Event) => void) | null) {
+          super.onmessage = f && held(f.bind(this));
+        }
+        addEventListener(type: string, f: (e: Event) => void, o?: unknown) {
+          super.addEventListener(type, type === "message" ? held(f.bind(this)) : f, o);
+        }
+      };
+    },
+    [channel, ms] as const,
+  );
+};
+
+// A window hears of its file's new name by the event stream and of the others' words by its socket: either can be first.
+test("words typed before a window has heard of the new name reach it", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const a = await w.open("Rae", 1),
+    b = await w.open("Sam", 2, late("EventSource", 2000));
+  const saved = async (p: typeof a) => p.getByText("saved", { exact: true }).waitFor();
+  await saved(b);
+  await a.locator(".cm-content").focus();
+  await a.keyboard.press("ControlOrMeta+End");
+  fs.renameSync(w.folder.resolve(file), w.folder.resolve("model.jl"));
+  await a.getByText(`${file} is now model.jl`).waitFor();
+  await a.keyboard.insertText(" # one");
+  await saved(a);
+  await b.getByRole("tab", { selected: true }).getByText("model.jl", { exact: true }).waitFor();
+  await b.locator(".cm-line").filter({ hasText: "# one" }).waitFor();
+});
+
+test("words sent before a rename that come after it reach the window", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const a = await w.open("Rae", 1),
+    b = await w.open("Sam", 2, late("WebSocket", 5000));
+  const saved = async (p: typeof a) => p.getByText("saved", { exact: true }).waitFor();
+  await b.locator("html[data-socket]").waitFor();
+  await a.locator(".cm-content").focus();
+  await a.keyboard.press("ControlOrMeta+End");
+  await a.keyboard.insertText(" # one");
+  await saved(a);
+  fs.renameSync(w.folder.resolve(file), w.folder.resolve("model.jl"));
+  await b.getByRole("tab", { selected: true }).getByText("model.jl", { exact: true }).waitFor();
+  await b.locator(".cm-line").filter({ hasText: "# one" }).waitFor();
+});
+
 test("a file deleted for good says so above its text, and the top bar stays as it was", { skip }, async (t) => {
   const w = await windows();
   t.after(() => w.close());
