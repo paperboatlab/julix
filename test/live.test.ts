@@ -12,7 +12,7 @@ import { serveShared, type Access } from "../server/shared.ts";
 import { BOARDS } from "../shared/boards.ts";
 import { daemon } from "./daemon.ts";
 import { download, twoEdits } from "./draftCopy.ts";
-import { launch, named, saveNamed, skip, TOLD } from "./browser.ts";
+import { launch, named, PAPERBOAT_WINDOW, saveNamed, skip, TOLD } from "./browser.ts";
 import { otherWriter } from "./otherWriter.ts";
 import { listening, portOf } from "./server.ts";
 
@@ -415,6 +415,39 @@ test("a copy that the hub can't take stays with the page, and is asked about onc
   await chooseFile(page, "other.jl");
   await page.locator(".cm-line").filter({ hasText: "a = 3" }).waitFor();
   assert.equal(await box.count(), 0);
+});
+
+test("Leave, for text the hub hasn't saved, isn't asked a second time by the browser", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const page = await w.open("Rae", 1, async (p) => {
+    await p.addInitScript(
+      `${PAPERBOAT_WINDOW} window.paperboatWindow.onLeave = (ask) => { window.leave = ask; return () => {}; };`,
+    );
+  });
+  await page.getByText("saved", { exact: true }).waitFor();
+  await page.context().setOffline(true);
+  await page.locator(".cm-content").focus();
+  await page.keyboard.type("b");
+  await page.getByText("Disconnected", { exact: true }).waitFor();
+  const asks = () => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  assert.equal(await asks(), true);
+  // what the window does before it takes this page elsewhere; the page it goes to would hear beforeunload first
+  await page.evaluate(() =>
+    (globalThis as unknown as { leave: (go: () => void) => void }).leave(() =>
+      Object.assign(globalThis, { asked: !window.dispatchEvent(new Event("beforeunload", { cancelable: true })) }),
+    ),
+  );
+  await page
+    .getByRole("dialog", { name: "Leave with unsaved text?" })
+    .getByRole("button", { name: /^Leave/ })
+    .click();
+  assert.equal(await page.evaluate(() => (globalThis as unknown as { asked?: boolean }).asked), false);
+  // what is typed after that is unsaved again
+  await page.locator(".cm-content").focus();
+  await page.keyboard.type("c");
+  for (let i = 0; i < 100 && !(await asks()); i++) await page.waitForTimeout(50);
+  assert.equal(await asks(), true);
 });
 
 for (const outcome of ["success", "retry", "newer"])
