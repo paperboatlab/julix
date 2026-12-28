@@ -3,7 +3,6 @@ import path from "node:path";
 import type { Scope } from "@paperboatlab/collab/core";
 import { LIMIT, liveFile } from "@paperboatlab/collab/file";
 import { hubPath } from "@paperboatlab/collab/hub";
-import type { Answer, LiveRoute } from "@paperboatlab/collab/session";
 import { writeNew, writeWhole } from "@paperboatlab/ui/write-server";
 import { type Folder, hashOf, nodeOf } from "./folder.ts";
 
@@ -36,31 +35,27 @@ export function destination(folder: Folder, file: string, packages?: string[]) {
   return abs;
 }
 
-/** The live copy of one file (liveFile in @paperboatlab/collab), with what Julix adds: which file it is, so that it can
- *  be followed, and that it waits while the file is in the trash. */
+/** The live copy of one file (liveFile in @paperboatlab/collab), and which file that is, so that it can be followed
+ *  (openFiles.ts). */
 export function liveDocument(
   folder: Folder,
   file: string,
   allowed: (s: Scope) => boolean,
   emit: Broadcast,
-  /** What scopes name the document by: it stays when the file's name doesn't. */
-  id = file,
+  /** Told which file the path holds, each time it is read. */
+  saw?: (path: string, node: string) => void,
 ) {
-  // where the file is now, which file it is, and the trash entry that has it
+  // where the file is now, and which file it is
   let at = file,
-    node = "",
-    trashed: string | undefined;
-  // asks for what waits to be written, after a move
-  const own: Scope = { workspace: folder.root, document: file, window: "julix", actor: "julix" };
+    node = "";
   function read() {
     const now = nodeOf(destination(folder, at));
-    // a new file at a trashed one's place is another document
-    if (trashed && now !== node) throw new Error("Trashed");
     // the file that was read is the one at this path, which no link leads to
     const text = folder.read(at, (is) => {
       if (named(is) !== named(at)) throw new Error(`Invalid file: ${at}`);
     });
     node = now;
+    saw?.(at, node);
     return text;
   }
   // A recovery is a separate, content-addressed copy, never a successful save.
@@ -80,40 +75,18 @@ export function liveDocument(
     read,
     write: (text, unchanged) => writeWhole(destination(folder, at), text, { within: folder.root, check: unchanged }),
     keep,
-    allowed: (s) => s === own || allowed({ ...s, document: id }),
+    allowed,
     emit,
   });
-  /** Where the file stands, as an event of Julix's own says it: without the live copy's count of its writes. */
-  const standing = () => ({ ...live.head(), sequence: undefined });
-  /** The file is at `to` now: renamed, moved, or back from the trash. What waited to be written is written. */
-  function moved(to: string) {
-    at = own.document = to;
-    trashed = undefined;
-    node = nodeOf(folder.resolve(to));
-    live.moved(to, folder.resolve(to));
-    const waited = !live.head().saved;
-    live.handle(own, "save", live.head());
-    // the pages that heard it was in the trash hear that it is saved
-    if (!waited) emit({ type: "live-saved", ...standing() });
-  }
-  /** The file went to the trash, as `entry`: nothing is written until it is back. */
-  function trash(entry: string) {
-    trashed = entry;
-    emit({ type: "live-held", ...standing(), why: "Moved to the trash" });
-  }
   return {
-    id,
-    order: live.order,
-    handle: (scope: Scope, route: LiveRoute, b: Record<string, unknown>): Answer =>
-      live.handle({ ...scope, document: at }, route, b),
-    refresh: live.refresh,
-    head: live.head,
-    moved,
-    trash,
+    ...live,
+    /** The file was renamed or moved to `to`, or is back from the trash as that. */
+    moved(to: string) {
+      at = to;
+      node = nodeOf(folder.resolve(to));
+      live.moved(to, folder.resolve(to));
+    },
     at: () => at,
     node: () => node,
-    trashed: () => trashed,
-    size: live.size,
-    content: live.content,
   };
 }
