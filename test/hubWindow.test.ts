@@ -79,6 +79,52 @@ test("in a Paperboat window the Launcher's Hubs window opens, and asks about uns
   }
 });
 
+test("what was saved or let go there is not asked about again by the browser as the window goes", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const { tmp, hub, bin } = oneHub();
+  const app = await startApp(hub, { tmp, bin });
+  try {
+    const context = await app.browser.newContext({ viewport: { width: 1400, height: 900 } });
+    await context.addInitScript(LAUNCHER);
+    const page = await context.newPage();
+    await page.goto(`${app.url}?open=run.jl`);
+    await page.locator(".cm-content").getByText("x = 1").waitFor();
+    const asks = () => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    for (const answer of ["Don't save", "Save"]) {
+      // the save is held back, so that there is something to ask about
+      let release = () => {};
+      const held = new Promise<void>((done) => {
+        release = done;
+      });
+      await page.route(/\/api\/file\?/, async (route) => {
+        if (route.request().method() === "PUT") await held;
+        await route.continue();
+      });
+      await page.locator(".cm-content").click();
+      await page.keyboard.press("ControlOrMeta+End");
+      await page.keyboard.type("# mine");
+      assert.equal(await asks(), true);
+      await page.evaluate("delete window.asked");
+      // what the Launcher does before it takes the window elsewhere: the page it goes to hears beforeunload first
+      await launcher(page, (l) =>
+        l.leave(() =>
+          Object.assign(window, { asked: !window.dispatchEvent(new Event("beforeunload", { cancelable: true })) }),
+        ),
+      );
+      const asked = page.getByRole("dialog", { name: "Save changes to run.jl?" });
+      await asked.getByRole("button", { name: answer, exact: true }).click();
+      release();
+      await page.waitForFunction(() => "asked" in window);
+      assert.equal(await page.evaluate("window.asked"), false, answer);
+      await page.unroute(/\/api\/file\?/);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 test("in a browser the hub's key opens the page's own window, with this hub only, and nothing offers another", {
   skip,
   timeout: 120_000,

@@ -38,17 +38,6 @@ export async function saveAnswered(
   }
   return r;
 }
-/** Leave was just answered: the browser's own "Leave site?" isn't put on top as the page goes. */
-let answered = false;
-// added as the page loads, so before whatever warns of unsaved work: listeners of `window` run in the order added
-addEventListener(
-  "beforeunload",
-  (e) => {
-    if (answered) e.stopImmediatePropagation();
-    answered = false;
-  },
-  { capture: true },
-);
 /** The hub this page is served under: what it holds, and its sign-out. */
 export const hubPage = sharedHubPage("../");
 function readRecent() {
@@ -88,6 +77,14 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     trashed = mine?.trashed,
     lost = mine?.lost;
   const [signOutError, setSignOutError] = useState(false);
+  // Leave was answered: the typing is not warned of as the page goes. A key pressed here says it stayed.
+  const [left, setLeft] = useState(false);
+  useEffect(() => {
+    if (!left) return;
+    const stayed = () => setLeft(false);
+    addEventListener("keydown", stayed, { capture: true, once: true });
+    return () => removeEventListener("keydown", stayed, true);
+  }, [left]);
   const hub = useSharedHub(access ? "julix" : undefined, path);
   // the host gives and takes the right while the page is open: the session's stream says it each time it opens. Kept
   // apart from `access`, which the file that is open hangs on: what is typed there stays
@@ -179,7 +176,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   const [failed, setFailed] = useState("");
   if (!access) return;
   // for the Launcher's question (useUnsaved.ts): the file with work only this page has, and its Save
-  const unsaved = connection && unsent(connection) ? [connection.at.split("/").pop() ?? ""] : [];
+  const unsaved = connection && !left && unsent(connection) ? [connection.at.split("/").pop() ?? ""] : [];
   async function saveUnsaved() {
     const c = connection;
     if (!c) return;
@@ -378,7 +375,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
       danger: true,
       run: () => {
         agreed.set(active, active.recovery.size);
-        answered = true;
+        setLeft(true);
         go();
       },
     });
