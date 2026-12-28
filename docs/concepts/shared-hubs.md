@@ -23,6 +23,8 @@ A script that Mei runs is a program on the computer that shares the hub. It uses
 
 On a server you make that choice in the Launcher, and you can change it while the person is in: see [Invite people and say what they may do](pb:paperboat/guides/hubs/invite). Their open Julix window follows by itself within a few seconds, and what they had typed stays. A run that has started finishes, and one that is still waiting ends.
 
+For the people who come in, Julia runs in a container and never without one, also where your own window uses the Julia that is installed on the computer. [[concepts/folder-and-session#what-the-session-can-reach|What the session can reach]] says what that container keeps apart. So the computer that shares needs Podman or Docker.
+
 Somebody who may not run code has Julix as an editor. The run controls say *Edit only*, the **REPL** says why, and the **Workspace**, the **Figure** panel, breakpoints and the debugger aren't there.
 
 ## One session for everybody

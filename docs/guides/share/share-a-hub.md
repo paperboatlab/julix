@@ -62,7 +62,7 @@ The examples on the computer that shares can be copied into the hub. Press {kbd}
 
 ## Leave
 
-Choose {menu}`File > Sign out of shared hub`. If you came with a link, that takes you out of the hub, and you need a new link to come back. If you typed something that isn't in the hub yet, the page stays and offers it with **Download copy**. When you close the tab at such a moment, your browser asks first.
+Choose {menu}`File > Sign out of shared hub`. If you came with a link, that takes you out of the hub, and the page that follows says how you come in again. If you typed something that isn't in the hub yet, the page stays and offers it with **Download copy**. When you close the tab at such a moment, your browser asks first.
 
 ## Troubleshooting
 
@@ -70,6 +70,7 @@ Choose {menu}`File > Sign out of shared hub`. If you came with a link, that take
 | --- | --- |
 | *Julix is not shared. Update Julix to share it.* | The Julix on the computer that shares can't be shared. The host updates it there. |
 | The run controls say *Edit only* | You may not run code. The REPL says *The host hasn't let you run code in this hub. Ask the host to allow it.* On a server the host allows it under **People** in the Launcher, and your window follows. With a developer code, the host starts the share again with `--run-code`, and you sign in again. |
+| *Shared Julia needs a read-only Podman workspace.* | In a shared hub Julia runs only in a container, and none can run on the computer that shares. The host installs Podman there ([on Linux](pb:paperboat/guides/install/linux), [on a Mac](pb:paperboat/guides/install/macos)). Then press **Retry**. |
 | *Could not copy* the example | The hub has a folder with this name. Type another one. |
 | **Install** is grey in the line above a script, with *Only the host can install packages.* | Nobody installs from the window of a shared hub, not even the host of a hub on a server. [[guides/run/use-a-package\|Add the package]] on the computer that shares. |
 | A line that you typed is gone | Another program on the computer that shares, such as Git, saved an older text over the script. A copy of the text as it was is in the hub on that computer, in the folder `.paperboat/julix/recovery`. Its name says nothing, so take the newest file there. |
