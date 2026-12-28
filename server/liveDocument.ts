@@ -83,8 +83,14 @@ export function liveDocument(
     /** The file was renamed or moved to `to`, or is back from the trash as that. */
     moved(to: string) {
       at = to;
-      node = nodeOf(folder.resolve(to));
-      live.moved(to, folder.resolve(to));
+      let abs: string | undefined;
+      try {
+        abs = folder.resolve(to);
+        node = nodeOf(abs);
+      } catch {
+        // a link that leads out of the hub stands there now: the copy takes the name, and reading it says that it can't
+      }
+      live.moved(to, abs);
     },
     at: () => at,
     node: () => node,

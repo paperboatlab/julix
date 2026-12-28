@@ -7,6 +7,7 @@ import { test, type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { ChangeSet } from "@codemirror/state";
 import { Folder, identity } from "../server/folder.ts";
+import { openFiles } from "../server/openFiles.ts";
 import { serveShared } from "../server/shared.ts";
 import { tempDir } from "./helpers.ts";
 import { listening, portOf } from "./server.ts";
@@ -240,6 +241,73 @@ test("a window that was away finds its file, renamed or in the trash", async (t)
   const restored = await rae.join();
   assert.equal(restored.status, 200);
   assert.equal(restored.body.text, START);
+});
+
+test("a folder back from the trash with a link in a file's place ends the sharing for nobody", async (t) => {
+  const w = await share(t);
+  fs.mkdirSync(path.join(w.folder.root, "sim"));
+  for (const file of ["sim/a.jl", "sim/b.jl"]) fs.writeFileSync(path.join(w.folder.root, file), START);
+  const rae = await w.open("Rae", "sim/a.jl"),
+    sam = await w.open("Sam", "sim/b.jl");
+  await rae.join();
+  await sam.join();
+  w.folder.trash("sim");
+  const entry = w.trashed();
+  for (const page of [rae, sam]) await told(page.events, (e) => e.type === "file" && e.trash === entry);
+  // another program leaves a link out of the hub where the second file was
+  const outside = path.join(tempDir("julix-outside-"), "x.jl");
+  t.after(() => fs.rmSync(path.dirname(outside), { recursive: true, force: true }));
+  fs.writeFileSync(outside, "outside\n");
+  const kept = w.folder.inTrash(entry, "sim/b.jl");
+  fs.rmSync(kept);
+  fs.symlinkSync(outside, kept);
+  w.folder.restore(entry);
+  await told(sam.events, (e) => e.type === "file" && e.lost === true);
+  assert.deepEqual((await sam.join()).body, { busy: true, lost: true });
+  assert.equal((await rae.join()).status, 200);
+  assert.equal((await rae.type("# Rae\n")).status, 200);
+  assert.equal(w.read("sim/a.jl"), `# Rae\n${START}`);
+  assert.equal(fs.readFileSync(outside, "utf8"), "outside\n");
+});
+
+test("a trash entry that fails to come back leaves the others to be looked at", async (t) => {
+  const folder = new Folder(tempDir("julix-follow-"), { hub: true });
+  t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
+  folder.create(".paperboat/hub.toml", 'id = "h_furuta"\n');
+  const set: string[] = [],
+    back: string[] = [];
+  const files = openFiles(
+    folder,
+    {
+      moved() {},
+      deleted() {},
+      trashed: (_path: string, entry: string) => void set.push(entry),
+      restored(entry: string) {
+        if (entry === set[0]) throw new Error("no");
+        back.push(entry);
+      },
+      window: () => ({ refused: { status: 403, body: null } }),
+    },
+    { saw() {}, nodeAt: () => undefined, renamed() {} },
+  );
+  for (const file of ["a.jl", "b.jl"]) {
+    folder.create(file, START);
+    const doc = files.open(
+      file,
+      () => true,
+      () => {},
+    );
+    folder.trash(file);
+    // gone at two looks
+    doc.refresh();
+    doc.refresh();
+    await until("set aside", () => (set.length > (file === "a.jl" ? 0 : 1) ? true : undefined));
+  }
+  for (const entry of set) folder.restore(entry);
+  const said = t.mock.method(console, "error", () => {});
+  await files.sweep();
+  assert.deepEqual(back, [set[1]]);
+  assert.equal(said.mock.callCount(), 1);
 });
 
 test("a file chosen again after it was renamed or trashed is found, by a page that never saw the change", async (t) => {
