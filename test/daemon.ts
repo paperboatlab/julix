@@ -7,7 +7,8 @@ import path from "node:path";
  *  `engines` the backend each was asked for by name ("": none), `warmups` how often Julia was told to load the folder's
  *  packages. `on` is what a test does as one of these happens; a warm-up it
  *  answers with `false` says JulixPlot didn't load; what `eval` gives for a run's code is what the run shows, what
- *  `print` gives is what it prints; `ps` and `logs` are the leases it lists and what every lease's log says. */
+ *  `print` gives is what it prints; `ps` and `logs` are the leases it lists and what every lease's log says; a lease
+ *  `refuses` answers with words is refused with them. */
 export async function daemon(dir: string) {
   const sock = path.join(dir, "d.sock"),
     ipc = path.join(dir, "ipc");
@@ -26,6 +27,7 @@ export async function daemon(dir: string) {
     eval?: (code: string, cell: string) => Record<string, string> | Promise<Record<string, string>> | undefined;
     /** What paperboatd says of the engines that run Julia, instead of Podman alone. */
     backends?: () => object;
+    refuses?: (backend?: string) => string | undefined;
     print?: (code: string, cell: string) => string | undefined;
   } = {};
   const frame = (c: net.Socket, m: object) => {
@@ -92,7 +94,9 @@ export async function daemon(dir: string) {
             ps: on.ps?.() ?? [],
             logs: { text: on.logs?.() ?? "JULIX-DONE\n" },
           }[m.op as string] ?? {};
-        const answer = () => c.write(`${JSON.stringify({ id: m.id, ok: true, result })}\n`);
+        const no = m.op === "acquire" ? on.refuses?.(m.args.backend) : undefined;
+        const answer = () =>
+          c.write(`${JSON.stringify(no ? { id: m.id, ok: false, error: no } : { id: m.id, ok: true, result })}\n`);
         if (held) void held.then(answer);
         else answer();
       }

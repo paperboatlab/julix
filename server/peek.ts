@@ -5,8 +5,7 @@
 // paperboatd's `runtimes.list` gives each backend `usable`: it can run now, or its stopped machine would be started by a
 // lease (`starts_machine`: a Mac's normal state after the idle stop). Julia can run then, so there is no reason to give.
 // With no machine made yet, or one that failed to start, `usable` is false and the reasons are `backends`' rows.
-import { say } from "../shared/messages.ts";
-import { type Control, ControlError } from "./control.ts";
+import type { Control } from "./control.ts";
 
 type Listed = {
   name: string;
@@ -35,15 +34,15 @@ export async function juliaState(control: Control): Promise<{
 }
 
 /** The container engine a share's Julia is asked for by name: the first in paperboatd's order that can run its sessions
- *  now. A share's Julia never runs without a container, so with none it is refused. */
+ *  now, and Podman with none. A share's Julia never runs without a container: a lease that names an engine is refused
+ *  where that engine can't run it, and paperboatd says in its own words what to install, as for Malachite's cells. */
 export async function sharedEngine(control: Control): Promise<string> {
   const list = await control.call<{ runtimes: Listed[]; order?: string[] }>("runtimes.list");
   const on = list.runtimes.find((r) => r.name === "julia" && r.modes.includes("session"))?.backends ?? {};
   const found = (list.order ?? ["podman", "docker"]).find(
     (name) => name !== "native" && on[name]?.usable && on[name].sessions !== false,
   );
-  if (!found) throw new ControlError(say("julix.msg.shared-julia-needs-podman"));
-  return found;
+  return found ?? "podman";
 }
 
 /** With no engine installed and no Julia, no row has a reason: natively `backends` only says that processes can run here.

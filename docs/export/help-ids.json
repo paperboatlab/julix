@@ -199,11 +199,6 @@
       "title": "Julia stopped while starting{why}"
     },
     {
-      "id": "julix.msg.shared-julia-needs-podman",
-      "kind": "message",
-      "title": "Shared Julia needs a read-only Podman workspace."
-    },
-    {
       "id": "julix.msg.julia-failed",
       "kind": "message",
       "title": "{error}"

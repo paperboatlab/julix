@@ -76,7 +76,7 @@ export const MESSAGES = msg([
     detail: "{error}",
     params: { error: "why, as paperboatd or Julia said it" },
     meaning: "The folder's Julia session couldn't start. Julix doesn't try again on its own.",
-    fix: "Read the reason: paperboatd not running or not installed, no Julia runtime, on a Mac Podman's virtual machine that didn't start or isn't made yet (Julix says so as it starts), or the folder's packages failing to install. Fix it, then press Retry.",
+    fix: "Read the reason: paperboatd not running or not installed, no Julia runtime, on a Mac Podman's virtual machine that didn't start or isn't made yet (Julix says so as it starts), or the folder's packages failing to install. A shared hub runs Julia only in a container: where the reason says there is none, install Podman on the computer that shares the hub. Fix it, then press Retry.",
   },
   {
     id: "julix.msg.no-julia-runtime",
@@ -104,14 +104,6 @@ export const MESSAGES = msg([
     params: { why: '": " and the runtime\'s reason, or nothing' },
     meaning: "The Julia runtime ended before the session was ready (Julix tries once more on its own first).",
     fix: "Read the reason. Restart the session; if it stops again, check the runtime in Paperboat Launcher › Runtimes.",
-  },
-  {
-    id: "julix.msg.shared-julia-needs-podman",
-    level: "error",
-    from: "server",
-    title: "Shared Julia needs a read-only Podman workspace.",
-    meaning: "A shared hub runs Julia only in a container, and no container can run on the computer that shares it.",
-    fix: "On the computer that shares the hub, install Podman (on a Mac, also run paperboat runtime machine init), then press Retry.",
   },
   {
     id: "julix.msg.julia-failed",
