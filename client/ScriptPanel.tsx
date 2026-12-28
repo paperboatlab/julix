@@ -5,6 +5,7 @@ import {
   AppMark,
   Banner,
   describe,
+  download,
   isWebPage,
   Key,
   Menu,
@@ -15,14 +16,14 @@ import {
 } from "@paperboatlab/ui";
 import { EditorTabs, type DocStates, type EditorPos, type EditorSettings } from "@paperboatlab/ui/editor";
 import type { Person } from "@paperboatlab/ui/editor/peers";
-import { mediaOf } from "@paperboatlab/ui/files";
+import { GoneBanner, mediaOf } from "@paperboatlab/ui/files";
 import { OpenInKey } from "@paperboatlab/ui/preview";
 import { baseName, fileClick, type AppEntry } from "@paperboatlab/ui/workspace";
 import { type ComponentProps, useRef, useState, useSyncExternalStore } from "react";
 import { session as juliaSession, type Breakpoint } from "./api.ts";
 import type { Cell } from "../shared/cells.ts";
 import { Code, type Runner } from "./Code.tsx";
-import { GoneBanner, SaveKeys } from "./guest.tsx";
+import { SaveKeys } from "./guest.tsx";
 import { HELP } from "./help.ts";
 import type { Connection } from "./live.ts";
 import { usePage } from "./state/page.tsx";
@@ -185,8 +186,10 @@ export function ScriptPanel({
         {current && live?.connection && <ShareNote connection={live.connection} />}
         {current && live?.astray && (
           <GoneBanner
+            className="file-strip"
             {...live.astray}
-            copy={doc?.path === current ? { name: baseName(current), text: () => text, saveAs: onSaveAs } : undefined}
+            onSaveAs={doc?.path === current ? onSaveAs : undefined}
+            onDownload={doc?.path === current ? () => download(baseName(current), new Blob([text])) : undefined}
           />
         )}
         {!current && (

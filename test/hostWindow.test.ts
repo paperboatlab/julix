@@ -53,7 +53,7 @@ const kept = (p: Page) =>
     same: !!e.seen,
     focused: document.activeElement === e,
   }));
-/** A row of Files by its path: by name, a file the share is writing (`main.jl.<n>.tmp`) may match too. */
+/** A row of Files by its path: by name, a file the share is writing (`main.jl.<random>.tmp`) may match too. */
 const row = (p: Page, path: string) => p.locator(`[role=treeitem][data-path="${path}"]`);
 /** In Files, as a person does. */
 async function rename(p: Page, from: string, to: string) {

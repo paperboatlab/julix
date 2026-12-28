@@ -2,6 +2,7 @@ import { editorView } from "./useDocument.ts";
 import { addRecent, parseRecent, recentFor, recentMenu, sharedHubPage, useSharedHub } from "@paperboatlab/ui/workspace";
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AskDialog, Banner, download, DraftKeys, Key, type Ask, type Command } from "@paperboatlab/ui";
+import { GoneBanner } from "@paperboatlab/ui/files";
 import { addToHub, events, exampleToHub } from "./api.ts";
 import type { Doc } from "./useDraft.ts";
 import type { Entry, Workspace } from "./api.ts";
@@ -346,19 +347,15 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   const banner = !held ? (
     sentence && <Banner className="file-strip">{sentence}</Banner>
   ) : active && s ? (
+    // Save as… and Download copy once the page has joined: before that it has no text of its own
     <GoneBanner
-      entry={trashed}
-      failed={failed}
-      restore={(entry) => void restore(entry)}
-      copy={
-        s.joined
-          ? {
-              name: at?.split("/").pop(),
-              text: () => active.session.text,
-              saveAs: () => saveAs(path ?? "", () => active.session.text, true),
-            }
-          : undefined
+      className="file-strip"
+      onRestore={trashed ? () => void restore(trashed) : undefined}
+      onSaveAs={s.joined ? () => saveAs(path ?? "", () => active.session.text, true) : undefined}
+      onDownload={
+        s.joined ? () => download(at?.split("/").pop() ?? "draft.jl", new Blob([active.session.text])) : undefined
       }
+      why={failed}
     />
   ) : undefined;
   // Before the Launcher takes this window to another hub: text the hub hasn't saved is asked about first.
@@ -520,49 +517,6 @@ export function guestCommand(c: Command, guest: Guest): Command {
 }
 
 export const NOT_RESTORED = "Could not restore it. Use Save as.";
-/** What stands over a script whose file was trashed or deleted, with what can be done: a guest's page, and the host's
- *  while the hub is shared. */
-export function GoneBanner({
-  entry,
-  failed,
-  restore,
-  copy,
-}: {
-  /** The trash entry that has the file; without one the file is nowhere. */
-  entry?: string;
-  failed?: string;
-  restore: (entry: string) => void;
-  /** The text the page still has, to keep elsewhere. */
-  copy?: { name?: string; text: () => string; saveAs: () => void };
-}) {
-  return (
-    <Banner
-      className="file-strip"
-      keys={
-        <>
-          {entry && (
-            <Key size="sm" onClick={() => restore(entry)}>
-              Restore
-            </Key>
-          )}
-          {copy && (
-            <>
-              <Key size="sm" onClick={copy.saveAs}>
-                Save as…
-              </Key>
-              <Key size="sm" onClick={() => download(copy.name ?? "draft.jl", new Blob([copy.text()]))}>
-                Download copy
-              </Key>
-            </>
-          )}
-        </>
-      }
-    >
-      {failed || (entry ? "Moved to the trash" : "This file is no longer there")}
-    </Banner>
-  );
-}
-
 /** What can be done about text the file doesn't have: saved again, or copied out. A guest's page has it in its top bar,
  *  the host's in a line over the script. `copy`: offered while it isn't saved (a file that is trashed or deleted offers
  *  it above its text instead). */
