@@ -38,6 +38,17 @@ export async function saveAnswered(
   }
   return r;
 }
+/** Leave was just answered: the browser's own "Leave site?" isn't put on top as the page goes. */
+let answered = false;
+// added as the page loads, so before whatever warns of unsaved work: listeners of `window` run in the order added
+addEventListener(
+  "beforeunload",
+  (e) => {
+    if (answered) e.stopImmediatePropagation();
+    answered = false;
+  },
+  { capture: true },
+);
 /** The hub this page is served under: what it holds, and its sign-out. */
 export const hubPage = sharedHubPage("../");
 function readRecent() {
@@ -357,7 +368,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
       why={failed}
     />
   ) : undefined;
-  // Before the Launcher takes this window to another hub: text the hub hasn't saved is asked about first.
+  // Before this window goes to another hub or the hub's page: text the hub hasn't saved is asked about first.
   const leave = (go: () => void) => {
     if (!active || !unsent(active)) return go();
     setAsking({
@@ -367,6 +378,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
       danger: true,
       run: () => {
         agreed.set(active, active.recovery.size);
+        answered = true;
         go();
       },
     });
