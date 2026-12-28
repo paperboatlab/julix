@@ -1,7 +1,17 @@
 import { editorView } from "./useDocument.ts";
 import { addRecent, parseRecent, recentFor, recentMenu, sharedHubPage, useSharedHub } from "@paperboatlab/ui/workspace";
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
-import { AskDialog, Banner, Dialog, download, DraftKeys, Key, type Ask, type Command } from "@paperboatlab/ui";
+import {
+  AskDialog,
+  Banner,
+  Dialog,
+  download,
+  DraftKeys,
+  Key,
+  LiveStatus,
+  type Ask,
+  type Command,
+} from "@paperboatlab/ui";
 import { GoneBanner } from "@paperboatlab/ui/files";
 import { HubGone } from "@paperboatlab/ui/hub";
 import { addToHub, events, exampleToHub } from "./api.ts";
@@ -417,18 +427,17 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
       {signOutError && <span role="alert">Could not confirm sign-out. Check the connection and try again.</span>}
       {active && s && (
         <>
-          {!held && (
-            <span role="status">
-              {s.off
-                ? "Download a copy and refresh Julix to resume editing."
-                : s.away
-                  ? "Disconnected"
-                  : sentence
-                    ? s.head
-                    : (s.why ?? s.head)}
-            </span>
-          )}
-          <SaveKeys connection={active} copy={!held} />
+          {!held &&
+            (s.off ? (
+              <span role="status">Download a copy and refresh Julix to resume editing.</span>
+            ) : (
+              // a sentence stands above the text: only the word here
+              <LiveStatus
+                status={sentence ? { ...s, why: undefined } : s}
+                onSave={() => void saveAnswered(active.session)}
+              />
+            ))}
+          <Drafts connection={active} copy={!held} />
           {asking && <AskDialog ask={asking} onClose={() => setAsking(null)} />}
         </>
       )}
@@ -560,24 +569,23 @@ export function guestCommand(c: Command, guest: Guest): Command {
 }
 
 export const NOT_RESTORED = "Could not restore it. Use Save as.";
-/** What can be done about text the file doesn't have: saved again, or copied out. A guest's page has it in its top bar,
- *  the host's in a line over the script. `copy`: offered while it isn't saved (a file that is trashed or deleted offers
- *  it above its text instead). */
-export function SaveKeys({ connection, copy = true }: { connection: Connection; copy?: boolean }) {
+/** What can be done about text the host's script doesn't have, in the line over it: saved again, or copied out. */
+export function SaveKeys({ connection }: { connection: Connection }) {
   const { joined, off, away, head } = connection.session.status();
   return (
     <>
-      {copy && joined && !off && head === "not saved" && (
+      {joined && !off && head === "not saved" && (
         <Key size="sm" onClick={() => void saveAnswered(connection.session)} disabled={away}>
           Retry save
         </Key>
       )}
-      <Drafts connection={connection} copy={copy} />
+      <Drafts connection={connection} />
     </>
   );
 }
 
-/** `copy`: offer the text while it isn't saved. */
+/** Copies of what was typed, to keep. `copy`: the text too, while it isn't saved (a file that is trashed or deleted
+ *  offers it above its text instead). */
 export function Drafts({
   connection: { session, recovery, at },
   copy = true,
