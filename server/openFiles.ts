@@ -59,7 +59,8 @@ export function openFiles(
   const pagesOn = (doc: Live) => pages().filter((w) => w.doc === doc);
   /** These windows hear where their file is, each under the name it had when they were asked for. */
   function tell(windows: ReturnType<typeof pages>, at: string | undefined, more?: object) {
-    for (const { say, path } of windows) say({ type: "file", path, at: at ?? path, ...more });
+    // `lost` is said either way
+    for (const { say, path } of windows) say({ type: "file", path, at: at ?? path, lost: false, ...more });
   }
   function move(from: string, to: string) {
     destination(folder, to);
