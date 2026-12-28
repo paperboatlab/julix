@@ -1224,6 +1224,33 @@ test("Files, tabs and Board keys open the hub's files, never a hidden one, with 
   assert.equal(await a.evaluate(() => localStorage.getItem("julix.tabs")), JSON.stringify([".hidden/secret.jl"]));
 });
 
+/** For a failure's log (julix#509): what a window's session holds of its script, read off React's own tree, and what
+ *  the host answers when that window joins. */
+const whatItHolds = (page: import("playwright-core").Page) =>
+  page
+    .evaluate(async () => {
+      // the editor's own elements are CodeMirror's: up from them to the first one React made, then to who holds the file
+      let el = document.querySelector(".cm-content") as any;
+      const made = (n: object) => Object.keys(n).find((k) => k.startsWith("__reactFiber"));
+      while (el && !made(el)) el = el.parentElement;
+      let fiber = el?.[made(el) as string];
+      while (fiber && !fiber.memoizedProps?.connection) fiber = fiber.return;
+      const { id, session: s } = fiber.memoizedProps.connection;
+      const { epoch, version, written, unconfirmed } = s.live;
+      const window = {
+        ...{ path: s.path, session: s.session, epoch, version, written, unconfirmed: unconfirmed.length },
+        ...{ status: s.status(), settling: !!s.settling, held: s.held, early: s.early.length, here: s.here },
+        text: s.state.editor.doc.toString(),
+      };
+      const join = await fetch("join", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ window: id, path: s.path, shown: true }),
+      });
+      return JSON.stringify({ window, host: [join.status, await join.json()] });
+    })
+    .catch(String);
+
 test("a tab follows its file's new name, with the caret and what was typed", { skip }, async (t) => {
   const w = await windows();
   t.after(() => w.close());
@@ -1244,7 +1271,16 @@ test("a tab follows its file's new name, with the caret and what was typed", { s
   // the editor still has the keys, at the same place
   assert.ok(await a.evaluate(() => document.activeElement?.classList.contains("cm-content")));
   await a.keyboard.insertText(" two");
-  await b.locator(".cm-line").filter({ hasText: "# one two" }).waitFor();
+  await b
+    .locator(".cm-line")
+    .filter({ hasText: "# one two" })
+    .waitFor()
+    .catch(async (e) => {
+      // which half failed: the first window never sent, or the second never took it
+      for (const [who, page] of Object.entries({ a, b })) console.log(who, await whatItHolds(page));
+      console.log("disk", JSON.stringify(w.folder.read("model.jl")));
+      throw e;
+    });
   await saved(a);
   assert.equal(w.folder.read("model.jl"), `${start} # one two`);
   // a tab behind the one shown, chosen after its file got another name again
