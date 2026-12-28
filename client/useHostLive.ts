@@ -450,21 +450,24 @@ export function useHostLive(o: {
   }, []);
 
   const astray = o.current ? o.docs.astray(o.current) : undefined;
+  const entry = astray?.entry;
   return {
     onEditor,
     /** The live copy the editor is on. */
     connection: link.current?.ready ? link.current.c : undefined,
-    /** The shown script is in the trash or gone, and what Restore does. */
+    /** The shown script is in the trash or gone: what the line over it says instead of that, and what Restore does
+     *  while the trash has it. */
     astray: astray && {
-      entry: astray.entry,
-      failed,
-      restore(entry: string) {
-        setFailed("");
-        api.restore(entry).then(
-          () => o.current && o.docs.reread(o.current),
-          () => setFailed(NOT_RESTORED),
-        );
-      },
+      why: failed,
+      onRestore: entry
+        ? () => {
+            setFailed("");
+            api.restore(entry).then(
+              () => o.current && o.docs.reread(o.current),
+              () => setFailed(NOT_RESTORED),
+            );
+          }
+        : undefined,
     },
   };
 }
