@@ -210,14 +210,17 @@ export function serveShared(
   authorize: (req: http.IncomingMessage) => Access | undefined,
   control?: Control,
   home?: string,
+  /** How often each page hears its right again, in ms (the beat). */
+  beat = 5000,
 ) {
   if (folder.readOnly) throw new Error("Read-only workspace");
   const clients = new Map<string, Client>();
   // the pages that hear events, as a desktop window does: of the hub's own changes everybody, of the session those
   // who may run code (`ran`: they could when the page began to listen)
   const consoles = new Map<http.ServerResponse, { who: () => Access | undefined; ran: boolean }>();
-  /** A person's right to run code, as their page hears it. */
-  const right = (execute: boolean) => `data: ${JSON.stringify({ type: "access", execute })}\n\n`;
+  /** A person's right to run code, as their page hears it; `first`: what a stream's first says besides. */
+  const right = (execute: boolean, first?: { beat: number }) =>
+    `data: ${JSON.stringify({ type: "access", execute, ...first })}\n\n`;
   const tell = (e: ServerEvent) => {
     const data = `data: ${JSON.stringify(e)}\n\n`;
     for (const [res, { who }] of consoles) {
@@ -348,8 +351,8 @@ export function serveShared(
       // a stream that ends, as one does whose person's right changes, is opened again after a second
       res.write("retry: 1000\n: connected\n\n");
       const ran = !!may(true);
-      // the page learns it each time it listens, and every second from then on (the timer below)
-      res.write(right(ran));
+      // the page learns it each time it listens, and again with every beat (below)
+      res.write(right(ran, { beat }));
       consoles.set(res, { who, ran });
       res.on("close", () => consoles.delete(res));
       if (!ran || !kernel) return;
@@ -560,14 +563,21 @@ export function serveShared(
     for (const [res, { who, ran }] of consoles) {
       const user = who();
       if (!user || (ran && !user.execute)) res.end();
-      // said again and again: a page that hears nothing has lost its stream, ended or not (client/api.ts)
-      else if (!res.writableEnded) res.write(right(!!(kernel && user.execute)));
     }
     for (const [res, may] of reading) if (!may()) res.destroy();
     files.sweep(active);
   }, 1000);
+  // a stream that nobody closes is lost all the same where a computer slept or its network changed: a page that misses
+  // three beats listens anew (client/api.ts)
+  const beats = setInterval(() => {
+    for (const [res, { who }] of consoles) {
+      const user = who();
+      if (user && !res.writableEnded) res.write(right(!!(kernel && user.execute)));
+    }
+  }, beat);
   server.on("close", () => {
     clearInterval(timer);
+    clearInterval(beats);
     sockets.close();
   });
   server.listen(0, "127.0.0.1");

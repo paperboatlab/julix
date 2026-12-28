@@ -16,8 +16,9 @@ import { daemon } from "./daemon.ts";
 import { setEnv, tempDir } from "./helpers.ts";
 import { listening, portOf } from "./server.ts";
 
-/** A shared hub with Ada and Bo in it, both of whom may run code, and a browser for their pages. */
-async function hub(t: TestContext) {
+/** A shared hub with Ada and Bo in it, both of whom may run code, and a browser for their pages. `beat`: how often
+ *  their pages hear their right again, in ms; the share's own unless given. */
+async function hub(t: TestContext, beat?: number) {
   const tmp = tempDir("julix-rights-page-"),
     root = path.join(tmp, "hub"),
     home = path.join(tmp, "share");
@@ -38,7 +39,7 @@ async function hub(t: TestContext) {
     ["ada", "bo"].map((id, i) => [id, { session: `session-${id}`, actor: id, name: id, color: i + 1, execute: true }]),
   );
   const who = (cookie = "") => cookie.replace("who=", "");
-  const shared = serveShared(folder, (req) => people.get(who(req.headers.cookie)), control, home);
+  const shared = serveShared(folder, (req) => people.get(who(req.headers.cookie)), control, home, beat);
   const sockets = new Map<string, Set<net.Socket>>();
   shared.server.prependListener("request", (req) => {
     const id = who(req.headers.cookie);
@@ -178,7 +179,8 @@ test("a right taken away and given back while the page is open: it follows by it
 test("a right changed while the page's stream stays open and silent: the page follows within seconds", {
   skip,
 }, async (t) => {
-  const { d, people, shared, errors, context, window } = await hub(t);
+  // a short beat: the page takes its stream for lost after three seconds
+  const { d, people, shared, errors, context, window } = await hub(t, 1000);
   const streams: http.ServerResponse[] = [];
   let asked = 0;
   shared.server.prependListener("request", (req, res) => {

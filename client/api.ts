@@ -391,17 +391,17 @@ export const listen: (on: (e: ServerEvent) => void) => () => void = (on) => {
   if (share) hears(share);
   return stop;
 };
-/** A shared hub's share says the right to run every second (server/shared.ts): after this long with nothing, the stream
- *  is lost, though the browser may still hold it open. */
-const SILENT_MS = 2500;
 /** A shared hub's page hears the hub's events from here on, and, where it may run code, the Julia session's, as a
- *  desktop window does: what it returns stops it. `silent`: nothing came for a while, so listen anew. */
+ *  desktop window does: what it returns stops it. `silent`: nothing came for three of the share's beats
+ *  (server/shared.ts), so the stream is lost though the browser still holds it open: listen anew. */
 export function hearSession(actor: string | undefined, silent: () => void) {
-  // the first word may take a while on a slow line
-  let quiet = setTimeout(silent, 10_000);
+  // the share's first word says its beat; till then, the one it has unless told otherwise
+  let beat = 5000;
+  let quiet = setTimeout(silent, 3 * beat);
   const stop = eventStream(`api/events?actor=${q(actor ?? "")}`)((e) => {
+    if (e.type === "access") beat = e.beat ?? beat;
     clearTimeout(quiet);
-    quiet = setTimeout(silent, SILENT_MS);
+    quiet = setTimeout(silent, 3 * beat);
     for (const on of guestHears) on(e);
   });
   return () => {

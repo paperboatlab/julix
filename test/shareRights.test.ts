@@ -160,8 +160,8 @@ test("who may run code runs it; who may only edit starts nothing and hears nothi
   await until(() => state(a, "y = 2") === "done");
   assert.ok(h.daemon.leases.includes("session"));
   assert.deepEqual(h.ran, ["y = 2"]);
-  assert.deepEqual(a[0], { type: "access", execute: true });
-  assert.deepEqual(b[0], { type: "access", execute: false });
+  assert.deepEqual(a[0], { type: "access", execute: true, beat: 5000 });
+  assert.deepEqual(b[0], { type: "access", execute: false, beat: 5000 });
   assert.deepEqual(
     b.filter((e) => SESSION.has(e.type)),
     [],
