@@ -545,6 +545,7 @@ export function guestCommand(c: Command, guest: Guest): Command {
     [
       "view.search",
       "help.docs",
+      "help.about",
       "hub.files",
       "hub.switch",
       "file.settings",

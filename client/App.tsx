@@ -1424,7 +1424,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           trashList={trashList}
           restoredHere={restoredHere}
           setTrashVersion={setTrashVersion}
-          version={info?.version ?? ""}
         />
         {fromPaperboat.offer && <HelpScope id={HELP["example-offer"]}>{fromPaperboat.offer}</HelpScope>}
         {!guest && (

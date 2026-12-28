@@ -95,7 +95,6 @@ export function WindowDialogs({
   trashList,
   restoredHere,
   setTrashVersion,
-  version,
 }: {
   /** The window's dialog open now; these show for their own. */
   dialog: string | null;
@@ -147,8 +146,6 @@ export function WindowDialogs({
   trashList: { list: TrashItem[]; keep: number | null } | null;
   restoredHere: (path: string) => void;
   setTrashVersion: Dispatch<SetStateAction<number>>;
-  /** Julix's version, for About. */
-  version: string;
 }) {
   return (
     <>
@@ -285,7 +282,7 @@ export function WindowDialogs({
       )}
       {dialog === "about" && (
         <HelpScope id={HELP.about}>
-          <AboutJulix version={version} julia={julia} failed={failed} onClose={() => setDialog(null)} />
+          <AboutJulix julia={julia} failed={failed} onClose={() => setDialog(null)} />
         </HelpScope>
       )}
     </>

@@ -642,6 +642,22 @@ test(
   },
 );
 
+test("a guest reads About, with nothing of the host's computer in it", options, async (t) => {
+  const w = await fixture(t, false);
+  const { page } = await w.signIn("Rae");
+  await page.getByRole("menubar").getByRole("menuitem", { name: "Help", exact: true }).click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "About Julix" }).click();
+  const about = page.getByRole("dialog", { name: "About" });
+  const { version } = JSON.parse(fs.readFileSync("package.json", "utf8"));
+  assert.equal(await about.locator(".about-version b").innerText(), `Version ${version}`);
+  // no Check for updates, and not the Paperboat that serves the page
+  assert.deepEqual(await about.locator(".about-keys button").allInnerTexts(), [
+    "Copy version info",
+    "Source on GitHub",
+  ]);
+  assert.equal(await about.getByText(/Paperboat \d|Paperboat not installed/).count(), 0);
+});
+
 test("signing out with an unwritten revision keeps a local download", options, async (t) => {
   const w = await fixture(t, false);
   const { page } = await w.signIn("Rae");
