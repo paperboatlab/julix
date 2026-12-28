@@ -422,7 +422,7 @@ export const listenEngine: typeof listen = (on) => {
 
 /** settings.json (every app's settings, the kit's schema), live: the server pushes it as it changes anywhere. */
 export const settingsIO: SettingsIO = guestMode
-  ? browserSettingsIO("julix.guest.settings") // a guest's own, kept in their browser: the file is the host's
+  ? browserSettingsIO() // a guest's own, kept in their browser: the file is the host's
   : httpSettingsIO({
       listen: events,
       // julix.toml's [editor] and [themes.*], what the user set there: moved into settings.json once
