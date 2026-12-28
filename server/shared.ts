@@ -8,10 +8,11 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { socketChannel, WebSocketEndpoint, type LiveRoute } from "@paperboatlab/collab/session";
 import { TextPresenceRelay } from "@paperboatlab/collab/presence";
 import type { Scope } from "@paperboatlab/collab/core";
+import { LIMIT } from "@paperboatlab/collab/file";
 import { inPackages, packageDirs } from "@paperboatlab/collab/hub";
 import { PBR_ROUTE, pbrRelay } from "@paperboatlab/ui/app-server";
 import { failed, file, json, respond, send } from "./responses.ts";
-import { LIMIT, liveDocument, others } from "./liveDocument.ts";
+import { liveDocument, others } from "./liveDocument.ts";
 import { type Live, openFiles } from "./openFiles.ts";
 import { Installs } from "./needs.ts";
 import { JuliaSession } from "./session.ts";
@@ -289,10 +290,11 @@ export function serveShared(
     hub,
   );
   // Lossy socket frames never enter the reliable edit stream.
+  // (the relay knows a file by its name, which a trashed one shares with a new file: `live` tells the two apart)
   const relay = new TextPresenceRelay((scope, event) => {
+    const { live } = scope as Scope & { live: Live };
     for (const c of clients.values()) {
-      if (c.id !== scope.window && c.doc?.id === scope.document && c.who())
-        c.endpoint?.event({ ...event, path: c.path as string });
+      if (c.id !== scope.window && c.doc === live && c.who()) c.endpoint?.event({ ...event, path: c.path as string });
     }
   });
   function close(c: Client) {
@@ -533,13 +535,8 @@ export function serveShared(
         const who = c.who(),
           { doc, path } = c;
         if (c.socket !== ws || !doc || !path || !who || body.path !== path) return;
-        relay.receive(
-          doc.order,
-          { actor: who.session, document: doc.id, window: c.id, workspace: folder.root },
-          who,
-          doc.size(),
-          { ...body, path: doc.id },
-        );
+        const from = { actor: who.session, document: doc.at(), window: c.id, workspace: folder.root, live: doc };
+        relay.receive(doc.order, from, who, doc.size(), { ...body, path: doc.at() });
       });
       ws.on("error", () => ws.terminate());
       ws.on("close", () => {

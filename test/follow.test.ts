@@ -136,6 +136,23 @@ test("a renamed or moved file takes its people and what they type with it", asyn
   assert.equal(joined.version, 1);
 });
 
+test("a line the page was told is saved is in a recovery copy once another program's save drops it", async (t) => {
+  const w = await share(t);
+  const rae = await w.open("Rae");
+  await rae.join();
+  assert.equal((await rae.type("mine = 4\n")).status, 200);
+  await told(rae.events, (e) => e.type === "live-saved");
+  // another program saves what it had read before the line was typed
+  fs.writeFileSync(path.join(w.folder.root, "main.jl"), "k = 1\ngain = 6\n");
+  await told(rae.events, (e) => e.type === "live-steps" || e.type === "live-resync");
+  const dir = path.join(w.folder.data, "recovery");
+  const copies = fs.readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".jl"));
+  assert.deepEqual(
+    copies.map((name) => fs.readFileSync(path.join(dir, name), "utf8")),
+    [`mine = 4\n${START}`],
+  );
+});
+
 test("a file opened by its new name before the rename was noticed is still one document", async (t) => {
   const w = await share(t);
   const rae = await w.open("Rae");
