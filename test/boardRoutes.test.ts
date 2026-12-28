@@ -460,12 +460,18 @@ test("the page reads the open folder's results files through the service, and wr
   }
 });
 
-test("a change made on an old revision is answered 409 with the Board now; a failed write is an event", async () => {
+// root writes into a folder that takes no new file
+const asRoot = process.getuid?.() === 0 && "root writes into a read-only folder";
+
+test("a change made on an old revision is answered 409 with the Board now; a failed write is an event", {
+  skip: asRoot,
+}, async () => {
   const tmp = tempDir("julix-boardroutes-");
   const ws = path.join(tmp, "ws");
   fs.mkdirSync(ws);
   const s = await startServer(ws, { tmp });
   const ev = await events(s);
+  const boards = path.join(ws, ".julix", "boards");
   try {
     const first = await s.call("PUT", url("b"), { board: board("B"), rev: null });
     assert.equal(first.status, 200);
@@ -481,8 +487,8 @@ test("a change made on an old revision is answered 409 with the Board now; a fai
     assert.deepEqual([fresh.status, fresh.json.conflict], [409, true], "a new Board where one is now");
 
     // a write that fails: an event says it, the Board stays the server's, an event says when it is written
-    const blocker = path.join(ws, ".julix", "boards", `c.toml.${process.pid}.tmp`);
-    fs.mkdirSync(blocker, { recursive: true });
+    await s.call("GET", "/api/boards"); // writes what waits: b isn't to be among the failures
+    fs.chmodSync(boards, 0o555);
     assert.equal((await s.call("PUT", url("c"), { board: board("C") })).status, 200);
     await ev.until(() => ev.all().some((e) => e.type === "board-write" && e.error));
     const failed = ev.all().find((e) => e.type === "board-write");
@@ -492,10 +498,11 @@ test("a change made on an old revision is answered 409 with the Board now; a fai
       (await s.call("GET", "/api/boards")).json.failing?.map((f: { file: string }) => f.file),
       ["c"],
     );
-    fs.rmSync(blocker, { recursive: true });
+    fs.chmodSync(boards, 0o755);
     await ev.until(() => ev.all().some((e) => e.type === "board-write" && e.error === null), 12_000);
-    assert.ok(fs.existsSync(path.join(ws, ".julix", "boards", "c.toml")), "written once it can be");
+    assert.ok(fs.existsSync(path.join(boards, "c.toml")), "written once it can be");
   } finally {
+    if (fs.existsSync(boards)) fs.chmodSync(boards, 0o755);
     await ev.stop();
     await s.close();
   }
