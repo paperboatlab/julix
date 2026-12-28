@@ -49,48 +49,48 @@ export function openFiles(
   const inTrash = (at: string, is: string) =>
     folder.trashed().find((e) => within(at, e.path) && nodeOf(folder.inTrash(e.id, at)) === is);
   /** The windows that are on a copy, each with the name it calls its file. */
-  function open() {
+  function pages() {
     return [...streams].flatMap(([id, { session, say }]) => {
       const now = live.window(id, () => ({ session, name: "", color: 0 }));
       if ("refused" in now || !now.path || !now.document) return [];
       return [{ id, say, path: now.path, doc: now.document as Live }];
     });
   }
-  const on = (doc: Live) => open().filter((w) => w.doc === doc);
-  /** The pages on a copy hear where its file is, each under the name it had when they were asked for. */
-  function tell(pages: ReturnType<typeof open>, at: string | undefined, more?: object) {
-    for (const { say, path } of pages) say({ type: "file", path, at: at ?? path, ...more });
+  const pagesOn = (doc: Live) => pages().filter((w) => w.doc === doc);
+  /** These windows hear where their file is, each under the name it had when they were asked for. */
+  function tell(windows: ReturnType<typeof pages>, at: string | undefined, more?: object) {
+    for (const { say, path } of windows) say({ type: "file", path, at: at ?? path, ...more });
   }
   function move(from: string, to: string) {
     destination(folder, to);
     const doc = copies.get(from);
-    const pages = doc ? on(doc) : [];
+    const there = doc ? pagesOn(doc) : [];
     live.moved(from, to); // the copy's own `moved` is called
-    tell(pages, to);
+    tell(there, to);
   }
   function lose(doc: Live) {
     sought.set(doc, Date.now());
     if (lost.has(doc)) return;
     lost.add(doc);
-    tell(on(doc), undefined, { lost: true });
+    tell(pagesOn(doc), undefined, { lost: true });
   }
   function setAside(entry: string, from: string) {
     const gone = [...copies].filter(([at]) => within(at, from));
-    const pages = gone.flatMap(([, doc]) => on(doc));
+    const there = gone.flatMap(([, doc]) => pagesOn(doc));
     for (const [at] of gone) copies.delete(at);
     trash.set(entry, { from, docs: gone.map(([, doc]) => doc) });
     live.trashed(from, entry);
-    for (const { say, path } of pages) say({ type: "live-held", path, why: "Moved to the trash" });
-    tell(pages, undefined, { trash: entry });
+    for (const { say, path } of there) say({ type: "live-held", path, why: "Moved to the trash" });
+    tell(there, undefined, { trash: entry });
   }
   /** What went to the trash as `entry` is at `to` now. */
   function restore(entry: string, to: string) {
     const held = trash.get(entry);
     if (!held) return;
     trash.delete(entry);
-    const pages = held.docs.map((doc) => ({ doc, on: on(doc) }));
+    const there = held.docs.map((doc) => ({ doc, windows: pagesOn(doc) }));
     live.restored(entry, to);
-    for (const { doc, on } of pages) tell(on, doc.at());
+    for (const { doc, windows } of there) tell(windows, doc.at());
   }
   async function follow(doc: Live) {
     if (seeking.has(doc) || Date.now() - (sought.get(doc) ?? 0) < AGAIN) return;
@@ -128,7 +128,7 @@ export function openFiles(
             missed.delete(opened);
             doc.refresh();
             // a file at its place again
-            if (lost.delete(opened)) tell(on(opened), undefined);
+            if (lost.delete(opened)) tell(pagesOn(opened), undefined);
             return;
           }
           // gone at two looks: an editor that saves by renaming leaves the place empty for a moment
@@ -212,7 +212,7 @@ export function openFiles(
      *  come back or is gone for good. */
     async sweep() {
       const held = new Set<Live>();
-      for (const { id, doc } of open()) {
+      for (const { id, doc } of pages()) {
         held.add(doc);
         const was = windows.get(id);
         if (was?.copy === doc.id) Object.assign(was, { at: doc.at(), node: doc.node() });
