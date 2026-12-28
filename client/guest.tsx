@@ -1,8 +1,9 @@
 import { editorView } from "./useDocument.ts";
 import { addRecent, parseRecent, recentFor, recentMenu, sharedHubPage, useSharedHub } from "@paperboatlab/ui/workspace";
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
-import { AskDialog, Banner, download, DraftKeys, Key, type Ask, type Command } from "@paperboatlab/ui";
+import { AskDialog, Banner, Dialog, download, DraftKeys, Key, type Ask, type Command } from "@paperboatlab/ui";
 import { GoneBanner } from "@paperboatlab/ui/files";
+import { HubGone } from "@paperboatlab/ui/hub";
 import { addToHub, events, exampleToHub } from "./api.ts";
 import type { Doc } from "./useDraft.ts";
 import type { Entry, Workspace } from "./api.ts";
@@ -49,6 +50,23 @@ function readRecent() {
   }
 }
 const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
+/** Who took this person out of the hub, once they are out: Paperboat says it with each refusal (paperboat-ui#822). It is
+ *  asked when the hub stops saying who is here (`here`), which a page hears with a script open or without, or ends the
+ *  script's stream (`refused`). */
+function useTakenOut(here: boolean, refused: boolean) {
+  const [by, setBy] = useState<string>();
+  const was = useRef(false);
+  useEffect(() => {
+    const left = was.current && !here;
+    was.current ||= here;
+    if (!left && !refused) return;
+    void fetch("access")
+      .then(async (r) => (r.status === 401 ? (await r.json()).gone?.by : undefined))
+      .then((name) => void (typeof name === "string" && setBy(name)))
+      .catch(() => {});
+  }, [here, refused]);
+  return by;
+}
 // A shared page is always in a hub, also before the gateway has named it: the well's menu has Sign out from the start.
 const fallback: Workspace = { kind: "hub", root: "Shared files", name: "Shared files" };
 
@@ -79,6 +97,8 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     lost = mine?.lost;
   const [signOutError, setSignOutError] = useState(false);
   const hub = useSharedHub(access ? "julix" : undefined, path);
+  const takenBy = useTakenOut(!!hub, revoked);
+  useEffect(() => void (takenBy !== undefined && stop(true)), [takenBy]);
   // the host gives and takes the right while the page is open: the session's stream says it each time it opens. Kept
   // apart from `access`, which the file that is open hangs on: what is typed there stays
   const [execute, setExecute] = useState(!!access?.execute);
@@ -405,12 +425,26 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
       )}
     </div>
   );
-  const ended = revoked && (
-    <main className="live-tools">
-      <p>Access ended. Sign in again to reopen Julix.</p>
-      {connection && <Drafts connection={connection} />}
-    </main>
-  );
+  // the text the page still has is taken from the same keys, whichever way access ended
+  const drafts = connection && <Drafts connection={connection} />;
+  const ended =
+    revoked &&
+    (takenBy === undefined ? (
+      <main className="live-tools">
+        <p>Access ended. Sign in again to reopen Julix.</p>
+        {drafts}
+      </main>
+    ) : (
+      // nothing is left to go back to: it stays
+      <Dialog
+        title="Taken out of this hub"
+        wait
+        onClose={() => {}}
+        actions={connection && unsent(connection) && drafts}
+      >
+        <HubGone by={takenBy} />
+      </Dialog>
+    ));
   const guest = {
     workspace,
     hub,
