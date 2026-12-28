@@ -6,6 +6,7 @@
 // `paperboat share` shares the hub, the script shown is written by the share instead (useHostLive.ts).
 import type { useToasts } from "@paperboatlab/ui";
 import { DocStates } from "@paperboatlab/ui/editor";
+import { goneTitle } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { EditorView } from "@codemirror/view";
 import { type RefObject, useCallback, useEffect, useReducer, useRef, useState } from "react";
@@ -264,7 +265,7 @@ export function useDocument(o: DocumentOf) {
       if (isAway() || gone.current) return false; // kept here till this window's folder or hub is open again, or let go
       const away = astray.current.get(p);
       if (away) {
-        whys.current.set(p, away.entry ? "Moved to the trash" : "This file is no longer there");
+        whys.current.set(p, goneTitle(!!away.entry));
         return false; // kept here till the file is back
       }
       const id = unsaved.current.get(p);

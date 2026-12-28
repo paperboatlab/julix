@@ -2,9 +2,9 @@
 // call stack (a frame shows its locals), Watch (expressions read in the frame) and every breakpoint (on or
 // off, a condition: Julia code read where it stops, remove). Stepping is the runtime's (paperboat
 // docs/runtime.md "Debugging"), its keys the run notch's (RunNotch.tsx); the breakpoints are the page's, per file, sent with each debug run.
-import { DEBUG_KEYS, Key, RemoveKey, Spinner, readStored, writeStored } from "@paperboatlab/ui";
+import { DEBUG_KEYS, Key, RemoveKey, Spinner, TextField, readStored, writeStored } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type Breakpoint, type DebugCommand, type Paused, type Variable } from "./api.ts";
 
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -66,10 +66,13 @@ export function Debug({
   }, [watch, frame, paused]);
 
   const all = Object.entries(breakpoints).flatMap(([path, list]) => list.map((b) => ({ path, b })));
+  // the list as it is now: a condition is also taken as its row goes, when a line moved
+  const now = useRef(breakpoints);
+  now.current = breakpoints;
   const change = (path: string, line: number, f: (b: Breakpoint) => Breakpoint | null) =>
     onBreakpoints(
       path,
-      (breakpoints[path] ?? []).map((b) => (b.line === line ? f(b) : b)).filter((b): b is Breakpoint => b !== null),
+      (now.current[path] ?? []).map((b) => (b.line === line ? f(b) : b)).filter((b): b is Breakpoint => b !== null),
     );
 
   return (
@@ -169,16 +172,12 @@ export function Debug({
           <button type="button" className="lnk" onClick={() => onOpen(path, b.line)}>
             {baseName(path)}:{b.line}
           </button>
-          <input
+          <TextField
             className="cond"
-            defaultValue={b.condition ?? ""}
+            value={b.condition ?? ""}
             placeholder="condition"
             aria-label={`Condition for ${baseName(path)}:${b.line}`}
-            onBlur={(e) =>
-              e.target.value !== (b.condition ?? "") &&
-              change(path, b.line, (x) => ({ ...x, condition: e.target.value.trim() }))
-            }
-            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            onDone={(text) => change(path, b.line, (x) => ({ ...x, condition: text.trim() }))}
           />
           <RemoveKey label={`Remove ${baseName(path)}:${b.line}`} onClick={() => change(path, b.line, () => null)} />
         </div>

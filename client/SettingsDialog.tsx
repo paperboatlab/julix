@@ -1,15 +1,8 @@
 // Settings (File › Settings…, Ctrl ,): the kit's window with General, Julix, Editor, the hub's page in a hub, and
 // Shortcuts.
-import {
-  type Command,
-  GeneralSettings,
-  Key,
-  Settings,
-  SettingRow,
-  SettingsSection,
-  ShortcutList,
-} from "@paperboatlab/ui";
+import { type Command, GeneralSettings, Settings, SettingRow, SettingsSection, ShortcutList } from "@paperboatlab/ui";
 import { EditorSettingsPane, type EditorSettings } from "@paperboatlab/ui/editor";
+import { OpenHubSettings } from "@paperboatlab/ui/hub";
 import { tilde } from "@paperboatlab/ui/workspace";
 import { useEffect, useState, type ComponentProps } from "react";
 import { api, type HubInfo, type Run, type Workspace } from "./api.ts";
@@ -95,41 +88,21 @@ export function SettingsDialog({
                 label: "Hub",
                 icon: "hub" as const,
                 body: (
-                  <>
-                    <SettingsSection title="The hub">
-                      <SettingRow label="Name" hint="Julix keeps its scripts, data and figures here">
-                        <span className="well">{ws.name}</span>
-                        {onSwitchHub && (
-                          <Key size="sm" onClick={onSwitchHub}>
-                            Switch hub…
-                          </Key>
-                        )}
-                      </SettingRow>
-                      <SettingRow
-                        label="Folder"
-                        hint={
-                          hub && hub.place !== "local"
-                            ? "In the cloud: its app on this computer keeps it in sync"
-                            : "On this computer"
-                        }
-                      >
-                        <span className="well path" title={ws.root}>
-                          <span>{`\u200e${hub?.shown ?? tilde(ws.root, home)}`}</span>
-                        </span>
-                      </SettingRow>
-                      <SettingRow
-                        label="Close hub"
-                        hint="Julix goes back to its Start page; the hub and its files stay"
-                      >
-                        <Key size="sm" onClick={onCloseHub}>
-                          Close hub
-                        </Key>
-                      </SettingRow>
-                    </SettingsSection>
-                    <p className="settings-note">
-                      The hub's own settings (its author, history, what it leaves out) are set in Malachite.
-                    </p>
-                  </>
+                  <OpenHubSettings
+                    name={ws.name}
+                    path={ws.root}
+                    shown={hub?.shown ?? tilde(ws.root, home)}
+                    onSwitch={onSwitchHub}
+                    onClose={onCloseHub}
+                    hints={{
+                      name: "Julix keeps its scripts, data and figures here",
+                      folder:
+                        hub && hub.place !== "local"
+                          ? "In the cloud: its app on this computer keeps it in sync"
+                          : "On this computer",
+                      close: "Julix goes back to its Start page; the hub and its files stay",
+                    }}
+                  />
                 ),
               },
             ]

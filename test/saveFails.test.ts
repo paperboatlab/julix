@@ -480,12 +480,12 @@ test("closing the window: each file with unsaved work is named, and Save writes 
     await asked.getByRole("button", { name: /^Load from disk/ }).click();
     await named(page, []);
 
-    // a Board's change the server hasn't taken
+    // a Board's change the server hasn't taken: the Board by its name
     away = true;
     await boardKey(page).click();
     await page.locator(".board-layer-board .board-cell").first().click();
     await page.keyboard.press("Delete");
-    await named(page, ["a Board"]);
+    await named(page, ["Compare"]);
     assert.ok(await asksToLeave());
     away = false;
     assert.equal(await saveNamed(page), "saved");
