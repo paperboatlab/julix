@@ -1,4 +1,5 @@
 import { padded } from "@paperboatlab/ui/results";
+import { useThemeVersion } from "@paperboatlab/ui";
 import { Plot2D, layersBounds } from "@paperboatlab/ui/plot";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SeriesValues } from "../shared/types.ts";
@@ -8,13 +9,7 @@ import { seriesLayers } from "./seriesPlot.ts";
 export function SeriesGraph({ s, compact = false }: { s: SeriesValues; compact?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pixels, setPixels] = useState(500);
-  const [themeVersion, setThemeVersion] = useState(0);
-  useEffect(() => {
-    const root = document.documentElement;
-    const observer = new MutationObserver(() => setThemeVersion((version) => version + 1));
-    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => observer.disconnect();
-  }, []);
+  const themeVersion = useThemeVersion();
   useEffect(() => {
     const el = ref.current;
     if (!el || s.t.length <= 100_000) return;

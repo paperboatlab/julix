@@ -5,7 +5,6 @@ import { type DocStates, orderTabs, tabMenu } from "@paperboatlab/ui/editor";
 import {
   editUndoLabels,
   extOf,
-  undoFocus,
   useFileHistory,
   type FileActions,
   type FileEntry,
@@ -194,13 +193,6 @@ export function useFiles(o: FilesOf) {
     fileSteps.clear();
     wasOpen.current.clear();
   }, [ws?.root]);
-  // Edit › Undo follows the focus: Files' step while the tree had it last, else the script's
-  const [, setFocusIn] = useState(undoFocus());
-  useEffect(() => {
-    const f = () => queueMicrotask(() => setFocusIn(undoFocus()));
-    addEventListener("focusin", f);
-    return () => removeEventListener("focusin", f);
-  }, []);
   const undoWords = editUndoLabels(fileSteps);
   // the trash (Files › ⋯ › Trash (n)…): read as the folder opens and after every step
   const [trashList, setTrashList] = useState<{ list: TrashItem[]; keep: number | null } | null>(null);
