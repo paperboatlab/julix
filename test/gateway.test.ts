@@ -629,7 +629,7 @@ test(
     assert.equal(await hubWindow.locator(".detail-name").textContent(), "Test");
     // what the hub holds, from the gateway; no other hub, no Close hub: a browser's page can do neither
     await hubWindow.locator(".hub-stats").getByText("files").waitFor();
-    assert.deepEqual(await hubWindow.locator(".detail-end button").allInnerTexts(), ["Sign out"]);
+    assert.deepEqual(await hubWindow.locator(".detail-end button").allInnerTexts(), ["Open hub page", "Sign out"]);
     assert.equal(await hubWindow.getByRole("button", { name: /Close hub|Reveal|file explorer/ }).count(), 0);
     await page.keyboard.press("Escape");
     await page.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
