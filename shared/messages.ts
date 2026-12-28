@@ -106,6 +106,14 @@ export const MESSAGES = msg([
     fix: "Read the reason. Restart the session; if it stops again, check the runtime in Paperboat Launcher › Runtimes.",
   },
   {
+    id: "julix.msg.run-not-allowed",
+    level: "error",
+    from: "server",
+    title: "The host hasn't let you run code in this hub. Ask the host to allow it.",
+    meaning: "In a shared hub the host says who may run code. You can still read and edit.",
+    fix: "Ask the host to let you run code. The page follows by itself once they have.",
+  },
+  {
     id: "julix.msg.julia-failed",
     level: "error",
     from: "server",

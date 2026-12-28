@@ -10,12 +10,13 @@ import { connectNote, isNote } from "./noteLive.ts";
 import { usePage } from "./state/page.tsx";
 import { tabsReducer } from "./state/tabs.ts";
 import { initialGuestPath, openable } from "./guestInput.ts";
+import { say } from "../shared/messages.ts";
 
 /** The shared hub as the server lists it: its tree, the files of it Julix edits live, and its notes. */
 export type Listing = { tree: Entry[]; live: string[]; notes: string[] };
 /** Who this page is in the hub; `execute`: the host lets them run code, as the page opened; `host`: they are the host. */
 export type Access = Listing & { actor?: string; name: string; execute: boolean; host?: boolean };
-const NEEDS_PERMISSION = "The host hasn't let you run code in this hub. Ask the host to allow it.";
+const NEEDS_PERMISSION = say("julix.msg.run-not-allowed").title;
 /** The files of this hub opened in this browser, the newest first: Open recent, and what an address without a name opens. */
 const RECENT = () => `julix.recent:${location.pathname}`;
 /** How many of a page's copies its person has agreed to leave behind. */

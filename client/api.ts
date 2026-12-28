@@ -391,12 +391,23 @@ export const listen: (on: (e: ServerEvent) => void) => () => void = (on) => {
   if (share) hears(share);
   return stop;
 };
-/** A shared hub's page hears the hub's Julia session from here on, as a desktop window does (only where it may run
- *  code): what it returns stops it. */
-export function hearSession(actor = "") {
-  return eventStream(`api/events?actor=${q(actor)}`)((e) => {
+/** A shared hub's share says the right to run every second (server/shared.ts): after this long with nothing, the stream
+ *  is lost, though the browser may still hold it open. */
+const SILENT_MS = 2500;
+/** A shared hub's page hears the hub's events from here on, and, where it may run code, the Julia session's, as a
+ *  desktop window does: what it returns stops it. `silent`: nothing came for a while, so listen anew. */
+export function hearSession(actor: string | undefined, silent: () => void) {
+  // the first word may take a while on a slow line
+  let quiet = setTimeout(silent, 10_000);
+  const stop = eventStream(`api/events?actor=${q(actor ?? "")}`)((e) => {
+    clearTimeout(quiet);
+    quiet = setTimeout(silent, SILENT_MS);
     for (const on of guestHears) on(e);
   });
+  return () => {
+    clearTimeout(quiet);
+    stop();
+  };
 }
 /** A name for what this browser keeps, its own for each shared hub (they are all one origin to the browser). */
 export const kept = (key: string) => (guestMode ? `${key}:${location.pathname}` : key);

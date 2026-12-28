@@ -216,6 +216,8 @@ export function serveShared(
   // the pages that hear events, as a desktop window does: of the hub's own changes everybody, of the session those
   // who may run code (`ran`: they could when the page began to listen)
   const consoles = new Map<http.ServerResponse, { who: () => Access | undefined; ran: boolean }>();
+  /** A person's right to run code, as their page hears it. */
+  const right = (execute: boolean) => `data: ${JSON.stringify({ type: "access", execute })}\n\n`;
   const tell = (e: ServerEvent) => {
     const data = `data: ${JSON.stringify(e)}\n\n`;
     for (const [res, { who }] of consoles) {
@@ -343,10 +345,11 @@ export function serveShared(
     if (req.method === "GET" && url.pathname === "/api/events") {
       if (access.actor && url.searchParams.get("actor") !== access.actor) return send(res, 403, {});
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
-      res.write(": connected\n\n");
+      // a stream that ends, as one does whose person's right changes, is opened again after a second
+      res.write("retry: 1000\n: connected\n\n");
       const ran = !!may(true);
-      // the page learns it each time it listens: Paperboat ends the streams of a person whose right changes
-      res.write(`data: ${JSON.stringify({ type: "access", execute: ran })}\n\n`);
+      // the page learns it each time it listens, and every second from then on (the timer below)
+      res.write(right(ran));
       consoles.set(res, { who, ran });
       res.on("close", () => consoles.delete(res));
       if (!ran || !kernel) return;
@@ -363,11 +366,16 @@ export function serveShared(
       const user = found && may(found.runs);
       return user && (!found.host || user.role === "host") ? user : undefined;
     };
-    if (!found || !entitled()) return send(res, 403, {});
+    // a page may ask before it has heard that its right to run code went: the refusal then says so
+    const refuse = () =>
+      found?.runs && who()?.execute === false
+        ? failed(res, new FolderError(say("julix.msg.run-not-allowed"), 403))
+        : send(res, 403, {});
+    if (!found || !entitled()) return refuse();
     try {
       const body = req.method === "GET" ? {} : await json(req);
       const user = entitled();
-      if (!user) return send(res, 403, {});
+      if (!user) return refuse();
       const need = (value: unknown, key: string) => {
         if (typeof value === "string") return value;
         throw new FolderError(say("julix.msg.bad-request", { why: `missing ${key}` }));
@@ -552,6 +560,8 @@ export function serveShared(
     for (const [res, { who, ran }] of consoles) {
       const user = who();
       if (!user || (ran && !user.execute)) res.end();
+      // said again and again: a page that hears nothing has lost its stream, ended or not (client/api.ts)
+      else if (!res.writableEnded) res.write(right(!!(kernel && user.execute)));
     }
     for (const [res, may] of reading) if (!may()) res.destroy();
     files.sweep(active);
