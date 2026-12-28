@@ -199,9 +199,9 @@
       "title": "Julia stopped while starting{why}"
     },
     {
-      "id": "julix.msg.shared-julia-needs-podman",
+      "id": "julix.msg.run-not-allowed",
       "kind": "message",
-      "title": "Shared Julia needs a read-only Podman workspace."
+      "title": "The host hasn't let you run code in this hub. Ask the host to allow it."
     },
     {
       "id": "julix.msg.julia-failed",

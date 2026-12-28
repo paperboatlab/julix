@@ -1,7 +1,8 @@
 // The run notch's words and its key visual (RunNotch.tsx, on the kit's Notch and NotchKey, #95), from the session and
-// its runs, the kernel's word and tooltip and why Run is off among them: no React and no kit at run time, so tested on
-// its own. A Julia run has no known end: no ring that fills, no grabber.
+// its runs, the kernel's word and tooltip and why Run is off among them: no React, and of the kit only the message
+// catalogue's plain JavaScript, so tested on its own. A Julia run has no known end: no ring that fills, no grabber.
 import type { NotchPeek } from "@paperboatlab/ui";
+import { say } from "../shared/messages.ts";
 import type { Paused, Run, SessionState, Waits } from "../shared/types.ts";
 import { waitsShort } from "./waits.ts";
 
@@ -75,7 +76,7 @@ export function kernelOf({
   if (guest && !guest.runs)
     return {
       word: "Edit only",
-      lines: ["Edit only. The host hasn't let you run code in this hub. Ask the host to allow it."],
+      lines: [`Edit only. ${say("julix.msg.run-not-allowed").title}`],
     };
   const going = runs.find((r) => r.state === "running"),
     word = session === "starting" ? "Starting" : session === "stopped" ? "Stopped" : going ? "Running" : "Idle",

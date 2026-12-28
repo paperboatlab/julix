@@ -123,13 +123,17 @@ test("a share starts Julia in a container, and none where only the computer's ow
   h.daemon.on.backends = () => ({ native, podman: { usable: false, sessions: true } });
   const ada = h.as("ada"),
     heard = await ada.hear();
-  const needs = "Shared Julia needs a read-only Podman workspace.";
+  // paperboatd's own words, which say what to install: Podman is asked for by name, and never the computer's own Julia
+  const needs = "julia 1.11.9 can't run here, as there is no podman: install podman (podman.io)";
+  h.daemon.on.refuses = (backend) => (backend === "podman" ? needs : undefined);
   assert.equal((await ada.run("y = 2")).status, 200);
   await until(() => state(heard, "y = 2") === "failed");
   assert.deepEqual(runs(heard).get("y = 2")?.outputs, [{ type: "error", error: { type: "julix", message: needs } }]);
   assert.ok(heard.some((e) => e.type === "session" && e.state === "stopped" && e.error === needs));
-  assert.deepEqual(h.daemon.leases, []);
+  assert.deepEqual(new Set(h.daemon.engines), new Set(["podman"]));
   assert.deepEqual(h.ran, []);
+  h.daemon.on.refuses = undefined;
+  h.daemon.engines.length = 0;
 
   // Docker is a container too, and is asked for by name
   h.daemon.on.backends = () => ({ native, podman: { usable: false }, docker: { usable: true, sessions: true } });
@@ -156,8 +160,8 @@ test("who may run code runs it; who may only edit starts nothing and hears nothi
   await until(() => state(a, "y = 2") === "done");
   assert.ok(h.daemon.leases.includes("session"));
   assert.deepEqual(h.ran, ["y = 2"]);
-  assert.deepEqual(a[0], { type: "access", execute: true });
-  assert.deepEqual(b[0], { type: "access", execute: false });
+  assert.deepEqual(a[0], { type: "access", execute: true, beat: 5000 });
+  assert.deepEqual(b[0], { type: "access", execute: false, beat: 5000 });
   assert.deepEqual(
     b.filter((e) => SESSION.has(e.type)),
     [],

@@ -1,7 +1,7 @@
 // The page as it opens: what the server says of the workspace and its session, the tabs this browser kept (when they
 // belong to it), the tree, the figures, the runs so far; and a deep link (?open=) that opens a file.
 import { type Example, readStored, type useToasts, writeStored } from "@paperboatlab/ui";
-import { type RefObject, useCallback, useEffect, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useReducer, useRef } from "react";
 import { api, guestMode, hearSession, listen, type Paused } from "./api.ts";
 import { brief } from "../shared/messages.ts";
 import { docsUrl, setDocsVersion, toast } from "./help.ts";
@@ -121,10 +121,12 @@ export function useSharedSession(o: {
   const { on, may, actor, reloadFigures, stopped, unsaid } = o;
   const { dispatch } = usePage();
   const had = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `dispatch` is stable
+  // how often the stream went silent: each time the page listens anew, and reads what it may have missed
+  const [lost, listenAnew] = useReducer((n: number) => n + 1, 0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `dispatch` is stable; `lost` listens anew
   useEffect(() => {
     if (!on) return;
-    const stop = hearSession(actor);
+    const stop = hearSession(actor, listenAnew);
     if (may) {
       reloadFigures();
       readRun(dispatch, stopped);
@@ -138,7 +140,7 @@ export function useSharedSession(o: {
     }
     had.current = may;
     return stop;
-  }, [on, may, actor, reloadFigures, stopped, unsaid]);
+  }, [on, may, actor, lost, reloadFigures, stopped, unsaid]);
 }
 
 /** A deep link opens a file (the Launcher and other apps use it). */

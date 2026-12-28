@@ -391,12 +391,23 @@ export const listen: (on: (e: ServerEvent) => void) => () => void = (on) => {
   if (share) hears(share);
   return stop;
 };
-/** A shared hub's page hears the hub's Julia session from here on, as a desktop window does (only where it may run
- *  code): what it returns stops it. */
-export function hearSession(actor = "") {
-  return eventStream(`api/events?actor=${q(actor)}`)((e) => {
+/** A shared hub's page hears the hub's events from here on, and, where it may run code, the Julia session's, as a
+ *  desktop window does: what it returns stops it. `silent`: nothing came for three of the share's beats
+ *  (server/shared.ts), so the stream is lost though the browser still holds it open: listen anew. */
+export function hearSession(actor: string | undefined, silent: () => void) {
+  // the share's first word says its beat; till then, the one it has unless told otherwise
+  let beat = 5000;
+  let quiet = setTimeout(silent, 3 * beat);
+  const stop = eventStream(`api/events?actor=${q(actor ?? "")}`)((e) => {
+    if (e.type === "access") beat = e.beat ?? beat;
+    clearTimeout(quiet);
+    quiet = setTimeout(silent, 3 * beat);
     for (const on of guestHears) on(e);
   });
+  return () => {
+    clearTimeout(quiet);
+    stop();
+  };
 }
 /** A name for what this browser keeps, its own for each shared hub (they are all one origin to the browser). */
 export const kept = (key: string) => (guestMode ? `${key}:${location.pathname}` : key);
