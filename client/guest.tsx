@@ -87,9 +87,9 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   const { unavailable } = target;
   const [revoked, stop] = useState(false);
   const [connection, set] = useState<Connection>();
-  // The document keeps the name it was joined by; its file may have another now (renamed or moved by anybody). The
-  // page takes the new name together with its tabs, so that the editor stays the one it is.
-  const mine = connection && connection.session.path === target.path ? connection : undefined;
+  // The connection was made for one name; its file may have another now (renamed or moved by anybody). The page takes
+  // the new name together with its tabs, so that the editor stays the one it is.
+  const mine = connection && connection.opened === target.path ? connection : undefined;
   const [named, setNamed] = useState<{ connection: Connection; path: string }>();
   const path = mine && named?.connection === mine ? named.path : target.path;
   const at = mine?.at,
@@ -190,7 +190,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   const focusNext = useRef("");
   const joined = !!connection?.session.status().joined;
   useEffect(() => {
-    if (!joined || connection?.session.path !== focusNext.current) return;
+    if (!joined || connection?.opened !== focusNext.current) return;
     focusNext.current = "";
     editorView()?.focus();
   }, [connection, joined]);
@@ -209,7 +209,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     if (!r.saved && why) throw new Error(why);
   }
   const { actor } = access;
-  const active = target.path && connection?.session.path === target.path ? connection : undefined;
+  const active = target.path && connection?.opened === target.path ? connection : undefined;
   const session = active?.session;
   const s = session?.status();
   const visible = s?.joined && !s.off;

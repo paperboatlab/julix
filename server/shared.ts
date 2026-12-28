@@ -4,15 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { WebSocketServer, type WebSocket } from "ws";
-import { socketChannel, WebSocketEndpoint, type LiveRoute } from "@paperboatlab/collab/session";
-import { TextPresenceRelay } from "@paperboatlab/collab/presence";
-import type { Scope } from "@paperboatlab/collab/core";
+import { WebSocketServer } from "ws";
+import type { LiveRoute } from "@paperboatlab/collab/session";
+import { serveLive } from "@paperboatlab/collab/serve";
 import { LIMIT } from "@paperboatlab/collab/file";
 import { inPackages, packageDirs } from "@paperboatlab/collab/hub";
 import { PBR_ROUTE, pbrRelay } from "@paperboatlab/ui/app-server";
 import { failed, file, json, respond, send } from "./responses.ts";
-import { liveDocument, others } from "./liveDocument.ts";
+import { others } from "./liveDocument.ts";
 import { type Live, openFiles } from "./openFiles.ts";
 import { Installs } from "./needs.ts";
 import { JuliaSession } from "./session.ts";
@@ -34,18 +33,6 @@ export type Access = {
   /** As Paperboat says it; one that says none is a guest's. */
   role?: "host" | "guest";
 };
-type Client = {
-  id: string;
-  who: () => Access | undefined;
-  stream: http.ServerResponse;
-  /** The document this window is on: what the window calls it, and the live document, whose file may have moved. */
-  path?: string;
-  doc?: Live;
-  socket?: WebSocket;
-  endpoint?: WebSocketEndpoint;
-};
-type Fields = Record<string, unknown>;
-
 /** A hub as its pages list it: its tree, the files of it Julix edits live, and its notes (Malachite's: edited through
  *  it, client/noteLive.ts). */
 export type Listing = { tree: Entry[]; live: string[]; notes: string[] };
@@ -215,7 +202,6 @@ export function serveShared(
   beat = 5000,
 ) {
   if (folder.readOnly) throw new Error("Read-only workspace");
-  const clients = new Map<string, Client>();
   // the pages that hear events, as a desktop window does: of the hub's own changes everybody, of the session those
   // who may run code (`ran`: they could when the page began to listen)
   const consoles = new Map<http.ServerResponse, { who: () => Access | undefined; ran: boolean }>();
@@ -253,85 +239,15 @@ export function serveShared(
   // what the host installs for a script that names it, on this computer
   const installs = control && new Installs(control, tell);
   const hub = lister(folder);
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: 1 << 20 });
-  const allowed = (scope: Scope) => {
-    const c = clients.get(scope.window);
-    return c?.doc?.id === scope.document && c.who()?.session === scope.actor;
-  };
-  function broadcast(doc: Live, event: Fields, except?: string) {
-    for (const c of clients.values()) {
-      if (c.id === except || c.doc !== doc || !c.who()) continue;
-      const mine = { ...event, path: c.path };
-      if (!c.endpoint?.event(mine)) c.stream.write(`data: ${JSON.stringify(mine)}\n\n`);
-    }
-  }
-  const files = openFiles(
-    folder,
-    (at) => {
-      const doc: Live = liveDocument(
-        folder,
-        at,
-        allowed,
-        (event, except) => broadcast(doc, event, except),
-        crypto.randomUUID(),
-      );
-      return doc;
-    },
-    // where its file is now: a window shows the new name, or that it is in the trash or gone
-    (doc, from) => {
-      if (from !== doc.at()) hub.renamed(from, doc.at());
-      const file = { type: "file", at: doc.at(), trash: doc.trashed(), lost: files.lost(doc) };
-      for (const c of clients.values()) {
-        if (c.doc !== doc || !c.who()) continue;
-        c.stream.write(`data: ${JSON.stringify({ ...file, path: c.path })}\n\n`);
-      }
-    },
-    (doc) => broadcast(doc, { type: "live-held", why: "File unavailable. Download your draft." }),
-    hub,
-  );
-  // Lossy socket frames never enter the reliable edit stream.
-  // (the relay knows a file by its name, which a trashed one shares with a new file: `live` tells the two apart)
-  const relay = new TextPresenceRelay((scope, event) => {
-    const { live } = scope as Scope & { live: Live };
-    for (const c of clients.values()) {
-      if (c.id !== scope.window && c.doc === live && c.who()) c.endpoint?.event({ ...event, path: c.path as string });
-    }
+  // the windows on shared files with their streams and sockets, and each file's one live copy. Everybody signed in may
+  // edit; which files are edited is asked as a copy is opened
+  const live = serveLive<Access>({
+    workspace: folder.root,
+    may: () => true,
+    open: (at, allowed, emit) => files.open(at, allowed, emit),
+    sockets: new WebSocketServer({ noServer: true, maxPayload: 1 << 20 }),
   });
-  function close(c: Client) {
-    if (clients.get(c.id) !== c) return;
-    clients.delete(c.id);
-    relay.clear(c.id);
-    c.socket?.terminate();
-    c.stream.end();
-  }
-  function handle(c: Client, route: LiveRoute, b: Fields) {
-    const user = c.who(),
-      path = b.path;
-    if (!user || typeof path !== "string" || b.window !== c.id) return { status: 403, body: null };
-    // nothing of a trashed or a lost file is read or written until it is back
-    const held = (why: { trash: string } | { lost: true }) => ({ status: 409, body: { busy: true, ...why } });
-    if (route === "join") {
-      const found = files.join(c.id, user.session, path, c.path === path ? c.doc : undefined);
-      if (!found) return { status: 404, body: null };
-      if ("trash" in found) return held(found);
-      if (c.doc !== found.doc) relay.clear(c.id);
-      c.path = path;
-      c.doc = found.doc;
-      const trash = found.doc.trashed();
-      if (trash) return held({ trash });
-      if (files.lost(found.doc)) return held({ lost: true });
-    }
-    const doc = c.doc;
-    if (!doc || c.path !== path) return { status: 409, body: null };
-    const scope = { workspace: folder.root, window: c.id, actor: user.session, document: doc.id };
-    const answer = doc.handle(scope, route, b);
-    if (route === "join" && answer.body && doc.at() !== path) answer.body.at = doc.at();
-    if (route === "leave" && answer.status === 200 && answer.body?.saved !== false) {
-      relay.clear(c.id);
-      c.path = c.doc = undefined;
-    }
-    return answer;
-  }
+  const files = openFiles(folder, live, hub);
   const local = (req: http.IncomingMessage) => {
     const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
     return req.headers.host === host && req.headers.origin === `http://${host}`;
@@ -466,24 +382,16 @@ export function serveShared(
       // the trash as Julix lists it; what is done with what is in it goes through Malachite
       if (req.method === "GET" && url.pathname === "/trash")
         return send(res, 200, { list: folder.trashed(), keep: folder.keep() });
+      // who is signed in now, while it is who asked
+      const mine = () => {
+        const user = authorize(req);
+        return user?.session === access.session ? user : undefined;
+      };
       if (req.method === "GET" && url.pathname === "/events") {
         if (access.actor && url.searchParams.get("actor") !== access.actor) return send(res, 403, {});
         const id = url.searchParams.get("window") ?? "";
-        if (!/^[a-f0-9-]{36}$/.test(id)) return send(res, 400, {});
-        const old = clients.get(id);
-        if (old) {
-          if (old.who()?.session !== access.session) return send(res, 403, {});
-          close(old);
-        }
-        const who = () => {
-          const user = authorize(req);
-          return user?.session === access.session ? user : undefined;
-        };
-        const c: Client = { id, who, stream: res };
-        clients.set(id, c);
-        res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
-        res.write(": connected\n\n");
-        res.on("close", () => close(c));
+        const say = live.events(res, id, mine);
+        if (say) res.on("close", files.listening(id, access.session, say));
         return;
       }
       if (req.method === "GET") {
@@ -501,15 +409,21 @@ export function serveShared(
       if (req.method !== "POST" || !/^\/(join|steps|save|keep|leave|here)$/.test(url.pathname))
         return send(res, 404, {});
       const b = await json(req);
-      const c = clients.get(b.window);
-      if (!c && authorize(req)?.session === access.session) return send(res, 409, { missingWindow: true });
-      if (!c || c.who()?.session !== access.session || authorize(req)?.session !== access.session)
-        return send(res, 403, {});
-      if (url.pathname === "/join") {
-        await files.locate(c.id, access.session, b.path);
-        if (clients.get(c.id) !== c) return send(res, 409, { missingWindow: true });
+      const route = url.pathname.slice(1) as LiveRoute;
+      let window = live.window(b.window, mine);
+      if (route === "join" && !("refused" in window)) {
+        const elsewhere = await files.locate(b.window, access.session, b.path);
+        window = live.window(b.window, mine);
+        if (elsewhere && !("refused" in window)) return send(res, 409, { busy: true, ...elsewhere });
       }
-      const result = handle(c, url.pathname.slice(1) as LiveRoute, b);
+      if ("refused" in window) return send(res, window.refused.status, window.refused.body);
+      const result = window.post(route, b);
+      if (route === "join") {
+        // also when it was told to wait: it is on the copy that waits
+        const on = live.window(b.window, mine);
+        if (!("refused" in on) && on.path && on.path === b.path && on.document)
+          files.joined(b.window, access.session, on.path, on.document as Live);
+      }
       return send(res, result.status, result.body);
     } catch {
       return send(res, 400, {});
@@ -520,49 +434,16 @@ export function serveShared(
   server.on("upgrade", (req, socket, head) => {
     if (!req.url?.startsWith("/socket?")) return socket.destroy();
     const url = new URL(req.url, "http://localhost");
-    const c = clients.get(url.searchParams.get("window") ?? "");
-    const user = authorize(req);
-    if (!local(req) || url.pathname !== "/socket" || !user || !c?.path || user.session !== c.who()?.session)
-      return socket.destroy();
-    sockets.handleUpgrade(req, socket, head, (ws) => {
-      c.socket?.terminate();
-      c.socket = ws;
-      const endpoint = new WebSocketEndpoint(socketChannel(ws as unknown as globalThis.WebSocket), (route, b) =>
-        c.socket === ws && route === "steps" ? handle(c, route, b) : { status: 403, body: null },
-      );
-      c.endpoint = endpoint;
-      endpoint.onPresence((body) => {
-        const who = c.who(),
-          { doc, path } = c;
-        if (c.socket !== ws || !doc || !path || !who || body.path !== path) return;
-        const from = { actor: who.session, document: doc.at(), window: c.id, workspace: folder.root, live: doc };
-        relay.receive(doc.order, from, who, doc.size(), { ...body, path: doc.at() });
-      });
-      ws.on("error", () => ws.terminate());
-      ws.on("close", () => {
-        endpoint.dispose();
-        if (c.socket === ws) {
-          relay.clear(c.id);
-          c.socket = undefined;
-          c.endpoint = undefined;
-        }
-      });
-    });
+    if (!local(req) || url.pathname !== "/socket") return socket.destroy();
+    live.upgrade(req, socket, head, url.searchParams.get("window") ?? "", authorize(req));
   });
   const timer = setInterval(() => {
-    const active = new Set<Live>();
-    for (const c of clients.values()) {
-      if (!c.who()) {
-        c.stream.write('data: {"type":"revoked"}\n\n');
-        close(c);
-      } else if (c.doc) active.add(c.doc);
-    }
     for (const [res, { who, ran }] of consoles) {
       const user = who();
       if (!user || (ran && !user.execute)) res.end();
     }
     for (const [res, may] of reading) if (!may()) res.destroy();
-    files.sweep(active);
+    void files.sweep();
   }, 1000);
   // a stream that nobody closes is lost all the same where a computer slept or its network changed: a page that misses
   // three beats listens anew (client/api.ts)
@@ -575,14 +456,14 @@ export function serveShared(
   server.on("close", () => {
     clearInterval(timer);
     clearInterval(beats);
-    sockets.close();
+    live.close();
   });
   server.listen(0, "127.0.0.1");
   return {
     hub,
     server,
     close: () => {
-      for (const c of clients.values()) close(c);
+      live.close();
       for (const res of consoles.keys()) res.end();
       for (const res of reading.keys()) res.destroy();
       watched.close();

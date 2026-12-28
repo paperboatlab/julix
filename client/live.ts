@@ -18,14 +18,14 @@ const BESIDE: Via = {
 /** A script's live text (`connect` in @paperboatlab/collab/client), and where its file is now. */
 export function connect(path: string, revoked: () => void, actor?: string, via: Via = BESIDE) {
   const listeners = new Set<() => void>();
-  // Where the file is now, the trash entry that has it, or that it is nowhere: anybody may rename, move, trash or
-  // delete it. The session goes on calling it by the name it joined with.
-  let at = path,
-    trash: string | undefined,
+  // The trash entry that has the file, or that it is nowhere: anybody may rename, move, trash or delete it. The session
+  // calls it what the host does, so a new name is taken into it.
+  let trash: string | undefined,
     lost = false;
-  function file(to = path, entry?: string, gone = false) {
-    if (to === at && entry === trash && gone === lost) return;
-    at = to;
+  function file(to?: string, entry?: string, gone = false) {
+    const now = connection.session.path;
+    if ((to ?? now) === now && entry === trash && gone === lost) return;
+    if (to) connection.session.moved(to);
     trash = entry;
     lost = gone;
     for (const listener of listeners) listener();
@@ -47,9 +47,13 @@ export function connect(path: string, revoked: () => void, actor?: string, via: 
         status: response.status,
         async json() {
           const answer = await response.json();
-          if (answer?.trash) file(at, answer.trash);
-          else if (answer?.lost) file(at, undefined, true);
-          else if (response.ok) file(answer?.at);
+          if (answer?.trash) file(undefined, answer.trash);
+          else if (answer?.lost) file(undefined, undefined, true);
+          // renamed or moved since this page last heard: the next join asks for it by that name
+          else if (answer?.at) file(answer.at);
+          else if (response.ok) file();
+          // deleted from the trash, though its notice never came
+          else if (response.status === 404 && trash) file(undefined, undefined, true);
           return answer;
         },
       };
@@ -67,6 +71,8 @@ export function connect(path: string, revoked: () => void, actor?: string, via: 
     reach,
     open: via.open,
     event(event) {
+      // deleted from the trash for good: the session keeps what was typed for a download
+      if (event.type === "live-gone") file(undefined, undefined, true);
       if (event.type !== "file") return false;
       file(event.at as string | undefined, event.trash as string | undefined, event.lost as boolean | undefined);
       return true;
@@ -74,9 +80,11 @@ export function connect(path: string, revoked: () => void, actor?: string, via: 
   });
   return {
     ...connection,
+    /** The path it was made for. */
+    opened: path,
     /** The file's path now. */
     get at() {
-      return at;
+      return connection.session.path;
     },
     /** This page moved it: it needn't wait to be told. */
     follow: (to: string) => file(to),

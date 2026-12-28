@@ -36,7 +36,9 @@ async function share(t: TestContext) {
     const window = crypto.randomUUID(),
       headers = { cookie: who, origin: url, "content-type": "application/json" },
       events: Fields[] = [];
-    let stream: AbortController;
+    // what this window calls its file: the page takes a new name as it is told one (client/live.ts)
+    let name = file,
+      stream: AbortController;
     async function listen() {
       stream = new AbortController();
       const response = await fetch(`${url}/events?window=${window}`, {
@@ -49,7 +51,12 @@ async function share(t: TestContext) {
           text += chunk;
           const parts = text.split("\n\n");
           text = parts.pop()!;
-          for (const part of parts) if (part.startsWith("data: ")) events.push(JSON.parse(part.slice(6)));
+          for (const part of parts) {
+            if (!part.startsWith("data: ")) continue;
+            const event = JSON.parse(part.slice(6)) as Fields;
+            if (event.type === "file") name = event.at as string;
+            events.push(event);
+          }
         }
       })().catch(() => {});
     }
@@ -59,7 +66,7 @@ async function share(t: TestContext) {
       const response = await fetch(`${url}/${route}`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ ...body, path: file, window }),
+        body: JSON.stringify({ ...body, path: name, window }),
       });
       return { status: response.status, body: (await response.json()) as Fields };
     };
@@ -69,6 +76,7 @@ async function share(t: TestContext) {
       post,
       async join() {
         const answer = await post("join");
+        if (answer.body?.at) name = answer.body.at as string;
         if (answer.status === 200) {
           joined = answer.body;
           text = answer.body.text as string;
@@ -120,13 +128,13 @@ test("a renamed or moved file takes its people and what they type with it", asyn
   fs.renameSync(path.join(w.folder.root, "main.jl"), path.join(w.folder.root, "sim/model.jl"));
   for (const page of [rae, sam]) {
     const moved = await told(page.events, (e) => e.type === "file" && e.at === "sim/model.jl");
-    assert.equal(moved.path, "main.jl"); // the window goes on calling its document by the name it joined with
+    assert.equal(moved.path, "main.jl"); // said under the name the window had
   }
   assert.equal((await rae.type("# Rae\n")).status, 200);
   assert.equal(w.read("sim/model.jl"), `# Rae\n${START}`);
   assert.ok(!fs.existsSync(path.join(w.folder.root, "main.jl")), "the old name stays gone");
   const step = await told(sam.events, (e) => e.type === "live-steps");
-  assert.equal(step.path, "main.jl");
+  assert.equal(step.path, "sim/model.jl");
   // a page that only has a tab of it learns the new name as it lists the files again
   assert.deepEqual((await list("tab=main.jl&tab=never.jl")).moved, { "main.jl": "sim/model.jl" });
   // somebody who opens it by its new name has the same document
@@ -223,15 +231,15 @@ test("a window that was away finds its file, renamed or in the trash", async (t)
     await rae.listen();
   }
   await away(() => fs.renameSync(path.join(w.folder.root, "main.jl"), path.join(w.folder.root, "model.jl")));
-  const renamed = (await rae.join()).body;
-  assert.deepEqual([renamed.at, renamed.text], ["model.jl", START]);
+  assert.deepEqual((await rae.join()).body, { busy: true, at: "model.jl" });
+  assert.equal((await rae.join()).body.text, START);
   await away(() => w.folder.trash("model.jl"));
   const entry = w.trashed();
   assert.deepEqual((await rae.join()).body, { busy: true, trash: entry });
   w.folder.restore(entry);
   const restored = await rae.join();
   assert.equal(restored.status, 200);
-  assert.equal(restored.body.at, "model.jl");
+  assert.equal(restored.body.text, START);
 });
 
 test("a file chosen again after it was renamed or trashed is found, by a page that never saw the change", async (t) => {
@@ -244,9 +252,8 @@ test("a file chosen again after it was renamed or trashed is found, by a page th
   fs.renameSync(path.join(w.folder.root, "main.jl"), path.join(w.folder.root, "model.jl"));
   // a tab behind another is chosen: a new connection, which knows only the old name
   const again = await w.open("Rae");
-  const joined = await again.join();
-  assert.equal(joined.status, 200);
-  assert.deepEqual([joined.body.at, joined.body.text], ["model.jl", `# Rae\n${START}`]);
+  assert.deepEqual((await again.join()).body, { busy: true, at: "model.jl" });
+  assert.equal((await again.join()).body.text, `# Rae\n${START}`);
   again.leaveStream();
   await delay(1300);
   w.folder.trash("model.jl");

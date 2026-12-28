@@ -334,6 +334,7 @@ export function connectNote(path: string, revoked: () => void) {
     session,
     id: path,
     recovery: new Set<string>(),
+    opened: path,
     get at() {
       return at;
     },
