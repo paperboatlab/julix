@@ -226,35 +226,40 @@ export function openFiles(
         copies.delete(at);
       }
       for (const [entry, { from, docs }] of trash) {
-        const [doc] = docs;
-        if (!doc) {
-          trash.delete(entry);
-          continue;
-        }
-        const at = doc.at(),
-          is = doc.node();
-        const still = () => {
-          try {
-            return nodeOf(folder.inTrash(entry, at)) === is;
-          } catch {
-            return false;
-          }
-        };
-        if (node(at) === is)
-          restore(entry, from); // back where it was
-        else if (!still() && !seeking.has(doc)) {
-          seeking.add(doc);
-          const to = await folder.find(is).catch(() => undefined);
-          seeking.delete(doc);
-          if (!trash.has(entry) || still()) continue;
-          const below = at.slice(from.length);
-          if (to?.endsWith(below)) restore(entry, to.slice(0, to.length - below.length));
-          else if (to)
-            restore(entry, from); // moved out of what came back: followed from there
-          else {
+        // one that fails leaves the others to be looked at, and the sharing goes on
+        try {
+          const [doc] = docs;
+          if (!doc) {
             trash.delete(entry);
-            live.deleted(entry);
+            continue;
           }
+          const at = doc.at(),
+            is = doc.node();
+          const still = () => {
+            try {
+              return nodeOf(folder.inTrash(entry, at)) === is;
+            } catch {
+              return false;
+            }
+          };
+          if (node(at) === is)
+            restore(entry, from); // back where it was
+          else if (!still() && !seeking.has(doc)) {
+            seeking.add(doc);
+            const to = await folder.find(is).catch(() => undefined);
+            seeking.delete(doc);
+            if (!trash.has(entry) || still()) continue;
+            const below = at.slice(from.length);
+            if (to?.endsWith(below)) restore(entry, to.slice(0, to.length - below.length));
+            else if (to)
+              restore(entry, from); // moved out of what came back: followed from there
+            else {
+              trash.delete(entry);
+              live.deleted(entry);
+            }
+          }
+        } catch (e) {
+          console.error(`julix: trash: ${(e as Error).message}`);
         }
       }
     },
