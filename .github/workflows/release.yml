@@ -92,15 +92,29 @@ jobs:
     uses: paperboatlab/paperboat/.github/workflows/journeys.yml@3ab12a05b93788b9918848397ddb8128029737b3
     with: { app: julix, artifacts: release, ref: 3ab12a05b93788b9918848397ddb8128029737b3 } # the same pin: the specs that go with the workflow
 
-  publish:
-    needs: [journeys, macos-arm, index-entry]
-    if: github.event_name == 'push'
+  publish:  # PROOF ONLY, never to be merged: what publish would attach, as its own download step gets it
+    needs: [macos-arm, index-entry]
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    permissions: { contents: write }
+    permissions: { contents: read }
     steps:
       - uses: actions/download-artifact@v4
         with: { pattern: "release*", merge-multiple: true }
-      - run: gh release create "$GITHUB_REF_NAME" *.tar.gz --repo "$GITHUB_REPOSITORY" --generate-notes $(case $GITHUB_REF_NAME in *-*) echo --prerelease ;; esac)
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: the three files, and the entry's hashes against the two archives
+        run: |
+          set -euo pipefail
+          ls -l
+          v=$(ls index-entry-julix-*.tar.gz | sed 's/^index-entry-julix-//; s/\.tar\.gz$//')
+          want=$(printf '%s\n' "index-entry-julix-$v.tar.gz" "julix-$v-darwin-arm64.tar.gz" "julix-$v.tar.gz" | sort)
+          [ "$(ls | sort)" = "$want" ] || { echo "not the three expected files"; exit 1; }
+          mkdir "$RUNNER_TEMP/entry"
+          tar -xzf "index-entry-julix-$v.tar.gz" -C "$RUNNER_TEMP/entry"
+          toml=$(find "$RUNNER_TEMP/entry" -name paperboat-package.toml)
+          for f in "julix-$v.tar.gz" "julix-$v-darwin-arm64.tar.gz"; do
+            sum=$(sha256sum "$f" | cut -d' ' -f1)
+            said=$(grep -F "/$f\"" "$toml" | grep -oE 'sha256 = "[0-9a-f]{64}"' | sort -u)
+            echo "$f: the file is $sum, the entry says $said"
+            [ "$said" = "sha256 = \"$sum\"" ] || { echo "the entry does not match $f"; exit 1; }
+          done
+          echo "three files, and the entry matches both archives"
