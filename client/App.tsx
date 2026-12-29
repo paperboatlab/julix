@@ -823,6 +823,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     appLabels,
     askFolder,
     chosenFiles,
+    drops,
     fileSteps,
     making,
     menuFor,
@@ -1199,6 +1200,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                   trashMenuItem(trashList?.list.length ?? 0, () => setDialog("trash")),
                 ]}
                 actions={guest ? { ...treeActions, onOpen: (e) => guestOpen(e.path) } : treeActions}
+                drops={drops}
                 menu={menuFor}
                 reveal={revealed}
                 treeView={treeView}

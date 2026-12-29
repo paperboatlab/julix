@@ -84,6 +84,8 @@ const ANY_WORKSPACE = new Set([
 
 /** The bodies that may be larger than any other's, in characters: a Board's results, every sample of its cards. */
 const BODIES = new Map([["/api/boards/save", 256 << 20]]);
+/** The bodies their route reads as they come: a file dropped on Files. */
+const STREAMED = new Set(["/api/upload"]);
 
 /** How a server runs. Each option left out takes its default: Julix's home port, paperboatd's own control socket, no
  *  share, the examples the CLI knows, not eager. */
@@ -414,7 +416,7 @@ export function serve(
         if (v === null) throw new FolderError(say("julix.msg.bad-request", { why: `missing ${k}` }));
         return v;
       };
-      const body = req.method === "GET" ? {} : await json(req, BODIES.get(url.pathname));
+      const body = req.method === "GET" || STREAMED.has(url.pathname) ? {} : await json(req, BODIES.get(url.pathname));
       const str = (k: string) => {
         const v = body[k];
         if (typeof v !== "string") throw new FolderError(say("julix.msg.bad-request", { why: `missing ${k}` }));

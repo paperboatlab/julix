@@ -349,6 +349,16 @@
       "title": "{path} exists"
     },
     {
+      "id": "julix.msg.add-name",
+      "kind": "message",
+      "title": "{path}: a name Julix doesn't take"
+    },
+    {
+      "id": "julix.msg.upload-too-large",
+      "kind": "message",
+      "title": "too large: 2 GiB at most"
+    },
+    {
       "id": "julix.msg.not-text",
       "kind": "message",
       "title": "{path} isn't UTF-8 text"
@@ -687,6 +697,31 @@
       "id": "kit.msg.created",
       "kind": "message",
       "title": "Created {what}"
+    },
+    {
+      "id": "kit.msg.adding",
+      "kind": "message",
+      "title": "Adding {what} to {where}"
+    },
+    {
+      "id": "kit.msg.added",
+      "kind": "message",
+      "title": "{what} added to {where}"
+    },
+    {
+      "id": "kit.msg.added-stopped",
+      "kind": "message",
+      "title": "{what} added to {where}"
+    },
+    {
+      "id": "kit.msg.add-stopped",
+      "kind": "message",
+      "title": "Stopped adding {what}"
+    },
+    {
+      "id": "kit.msg.not-added",
+      "kind": "message",
+      "title": "Couldn't add {what}"
     },
     {
       "id": "kit.msg.restored",

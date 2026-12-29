@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { held } from "@paperboatlab/collab/hold";
 import { FolderTrash, TrashError, stampOf, type Stamp, type TrashEntry } from "@paperboatlab/ui/trash-server";
-import { checkWithin, readWithin, WriteError, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
+import { checkWithin, readWithin, WriteError, writeNew, writeNewFrom, writeWhole } from "@paperboatlab/ui/write-server";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
 import type { Entry } from "../shared/types.ts";
 
@@ -290,6 +290,56 @@ export class Folder {
     const abs = this.writable(rel);
     checkWithin(this.root, abs);
     fs.mkdirSync(abs, { recursive: true });
+  }
+
+  /** A name a dropped file or folder may take: no way up or aside, no control character, and nothing of Git's (a .git
+   *  folder's hooks and settings run on this computer) or of what Paperboat keeps, in any case, as it is written and
+   *  where a link leads. */
+  private dropName(rel: string) {
+    const no = (part: string) =>
+      !part || part === "." || part === ".." || /\p{Cc}/u.test(part) || /^\.(git|paperboat|julix)$/i.test(part);
+    const refuse = (p: string) => {
+      if (p.split("/").some(no)) throw new FolderError(say("julix.msg.add-name", { path: rel }));
+    };
+    refuse(rel);
+    let head = this.resolve(rel),
+      tail = "";
+    while (!fs.existsSync(head) && head !== path.dirname(head)) {
+      tail = path.join(path.basename(head), tail);
+      head = path.dirname(head);
+    }
+    refuse(relative(this.root, path.join(fs.realpathSync(head), tail)));
+  }
+
+  /** A file a drop on Files brought: a new one of any kind, whole or not at all and never over one that is there (409:
+   *  the page takes the next free name). */
+  async addFile(rel: string, bytes: AsyncIterable<Uint8Array>, limit: number) {
+    this.dropName(rel);
+    const abs = this.writable(rel);
+    try {
+      await writeNewFrom(abs, bytes, { within: this.root, limit });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EEXIST")
+        throw new FolderError(say("julix.msg.exists", { path: rel }), 409);
+      if (e instanceof WriteError && e.reason === "too-large")
+        throw new FolderError(say("julix.msg.upload-too-large"), 413);
+      throw e;
+    }
+  }
+
+  /** A folder a drop on Files brought: a new one (409 where anything is). */
+  addFolder(rel: string) {
+    this.dropName(rel);
+    const abs = this.writable(rel);
+    checkWithin(this.root, abs);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    try {
+      fs.mkdirSync(abs);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EEXIST")
+        throw new FolderError(say("julix.msg.exists", { path: rel }), 409);
+      throw e;
+    }
   }
 
   /** Moves a file or folder, checked on disk first (the kit's `FolderTrash.move`: never into the trash): a file in the

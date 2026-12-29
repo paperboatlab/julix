@@ -71,6 +71,10 @@ async function send<T>(method: string, url: string, body?: unknown, raw?: Blob |
     headers: { ...placeHeaders(), ...(method === "GET" || raw ? {} : { "content-type": "application/json" }) },
     body: body ? JSON.stringify(body) : raw,
   });
+  return answered<T>(r);
+}
+/** A response's JSON, or its refusal thrown. */
+async function answered<T>(r: Response): Promise<T> {
   const j = await r.json().catch(() => ({ error: r.statusText }));
   // a refusal names its catalogue message (shared/messages.ts): its toast offers Learn more on the docs' page
   if (!r.ok) {
@@ -132,6 +136,18 @@ export async function addToHub(p: string, data: Blob | string): Promise<{ path: 
   for (let n = 2; taken.has(free); n++) free = `${p.slice(0, at)}-${n}${p.slice(at)}`;
   // what is made there meanwhile is never written over: the upload numbers its own then
   return upload(free, data);
+}
+/** A file dropped on Files, into a new one at `p`: `send` posts it (the kit's sendFile, which says how far it is). */
+const addFile = async (p: string, send: (url: string, headers: Record<string, string>) => Promise<Response>) => {
+  const url = guestMode ? `${inHub}/api/upload?path=${q(p)}&new=1` : `/api/upload?path=${q(p)}`;
+  return answered<{ path: string; expect?: Stamp }>(await send(url, placeHeaders()));
+};
+/** What a drop makes anew is "taken" only where the name is, and then tried under the next one: any other 409 (another
+ *  folder open by now) is said. */
+function onlyName(e: unknown): never {
+  const x = e as { id?: string; reason?: string };
+  if (x.reason === "taken" && x.id !== "julix.msg.exists" && x.id !== "malachite.msg.file-exists") x.reason = "refused";
+  throw e;
 }
 /** An installed example's files in `to`, a folder of the shared hub that isn't there yet. The script it opens with. */
 export async function exampleToHub(id: string, to: string): Promise<string | undefined> {
@@ -245,6 +261,12 @@ export const api = {
     guestMode ? addToHub(p, text) : call("POST", "/api/new", { path: p, text }),
   mkdir: (p: string) =>
     work<{ path: string; expect: Stamp }>("POST", guestMode ? "/api/folder" : "/api/mkdir", { path: p }),
+  addFile: (p: string, send: Parameters<typeof addFile>[1]) => addFile(p, send).catch(onlyName),
+  addFolder: (p: string) =>
+    work<{ path: string; expect?: Stamp }>("POST", guestMode ? "/api/folder" : "/api/mkdir", {
+      path: p,
+      new: true,
+    }).catch(onlyName),
   move: (from: string, to: string, expect?: Stamp) =>
     work<{ expect: Stamp; changed: boolean }>("POST", "/api/move", { from, to, expect }),
   copy: (from: string, to: string): Promise<{ path: string; expect?: Stamp }> =>
