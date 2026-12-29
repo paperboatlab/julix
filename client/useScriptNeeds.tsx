@@ -6,7 +6,7 @@
 import type { Language } from "@codemirror/language";
 import type { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { Dialog, Key } from "@paperboatlab/ui";
+import { Dialog, Key, useAfter } from "@paperboatlab/ui";
 import { julia } from "@paperboatlab/ui/editor";
 import { HostOnly, NeedsNotice, type NeedRow, refusedWork } from "@paperboatlab/ui/packages";
 import { baseName } from "@paperboatlab/ui/workspace";
@@ -227,12 +227,7 @@ export function useScriptNeeds(o: {
   // go and come
   const held = useRef<Found | null>(null);
   const waits = path !== null && !founds[path];
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    if (!waits) return setLate(false);
-    const t = setTimeout(() => setLate(true), 300);
-    return () => clearTimeout(t);
-  }, [waits]);
+  const late = useAfter(waits, 300);
   const here = path === null ? null : (founds[path] ?? (late ? null : held.current));
   const rows: NeedRow[] = (here?.names ?? [])
     .filter((name) => here?.missing.includes(name) || installs[name]?.state === "done")

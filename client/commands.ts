@@ -14,6 +14,7 @@ import {
 } from "@paperboatlab/ui";
 import { editorKeyCommands, keepCommand, type EditorSettings } from "@paperboatlab/ui/editor";
 import { MAKE_LABEL } from "@paperboatlab/ui/packages";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { fileMenu, hubCommands, type Workspace } from "@paperboatlab/ui/workspace";
 import type { MenuEntry } from "@paperboatlab/ui";
 import { MAKE_WHY } from "./makeWords.ts";
@@ -123,7 +124,6 @@ export type CommandsOf = {
   };
 };
 
-const base = (p: string) => p.split("/").pop() ?? p;
 const NOT_TEXT = "not a UTF-8 text file";
 const isJl = (p: string | null) => !!p && /\.jl$/i.test(p);
 
@@ -277,7 +277,7 @@ export function julixCommands(c: CommandsOf): Command[] {
       ),
       {
         id: "kernel.run",
-        label: c.current ? `Run ${base(c.current)}` : "Run the script",
+        label: c.current ? `Run ${baseName(c.current)}` : "Run the script",
         menu: "kernel",
         group: "run",
         shortcut: "F5, Ctrl Shift Enter",
@@ -297,7 +297,7 @@ export function julixCommands(c: CommandsOf): Command[] {
       },
       {
         id: "kernel.debug",
-        label: c.current ? `Debug ${base(c.current)}` : "Start debugging",
+        label: c.current ? `Debug ${baseName(c.current)}` : "Start debugging",
         menu: "kernel",
         group: "run",
         shortcut: "Ctrl F5",

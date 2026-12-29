@@ -1,5 +1,13 @@
 import { editorView } from "./useDocument.ts";
-import { addRecent, parseRecent, recentFor, recentMenu, sharedHubPage, useSharedHub } from "@paperboatlab/ui/workspace";
+import {
+  addRecent,
+  parseRecent,
+  recentFor,
+  recentMenu,
+  sharedHubPage,
+  under,
+  useSharedHub,
+} from "@paperboatlab/ui/workspace";
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   AskDialog,
@@ -9,6 +17,7 @@ import {
   DraftKeys,
   Key,
   LiveStatus,
+  writeStored,
   type Ask,
   type Command,
 } from "@paperboatlab/ui";
@@ -59,7 +68,6 @@ function readRecent() {
     return parseRecent(null);
   }
 }
-const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
 /** Who took this person out of the hub, once they are out: Paperboat says it with each refusal (paperboat-ui#822). It is
  *  asked when the hub stops saying who is here (`here`), which a page hears with a script open or without, or ends the
  *  script's stream (`refused`). */
@@ -124,7 +132,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   useEffect(() => {
     if (!access || !path) return;
     const next = addRecent(readRecent(), { kind: "file", app: "julix", path, at: Math.floor(Date.now() / 1000) });
-    localStorage.setItem(RECENT(), JSON.stringify(next));
+    writeStored(RECENT(), next);
     setRecent(next);
   }, [access, path]);
   // The files again, and the tabs behind the shown one follow theirs: the shown one is told as it happens.
