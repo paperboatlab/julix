@@ -1,7 +1,7 @@
 // The window while another folder or hub than its own is open and something here isn't saved (place.ts, App.tsx): it
 // keeps that and sends it nowhere. Its own opened again, from here or from any window, and it goes on and saves
 // (App.tsx); or the changes are let go and it loads for what is open.
-import { Dialog, Key } from "@paperboatlab/ui";
+import { copyText, Dialog, Key } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { api, type Workspace } from "./api.ts";
@@ -63,12 +63,7 @@ export function OtherPlace({
   // till the answer names it, by its folder's name
   const other = there?.root === root ? there : root ? { kind: own.kind, name: baseName(root) } : null;
   const copy = () =>
-    navigator.clipboard
-      .writeText(several ? texts.map((t) => `${t.path}\n${t.text}`).join("\n\n") : (texts[0]?.text ?? ""))
-      .then(
-        () => setCopied(true),
-        () => setCopied(false),
-      );
+    copyText(several ? texts.map((t) => `${t.path}\n${t.text}`).join("\n\n") : (texts[0]?.text ?? "")).then(setCopied);
   return (
     <Dialog
       help={HELP["server-gone"]}
