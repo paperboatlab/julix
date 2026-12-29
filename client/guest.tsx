@@ -13,7 +13,7 @@ import {
   type Command,
 } from "@paperboatlab/ui";
 import { GoneBanner } from "@paperboatlab/ui/files";
-import { HubGone } from "@paperboatlab/ui/hub";
+import { goneBy, HubGone } from "@paperboatlab/ui/hub";
 import { addToHub, events, exampleToHub } from "./api.ts";
 import type { Doc } from "./useDraft.ts";
 import type { Entry, Workspace } from "./api.ts";
@@ -71,8 +71,8 @@ function useTakenOut(here: boolean, refused: boolean) {
     was.current ||= here;
     if (!left && !refused) return;
     void fetch("access")
-      .then(async (r) => (r.status === 401 ? (await r.json()).gone?.by : undefined))
-      .then((name) => void (typeof name === "string" && setBy(name)))
+      .then(async (r) => goneBy(r.status, await r.json()))
+      .then((name) => void (name !== undefined && setBy(name)))
       .catch(() => {});
   }, [here, refused]);
   return by;
