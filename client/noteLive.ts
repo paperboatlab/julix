@@ -4,6 +4,7 @@
 // is renamed or moved is followed by Malachite's log; one that is nowhere is looked for again, ever less often.
 import { type ChangeSet, Text, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { type TrashItem, tookFile } from "@paperboatlab/ui/files";
 import { sha256Hex } from "@paperboatlab/ui/pbr/node";
 import { incoming } from "./noteMerge.ts";
 
@@ -57,12 +58,12 @@ export class NoteSession {
 
   readonly path: string;
   /** `at`: the note's path now; `missing`: nothing is there, answered with whether it has another path now; `found`: it
-   *  was read, at that time of Malachite's clock; `replaced`: its file is another one, by a write of this page's or of
-   *  somebody else's. */
+   *  was read, at that time of Malachite's clock, asked for at `asked` of this page's; `replaced`: its file is another
+   *  one, by a write of this page's or of somebody else's. */
   private readonly o: {
     at: () => string;
     missing: () => Promise<boolean>;
-    found: (at?: number) => void;
+    found: (at: number | undefined, asked: number) => void;
     replaced: () => void;
     revoked: () => void;
   };
@@ -146,6 +147,7 @@ export class NoteSession {
   }
 
   private async read(): Promise<boolean> {
+    const asked = Date.now();
     const r = await ask(`api/note?path=${encodeURIComponent(this.o.at())}`);
     if (r.status === 401) this.o.revoked();
     else if (r.status === 404) {
@@ -157,7 +159,7 @@ export class NoteSession {
       before = this.held;
     this.sealed = !!note.sealed;
     this.take(note.text);
-    this.o.found(r.at);
+    this.o.found(r.at, asked);
     if (this.held !== before) this.o.replaced();
     // what was typed while it was nowhere, joined with what is there now, is written like any typing
     if (this.absent && this.pending) this.later(PAUSE);
@@ -237,6 +239,8 @@ export function connectNote(path: string, revoked: () => void) {
     for (const listener of listeners) listener();
   }
   let since = Number.POSITIVE_INFINITY,
+    /** When the page last asked for the note and got it, by its own clock: what took it to the trash is newer. */
+    had = performance.timeOrigin,
     pause = SEEK,
     seeking: ReturnType<typeof setTimeout> | undefined;
   /** Its path now by Malachite's log, from the moves since it was last read at the path it had. */
@@ -279,9 +283,7 @@ export function connectNote(path: string, revoked: () => void) {
       return true;
     }
     const r = await ask("api/trash");
-    const entry = r.ok
-      ? (r.body as { id: string; path: string }[]).find((e) => at === e.path || at.startsWith(`${e.path}/`))
-      : undefined;
+    const entry = r.ok ? tookFile(r.body as TrashItem[], at, had) : undefined;
     if (r.ok) file(at, entry?.id, !entry);
     if (!entry) seek();
     return false;
@@ -300,8 +302,9 @@ export function connectNote(path: string, revoked: () => void) {
   const session = new NoteSession(path, {
     at: () => at,
     missing,
-    found: (when) => {
+    found: (when, asked) => {
       since = when ?? Number.POSITIVE_INFINITY;
+      had = asked;
       clearTimeout(seeking);
       pause = SEEK;
       file(at);

@@ -11,7 +11,7 @@ import { merge3 } from "@paperboatlab/collab/merge";
 import { mergeSpec } from "@paperboatlab/collab/merge/view";
 import { fileText } from "@paperboatlab/collab/text";
 import { peerLayer } from "@paperboatlab/ui/editor/peers";
-import { mediaOf } from "@paperboatlab/ui/files";
+import { mediaOf, tookFile } from "@paperboatlab/ui/files";
 import { type RefObject, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { api } from "./api.ts";
 import { NOT_RESTORED, saveAnswered } from "./guest.tsx";
@@ -32,10 +32,11 @@ function asFile(text: string, as: string) {
   return fileText.write(changes ? fileText.apply(file, ChangeSet.of(changes, doc.length), "local") : file);
 }
 
-/** The newest trash entry that has the file at `path`. */
-const trashEntry = (path: string) =>
+/** The trash entry that took the file at `path` since `had`, when this window had it: an older one of that name is
+ *  another file's. */
+const trashEntry = (path: string, had: number) =>
   api.trashed().then(
-    (t) => t.list.find((e) => path === e.path || path.startsWith(`${e.path}/`))?.id,
+    (t) => tookFile(t.list, path, had)?.id,
     () => undefined,
   );
 
@@ -80,6 +81,8 @@ const flush = (view: EditorView) => (view as unknown as { observer: { forceFlush
 type Link = {
   path: string;
   share: number;
+  /** When the window last knew the file was at `path`, by its own clock. */
+  had: number;
   c?: ReturnType<typeof connect>;
   /** The editor that shows the share's copy. */
   view?: EditorView;
@@ -165,6 +168,7 @@ export function useHostLive(o: {
       moved(from, to) {
         if (l.path !== from && !l.path.startsWith(`${from}/`)) return;
         l.path = to + l.path.slice(from.length);
+        l.had = Date.now();
         l.c?.follow(l.path);
       },
     };
@@ -270,6 +274,7 @@ export function useHostLive(o: {
       return;
     }
     if (c.at !== l.path) {
+      l.had = Date.now();
       const from = l.path,
         to = c.at;
       latest.current.docs.docStates.rename(from, to); // the editor stays, under the new name
@@ -284,7 +289,7 @@ export function useHostLive(o: {
     const busy = new Promise<void>((resolve) => {
       done = resolve;
     });
-    const l: Link = { path, share, ready: false, done, stop: [] };
+    const l: Link = { path, share, had: Date.now(), ready: false, done, stop: [] };
     link.current = l;
     latest.current.file.current = fileOf(l, busy);
     await latest.current.docs.idle(path); // its writes on their way are through: the share reads them
@@ -343,9 +348,9 @@ export function useHostLive(o: {
     if (why === "left" && (await c.depart())) return;
     const read = await api.file(l.path).catch((e: { status?: number }) => e.status);
     const d = typeof read === "object" ? read : undefined;
-    // no file at this name any more: the share said where it went, or the trash is asked
+    // no file at this name any more: what the share said of it counts, and the trash is asked when it said nothing
     const missing = !d && (read === 404 || !!c.trashed || c.lost);
-    const entry = missing ? (c.trashed ?? (await trashEntry(l.path))) : undefined;
+    const entry = missing && !c.lost ? (c.trashed ?? (await trashEntry(l.path, l.had))) : undefined;
     const o = latest.current,
       here = o.currentRef.current === l.path,
       shown = here ? editor.current : null;

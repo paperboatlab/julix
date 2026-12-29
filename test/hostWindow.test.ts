@@ -9,6 +9,7 @@ import { test, type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import type { Page } from "playwright-core";
+import { Folder } from "../server/folder.ts";
 import { launch, skip } from "./browser.ts";
 import { daemon } from "./daemon.ts";
 import { tempDir } from "./helpers.ts";
@@ -70,6 +71,8 @@ async function trash(p: Page) {
 /** The line over a script that is in the trash. */
 const inTrash = (p: Page) => p.locator(".file-strip").filter({ hasText: "Moved to the trash" });
 const restore = (p: Page) => inTrash(p).getByRole("button", { name: "Restore" }).click();
+/** The line over a script that is neither there nor in the trash. */
+const nowhere = (p: Page) => p.locator(".file-strip").filter({ hasText: "no longer there" });
 /** The host's page says it is on the hub: its editor is on the share's copy. */
 const onShare = (p: Page) =>
   p.waitForResponse((r) => r.url().endsWith("/api/live/workspace") && r.status() === 200, { timeout: 20000 });
@@ -520,6 +523,47 @@ for (const when of ["after", "before"] as const)
         () => w.file() === mine.replace("# three", "# three and on"),
         () => w.file(),
       );
+    },
+  );
+
+// The share ends without having said where the script is, with another of its name in the trash from an hour before.
+for (const trashed of [false, true])
+  test(
+    trashed
+      ? "a script trashed behind the share's back: Restore brings that one, not an older one of its name"
+      : "a script deleted outside the apps: an older one of its name in the trash isn't offered",
+    options,
+    async (t) => {
+      const w = await hub(t),
+        folder = new Folder(w.root, { hub: true }),
+        file = path.join(w.root, script);
+      fs.writeFileSync(file, "# another script of this name\n");
+      folder.trash(script, undefined, new Date(Date.now() - 3_600_000));
+      fs.writeFileSync(file, start);
+      const gate = await w.share();
+      const host = await w.host();
+      await onShare(host);
+      await type(host, 0, " h1");
+      const written = start.replace("# one", "# one h1");
+      await until(
+        () => w.file() === written,
+        () => w.file(),
+      );
+      if (trashed) folder.trash(script);
+      else fs.rmSync(file);
+      gate.child.kill("SIGKILL");
+      await gate.exited;
+      if (trashed) {
+        await restore(host);
+        await until(
+          () => w.scripts().includes(script) && w.file() === written,
+          () => `${w.scripts()}\n${w.scripts().includes(script) && w.file()}`,
+        );
+      } else {
+        await nowhere(host).waitFor();
+        assert.equal(await host.getByRole("button", { name: "Restore" }).count(), 0);
+        assert.deepEqual(w.scripts(), []);
+      }
     },
   );
 

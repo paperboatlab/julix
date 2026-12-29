@@ -17,7 +17,8 @@ async function page(t: TestContext) {
   const log: { time: string; action: string; target: string; details?: { from: string } }[] = [];
   /** What Julix's own server knows of where a file went. */
   const listed: Record<string, string> = {};
-  const trash: { id: string; path: string }[] = [];
+  /** What is in the trash, the oldest first; Malachite lists the newest first, each with its age. */
+  const trash: { id: string; path: string; time: string }[] = [];
   const asked: string[] = [];
   /** Malachite answers with an error for now. */
   const broken = { now: false };
@@ -33,7 +34,10 @@ async function page(t: TestContext) {
       if (pathname === "/julix/tree") return answer(200, { moved: listed });
       if (pathname === "/julix/note") return answer(200, {});
       if (pathname === "/malachite/api/log") return answer(200, log.toReversed());
-      if (pathname === "/malachite/api/trash") return answer(200, trash);
+      if (pathname === "/malachite/api/trash") {
+        const aged = trash.map((e) => ({ ...e, age: Date.now() - Date.parse(e.time) }));
+        return answer(200, aged.reverse());
+      }
       assert.equal(pathname, "/malachite/api/note");
       if (broken.now) return answer(503, {});
       const text = files.get(path);
@@ -80,6 +84,10 @@ async function page(t: TestContext) {
       t.mock.timers.tick(ms);
       await settled();
     },
+    /** The trash takes an entry of this name, now. */
+    bin(id: string, path: string) {
+      trash.push({ id, path, time: new Date().toISOString() });
+    },
     /** Malachite says that these changed. */
     async changed(...changed: string[]) {
       streams.at(-1)?.onmessage?.({ data: JSON.stringify({ type: "files", changed }) });
@@ -119,9 +127,31 @@ test("a note that Malachite renames is followed by its log, whatever the hub's l
   assert.equal(p.note.at, "bench/Notes.md");
   // into the trash under its new name
   p.files.delete("bench/Notes.md");
-  p.trash.push({ id: "t1", path: "bench/Notes.md" });
+  p.bin("t1", "bench/Notes.md");
   await p.changed("bench/Notes.md");
   assert.deepEqual([p.note.at, p.note.lost, p.note.trashed], ["bench/Notes.md", false, "t1"]);
+});
+
+test("a note that is gone is offered what took it to the trash, never an older entry of its name", async (t) => {
+  const p = await page(t);
+  // another note of this name went to the trash while the page was open, before the page last read this one
+  await p.wait(5000);
+  p.bin("old", "Guide.md");
+  await p.wait(5000);
+  await p.changed("Guide.md");
+  // deleted outside the apps: nothing in the trash took it
+  p.files.delete("Guide.md");
+  await p.changed("Guide.md");
+  assert.deepEqual([p.note.lost, p.note.trashed], [true, undefined]);
+  // it is there again, and then goes to the trash
+  p.files.set("Guide.md", "one\n\ntwo\n");
+  await p.wait(2000);
+  assert.equal(p.note.lost, false);
+  await p.wait(5000);
+  p.files.delete("Guide.md");
+  p.bin("new", "Guide.md");
+  await p.changed("Guide.md");
+  assert.deepEqual([p.note.lost, p.note.trashed], [false, "new"]);
 });
 
 test("a move before the page read the note says nothing of it", async (t) => {
