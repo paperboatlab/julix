@@ -14,8 +14,9 @@ import { JuliaSession, resultsNames } from "../server/session.ts";
 import type { Run, Variable } from "../shared/types.ts";
 import { type App, skip, startApp } from "./browser.ts";
 import { row, variablesSay, workspace } from "./boardPage.ts";
+import { daemon } from "./daemon.ts";
 import { hearServer, serverSays } from "./figurePage.ts";
-import { setEnv, tempDir } from "./helpers.ts";
+import { quietCli, setEnv, tempDir } from "./helpers.ts";
 import { noService } from "./pbrService.ts";
 
 test("a results file's variable has the file's name, as Julia can spell it", () => {
@@ -203,6 +204,90 @@ test(
       assert.equal(await row(page, "u_cmd").count(), 0);
     }),
 );
+
+// A browser keeps six requests to one server open at most, and an event stream holds one for good: a stream a file left
+// none for the script, the Console or the next file (julix#528). The files of a folder share one.
+test("with seven results files listed the script is still saved and the Console runs, and a changed file is read again", {
+  skip: skip || noService,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("julix-results-seven-"),
+    ws = path.join(tmp, "ws"),
+    script = path.join(ws, "a.jl");
+  fs.mkdirSync(path.join(ws, "runs"), { recursive: true });
+  fs.writeFileSync(script, "x = 1\n");
+  const julia = await daemon(tmp);
+  const ran: string[] = [];
+  julia.on.eval = (code, cell) => {
+    if (!cell.startsWith("julix:")) ran.push(code.trim());
+    return undefined;
+  };
+  const bin = quietCli(path.join(tmp, "paperboat"));
+  const app = await startApp(ws, { tmp, bin, daemon: julia.sock, results: true });
+  const back = setEnv({ PAPERBOAT_RUNTIME_DIR: path.join(tmp, "run") });
+  try {
+    await withPbrFolder({ dir: ws }, async (ask) => {
+      // one in the folder itself, six in a folder in it, each of its own length
+      const files = [
+        "r0.pbr",
+        "runs/r1.pbr",
+        "runs/r2.pbr",
+        "runs/r3.pbr",
+        "runs/r4.pbr",
+        "runs/r5.pbr",
+        "runs/r6.pbr",
+      ];
+      for (const [i, file] of files.entries()) {
+        const run = await begun(ask, file);
+        await run.add(0, i + 5);
+        await run.finish();
+      }
+      const page = await app.page({ viewport: { width: 1400, height: 860 }, go: false });
+      await hearServer(page);
+      await page.goto(app.url);
+      await page.getByRole("treeitem", { name: /a\.jl/ }).dblclick();
+      const editor = page.locator(".cm-content");
+      await editor.getByText("x = 1").waitFor();
+      await variablesSay(
+        page,
+        files.map((file, i) => loaded(`r${i}`, file)),
+      );
+      await page.waitForTimeout(1500); // each is read and followed
+
+      await page.locator(".cm-line").first().click();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" # kept");
+      await page.keyboard.press("Control+s");
+      const saved = () => fs.readFileSync(script, "utf8") === "x = 1 # kept\n";
+      for (let i = 0; i < 100 && !saved(); i++) await page.waitForTimeout(50);
+      assert.ok(saved(), "the script is saved");
+
+      const listed = (text: string) => workspace(page).getByText(text);
+      for (const i of files.keys()) await listed(`Motor speed · ${i + 5} · rad/s`).waitFor();
+      for (const [file, rows] of [
+        ["r0.pbr", 5],
+        ["runs/r4.pbr", 9],
+      ] as const) {
+        await ask("POST", "edit", {
+          query: { path: file },
+          body: { app: "malachite", ops: [{ op: "set_signal", signal: "u_cmd", unit: "mV" }] },
+        });
+        await listed(`Signal · ${rows} · mV`).waitFor();
+      }
+
+      const field = page.getByRole("textbox", { name: "Julia expression" });
+      await field.click();
+      await page.keyboard.type("k = 2.5");
+      await page.keyboard.press("Enter");
+      for (let i = 0; i < 200 && !ran.includes("k = 2.5"); i++) await page.waitForTimeout(50);
+      assert.ok(ran.includes("k = 2.5"), "the Console runs");
+    });
+  } finally {
+    back();
+    await app.close();
+    julia.close();
+  }
+});
 
 test(
   "a results file that isn't there, or isn't one, says so under its variable, and is read once it is there",
