@@ -2,7 +2,8 @@
 // with (a change from elsewhere asks first: useDraft.ts's useTheirs), saved after a pause in typing and before another
 // script shows; closing it with unsaved typing asks first, as leaving the page does. What a save didn't write is kept
 // for its script till one does, whatever shows meanwhile (julix#320). The saves of one file go one after the other
-// (julix#324), and one made before a question about the file doesn't answer it or ask it again (julix#339). While
+// (julix#324), and one made before a question about the file doesn't answer it or ask it again (julix#339). One with
+// no answer for a while is said as one that failed, and nothing waits on it any longer (julix#528). While
 // `paperboat share` shares the hub, the script shown is written by the share instead (useHostLive.ts).
 import type { useToasts } from "@paperboatlab/ui";
 import { DocStates } from "@paperboatlab/ui/editor";
@@ -39,6 +40,9 @@ export type LiveFile = {
 /** A script whose file is in the trash (`entry`) or nowhere: nothing writes it. `back` is given the file once it is read
  *  again, and what was typed meanwhile. */
 export type Astray = { entry?: string; back(d: Doc, typed: string): void };
+
+/** A save with no answer for this long is said as a failed one is: its script is not known to be written. */
+const UNANSWERED = 10_000;
 
 /** What closes and what then, asked first about `path`'s unsaved typing. */
 export type Closing = { path: string; what?: string; run: () => void };
@@ -110,6 +114,28 @@ export function useDocument(o: DocumentOf) {
   const unsaved = useRef(new Map<string, number>()); // a file that failed to save: its toast, till a save goes through
   // why the last save of a file didn't write it, for whoever asked to save all before closing the window
   const whys = useRef(new Map<string, string>());
+  const notSaved = (p: string, error: string) => {
+    whys.current.set(p, error);
+    const words = toast("julix.msg.save-failed", { name: baseName(p), error });
+    unsaved.current.set(p, show({ id: unsaved.current.get(p), ...words }));
+  };
+  /** `p` is written: what was said of a save that didn't is taken back. */
+  const isSaved = (p: string) => {
+    const id = unsaved.current.get(p);
+    if (id === undefined) return;
+    unsaved.current.delete(p);
+    show({ id, ...toast("julix.msg.saved", { name: baseName(p) }) });
+  };
+  /** Says so when `turn`, a save of `p`, has had no answer for a while, and calls `late`. The request is not given up:
+   *  its answer decides when it comes. */
+  const awaited = (p: string, turn: Promise<unknown>, late?: () => void) => {
+    const timer = setTimeout(() => {
+      notSaved(p, "no answer from Julix yet");
+      late?.();
+    }, UNANSWERED);
+    const answered = () => clearTimeout(timer);
+    turn.then(answered, answered);
+  };
   // the window's kept editor states (paperboat-ui#205): a script's undo, cursor and scroll while another shows
   const [docStates] = useState(() => new DocStates());
   // a file's writes on their way: the next one waits for them, so a request held back can't land over newer text
@@ -268,7 +294,6 @@ export function useDocument(o: DocumentOf) {
         whys.current.set(p, goneTitle(!!away.entry));
         return false; // kept here till the file is back
       }
-      const id = unsaved.current.get(p);
       // asked since this save was made: the same text on disk is not asked about again, whatever the answer was
       const ask = (d: Doc) => {
         changed();
@@ -305,10 +330,7 @@ export function useDocument(o: DocumentOf) {
         // at once, not only when drawn: a save that waited for this one starts before that, typed over this text
         if (docRef.current?.path === p) docRef.current = { ...docRef.current, text, hash };
         setDoc((d) => (d && d.path === p ? { ...d, text, hash } : d));
-        if (id !== undefined) {
-          unsaved.current.delete(p);
-          show({ id, ...toast("julix.msg.saved", { name: baseName(p) }) });
-        }
+        isSaved(p);
         return true;
       } catch (e) {
         if (isOtherPlace(e)) return false; // as above: the window says so, and saves once its own is open
@@ -318,9 +340,7 @@ export function useDocument(o: DocumentOf) {
           return false;
         }
         // autosave retries on the next pause; one toast per file, not one per try
-        const error = String((e as Error).message ?? e);
-        whys.current.set(p, error);
-        unsaved.current.set(p, show({ id, ...toast("julix.msg.save-failed", { name: baseName(p), error }) }));
+        notSaved(p, String((e as Error).message ?? e));
         return false;
       }
     },
@@ -328,7 +348,7 @@ export function useDocument(o: DocumentOf) {
   );
   /** Saves `text`, after the saves of this file already on their way. One that had to wait writes what is unsaved
    *  when its turn comes, and nothing when none is (written by then, let go, or replaced by the disk's text), nor when
-   *  the file has been asked about since: the answer saves or doesn't. */
+   *  the file has been asked about since: the answer saves or doesn't. False too when no answer comes. */
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (refs) is read when it runs
   const save = useCallback(
     (p: string, text: string): Promise<boolean> => {
@@ -336,11 +356,15 @@ export function useDocument(o: DocumentOf) {
       // as this save's turn comes: the share writes it, or it is this page's again
       if (at) return at.busy ? at.busy.then(() => (unsavedAt(p) ? save(p, textOf(p)) : true)) : at.save();
       const since = questions(p);
-      return inTurn(p, (waited) => {
+      const turn = inTurn(p, (waited) => {
         if (!waited) return write(p, text, since);
         const now = (draftOf.current === p ? draftRef.current : null) ?? left.current.get(p)?.text;
         if (now === undefined) return Promise.resolve(true);
         return questions(p) === since ? write(p, now, since) : Promise.resolve(false);
+      });
+      return new Promise((done, failed) => {
+        awaited(p, turn, () => done(false));
+        turn.then(done, failed);
       });
     },
     [inTurn, write],
@@ -386,18 +410,17 @@ export function useDocument(o: DocumentOf) {
   };
   /** Save as onto another file of the folder: written whatever is there, in that file's turn, and what was unsaved
    *  there goes with it (asked first, App.tsx). Not written, nothing of it goes. */
-  const saveOnto = (p: string, text: string) =>
-    inTurn(p, async () => {
+  const saveOnto = (p: string, text: string) => {
+    const turn = inTurn(p, async () => {
       await api.save(p, text);
       found(p); // made anew
       saved.current.set(p, text);
       keepLeft(p, null);
-      const id = unsaved.current.get(p);
-      if (id !== undefined) {
-        unsaved.current.delete(p);
-        show({ id, ...toast("julix.msg.saved", { name: baseName(p) }) });
-      }
+      isSaved(p);
     });
+    awaited(p, turn);
+    return turn;
+  };
   // Discard changes, on another folder or hub than the window's (OtherPlace.tsx): nothing more of it is saved, and
   // loading the page again asks nothing
   const gone = useRef(false);
