@@ -34,21 +34,7 @@ body {
   gap: 12px;
 }
 /* ---- Julix ---- */
-/* the window: the bar on top, then Files · (script + figure, console) · Workspace; no rail */
-.win {
-  height: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: var(--bar-height) minmax(0, 1fr);
-  gap: var(--gutter);
-  padding: var(--gutter);
-}
-/* no workspace: the Start page fills the bay's one card */
-.start-card {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
+/* the window is the kit's (window.css): the bar on top, then Files · (script + figure, console) · Workspace; no rail */
 /* the Files panel's foot: where the folder is, or the hub's history (the well already names it) */
 .filesp .sfoot {
   margin-top: auto;
@@ -69,25 +55,8 @@ body {
   display: inline-flex;
   flex: none;
 }
-.ws {
-  min-height: 0;
-  display: flex;
-  gap: var(--gutter);
-}
-/* the frame (kit .frame/.bay): the bar and the side panels are one surface; the bay holds script, figure and console */
-.win.frame {
-  gap: 0;
-  padding: 0 0 var(--gutter);
-}
-.frame .ws {
-  gap: 0;
-}
+/* the middle column also holds what is placed over it */
 .mid {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--gutter);
   position: relative;
 }
 /* the line over a script that names packages you don't have (useScriptNeeds.tsx): a height of its own (set there),

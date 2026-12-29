@@ -1,6 +1,7 @@
 // Julix's page: the kit's styles, then the app's own (client/app.css), then the app.
 import "@paperboatlab/ui/tokens.css";
 import "@paperboatlab/ui/ui.css";
+import "@paperboatlab/ui/window.css";
 import "./app.css";
 import "./shared.css";
 import { StrictMode } from "react";
