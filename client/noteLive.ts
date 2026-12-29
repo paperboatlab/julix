@@ -1,7 +1,8 @@
 // A note in a shared hub is Malachite's, so this page edits Malachite's copy of it. Each change is written on top of the
 // text last read (PUT /api/note's `base`), what others typed meanwhile is merged in first, so nothing of theirs is
 // written over, and their Malachite windows take the change in. Malachite's events say when to read it again. A note that
-// is renamed or moved is followed by Malachite's log; one that is nowhere is looked for again, ever less often.
+// is renamed or moved is followed to the name Malachite answers with, else by its log; one that is nowhere is looked
+// for again, ever less often.
 import { type ChangeSet, Text, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { type TrashItem, tookFile } from "@paperboatlab/ui/files";
@@ -58,12 +59,13 @@ export class NoteSession {
   view?: () => EditorView | null;
 
   readonly path: string;
-  /** `at`: the note's path now; `missing`: nothing is there, answered with whether it has another path now; `found`: it
+  /** `at`: the note's path now; `missing`: nothing is there (`moved`: the path Malachite says it has now), answered with
+   *  whether it has another path now; `found`: it
    *  was read, at that time of Malachite's clock, asked for at `asked` of this page's; `replaced`: its file is another
    *  one, by a write of this page's or of somebody else's. */
   private readonly o: {
     at: () => string;
-    missing: () => Promise<boolean>;
+    missing: (moved?: string) => Promise<boolean>;
     found: (at: number | undefined, asked: number) => void;
     replaced: () => void;
     revoked: () => void;
@@ -150,9 +152,11 @@ export class NoteSession {
   private async read(): Promise<boolean> {
     const asked = Date.now();
     const r = await ask(`api/note?path=${encodeURIComponent(this.o.at())}`);
+    // a name the note no longer has is answered with the one it has now
+    const { moved } = r.body as { moved?: string };
     if (r.status === 401) this.o.revoked();
-    else if (r.status === 404) {
-      if (await this.o.missing()) return this.read();
+    else if (r.status === 404 || (r.status === 409 && moved)) {
+      if (await this.o.missing(moved)) return this.read();
       this.absent = true;
     } else if (!r.ok && r.status) this.failed = why(r.body, "Could not read it");
     if (!r.ok) return false;
@@ -244,6 +248,8 @@ export function connectNote(path: string, revoked: () => void) {
     had = performance.timeOrigin,
     pause = SEEK,
     seeking: ReturnType<typeof setTimeout> | undefined;
+  // a hidden name isn't one a shared hub's page hears of: the note is no longer there
+  const hidden = (path: string) => path.split("/").some((part) => part.startsWith("."));
   /** Its path now by Malachite's log, from the moves since it was last read at the path it had. */
   async function logged() {
     const r = await ask("api/log?limit=500");
@@ -261,8 +267,7 @@ export function connectNote(path: string, revoked: () => void) {
       to = e.target + to.slice(from.length);
       last = time;
     }
-    // a hidden name isn't one a shared hub's page hears of: the note is no longer there
-    if (to === at || to.split("/").some((part) => part.startsWith("."))) return;
+    if (to === at || hidden(to)) return;
     since = last;
     return to;
   }
@@ -275,9 +280,10 @@ export function connectNote(path: string, revoked: () => void) {
         () => undefined,
       );
   /** Nothing is at its path. Whether it has another now, which is taken; else it is in the trash, or nowhere. */
-  async function missing() {
+  async function missing(moved?: string) {
     const from = at;
-    const to = (await logged()) ?? (await listed());
+    const said = moved && moved !== from && !hidden(moved) ? moved : undefined;
+    const to = said ?? (await logged()) ?? (await listed());
     if (at !== from) return true; // this page moved it meanwhile
     if (to) {
       file(to);

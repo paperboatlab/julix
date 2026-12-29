@@ -15,6 +15,8 @@ async function page(t: TestContext) {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.parse("2026-12-24T03:00:00Z") });
   const files = new Map([["Guide.md", "one\n\ntwo\n"]]);
   const log: { time: string; action: string; target: string; details?: { from: string } }[] = [];
+  /** The names Malachite answers with where the note has moved (Malachite 0.16 and newer). */
+  const says: Record<string, string> = {};
   /** What Julix's own server knows of where a file went. */
   const listed: Record<string, string> = {};
   /** What is in the trash, the oldest first; Malachite lists the newest first, each with its age. */
@@ -42,7 +44,7 @@ async function page(t: TestContext) {
       assert.equal(pathname, "/malachite/api/note");
       if (broken.now) return answer(503, {});
       const text = files.get(path);
-      if (text === undefined) return answer(404, {});
+      if (text === undefined) return says[path] ? answer(409, { moved: says[path] }) : answer(404, {});
       if (init?.method !== "PUT") return answer(200, { text });
       const sent = JSON.parse(init.body);
       if (sent.base !== createHash("sha256").update(text).digest("hex")) return answer(409, {});
@@ -76,6 +78,7 @@ async function page(t: TestContext) {
     files,
     log,
     listed,
+    says,
     trash,
     asked,
     broken,
@@ -130,6 +133,25 @@ test("a note that Malachite renames is followed by its log, whatever the hub's l
   p.bin("t1", "bench/Notes.md");
   await p.changed("bench/Notes.md");
   assert.deepEqual([p.note.at, p.note.lost, p.note.trashed], ["bench/Notes.md", false, "t1"]);
+});
+
+test("a note that Malachite answers with its new name is followed there, and written under it", async (t) => {
+  const p = await page(t);
+  await p.wait(5000);
+  p.move("Guide.md", "Notes.md", false);
+  p.says["Guide.md"] = "Notes.md";
+  await p.changed("Guide.md", "Notes.md");
+  assert.deepEqual([p.note.at, p.note.lost, p.note.trashed], ["Notes.md", false, undefined]);
+  p.type("three\n");
+  await p.wait(300);
+  assert.deepEqual([...p.files], [["Notes.md", "one\n\ntwo\nthree\n"]]);
+
+  // a hidden name is not followed
+  p.move("Notes.md", ".private/Notes.md", false);
+  p.says["Notes.md"] = ".private/Notes.md";
+  await p.changed("Notes.md");
+  assert.deepEqual([p.note.at, p.note.lost], ["Notes.md", true]);
+  assert.ok(!p.asked.some((a) => a.includes("private")));
 });
 
 test("a note that is gone is offered what took it to the trash, never an older entry of its name", async (t) => {
