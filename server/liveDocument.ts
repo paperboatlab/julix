@@ -35,6 +35,23 @@ export function destination(folder: Folder, file: string, packages?: string[]) {
   return abs;
 }
 
+/** Which file is about to be put at `to`, asked while writeWhole has `text` written beside it (`<to>.<…>.tmp`): a
+ *  rename into place or a trip to the trash leaves a file what it is. "" when that isn't seen. */
+function beside(to: string, text: string) {
+  const dir = path.dirname(to),
+    own = `${path.basename(to)}.`;
+  try {
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.startsWith(own) || !name.endsWith(".tmp")) continue;
+      const file = path.join(dir, name);
+      if (fs.readFileSync(file, "utf8") === text) return nodeOf(file);
+    }
+  } catch {
+    // never stops the save: the file is then known only as it is read back
+  }
+  return "";
+}
+
 /** The live copy of one file (liveFile in @paperboatlab/collab), and which file that is, so that it can be followed
  *  (openFiles.ts). */
 export function liveDocument(
@@ -58,6 +75,21 @@ export function liveDocument(
     saw?.(at, node);
     return text;
   }
+  // Another program may rename or trash the file the moment it is in place, before it is read back: which file it is
+  // is known from before that, or it couldn't be found where it went.
+  function write(text: string, unchanged: () => void) {
+    const to = destination(folder, at);
+    let next = "";
+    writeWhole(to, text, {
+      within: folder.root,
+      check() {
+        unchanged();
+        next = beside(to, text);
+      },
+    });
+    node = next || node;
+    saw?.(at, node);
+  }
   // A recovery is a separate, content-addressed copy, never a successful save.
   function keep(text: string) {
     const copy = path.join(folder.data, "recovery", hashOf(at), hashOf(text) + (path.extname(at) || ".txt"));
@@ -73,7 +105,7 @@ export function liveDocument(
     path: file,
     file: destination(folder, file), // the host's own window writes it too: neither takes back what the other wrote
     read,
-    write: (text, unchanged) => writeWhole(destination(folder, at), text, { within: folder.root, check: unchanged }),
+    write,
     keep,
     allowed,
     emit,
