@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Paused, Run } from "../client/api.ts";
-import { errorLine, errorText, kernelOf, noRun, peekOf, seconds } from "../client/notchState.ts";
+import { bundled } from "./bundle.ts";
+
+const { errorLine, errorText, kernelOf, noRun, peekOf, seconds } =
+  await bundled<typeof import("../client/notchState.ts")>("client/notchState.ts");
 
 const run = (r: Partial<Run>): Run => ({
   id: "r1",

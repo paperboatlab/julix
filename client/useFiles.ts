@@ -21,6 +21,7 @@ import {
   openAnywhere,
   openInItem,
   switchItems,
+  under,
   type AppEntry,
   type ClickMode,
   type Opening,
@@ -142,7 +143,6 @@ export function useFiles(o: FilesOf) {
   // undo in Files (julix#118, paperboat-ui#205): a rename or move, a new script, folder or copy, and Move to trash are
   // the window's steps; Ctrl Z in the tree, the toast's Undo and Edit › Undo (while Files has the focus) take them back,
   // each checked on disk by the server (a refusal says why and changes nothing)
-  const under = (x: string, from: string) => x === from || x.startsWith(`${from}/`);
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
   /** What follows a move: tabs, pinned tabs, the shown file, the kept editor states. */

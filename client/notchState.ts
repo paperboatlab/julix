@@ -2,6 +2,7 @@
 // its runs, the kernel's word and tooltip and why Run is off among them: no React, and of the kit only the message
 // catalogue's plain JavaScript, so tested on its own. A Julia run has no known end: no ring that fills, no grabber.
 import type { NotchPeek } from "@paperboatlab/ui";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { say } from "../shared/messages.ts";
 import type { Paused, Run, SessionState, Waits } from "../shared/types.ts";
 import { waitsShort } from "./waits.ts";
@@ -38,14 +39,12 @@ export function errorText(r: Run) {
   return (e.type && !e.message.startsWith(e.type) ? `${e.type}: ${e.message}` : e.message).split("\n")[0];
 }
 
-const base = (p: string) => p.split("/").pop() ?? p;
-
 /** Why the Run keys are off (not for a guest, who has reasons of their own): nothing in front, or a file that is no
  *  script, or one Julia can't read. `script`: the file in front ends in .jl. */
 export function noRun(front: string | null, script: boolean, notText: boolean): string {
   if (!front) return "Open a .jl script to run it";
-  if (script && notText) return `${base(front)} isn't UTF-8 text: it can't run`;
-  return `${base(front)} isn't a Julia script: open a .jl script to run it`;
+  if (script && notText) return `${baseName(front)} isn't UTF-8 text: it can't run`;
+  return `${baseName(front)} isn't a Julia script: open a .jl script to run it`;
 }
 
 export type KernelWord = "Idle" | "Running" | "Starting" | "Stopped" | "Edit only";
@@ -87,7 +86,7 @@ export function kernelOf({
       : going
         ? going.kind === "console"
           ? "Running a REPL line"
-          : `Running ${base(going.source)}`
+          : `Running ${baseName(going.source)}`
         : error
           ? `Julia didn't start: ${error.split("\n")[0]}`
           : session === "stopped" && waits

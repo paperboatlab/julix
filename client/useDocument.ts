@@ -7,7 +7,7 @@
 import type { useToasts } from "@paperboatlab/ui";
 import { DocStates } from "@paperboatlab/ui/editor";
 import { goneTitle } from "@paperboatlab/ui/files";
-import { baseName } from "@paperboatlab/ui/workspace";
+import { baseName, under } from "@paperboatlab/ui/workspace";
 import { EditorView } from "@codemirror/view";
 import { type RefObject, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -46,8 +46,6 @@ export type Closing = { path: string; what?: string; run: () => void };
 /** A file the server won't read as text (415): the document that stands for it. */
 const notText = (path: string, e: unknown): Doc | null =>
   (e as { status?: number }).status === 415 ? { path, text: "", hash: "", notText: true } : null;
-
-const under = (x: string, p: string) => x === p || x.startsWith(`${p}/`);
 
 /** The editor on the page (CodeMirror's view), for the Edit menu. */
 export const editorView = () => {

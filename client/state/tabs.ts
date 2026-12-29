@@ -3,6 +3,7 @@
 // the page's steps does to it. Pure but for `storedTabs` (what this browser kept); test/tabsState.test.ts runs it.
 import { readStored } from "@paperboatlab/ui";
 import { afterClose, keepTab, openTab, type TabStrip } from "@paperboatlab/ui/editor";
+import { under } from "@paperboatlab/ui/workspace";
 import { isMesh } from "../../shared/meshes.ts";
 
 /** `held`: tabs with unsaved typing that aren't shown (useDocument.ts). */
@@ -31,7 +32,6 @@ export type TabsAction =
 
 export const NO_TABS: TabsView = { tabs: [], current: null, preview: null, pinned: new Set() };
 
-const under = (x: string, from: string) => x === from || x.startsWith(`${from}/`);
 /** A path after `from` moved to `to`. */
 export const moveIn = (x: string, from: string, to: string) => (under(x, from) ? to + x.slice(from.length) : x);
 
