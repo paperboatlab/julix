@@ -692,10 +692,8 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     openFile,
     openFolder,
     offer,
-    closeOffer,
     offerExample,
     openExample,
-    exampleAdapter,
     copyTo,
     copyExample,
     connect,
@@ -989,9 +987,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
         if (e) guest.work.copyExample(e, fail);
         else void openExample(id);
       },
-      offerExample: (e) =>
-        e.package &&
-        offerExample({ id: e.id, name: e.name, pkg: e.package, version: e.version ?? undefined, index: e.index }),
+      offerExample,
     },
   });
   const commands = (
@@ -1394,8 +1390,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           ask={ask}
           setAsk={setAsk}
           offer={offer}
-          closeOffer={closeOffer}
-          exampleAdapter={exampleAdapter}
           making={making}
           setMaking={setMaking}
           pickFolder={pickFolder}

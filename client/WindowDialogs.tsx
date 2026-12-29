@@ -3,9 +3,6 @@
 import {
   AskDialog,
   exampleFooter,
-  ExampleOffer,
-  type ExampleOfferAdapter,
-  type OfferedExample,
   firstSteps,
   HelpScope,
   HelpWindow,
@@ -27,7 +24,7 @@ import {
   type SwitchItem,
   type useSettings,
 } from "@paperboatlab/ui/workspace";
-import type { ComponentProps, Dispatch, SetStateAction } from "react";
+import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from "react";
 import { AboutJulix } from "./AboutJulix.tsx";
 import { api, type Workspace } from "./api.ts";
 import { HELP } from "./help.ts";
@@ -75,8 +72,6 @@ export function WindowDialogs({
   ask,
   setAsk,
   offer,
-  closeOffer,
-  exampleAdapter,
   making,
   setMaking,
   pickFolder,
@@ -122,9 +117,8 @@ export function WindowDialogs({
   examples: Example[];
   ask: Ask | null;
   setAsk: (a: Ask | null) => void;
-  offer: OfferedExample | null;
-  closeOffer: () => void;
-  exampleAdapter: (o: OfferedExample) => ExampleOfferAdapter;
+  /** The offer to install an example's package (the kit's useExampleOffer). */
+  offer: ReactNode;
   /** Make a package from these…: the files, while the dialog is open. */
   making: string[] | null;
   setMaking: (paths: string[] | null) => void;
@@ -185,20 +179,7 @@ export function WindowDialogs({
         </HelpScope>
       )}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
-      {offer && (
-        <HelpScope id={HELP["example-offer"]}>
-          <ExampleOffer
-            key={offer.key}
-            name={offer.name}
-            pkg={offer.pkg}
-            version={offer.version}
-            index={offer.index}
-            adds={offer.adds}
-            adapter={exampleAdapter(offer)}
-            onClose={closeOffer}
-          />
-        </HelpScope>
-      )}
+      {offer && <HelpScope id={HELP["example-offer"]}>{offer}</HelpScope>}
       {making && ws && (
         <HelpScope id={HELP["make-package"]}>
           <MakePackage
