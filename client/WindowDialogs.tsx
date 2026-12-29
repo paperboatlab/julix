@@ -5,6 +5,7 @@ import {
   exampleFooter,
   ExampleOffer,
   type ExampleOfferAdapter,
+  type OfferedExample,
   firstSteps,
   HelpScope,
   HelpWindow,
@@ -35,7 +36,6 @@ import { EDITOR_KEYS } from "./commands.ts";
 import { offered } from "./guest.tsx";
 import { SettingsDialog } from "./SettingsDialog.tsx";
 import { FIRST } from "./state/search.ts";
-import type { OfferState } from "./useWorkspace.ts";
 
 type Toasts = ReturnType<typeof useToasts>;
 type Settings = ComponentProps<typeof SettingsDialog>;
@@ -75,7 +75,7 @@ export function WindowDialogs({
   ask,
   setAsk,
   offer,
-  setOffer,
+  closeOffer,
   exampleAdapter,
   making,
   setMaking,
@@ -122,9 +122,9 @@ export function WindowDialogs({
   examples: Example[];
   ask: Ask | null;
   setAsk: (a: Ask | null) => void;
-  offer: OfferState | null;
-  setOffer: Dispatch<SetStateAction<OfferState | null>>;
-  exampleAdapter: (o: OfferState) => ExampleOfferAdapter;
+  offer: OfferedExample | null;
+  closeOffer: () => void;
+  exampleAdapter: (o: OfferedExample) => ExampleOfferAdapter;
   /** Make a package from these…: the files, while the dialog is open. */
   making: string[] | null;
   setMaking: (paths: string[] | null) => void;
@@ -188,13 +188,14 @@ export function WindowDialogs({
       {offer && (
         <HelpScope id={HELP["example-offer"]}>
           <ExampleOffer
+            key={offer.key}
             name={offer.name}
             pkg={offer.pkg}
             version={offer.version}
             index={offer.index}
             adds={offer.adds}
             adapter={exampleAdapter(offer)}
-            onClose={() => setOffer(null)}
+            onClose={closeOffer}
           />
         </HelpScope>
       )}
