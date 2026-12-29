@@ -189,6 +189,39 @@ test("a file opened as it comes back from the trash, before that was noticed, is
   assert.equal(w.read("main.jl"), `# Rae\n${START}`);
 });
 
+// another program may take the file between the share's write and its reading the file back
+for (const gone of ["trashed", "renamed"] as const)
+  test(`a file ${gone} just as the share has written it is followed, not taken for lost`, async (t) => {
+    const w = await share(t);
+    const rae = await w.open("Rae");
+    await rae.join();
+    const read = w.folder.read.bind(w.folder);
+    let entry = "";
+    let done = false;
+    t.mock.method(w.folder, "read", (...of: Parameters<Folder["read"]>) => {
+      if (!done && w.read("main.jl").startsWith("# late\n")) {
+        done = true;
+        if (gone === "renamed") w.folder.rename("main.jl", "other.jl");
+        else {
+          w.folder.trash("main.jl");
+          entry = w.trashed();
+        }
+      }
+      return read(...of);
+    });
+    await rae.type("# late\n");
+    assert.ok(done);
+    const said = await told(rae.events, (e) => e.type === "file" && (e.lost === true || !!e.trash || e.at !== e.path));
+    const at = gone === "renamed" ? "other.jl" : "main.jl";
+    assert.deepEqual([said.lost, said.at, said.trash], [false, at, entry || undefined]);
+    if (entry) {
+      w.folder.restore(entry);
+      await told(rae.events, (e) => e.type === "file" && e.at === at && !e.trash);
+    }
+    assert.equal((await rae.type("# more\n")).status, 200);
+    assert.equal(w.read(at), `# more\n# late\n${START}`);
+  });
+
 test("a trashed file is held until it is back, and a new one of its name is another file", async (t) => {
   const w = await share(t);
   const rae = await w.open("Rae");
