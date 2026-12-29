@@ -281,10 +281,10 @@ test("the screen starts at the top of the panel; collapsed (Ctrl J), the strip a
     await layoutStill(page, ".cons .notch-peek");
     const open = await boxes(page);
     assert.equal(await page.locator(".cons .panel-head").count(), 0, "no top bar");
-    assert.equal(open.screen.y - open.cons.y, 9, "the screen's margin and the card's line, no head");
+    assert.equal(open.screen.y - open.cons.y, 1, "the card's line, no margin and no head");
     assert.equal(open.strip.y, open.screen.y + open.screen.height, "the screen meets the strip");
     assert.equal(open.strip.y + open.strip.height, open.cons.y + open.cons.height, "the strip is the panel's foot");
-    assert.ok(open.screen.height >= 183, `the screen: ${open.screen.height}`);
+    assert.ok(open.screen.height >= 191, `the screen: ${open.screen.height}`);
 
     await page.keyboard.press("Control+j");
     await page.locator(".cons.hidden").waitFor();
