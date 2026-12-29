@@ -195,3 +195,38 @@ esac
     await close();
   }
 });
+
+test("an install with a hub open asks Paperboat to list the package in it, from 0.19.1", {
+  skip: process.platform === "win32",
+}, async () => {
+  const tmp = tempDir("julix-hub-install-");
+  const cli = path.join(tmp, "paperboat"),
+    daemon = path.join(tmp, "paperboatd"), // only its --version is asked
+    seen = path.join(tmp, "args"),
+    hub = path.join(tmp, "study");
+  fs.mkdirSync(path.join(hub, ".paperboat"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".paperboat", "hub.toml"), 'id = "h1"\nname = "Study"\n');
+  fs.writeFileSync(cli, `#!/bin/sh\necho "$*" >> ${seen}\necho '[]'\n`, { mode: 0o755 });
+  const is = (v: string) => fs.writeFileSync(daemon, `#!/bin/sh\necho "paperboatd ${v}"\n`, { mode: 0o755 });
+  is("0.19.1");
+  const { call, close } = await startServer(hub, { tmp, bin: cli, env: { PAPERBOATD: daemon } });
+  const root = fs.realpathSync(hub);
+  const install = async (v: string) => {
+    is(v);
+    fs.rmSync(seen, { force: true });
+    assert.equal((await call("POST", "/api/examples/install", { package: "tanks" })).status, 200);
+    return fs
+      .readFileSync(seen, "utf8")
+      .split("\n")
+      .find((l) => l.startsWith("package install"));
+  };
+  try {
+    assert.equal(await install("0.19.1"), `package install tanks --hub ${root} --json`);
+    assert.equal(await install("0.20.0-dev"), `package install tanks --hub ${root} --json`);
+    assert.equal(await install("0.19.0"), "package install tanks --json");
+    assert.equal((await call("POST", "/api/workspace", { kind: "folder", path: tmp })).status, 200);
+    assert.equal(await install("0.19.1"), "package install tanks --json"); // no hub open: nothing to list it in
+  } finally {
+    await close();
+  }
+});
