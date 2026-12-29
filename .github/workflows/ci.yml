@@ -20,7 +20,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15 # 9 to 10, most of it npm test
     steps:
       - uses: actions/checkout@v4
       - uses: paperboatlab/paperboat/.github/actions/lint-workflows@8bba267637fe2fa89b6e514d6512fac52cf62ea2 # a workflow GitHub can't parse never runs, and says so nowhere
