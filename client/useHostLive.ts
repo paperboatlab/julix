@@ -32,6 +32,14 @@ function asFile(text: string, as: string) {
   return fileText.write(changes ? fileText.apply(file, ChangeSet.of(changes, doc.length), "local") : file);
 }
 
+/** The newest of `texts`, this window's and the newest first, that `has` holds, with whatever else came into it since
+ *  `from`: `from` for none. */
+const newest = (texts: string[], from: string, has: string) =>
+  texts.find((t) => {
+    const merged = merge3(from, t, has);
+    return !merged.clashes && merged.text === has;
+  }) ?? from;
+
 /** The trash entry that took the file at `path` since `had`, when this window had it: an older one of that name is
  *  another file's. */
 const trashEntry = (path: string, had: number) =>
@@ -49,14 +57,14 @@ class HostSession extends FileTextSession {
     // not before the join: the two are alike then too, and the text is empty
     if (this.live.version >= 0 && this.live.written === this.live.version) this.file = this.prefix(0);
   }
-  /** What the share may have written last, the newest first: with each of the changes it hasn't confirmed, then what
-   *  it confirmed as written. */
+  /** What the share may hold of this page's or have written last, the newest first: with each of the changes it hasn't
+   *  confirmed, what it has confirmed (not written where the file went just then), then what it said it wrote. */
   sent() {
     const waiting = this.live.unconfirmed.length;
     return [
-      ...Array.from({ length: waiting }, (_, i) => this.prefix(waiting - i)),
+      ...Array.from({ length: waiting + 1 }, (_, i) => this.prefix(waiting - i)),
       ...(this.file === undefined ? [] : [this.file]),
-    ];
+    ].map(lines);
   }
 }
 
@@ -127,6 +135,8 @@ export function useHostLive(o: {
     setView(v);
   }, []);
   const leaving = useRef(new Set<string>()),
+    /** What the share may hold of a script it was left on, till the editor is on its copy again. */
+    before = useRef(new Map<string, string[]>()),
     refused = useRef(""),
     /** A script whose file was in the trash or gone: asked for again once it is read again. */
     away = useRef("");
@@ -234,9 +244,13 @@ export function useHostLive(o: {
     const session = c.session as HostSession;
     flush(v);
     if (session.status().head === "saved") session.file = session.text;
-    const theirs = session.state.editor;
-    const merged = merge3(lines(doc.text), v.state.doc.toString(), theirs.doc.toString());
+    const theirs = session.state.editor,
+      held = theirs.doc.toString();
+    // the copy may hold letters of this window's that the file never got: they aren't somebody else's
+    const base = newest(before.current.get(l.path) ?? [], lines(doc.text), held);
+    const merged = merge3(base, v.state.doc.toString(), held);
     if (merged.clashes) return ask(l);
+    before.current.delete(l.path);
     const changes = mergeSpec(theirs as EditorState, merged.text, false)?.changes;
     if (changes) session.editBatch([ChangeSet.of(changes, theirs.doc.length)]);
     l.ready = true;
@@ -348,6 +362,7 @@ export function useHostLive(o: {
     if (why === "left" && (await c.depart())) return;
     const read = await api.file(l.path).catch((e: { status?: number }) => e.status);
     const d = typeof read === "object" ? read : undefined;
+    before.current.set(l.path, session.sent());
     // no file at this name any more: what the share said of it counts, and the trash is asked when it said nothing
     const missing = !d && (read === 404 || !!c.trashed || c.lost);
     const entry = missing && !c.lost ? (c.trashed ?? (await trashEntry(l.path, l.had))) : undefined;
@@ -379,16 +394,7 @@ export function useHostLive(o: {
       here = o.currentRef.current === l.path;
     const disk = lines(d.text),
       written = lines(session.file ?? d.text);
-    // the newest text of this page's that the file has, with whatever else came into it since
-    const base =
-      session
-        .sent()
-        .map(lines)
-        .find((t) => {
-          const has = merge3(written, t, disk);
-          return !has.clashes && has.text === disk;
-        }) ?? written;
-    const merged = merge3(base, mine, disk);
+    const merged = merge3(newest(session.sent(), written, disk), mine, disk);
     if (merged.clashes) {
       // another script's asks when it shows: its file isn't what its draft was typed over
       o.docs.takeBack(here ? d : { path: l.path, text: written, hash: "" }, asFile(mine, d.text));

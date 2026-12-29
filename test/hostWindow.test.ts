@@ -480,6 +480,73 @@ test(
   },
 );
 
+// A letter the share takes just as the file goes to the trash can't be written: the live copy has it and the file
+// doesn't. Here the file is read-only, which keeps the share from writing it and lets it go to the trash.
+for (const read of ["before", "after"] as const)
+  test(
+    `a letter the share couldn't write as the script went to the trash: the host, reading it ${read} the share writes it, is asked nothing`,
+    options,
+    async (t) => {
+      const w = await hub(t);
+      const gate = await w.share();
+      const host = await w.host();
+      const live = onShare(host);
+      const rae = await w.guest(gate, "Rae");
+      await live;
+      // a word that is written first, as the words of somebody who goes on typing are
+      await type(host, 2, " one");
+      const saved = start.replace("# two", "# two one");
+      await until(
+        () => w.file() === saved,
+        () => w.file(),
+      );
+      // read-only for the moment: the share takes the next letter and can't write it
+      fs.chmodSync(path.join(w.root, script), 0o444);
+      await host.keyboard.type("x");
+      const written = start.replace("# two", "# two onex");
+      await shows(rae, written);
+      // another program takes it: Julix's own Delete waits till the file is written
+      const folder = new Folder(w.root, { hub: true }),
+        kept = folder.inTrash(folder.trash(script).id, script);
+      // the letter never got into the file
+      assert.equal(fs.readFileSync(kept, "utf8"), saved);
+      fs.chmodSync(kept, 0o644);
+      await inTrash(host).waitFor();
+      await inTrash(rae).waitFor();
+      // on the same line: merged over the file alone, the share's letter would be somebody else's change to it
+      await type(host, 2, " and after");
+      const mine = start.replace("# two", "# two onex and after");
+      await shows(host, mine);
+      // the page's read of the restored file waits till the share has written its letter into it
+      let held = read === "after";
+      await host.route(
+        (url) => url.pathname === "/api/file",
+        async (route) => {
+          if (held)
+            await until(
+              () => !held || (w.scripts().includes(script) && w.file() === written),
+              () => w.scripts(),
+            );
+          held = false;
+          await route.continue();
+        },
+      );
+      const back = onShare(host);
+      back.catch(() => {}); // awaited once the file is right, which says more when it isn't
+      await restore(host);
+      await until(
+        () => w.scripts().includes(script) && w.file() === mine,
+        // a question the page asks holds its words back
+        async () => `${await host.getByRole("dialog").allInnerTexts()}\n${w.scripts().includes(script) && w.file()}`,
+      );
+      await back;
+      assert.equal(await host.getByRole("dialog").count(), 0);
+      await shows(rae, mine);
+      await type(rae, 0, " seen by the host");
+      await shows(host, mine.replace("# one", "# one seen by the host"));
+    },
+  );
+
 for (const when of ["after", "before"] as const)
   test(
     `the share ends ${when} the host's page hears that the script is in the trash: nothing written till Restore`,
