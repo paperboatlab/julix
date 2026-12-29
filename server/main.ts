@@ -15,7 +15,16 @@ import { Folder, FolderError, watchTree } from "./folder.ts";
 import { HostShare } from "./hostShare.ts";
 import { say } from "../shared/messages.ts";
 import { Installs } from "./needs.ts";
-import { ownUserOnly, PAGE_ROUTE, PBR_ROUTE, pbrRelay, serverHello, servePage } from "@paperboatlab/ui/app-server";
+import {
+  eventUpgrade,
+  ownUserOnly,
+  PAGE_ROUTE,
+  PBR_ROUTE,
+  pbrRelay,
+  serverHello,
+  servePage,
+  socketOnly,
+} from "@paperboatlab/ui/app-server";
 import { examples, halfHub, hubAbove, hubAt, HubLost, HubUnreadable, hubs, trusted } from "./hubs.ts";
 import { bringIntoHub } from "./intoHub.ts";
 import { remember, settings, watchSettings } from "./store.ts";
@@ -361,7 +370,7 @@ export function serve(
   const otherOpen = (res: http.ServerResponse) =>
     send(res, 409, { ...refusal(say("julix.msg.other-hub")), workspace: folder?.root ?? "" });
 
-  const server = http.createServer(async (req, res) => {
+  const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     // `//` and the like are no address: unanswered, its error would end the server
     const url = URL.parse(req.url ?? "/", "http://x");
     if (!url) return send(res, 400, refusal(say("julix.msg.bad-request", { why: "not an address" })));
@@ -383,6 +392,7 @@ export function serve(
       if (url.pathname.startsWith(PBR_ROUTE)) return isElsewhere(req, url) ? otherOpen(res) : void pbr(req, res);
       if (!url.pathname.startsWith("/api/") && url.pathname !== "/events") return file(req, res, url.pathname);
       if (url.pathname === "/events") {
+        if (socketOnly(res)) return;
         res.writeHead(200, {
           "content-type": "text/event-stream",
           "cache-control": "no-cache",
@@ -465,14 +475,18 @@ export function serve(
     } catch (e) {
       return failed(res, e);
     }
-  });
+  };
+  const server = http.createServer(handle);
   ownUserOnly(server, "Julix");
-  // the live WebSocket of a shared hub. A browser lets any page open one: only this server's own page may
+  // the sockets: each event stream, and the live ones of a shared hub. A browser lets any page open one: only this
+  // server's own page may
   server.on("upgrade", (req, socket, head) => {
     const url = URL.parse(req.url ?? "/", "http://x"),
       host = req.headers.host ?? "";
     if (!url || !hosts().includes(host) || req.headers.origin !== `http://${host}` || isElsewhere(req, url))
       return socket.destroy();
+    if (url.pathname === "/events" || url.pathname === `${PBR_ROUTE}events`)
+      return eventUpgrade(req, socket, head, handle);
     hostShare.upgrade(req, socket, head, url);
   });
 

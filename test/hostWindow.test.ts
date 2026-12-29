@@ -288,9 +288,9 @@ test("both changed one line before the host's editor was on the share's copy: th
   const held = new Promise<void>((done) => {
     release = done;
   });
-  await host.route("**/api/live/events*", async (route) => {
+  await host.routeWebSocket("**/api/live/events*", async (ws) => {
     await held;
-    await route.continue();
+    ws.connectToServer();
   });
   await type(host, 0, " by the host");
   const gate = await w.share();

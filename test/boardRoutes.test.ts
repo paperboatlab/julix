@@ -13,6 +13,7 @@ import { tempDir } from "./helpers.ts";
 import { seedFigures } from "./figurePage.ts";
 import { boardNamed, noService, openFolders, titleOf } from "./pbrService.ts";
 import { startServer, type Started } from "./server.ts";
+import { openStream } from "./stream.ts";
 
 const url = (file: string, tail = "") => `/api/boards/${encodeURIComponent(file)}${tail}`;
 const board = (name: string, columns = 6) => ({ name, columns, cards: [] });
@@ -20,7 +21,7 @@ const CARD = { id: "c1", kind: "variable", name: "θ", show: "plot", size: "L", 
 
 /** The server's `boards` events, as they come on /events. */
 async function events(s: Started) {
-  const res = await fetch(`${s.url}events`);
+  const res = await openStream(`${s.url}events`);
   const reader = res.body?.getReader() as ReadableStreamDefaultReader<Uint8Array>;
   const heard: { type: string; changed?: string[]; file?: string; name?: string; error?: string | null }[] = [];
   let buf = "";

@@ -22,10 +22,11 @@ async function page(t: TestContext) {
   const asked: string[] = [];
   /** Malachite answers with an error for now. */
   const broken = { now: false };
-  const streams: { onmessage?: (e: { data: string }) => void; onopen?: () => void; readyState: number }[] = [];
+  /** The sockets of the page's event streams (the kit's eventSocket). */
+  const streams: { onmessage?: (e: { data: string }) => void }[] = [];
   const answer = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), { status, headers: { date: new Date().toUTCString() } });
-  const before = { fetch: globalThis.fetch, EventSource: globalThis.EventSource };
+  const before = { fetch: globalThis.fetch, WebSocket: globalThis.WebSocket, location: globalThis.location };
   Object.assign(globalThis, {
     fetch: async (route: string, init?: { method?: string; body: string }) => {
       const { pathname, searchParams } = new URL(route, "http://hub/julix/");
@@ -48,15 +49,13 @@ async function page(t: TestContext) {
       files.set(path, sent.text);
       return answer(200, {});
     },
-    EventSource: class {
-      static CLOSED = 2;
-      readyState = 1;
+    location: { href: "http://hub/julix/" },
+    WebSocket: class {
+      onmessage?: (e: { data: string }) => void;
       constructor() {
         streams.push(this);
       }
-      close() {
-        this.readyState = 2;
-      }
+      close() {}
     },
   });
   /** Whatever is under way is done. */
@@ -68,7 +67,8 @@ async function page(t: TestContext) {
     note.close();
     Object.assign(globalThis, before);
   });
-  streams[0].onopen?.();
+  // the server's first message: the stream is open
+  streams[0].onmessage?.({ data: ":\n\n" });
   await settled();
   assert.equal(note.session.text, "one\n\ntwo\n");
   return {
@@ -90,7 +90,7 @@ async function page(t: TestContext) {
     },
     /** Malachite says that these changed. */
     async changed(...changed: string[]) {
-      streams.at(-1)?.onmessage?.({ data: JSON.stringify({ type: "files", changed }) });
+      streams.at(-1)?.onmessage?.({ data: `data: ${JSON.stringify({ type: "files", changed })}\n\n` });
       await settled();
     },
     /** The files go there; `told`: by Malachite, which writes it in its log. */

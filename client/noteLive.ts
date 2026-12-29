@@ -6,6 +6,7 @@ import { type ChangeSet, Text, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { type TrashItem, tookFile } from "@paperboatlab/ui/files";
 import { sha256Hex } from "@paperboatlab/ui/pbr/node";
+import { type EventSocket, eventSocket } from "@paperboatlab/ui/workspace";
 import { incoming } from "./noteMerge.ts";
 
 export const isNote = (path: string) => /\.md$/i.test(path);
@@ -228,7 +229,7 @@ export function connectNote(path: string, revoked: () => void) {
     trash: string | undefined,
     lost = false,
     closed = false,
-    stream: EventSource,
+    stream: EventSocket,
     retry: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
   function file(to: string, entry?: string, gone = false) {
@@ -313,7 +314,7 @@ export function connectNote(path: string, revoked: () => void) {
     revoked,
   });
   function listen() {
-    stream = new EventSource(`${MALACHITE}events`);
+    stream = eventSocket(`${MALACHITE}events`);
     stream.onopen = () => {
       session.away = false;
       void (session.pending ? session.save() : session.pull());
@@ -327,7 +328,7 @@ export function connectNote(path: string, revoked: () => void) {
     stream.onerror = () => {
       session.away = true;
       session.tell();
-      if (stream.readyState !== EventSource.CLOSED) return; // it tries again by itself
+      if (stream.readyState !== 2 /* closed for good */) return; // it tries again by itself
       void session.pull(); // says whether access ended
       retry = setTimeout(listen, AGAIN);
     };

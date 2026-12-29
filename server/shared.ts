@@ -9,7 +9,7 @@ import type { LiveRoute } from "@paperboatlab/collab/session";
 import { serveLive } from "@paperboatlab/collab/serve";
 import { LIMIT } from "@paperboatlab/collab/file";
 import { inPackages, packageDirs } from "@paperboatlab/collab/hub";
-import { PBR_ROUTE, pbrRelay } from "@paperboatlab/ui/app-server";
+import { eventUpgrade, PBR_ROUTE, pbrRelay, socketOnly } from "@paperboatlab/ui/app-server";
 import { failed, file, json, respond, send } from "./responses.ts";
 import { others } from "./liveDocument.ts";
 import { type Live, openFiles } from "./openFiles.ts";
@@ -265,6 +265,7 @@ export function serveShared(
     };
     if (req.method === "GET" && url.pathname === "/api/events") {
       if (access.actor && url.searchParams.get("actor") !== access.actor) return send(res, 403, {});
+      if (socketOnly(res)) return;
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
       // a stream that ends, as one does whose person's right changes, is opened again after a second
       res.write("retry: 1000\n: connected\n\n");
@@ -332,7 +333,7 @@ export function serveShared(
       failed(res, e, (text) => unplaced(folder.root, text));
     }
   }
-  const server = http.createServer(async (req, res) => {
+  const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
       const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -389,6 +390,7 @@ export function serveShared(
       };
       if (req.method === "GET" && url.pathname === "/events") {
         if (access.actor && url.searchParams.get("actor") !== access.actor) return send(res, 403, {});
+        if (socketOnly(res)) return;
         const id = url.searchParams.get("window") ?? "";
         const say = live.events(res, id, mine);
         if (say) res.on("close", files.listening(id, access.session, say));
@@ -428,13 +430,17 @@ export function serveShared(
     } catch {
       return send(res, 400, {});
     }
-  });
+  };
+  const server = http.createServer(handle);
   const reading = new Map<http.ServerResponse, () => boolean>();
   const pbr = pbrRelay(server, { folder: folder.root, write: false });
   server.on("upgrade", (req, socket, head) => {
-    if (!req.url?.startsWith("/socket?")) return socket.destroy();
-    const url = new URL(req.url, "http://localhost");
-    if (!local(req) || url.pathname !== "/socket") return socket.destroy();
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (!local(req)) return socket.destroy();
+    // each event stream goes over a socket: its request's handler checks it and writes it
+    if (["/events", "/api/events", `${PBR_ROUTE}events`].includes(url.pathname))
+      return eventUpgrade(req, socket, head, handle);
+    if (!req.url?.startsWith("/socket?") || url.pathname !== "/socket") return socket.destroy();
     live.upgrade(req, socket, head, url.searchParams.get("window") ?? "", authorize(req));
   });
   const timer = setInterval(() => {
