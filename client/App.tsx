@@ -17,7 +17,6 @@ import {
   usePanelWidth,
   ExampleBanner,
   examplePackage,
-  type OfferedAddon,
   readStored,
   useFocusMode,
   usePanelFit,
@@ -160,15 +159,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const [localTree, setTree] = useState<{ files: Entry[] }>({ files: [] });
   const tree = guest?.tree ?? localTree;
   const [examples, setExamples] = useState<Example[]>([]); // Open example: in Ctrl K, read once (paperboat#72)
-  // the offer to install the package of an example you don't have (paperboat#296): which, and what the package adds
-  const [offer, setOffer] = useState<{
-    id: string;
-    name: string;
-    pkg: string;
-    version?: string;
-    index?: string;
-    adds?: OfferedAddon[];
-  } | null>(null);
   const { state: page, dispatch } = usePage();
   const { tabs, current, preview, pinned } = page.tabs;
   const currentRef = useRef(current);
@@ -701,6 +691,8 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     pickLocal,
     openFile,
     openFolder,
+    offer,
+    closeOffer,
     offerExample,
     openExample,
     exampleAdapter,
@@ -722,8 +714,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     readHubs,
     recent,
     setRecent,
-    offer,
-    setOffer,
     setDialog,
     show,
     fail,
@@ -1404,7 +1394,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           ask={ask}
           setAsk={setAsk}
           offer={offer}
-          setOffer={setOffer}
+          closeOffer={closeOffer}
           exampleAdapter={exampleAdapter}
           making={making}
           setMaking={setMaking}
