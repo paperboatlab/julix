@@ -2,7 +2,7 @@
 // call stack (a frame shows its locals), Watch (expressions read in the frame) and every breakpoint (on or
 // off, a condition: Julia code read where it stops, remove). Stepping is the runtime's (paperboat
 // docs/runtime.md "Debugging"), its keys the run notch's (RunNotch.tsx); the breakpoints are the page's, per file, sent with each debug run.
-import { DEBUG_KEYS, Key, RemoveKey, Spinner, TextField, readStored, writeStored } from "@paperboatlab/ui";
+import { composing, DEBUG_KEYS, Key, RemoveKey, Spinner, TextField, readStored, writeStored } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { useEffect, useRef, useState } from "react";
 import { api, type Breakpoint, type DebugCommand, type Paused, type Variable } from "./api.ts";
@@ -150,7 +150,7 @@ export function Debug({
           placeholder="Add an expression"
           aria-label="Add a watch expression"
           onKeyDown={(e) => {
-            if (e.key === "Enter" && adding.trim() && !watch.includes(adding.trim())) {
+            if (e.key === "Enter" && !composing(e) && adding.trim() && !watch.includes(adding.trim())) {
               setWatch([...watch, adding.trim()]);
               setAdding("");
             }
