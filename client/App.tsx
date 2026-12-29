@@ -225,10 +225,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   };
   // unsaved changes before a file (or the folder or hub holding it) closes: what closes, and what then
   const [closing, setClosing] = useState<Closing | null>(null);
-  // The page goes elsewhere one draw after its question is answered: what was saved or let go is off the browser's
-  // own "Leave site?" by then, which would else ask again.
-  const [going, setGoing] = useState<{ go: () => void }>();
-  useEffect(() => going?.go(), [going]);
   const notes = useToasts();
   const { toasts, show, dismiss, fail: failed, copy } = notes;
   // a request refused because another folder or hub is open is said by the window as a whole (below), not as a failure
@@ -1083,9 +1079,8 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
           onCloseWorkspace={closeWorkspace}
           // before the Launcher takes the window to another hub: what is typed is asked about first
           onLeave={(go) => {
-            const drawn = () => setGoing({ go });
-            if (guest) guest.leave(drawn);
-            else guard(ws?.kind === "hub" ? "the hub" : "the folder", drawn);
+            if (guest) guest.leave(go);
+            else guard(ws?.kind === "hub" ? "the hub" : "the folder", go);
           }}
           onFiles={showFiles}
           notes={notes}
