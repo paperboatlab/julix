@@ -107,6 +107,20 @@ export function useDocument(o: DocumentOf) {
     saved = useRef(new Map<string, string>());
   const ours = (p: string, t: string) =>
     t === saved.current.get(p) || sending.current.some((s) => s.p === p && s.text === t);
+  // Reads of a script's file, numbered as they are asked. An answer is used only if the page has had nothing newer of the
+  // script since: a later read's answer, a save it sent, the share's copy. An older text put over one of those loses words
+  const reads = useRef(0),
+    freshFrom = useRef(new Map<string, number>()); // a script: the first of its reads whose answer may still be used
+  const newer = (p: string, from = reads.current + 1) => void freshFrom.current.set(p, from);
+  /** A read of `p` is asked now: what says, when it is answered, whether the answer may be used. */
+  const reading = (p: string) => {
+    const n = ++reads.current;
+    return () => {
+      if (currentRef.current !== p || n < (freshFrom.current.get(p) ?? 0)) return false;
+      newer(p, n);
+      return true;
+    };
+  };
   /** How many times `p` has been asked about: a save made before a later question is out of date. */
   const questions = (p: string) => asked.current.get(p)?.times ?? 0;
   const unsaved = useRef(new Map<string, number>()); // a file that failed to save: its toast, till a save goes through
@@ -209,15 +223,18 @@ export function useDocument(o: DocumentOf) {
   const reread = useCallback(
     (p: string) => {
       if (liveAt(p)) return; // the share has the change, or is asked for what it is
+      const used = reading(p);
       api.file(p).then(
         (d) => {
-          if (currentRef.current !== p) return;
+          if (!used()) return;
           const away = found(p);
           if (away && draftRef.current !== null) return away.back(d, draftRef.current);
           if (draftRef.current === null) {
-            if (docRef.current?.notText || docRef.current?.text !== d.text) fromDisk(d);
+            // answered before the script's first read: it is shown from this one, and that one's answer isn't used
+            const doc = docRef.current;
+            if (doc?.path !== p || doc.notText || doc.text !== d.text) fromDisk(d);
             // the same text in a file that was away meanwhile (trashed, then restored): known again
-            else if (docRef.current.path === p && !docRef.current.hash) {
+            else if (!doc.hash) {
               docRef.current = d;
               setDoc(d);
             }
@@ -231,7 +248,7 @@ export function useDocument(o: DocumentOf) {
         // it isn't text any more: its tab says so. Unsaved typing stays; a save of it is refused and says why
         (e) => {
           const d = notText(p, e);
-          if (d && currentRef.current === p && draftRef.current === null) setDoc(d);
+          if (d && used() && draftRef.current === null) setDoc(d);
         },
       );
     },
@@ -257,9 +274,10 @@ export function useDocument(o: DocumentOf) {
       }
       // unsaved typing stays; the disk is only compared with it (a change from elsewhere asks)
       if (draftRef.current !== null && draftOf.current === p) return reread(p);
+      const used = reading(p);
       api.file(p).then(
         (d) => {
-          if (currentRef.current !== p) return;
+          if (!used()) return;
           found(p);
           fromDisk(d);
         },
@@ -302,7 +320,10 @@ export function useDocument(o: DocumentOf) {
       try {
         sending.current.push(sent);
         const d0 = docRef.current,
-          put = (base?: string) => api.save(p, text, base);
+          put = (base?: string) => {
+            newer(p);
+            return api.save(p, text, base);
+          };
         const { hash } =
           (await put(d0?.path === p ? d0.hash : left.current.get(p)?.base.hash)
             .catch(async (e) => {
@@ -375,6 +396,7 @@ export function useDocument(o: DocumentOf) {
     );
   /** `d` is the shown script as the share's copy has it: nothing of it is this page's to save. */
   const adopt = (d: Doc) => {
+    newer(d.path);
     if (currentRef.current !== d.path) return;
     keepLeft(d.path, null);
     docRef.current = d;
@@ -410,6 +432,7 @@ export function useDocument(o: DocumentOf) {
    *  there goes with it (asked first, App.tsx). Not written, nothing of it goes. */
   const saveOnto = (p: string, text: string) => {
     const turn = inTurn(p, async () => {
+      newer(p);
       await api.save(p, text);
       found(p); // made anew
       saved.current.set(p, text);
