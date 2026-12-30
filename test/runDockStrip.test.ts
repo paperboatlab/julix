@@ -133,6 +133,7 @@ test("no Run key in the editor; the dock says Run, its tooltip the script and F5
     assert.deepEqual(sent, []);
 
     await page.getByRole("treeitem", { name: "a.jl" }).click();
+    await page.locator(".ed .cm-content").waitFor(); // nothing runs before the script shows
     await page.keyboard.press("F5");
     await page.waitForTimeout(200);
     assert.deepEqual(sent, ["file"], "F5 still runs a script");
