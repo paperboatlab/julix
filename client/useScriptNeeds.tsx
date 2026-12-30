@@ -6,7 +6,7 @@
 import type { Language } from "@codemirror/language";
 import type { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { Dialog, Key, useAfter } from "@paperboatlab/ui";
+import { Dialog, useAfter } from "@paperboatlab/ui";
 import { julia } from "@paperboatlab/ui/editor";
 import { HostOnly, NeedsNotice, type NeedRow, refusedWork } from "@paperboatlab/ui/packages";
 import { baseName } from "@paperboatlab/ui/workspace";
@@ -334,12 +334,7 @@ export function useScriptNeeds(o: {
 /** Details of a package that can't be installed: all of what the install said. */
 export function NotInstalled({ name, why, onClose }: { name: string; why: string; onClose: () => void }) {
   return (
-    <Dialog
-      type="sheet"
-      title={`${name} can't be installed`}
-      onClose={onClose}
-      actions={<Key onClick={onClose}>Close</Key>}
-    >
+    <Dialog type="sheet" title={`${name} can't be installed`} onClose={onClose}>
       <pre className="toast-details">{why}</pre>
     </Dialog>
   );
