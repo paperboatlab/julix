@@ -1,6 +1,6 @@
 # What drew test/fixtures/scenes/*.json: run in a Julix session with JulixPlot, each figure's file copied from
 # .julix/figures/<run>/ (1 lines.json, 2 bars.json, 3 fields.json, 4 surface.json). A call JulixPlot lacks prints why
-# and the figure goes on without it. test/scene.test.ts reads the files; UPDATE_SCENES=1 rewrites its snapshots.
+# and the figure goes on without it. The tests of the Figure pane, its previews and the Board read the files.
 using JulixPlot
 x = collect(0.0:1.0:5.0); y = x .^ 2
 try

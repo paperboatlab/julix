@@ -1,15 +1,14 @@
 // A figure or plot card's drawing (loaded with the figure code, when a Board first shows one): the figure as the Figure
-// pane draws it, on its own paper, or only one of its plots (layout.ts onePlot). From the run's figure file (live), or
+// pane draws it, on its own paper, or only one of its plots (the kit's onePlot). From the run's figure file (live), or
 // from what the card keeps beside the Board (pinned). A figure's scene is read once and shared by the cards that show
 // it; its plots' titles are handed back (`onPlots`) for the card's name and its ⋯ (Split into separate plots).
 import { Spinner } from "@paperboatlab/ui";
+import { type FigureScene, onePlot, plotsOf, readFigure } from "@paperboatlab/ui/figure";
+import { FigureBoundary, FigureView } from "@paperboatlab/ui/figure/view";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api.ts";
-import { FIGURE, FigureBoundary, readFigure } from "../figure/Figure.tsx";
-import { FigureView } from "../figure/FigureView.tsx";
-import { onePlot, plotsOf } from "../figure/layout.ts";
-import type { FigureScene } from "../figure/scene.ts";
 import type { PinnedFigure } from "../../shared/boards.ts";
+import { FIGURE } from "../../shared/types.ts";
 
 /** Scenes read, by the figure file's address: a run's figure never changes once written. The newest few are kept. */
 const scenes = new Map<string, Promise<FigureScene>>();

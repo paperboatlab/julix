@@ -1,43 +1,16 @@
-// One figure in the figure pane: a JulixPlot figure (application/vnd.paperboat.figure+json) drawn
-// interactively by FigureView; any other display (SVG or PNG from Plots.jl, CairoMakie…) as its image.
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
-import { api, type Figure as FigureRef } from "../api.ts";
-import { FigureView } from "./FigureView.tsx";
-import { stagePng, whenDrawn } from "./save.ts";
-import { unpackScene, type FigureScene } from "./scene.ts";
-
+// One figure in the figure pane: a JulixPlot figure (application/vnd.paperboat.figure+json) drawn interactively by the
+// kit's FigureView; any other display (SVG or PNG from Plots.jl, CairoMakie…) as its image.
+import { type FigureScene, readFigure } from "@paperboatlab/ui/figure";
+import { FigureBoundary, FigureView } from "@paperboatlab/ui/figure/view";
+import { useEffect, useRef, useState } from "react";
 import { FIGURE } from "../../shared/types.ts";
-
-export { FIGURE };
-
-/** The figure file's JSON: `{scene, buffers}` (paperboat docs/runtime.md "Figures"). */
-export function readFigure(json: { scene?: Record<string, unknown>; buffers?: string }): FigureScene {
-  const bin = json.buffers ? atob(json.buffers) : "";
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return unpackScene(json.scene ?? {}, bytes);
-}
+import { api, type Figure as FigureRef } from "../api.ts";
+import { stagePng, whenDrawn } from "./save.ts";
 
 /** The figure as drawn, small: its canvases composed where they sit, on the figure's own paper. */
 function preview(stage: HTMLElement): string | null {
   const w = stage.getBoundingClientRect().width;
   return w ? stagePng(stage, Math.min(1, 216 / w), true) : null;
-}
-
-/** A figure that throws while it is drawn fails here, alone: the page stays. (A 3D axis without WebGL doesn't throw: the
- *  kit's SceneView says so in its place, and the figure's other axes draw.) */
-export class FigureBoundary extends Component<{ children: ReactNode }, { error: string }> {
-  state = { error: "" };
-  static getDerivedStateFromError(e: unknown) {
-    return { error: String((e as Error)?.message ?? e) };
-  }
-  render() {
-    return this.state.error ? (
-      <p className="empty-state">This figure couldn't be drawn: {this.state.error}</p>
-    ) : (
-      this.props.children
-    );
-  }
 }
 
 export function Figure({
