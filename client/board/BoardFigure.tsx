@@ -38,6 +38,7 @@ export function BoardFigure({
   plot,
   label,
   onPlots,
+  tile,
 }: {
   source: FigureSource;
   /** Only this plot of the figure (from 1); absent: the whole figure. */
@@ -45,6 +46,8 @@ export function BoardFigure({
   label: string;
   /** The figure's plots, by title, once its scene is read ([] for a picture: it has none to split). */
   onPlots?: (titles: string[]) => void;
+  /** On a small card. */
+  tile?: boolean;
 }) {
   const pin = "pin" in source ? source.pin : null;
   const mime = pin ? pin.mime : (source as { mime: string }).mime;
@@ -95,7 +98,7 @@ export function BoardFigure({
   return (
     <div className="figstage">
       <FigureBoundary key={key}>
-        <FigureView figureKey={key} scene={drawn} label={label} resetSeq={0} />
+        <FigureView figureKey={key} scene={drawn} label={label} resetSeq={0} tile={tile} />
       </FigureBoundary>
     </div>
   );

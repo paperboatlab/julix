@@ -95,6 +95,7 @@ export const BoardView = memo(function BoardView({
             hub={hub}
             plots={plots}
             onPlots={onPlots}
+            tile={place.size === "compact" || place.size === "normal"}
           />
         )
       }
