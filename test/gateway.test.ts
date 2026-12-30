@@ -2,13 +2,16 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { findShare } from "@paperboatlab/collab/share";
 import type { SocketMessage } from "@paperboatlab/collab/websocket";
 import type { Page, WebSocket } from "playwright-core";
+import { runtimeDir } from "../server/control.ts";
 import { type Board, BOARDS } from "../shared/boards.ts";
 import { mountShared } from "../server/gateway.ts";
 import { launch, skip } from "./browser.ts";
@@ -167,7 +170,26 @@ async function fixture(t: TestContext, execute: boolean, articula = false) {
     assert.equal(page.url(), target);
     return { page, sockets, requests };
   }
-  return { here, base, url, origin, signIn, rotate: () => codes.newCode(root) };
+  /** As the People list of the host's own window does, through the door the share has for it. */
+  async function takeOut(name: string) {
+    const { socket: socketPath } = (await findShare(runtimeDir(), root))!;
+    const ask = (method: string, route: string) =>
+      new Promise<{ status?: number; body: string }>((resolve, reject) => {
+        const headers = { "content-type": "application/json", "content-length": 0 };
+        const request = http.request({ socketPath, method, path: route, headers, agent: false }, (res) => {
+          let body = "";
+          res.setEncoding("utf8").on("data", (chunk) => (body += chunk));
+          res.on("end", () => resolve({ status: res.statusCode, body }));
+        });
+        request.on("error", reject).end();
+      });
+    const { people } = JSON.parse((await ask("GET", "/auth/people")).body) as {
+      people: { id: string; name: string }[];
+    };
+    const person = people.find((p) => p.name === name)!;
+    assert.equal((await ask("DELETE", `/auth/people/${person.id}`)).status, 204);
+  }
+  return { here, base, url, origin, signIn, takeOut, rotate: () => codes.newCode(root) };
 }
 const saved = (p: Page) =>
   p
@@ -552,6 +574,9 @@ write("unexpected.txt","ran")`,
     await edit(a, 'write("running.txt","1")\nsleep(8)\nwrite("finished.txt","1")');
     await run(a);
     await there("running.txt");
+    // a window reloaded leaves its script going
+    await a.reload();
+    await a.locator(".crun .run").waitFor();
     await edit(b, 'write("revoked.txt","1")');
     await run(b);
     await a.getByText("queued", { exact: true }).waitFor();
@@ -569,8 +594,30 @@ write("unexpected.txt","ran")`,
     await a.locator(".crun .er").filter({ hasText: "permission withdrawn" }).waitFor();
     assert.ok(!fs.existsSync(w.here("revoked.txt")));
 
-    // nor after the host takes a new code
-    await edit(a, 'write("rotating.txt","1")\nsleep(4)\nwrite("completed.txt","1")');
+    // signing out stops one's own script, as Stop does, and the next one's turn comes
+    const c = await w.signIn("Cleo");
+    await edit(c.page, 'write("own-going.txt","1")\nsleep(60)\nwrite("own-done.txt","1")');
+    await run(c.page);
+    await there("own-going.txt");
+    await edit(a, 'write("next.txt","1")');
+    await run(a);
+    await signOut(c.page);
+    await there("next.txt");
+    assert.ok(!fs.existsSync(w.here("own-done.txt")));
+
+    // so does being taken out by the host
+    const d = await w.signIn("Dana");
+    await edit(d.page, 'write("taken-going.txt","1")\nsleep(60)\nwrite("taken-done.txt","1")');
+    await run(d.page);
+    await there("taken-going.txt");
+    await edit(a, 'write("after-taken.txt","1")');
+    await run(a);
+    await w.takeOut("Dana");
+    await there("after-taken.txt");
+    assert.ok(!fs.existsSync(w.here("taken-done.txt")));
+
+    // a new code ends their sign-in: their script stops, and the one that waits doesn't start
+    await edit(a, 'write("rotating.txt","1")\nsleep(60)\nwrite("completed.txt","1")');
     await run(a);
     await there("rotating.txt");
     await edit(a, 'write("after-rotation.txt","1")');
@@ -581,12 +628,13 @@ write("unexpected.txt","ran")`,
     assert.ok(sa.at(-1)?.isClosed());
     assert.equal((await a.request.get(`${w.url}access`)).status(), 401);
     assert.equal(await post(a, "api/run", { kind: "console", code: "1" }), 401);
-    await there("completed.txt");
     assert.ok(!fs.existsSync(w.here("Project.toml")));
     assert.ok(!fs.existsSync(w.here("Manifest.toml")));
     const { page } = await w.signIn("Pat");
     await page.locator(".cm-line").filter({ hasText: "after-rotation.txt" }).waitFor();
     await page.locator(".crun").filter({ hasText: "permission withdrawn" }).nth(1).waitFor();
+    await page.locator(".crun").filter({ hasText: "InterruptException" }).nth(1).waitFor();
+    assert.ok(!fs.existsSync(w.here("completed.txt")));
     assert.ok(!fs.existsSync(w.here("after-rotation.txt")));
     assert.ok(!fs.existsSync(w.here("revoked.txt")));
   },
