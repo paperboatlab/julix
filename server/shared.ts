@@ -325,8 +325,8 @@ export function serveShared(
           if (kept(at)) throw new FolderError(say("julix.msg.file-not-found", { path: at }), 404);
         },
         str: (key) => need(body[key], key),
-        // a run that waits needs the right still; one that runs already, only the sign-in
-        permit: (running) => !!(running ? who() : may(true)),
+        // a run is theirs for as long as they are in and may run code: one that waits and one that goes
+        permit: () => !!may(true),
         by: { by: user.name, actor: access.actor },
       });
       respond(res, out);
@@ -451,6 +451,7 @@ export function serveShared(
       if (!user || (ran && !user.execute)) res.end();
     }
     for (const [res, may] of reading) if (!may()) res.destroy();
+    void kernel?.withdraw().catch(() => {});
     void files.sweep();
   }, 1000);
   // a stream that nobody closes is lost all the same where a computer slept or its network changed: a page that misses

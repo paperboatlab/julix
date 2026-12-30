@@ -145,10 +145,10 @@ class Overtaken extends Error {
   }
 }
 
-/** Whether a shared hub's run of theirs may still start; `running`: whether one that runs already may go on. */
-export type Permit = (running?: boolean) => boolean;
-/** Stops a run that may not start, or with `running` not go on, by throwing. */
-type Guard = (running?: boolean) => void;
+/** Whether who asked for a shared hub's run may still have it run: they are signed in, and may run code. */
+export type Permit = () => boolean;
+/** Stops a run that may not start or go on, by throwing. */
+type Guard = () => void;
 
 /** `source`: the file the session last entered (enter), `cell` its absolute path there. */
 type Session = { lease: Lease; rt: Runtime; source?: string; cell?: string };
@@ -340,6 +340,8 @@ export class JuliaSession {
   /** The debug run's stop, while it waits (for a page that opens later than the event). */
   paused?: Paused;
   private debugging?: Debugging;
+  /** A shared hub's runs, each with whether its person may still have it (withdraw). */
+  private permits = new WeakMap<Run, Permit>();
   /** This session's runs, newest last (the console after a page reload); a new session starts empty. */
   runs: Run[] = [];
   variables: Variable[] = [];
@@ -657,8 +659,9 @@ export class JuliaSession {
     const out = new RunOutput(run, this.emit, this.figures);
     out.send();
     const generation = this.generation;
-    const guard = (running = false) => {
-      if (permit && (generation !== this.generation || !permit(running)))
+    if (permit) this.permits.set(run, permit);
+    const guard = () => {
+      if (permit && (generation !== this.generation || !permit()))
         throw new Error("Run cancelled or permission withdrawn");
     };
     this.queue = this.queue.then(() => this.execute(run, out, guard, debug, named));
@@ -779,7 +782,7 @@ export class JuliaSession {
     let result: EvalResult | undefined;
     for (const part of splitAt(run.code)) {
       // it runs: a part after its clear() or clc() is the same run
-      guard(true);
+      guard();
       if (debug?.stopped) return { data: null, stopped: true }; // Stop between two parts
       const line = run.line + part.line - 1;
       if (part.code.trim()) {
@@ -789,7 +792,7 @@ export class JuliaSession {
       if (result?.stopped) return result;
       if (part.then) result = undefined; // its value is the last statement's: clear() and clc() have none
       if (part.then === "clear") {
-        guard(true);
+        guard();
         await s.rt.request("reset"); // a fresh namespace: no variables
         s.source = undefined;
         await this.enterFolder(s, run);
@@ -1077,6 +1080,19 @@ export class JuliaSession {
       if (this.running === run) this.restart();
     }, INTERRUPT_GRACE_MS);
     return { interrupted: true };
+  }
+
+  /** Stops the run that goes, as Stop does, once who started it may not have it any more: they signed out, the host
+   *  took them out, or their right to run code ended. Theirs that wait drop as their turns come. A window that is only
+   *  closed or has lost its line leaves its run going. */
+  async withdraw() {
+    const run = this.running,
+      permit = run && this.permits.get(run);
+    if (!run || !permit || permit()) return;
+    this.permits.delete(run); // once: it is on its way out
+    if (this.debugging) await this.debug("stop");
+    // a debug run that waits at a line ends by that; one that computes hears it at its next line only
+    if (!this.paused) await this.interrupt();
   }
 
   /** A fresh session: the variables are lost; an eager one starts again at once, else the next run starts it.
