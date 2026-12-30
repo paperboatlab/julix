@@ -116,6 +116,7 @@ function Axis2DCell({
   twinx,
   typeset,
   resetKey,
+  tile,
   linkedX,
   linkedY,
   onLinkX,
@@ -126,6 +127,7 @@ function Axis2DCell({
   twinx?: SceneAxis2D;
   typeset?: Typeset;
   resetKey: number;
+  tile?: boolean;
   linkedX?: [number, number];
   linkedY?: [number, number];
   onLinkX: (groupId: number, lim: [number, number] | null) => void;
@@ -183,6 +185,7 @@ function Axis2DCell({
         layers={layers}
         axes={axes}
         interactive
+        tile={tile}
         viewLimits={viewLimits}
         onViewChange={handleViewChange}
       />
@@ -202,12 +205,15 @@ export function FigureView({
   label,
   resetSeq = 0,
   onViewStateChange = IGNORE_VIEW,
+  tile,
 }: {
   figureKey: string;
   scene: FigureScene | null;
   label: string;
   resetSeq?: number;
   onViewStateChange?: (figureKey: string, state: ViewState | null, modified: boolean) => void;
+  /** On a small card (a Board's S and M): each axis keeps its room for the drawing. */
+  tile?: boolean;
 }) {
   const [linkedX, setLinkedX] = useState<Record<number, [number, number]>>({});
   const [linkedY, setLinkedY] = useState<Record<number, [number, number]>>({});
@@ -274,6 +280,7 @@ export function FigureView({
     typeset: scene.typeset,
     paperBg,
     resetSeq,
+    tile,
     linkedX,
     linkedY,
     onLinkX: handleLinkX,
@@ -281,7 +288,10 @@ export function FigureView({
     onAxisViewChange: handleAxisViewChange,
   };
   return (
-    <div className={`figure-interactive-stage ${paperClass(paperBg)}`} style={{ background: paperBg }}>
+    <div
+      className={`figure-interactive-stage${tile ? " tile" : ""} ${paperClass(paperBg)}`}
+      style={{ background: paperBg }}
+    >
       <FigureGrid grid={scene.layout} id={figureKey} links={links} />
     </div>
   );
@@ -292,6 +302,7 @@ type FigureLinks = {
   typeset?: Typeset;
   paperBg: string;
   resetSeq: number;
+  tile?: boolean;
   linkedX: Record<number, [number, number]>;
   linkedY: Record<number, [number, number]>;
   onLinkX: (groupId: number, lim: [number, number] | null) => void;
@@ -367,6 +378,7 @@ function FigureBlock({
         twinx={twin}
         typeset={links.typeset}
         resetKey={links.resetSeq}
+        tile={links.tile}
         linkedX={block.linkX != null ? links.linkedX[block.linkX] : undefined}
         linkedY={block.linkY != null ? links.linkedY[block.linkY] : undefined}
         onLinkX={links.onLinkX}
@@ -381,6 +393,7 @@ function FigureBlock({
         typeset={links.typeset}
         background={links.paperBg}
         globalResetKey={links.resetSeq}
+        tile={links.tile}
         onAxisViewChange={links.onAxisViewChange}
       />
     );

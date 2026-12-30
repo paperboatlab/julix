@@ -58,6 +58,7 @@ export const FigureFace = memo(function FigureFace({
   hub,
   plots,
   onPlots,
+  tile,
 }: {
   card: BoardCard;
   /** The card's name as the Board shows it (told apart from a card of the same name). */
@@ -68,6 +69,8 @@ export const FigureFace = memo(function FigureFace({
   hub?: boolean;
   plots: Record<string, string[]>;
   onPlots: (key: string, titles: string[]) => void;
+  /** A small card (S or M): its figure keeps the card for the drawing (the kit's Plot2D `tile`). */
+  tile: boolean;
 }) {
   const at = figureSource(card, figures, pin, file, hub);
   const key = at && "key" in at ? at.key : "";
@@ -103,7 +106,13 @@ export const FigureFace = memo(function FigureFace({
       label={label}
     >
       <Suspense fallback={<Spinner size={12} />}>
-        <BoardFigure source={at.source} plot={isPlot ? card.plot : undefined} label={label} onPlots={reported} />
+        <BoardFigure
+          source={at.source}
+          plot={isPlot ? card.plot : undefined}
+          label={label}
+          onPlots={reported}
+          tile={tile}
+        />
       </Suspense>
     </Instrument>
   );
