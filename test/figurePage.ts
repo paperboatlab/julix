@@ -19,16 +19,16 @@ export function seedFigures(ws: string, run = "r1", count = 2, source = "a.jl") 
   );
 }
 
-/** Before the page loads: keeps the server's event streams, so `serverSays` can send what the server would. */
+/** Before the page loads: keeps the sockets of the server's event streams, so `serverSays` can send what it would. */
 export const hearServer = (page: Page) =>
   page.addInitScript(() => {
-    const W = window as unknown as { __streams: EventSource[]; EventSource: typeof EventSource };
+    const W = window as unknown as { __streams: WebSocket[]; WebSocket: typeof WebSocket };
     W.__streams = [];
-    const Real = W.EventSource;
-    W.EventSource = class extends Real {
-      constructor(url: string | URL, init?: EventSourceInit) {
-        super(url, init);
-        W.__streams.push(this);
+    const Real = W.WebSocket;
+    W.WebSocket = class extends Real {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        if (new URL(url, location.href).pathname.endsWith("/events")) W.__streams.push(this);
       }
     };
   });
@@ -36,8 +36,8 @@ export const hearServer = (page: Page) =>
 /** An event the server sends, delivered to the page's stream as it would be. */
 export const serverSays = (page: Page, event: unknown) =>
   page.evaluate((e) => {
-    for (const s of (window as unknown as { __streams: EventSource[] }).__streams)
-      s.onmessage?.(new MessageEvent("message", { data: JSON.stringify(e) }));
+    for (const s of (window as unknown as { __streams: WebSocket[] }).__streams)
+      s.onmessage?.(new MessageEvent("message", { data: `data: ${JSON.stringify(e)}\n\n` }));
   }, event);
 
 /** A run that ends having plotted `count` figures (seeded on disk first): the news the server sends. */

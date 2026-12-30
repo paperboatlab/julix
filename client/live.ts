@@ -1,5 +1,6 @@
-import { connect as joined, FileTextSession, type LiveStream, type Reach } from "@paperboatlab/collab/client";
+import { connect as joined, FileTextSession, type Reach } from "@paperboatlab/collab/client";
 import type { LiveOptions } from "@paperboatlab/collab/session";
+import { eventSocket } from "@paperboatlab/ui/workspace";
 import type { connectNote } from "./noteLive.ts";
 
 /** Where a page's live requests go. A guest's are beside its page, in the share; the host's go to its own server, which
@@ -31,8 +32,7 @@ export function connect(path: string, revoked: () => void, actor?: string, via: 
     for (const listener of listeners) listener();
   }
   const reach: Reach = {
-    events: (window, actor) =>
-      new EventSource(via.url("events", { ...(actor ? { actor } : {}), window })) as LiveStream,
+    events: (window, actor) => eventSocket(via.url("events", { ...(actor ? { actor } : {}), window })),
     async post(route, body, init) {
       const response = await fetch(via.url(route), {
         method: "POST",

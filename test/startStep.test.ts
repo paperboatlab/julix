@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { skip, startApp } from "./browser.ts";
 import { fakeCli, tempDir } from "./helpers.ts";
 import { type ServerOptions, startServer } from "./server.ts";
+import { openStream } from "./stream.ts";
 
 const until = async (what: string, ok: () => unknown, ms = 10_000) => {
   for (const end = Date.now() + ms; !(await ok()); await new Promise((r) => setTimeout(r, 20)))
@@ -131,11 +132,11 @@ esac
 /** A page on /events: the steps of the start it heard. */
 async function steps(url: string) {
   const stop = new AbortController();
-  const res = await fetch(`${url}events`, { signal: stop.signal });
+  const res = await openStream(`${url}events`, { signal: stop.signal });
   const heard: string[] = [];
   (async () => {
     let buf = "";
-    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+    for await (const chunk of res.body) {
       buf += Buffer.from(chunk).toString();
       for (let i = buf.indexOf("\n\n"); i >= 0; i = buf.indexOf("\n\n")) {
         const data = /^data: (.*)$/m.exec(buf.slice(0, i))?.[1];

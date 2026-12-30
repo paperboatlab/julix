@@ -12,6 +12,7 @@ import { lister, serveShared } from "../server/shared.ts";
 import { fileText } from "@paperboatlab/collab/text";
 import { tempDir } from "./helpers.ts";
 import { caller, listening, portOf } from "./server.ts";
+import { openStream } from "./stream.ts";
 
 /** The hub "Furuta Lab" holding `files`. */
 function hub(t: TestContext, files: Record<string, string>) {
@@ -271,9 +272,9 @@ test("a file type the share leaves to another app has no live text here, also af
       mount.close();
     });
     const events: Record<string, unknown>[] = [];
-    const stream = await fetch(`${base}/events?window=${window}&actor=rae`, { signal: stop.signal });
+    const stream = await openStream(`${base}/events?window=${window}&actor=rae`, { signal: stop.signal });
     void (async () => {
-      for await (const chunk of stream.body!.pipeThrough(new TextDecoderStream()))
+      for await (const chunk of stream.body.pipeThrough(new TextDecoderStream()))
         for (const line of chunk.split("\n")) if (line.startsWith("data: ")) events.push(JSON.parse(line.slice(6)));
     })().catch(() => {});
     const post = async (route: string, body: object) => {
