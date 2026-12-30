@@ -283,7 +283,7 @@ export function useDocument(o: DocumentOf) {
         },
         (e) => {
           const d = notText(p, e);
-          setDoc(d);
+          if (used()) setDoc(d); // asked for and left since: what shows is another script's text, and it stays
           if (!d && !astray.current.has(p)) fail(e); // the line over a trashed script says it
         },
       );
