@@ -109,7 +109,7 @@ flowchart LR
 | `client/JuliaRuntimes.tsx` | The runtimes key in the top bar (`JuliaRuntimes`). |
 | `client/MakePackage.tsx`, `client/makeWords.ts` | Make a package: the kit's dialog with Julix's calls and words. |
 | `client/help.ts` | Help ids for every panel, page and dialog (`INTERFACE`), and F1 and Learn more into the docs window, on the docs the build made (`dist/docs`). |
-| `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image), `FigureView.tsx`, `Axis3Cell.tsx` (one 3D axis on the stage: its view's state, the stage, its foot) and `axis3.ts` (the view it reports, pure), `layout.ts` (where each block of a figure goes in its grid) and `scene.ts` (drawing a JulixPlot scene, 2D and 3D; `scene.ts`'s `PLOT2D` unpacks each 2D plot kind, tested on real figures in `test/fixtures/scenes/`), `save.ts` and `saveFigure.ts` (the Figure panel's Save: where, as SVG or PNG, and the dialog; both load with the page, not with the figure code). |
+| `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image; a scene is read and drawn by the kit, `@paperboatlab/ui/figure`), `save.ts` and `saveFigure.ts` (the Figure panel's Save: where, as SVG or PNG, and the dialog; both load with the page, not with the figure code). |
 | `shared/messages.ts` | The message catalogue: every toast the page shows and every error the server sends, each with an id, what it means and what to do. |
 | `shared/boardFile.ts` | What a Board's results file holds, as the page describes it to the server. |
 | `shared/meshes.ts` | Which files are meshes, and the line of Julia that shows one: a click on one is that line's figure (`POST /api/mesh` in `server/routes/runRoutes.ts`), kept until the file changes. |
@@ -148,7 +148,7 @@ and events back when something changes.
   the page that documents it (see [docs/technical/index.md](docs/technical/index.md)); the docs check fails without it.
 - **Change how code runs** (queueing, output, variables, debugging). `server/session.ts`; a run's figures, `server/figures.ts`. The Julia it sends is in `server/julia/`.
 - **Change file actions or which paths are allowed.** `server/folder.ts`; read-only examples in `server/examples.ts`.
-- **Change how a figure is drawn or saved.** `client/figure/`; the saved file is written by `POST /api/figure/save`. A change to `unpackScene` shows in `test/scene.test.ts`'s snapshots (`UPDATE_SCENES=1` rewrites them).
+- **Change how a figure is drawn or saved.** Drawn: the kit (`src/figure/`), which Julix pins; saved: `client/figure/`, and the file is written by `POST /api/figure/save`.
 - **Change something in the editor, file tree, plots, dialogs or settings window.** Usually the kit,
   `@paperboatlab/ui`; Julix pins it by commit in `package.json`.
 

@@ -6,6 +6,7 @@
 // `[extensions.julix] board`. Paperboat's results service writes the file (server/boardFile.ts); this says what is in
 // it, and is pure, so test/boardResults.test.ts runs it in Node.
 import { arrange, keptLayout, kitCards } from "@paperboatlab/ui/board";
+import { plotsOf, readFigure, type SceneAxis2D } from "@paperboatlab/ui/figure";
 import type { Plot2DLayer } from "@paperboatlab/ui/plot";
 import { csvLine, type TomlTable, tomlDate } from "@paperboatlab/ui/pbr";
 import { type ResultsValue, type SignalType, signalColumns, spell } from "@paperboatlab/ui/results";
@@ -20,8 +21,6 @@ import {
 } from "../../shared/boards.ts";
 import { seriesWidth } from "../../shared/series.ts";
 import { FIGURE, type SeriesEvent } from "../../shared/types.ts";
-import { plotsOf } from "../figure/layout.ts";
-import { type SceneAxis2D, unpackScene } from "../figure/scene.ts";
 import { toNumber, toNumbers } from "../../shared/numbers.ts";
 import { CARDS, CONSOLE, cardName } from "./model.ts";
 
@@ -139,11 +138,7 @@ class Made {
 
 /** The lines of a JulixPlot figure's plots (all of them, or plot `plot`), and whether it draws anything else. */
 function figureLines(pin: PinnedFigure, plot: number | undefined) {
-  const raw = (pin.scene ?? {}) as { scene?: Record<string, unknown>; buffers?: string };
-  const bin = raw.buffers ? atob(raw.buffers) : "";
-  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  const scene = unpackScene(raw.scene ?? {}, bytes);
-  const all = plotsOf(scene.layout);
+  const all = plotsOf(readFigure(pin.scene ?? {}).layout);
   const plots = plot ? all.slice(plot - 1, plot) : all;
   let other = false;
   const out: {
