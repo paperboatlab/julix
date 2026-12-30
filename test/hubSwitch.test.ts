@@ -10,6 +10,7 @@ import { WORKSPACE_HEADER, workspaceTag } from "../shared/workspaceTag.ts";
 import { type App, skip, startApp } from "./browser.ts";
 import { quietCli, tempDir } from "./helpers.ts";
 import { startServer } from "./server.ts";
+import { openStream } from "./stream.ts";
 
 /** Two hubs (or plain folders), alpha and beta, each with a run.jl of the given text. */
 function twoHubs(alpha = "x = 1\n", beta = "x = 1\n", hubs = true) {
@@ -64,10 +65,9 @@ test("a request for another folder or hub than the open one is refused, and noth
   try {
     // the events say which is open as they start, and at each switch
     let heard = "";
-    const stream = await fetch(`${at}/events`, { signal: events.signal });
+    const news = await openStream(`${at}/events`, { signal: events.signal });
     void (async () => {
-      for await (const chunk of stream.body as unknown as AsyncIterable<Uint8Array>)
-        heard += new TextDecoder().decode(chunk);
+      for await (const chunk of news.body) heard += new TextDecoder().decode(chunk);
     })().catch(() => {});
     const said = (e: object) => until(() => heard.includes(`data: ${JSON.stringify(e)}\n`), JSON.stringify(e));
     await said({ type: "folder", workspace: A, now: true });

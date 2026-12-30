@@ -11,6 +11,7 @@ import { openFiles } from "../server/openFiles.ts";
 import { serveShared } from "../server/shared.ts";
 import { tempDir } from "./helpers.ts";
 import { listening, portOf } from "./server.ts";
+import { openStream } from "./stream.ts";
 
 type Fields = Record<string, unknown>;
 
@@ -42,13 +43,13 @@ async function share(t: TestContext) {
       stream: AbortController;
     async function listen() {
       stream = new AbortController();
-      const response = await fetch(`${url}/events?window=${window}`, {
+      const response = await openStream(`${url}/events?window=${window}`, {
         headers,
         signal: AbortSignal.any([stream.signal, streams.signal]),
       });
       let text = "";
       void (async () => {
-        for await (const chunk of response.body!.pipeThrough(new TextDecoderStream())) {
+        for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
           text += chunk;
           const parts = text.split("\n\n");
           text = parts.pop()!;

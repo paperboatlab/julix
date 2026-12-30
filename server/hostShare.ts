@@ -5,6 +5,7 @@
 import http from "node:http";
 import type { Duplex } from "node:stream";
 import { findShare, passOn, passUpgrade, type RunningShare } from "@paperboatlab/collab/share";
+import { socketOnly } from "@paperboatlab/ui/app-server";
 import { runtimeDir } from "./control.ts";
 
 /** How often a share is looked for while a page is open. */
@@ -14,8 +15,8 @@ export class HostShare {
   private share: RunningShare | undefined;
   private count = 0;
   private looking: Promise<void> | undefined;
-  /** The share's event streams that are passed on to the page. */
-  private readonly streams = new Set<http.ServerResponse>();
+  /** The sockets of the share's event streams that are passed on to the page. */
+  private readonly streams = new Set<Duplex>();
   private readonly timer: NodeJS.Timeout;
   private readonly root: () => string | undefined;
   private readonly told: (share: number) => void;
@@ -69,7 +70,9 @@ export class HostShare {
       return this.pass(req, res, `/julix/${what}`);
     // where the page is, for the list of who is on the hub in any app: the share itself keeps that
     if (req.method === "POST" && what === "workspace") return this.pass(req, res, "/auth/workspace");
-    if (req.method === "GET" && what === "events" && id) return this.events(req, res, id);
+    // the event stream comes over a socket (upgrade): a page whose socket was not opened asks here whether to try again
+    if (req.method === "GET" && what === "events" && id)
+      return (await this.running()) ? void socketOnly(res) : gone(res);
     res.writeHead(404, { "content-type": "application/json" }).end("{}");
   }
 
@@ -80,24 +83,26 @@ export class HostShare {
     else gone(res);
   }
 
-  /** The page's event stream for its window `id`, under the name the host has in the share. */
-  private async events(req: http.IncomingMessage, res: http.ServerResponse, id: string) {
-    const share = await this.running(),
-      me = share && (await whoAmI(share));
-    if (!share || me === undefined || res.destroyed) return gone(res);
-    this.streams.add(res);
-    res.once("close", () => {
-      this.streams.delete(res);
-      void this.look(); // the share has ended, or let this stream alone go
-    });
-    passOn(share, `/julix/events?window=${id}&actor=${encodeURIComponent(me)}`, req, res);
+  /** The page's sockets for its window: `/api/live/socket`, and its event stream, `/api/live/events`. */
+  upgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer, url: URL) {
+    const id = windowOf(url);
+    if (!this.share || !id) return socket.destroy();
+    if (url.pathname === "/api/live/events") return void this.events(this.share, req, socket, head, id);
+    if (url.pathname !== "/api/live/socket") return socket.destroy();
+    passUpgrade(this.share, `/julix/socket?window=${id}`, req, socket, head);
   }
 
-  /** The page's WebSocket, `/api/live/socket?window=…`. */
-  upgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer, url: URL) {
-    const id = url.pathname === "/api/live/socket" && windowOf(url);
-    if (!this.share || !id) return socket.destroy();
-    passUpgrade(this.share, `/julix/socket?window=${id}`, req, socket, head);
+  /** The share's event stream for the window `id`, under the name the host has there. */
+  private async events(share: RunningShare, req: http.IncomingMessage, socket: Duplex, head: Buffer, id: string) {
+    socket.on("error", () => {});
+    const me = await whoAmI(share);
+    if (me === undefined || socket.destroyed) return socket.destroy();
+    this.streams.add(socket);
+    socket.once("close", () => {
+      this.streams.delete(socket);
+      void this.look(); // the share has ended, or let this stream alone go
+    });
+    passUpgrade(share, `/julix/events?window=${id}&actor=${encodeURIComponent(me)}`, req, socket, head);
   }
 
   stop() {

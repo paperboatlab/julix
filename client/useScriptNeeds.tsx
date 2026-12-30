@@ -325,17 +325,22 @@ export function useScriptNeeds(o: {
         )}
         {notice}
       </div>
-      {details && (
-        <Dialog
-          title={`${details.name} can't be installed`}
-          wide
-          onClose={() => setDetails(null)}
-          actions={<Key onClick={() => setDetails(null)}>Close</Key>}
-        >
-          <pre className="toast-details">{details.why}</pre>
-        </Dialog>
-      )}
+      {details && <NotInstalled name={details.name} why={details.why} onClose={() => setDetails(null)} />}
     </>
   );
   return { line, heard };
+}
+
+/** Details of a package that can't be installed: all of what the install said. */
+export function NotInstalled({ name, why, onClose }: { name: string; why: string; onClose: () => void }) {
+  return (
+    <Dialog
+      type="sheet"
+      title={`${name} can't be installed`}
+      onClose={onClose}
+      actions={<Key onClick={onClose}>Close</Key>}
+    >
+      <pre className="toast-details">{why}</pre>
+    </Dialog>
+  );
 }

@@ -1,9 +1,9 @@
 // A shared hub's pages when the host changes a person's right while they are open: they come back by themselves with
 // the new right, and what was typed stays, also what hadn't gone out. Paperboat ends that person's connections as it
 // changes the right; the test does that to the server's sockets. paperboatd and Julia are stand-ins (daemon.ts).
+import type { Duplex } from "node:stream";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import type http from "node:http";
 import type net from "node:net";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
@@ -181,16 +181,22 @@ test("a right changed while the page's stream stays open and silent: the page fo
 }, async (t) => {
   // a short beat: the page takes its stream for lost after three seconds
   const { d, people, shared, errors, context, window } = await hub(t, 1000);
-  const streams: http.ServerResponse[] = [];
+  const streams: Duplex[] = [];
   let asked = 0;
-  shared.server.prependListener("request", (req, res) => {
-    if (req.url?.startsWith("/api/events")) streams.push(res);
+  shared.server.prependListener("upgrade", (req, socket) => {
+    if (req.url?.startsWith("/api/events")) streams.push(socket);
+  });
+  shared.server.prependListener("request", (req) => {
     if (req.url === "/api/session") asked++;
   });
+  // what is written to them is taken and goes nowhere
   const silence = () => {
-    for (const res of streams.splice(0)) {
-      res.write = () => true;
-      res.end = () => res;
+    for (const socket of streams.splice(0)) {
+      socket.write = (_: unknown, then?: unknown) => {
+        if (typeof then === "function") then();
+        return true;
+      };
+      socket.end = () => socket;
     }
   };
   d.on.eval = (code: string) => (code.includes("holdit") ? new Promise<Record<string, string>>(() => {}) : undefined);
