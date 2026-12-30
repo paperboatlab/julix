@@ -375,9 +375,6 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     closed(paths: string[]) {
       if (path && paths.includes(path)) show(tabsReducer(tabs, { type: "tabs/close", paths }).current);
     },
-    async drop(dropped: File[], dir: string) {
-      for (const file of dropped) await addToHub(dir ? `${dir}/${file.name}` : file.name, file);
-    },
     saveAs() {
       if (path && session) saveAs(path, () => session.text, false);
     },

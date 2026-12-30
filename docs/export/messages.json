@@ -458,6 +458,25 @@
       "fix": "Choose another name."
     },
     {
+      "id": "julix.msg.add-name",
+      "level": "error",
+      "from": "server",
+      "title": "{path}: a name Julix doesn't take",
+      "params": {
+        "path": "the file or folder"
+      },
+      "meaning": "A file or folder dropped on Files can't be Git's own folder (.git) or what Paperboat keeps (.paperboat, .julix), nor have a line break or another control character in its name.",
+      "fix": "Rename it, then drop it again."
+    },
+    {
+      "id": "julix.msg.upload-too-large",
+      "level": "error",
+      "from": "server",
+      "title": "too large: 2 GiB at most",
+      "meaning": "Julix takes dropped files of up to 2 GiB.",
+      "fix": "Copy a larger file into the folder yourself."
+    },
+    {
       "id": "julix.msg.not-text",
       "level": "error",
       "from": "server",

@@ -53,6 +53,7 @@ export const GUEST: Record<string, "hub" | "julia" | "host" | "closed"> = {
   "PUT /api/file": "closed",
   "POST /api/new": "closed",
   "POST /api/mkdir": "closed",
+  "POST /api/upload": "closed",
   "POST /api/move": "closed",
   "POST /api/copy": "closed",
   "POST /api/saveas": "closed",

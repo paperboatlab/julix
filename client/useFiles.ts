@@ -11,7 +11,9 @@ import {
   type FileStep,
   type FileTreeHandle,
   type Moved,
+  sendFile,
   type TrashItem,
+  type TreeDrops,
 } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
 import { makeItem } from "@paperboatlab/ui/packages";
@@ -80,8 +82,6 @@ export type FilesOf = {
   guest?: {
     /** These tabs closed, their files in the trash. */
     closed: (paths: string[]) => void;
-    /** Files dropped from the computer into the folder `dir`. */
-    drop: (files: File[], dir: string) => Promise<void>;
   };
 };
 
@@ -187,6 +187,13 @@ export function useFiles(o: FilesOf) {
   const step = (s: FileStep) => {
     fileSteps.record(s);
     show(fileSteps.toast(s));
+  };
+  // files and folders dropped on the tree from outside are copied in
+  const drops: TreeDrops = {
+    history: fileSteps,
+    write: (path, file, job) =>
+      file ? api.addFile(path, (url, headers) => sendFile(url, file, { ...job, headers })) : api.addFolder(path),
+    added: () => void reload(),
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it, and the listed value is a trigger
   useEffect(() => {
@@ -417,11 +424,6 @@ export function useFiles(o: FilesOf) {
         onRedo: () => {
           void fileSteps.redo();
         },
-        // the guest's way to do what the host does in a file manager
-        ...(guest && {
-          // what was added before one failed shows too
-          onDropFiles: (files: File[], e?: FileEntry) => void guest.drop(files, into(e)).catch(fail).then(reload),
-        }),
       };
   // an example's: what would change it stays in the menu, off, saying why
   const menuFor = (e?: FileEntry, chosen?: FileEntry[]): MenuEntry[] => {
@@ -549,6 +551,7 @@ export function useFiles(o: FilesOf) {
     appLabels,
     askFolder,
     chosenFiles,
+    drops,
     fileSteps,
     making,
     menuFor,

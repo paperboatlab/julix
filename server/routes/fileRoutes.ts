@@ -8,6 +8,9 @@ import { say } from "../../shared/messages.ts";
 import { FolderError, hashOf } from "../folder.ts";
 import type { FolderCtx, Routes } from "./context.ts";
 
+/** The largest file a drop brings: a video from a lab camera, not a disk image (as Malachite's). */
+const UPLOAD_MAX = 2 ** 31;
+
 export const fileRoutes: Routes<FolderCtx> = {
   "GET /api/tree": async ({ folder }) => ({ files: folder.tree() }),
   "GET /api/file": async ({ q, folder }) => {
@@ -26,9 +29,17 @@ export const fileRoutes: Routes<FolderCtx> = {
     const p = folder.create(str("path"), typeof body.text === "string" ? body.text : "");
     return { path: p, expect: folder.stamp(p) };
   },
-  "POST /api/mkdir": async ({ str, folder }) => {
-    folder.mkdir(str("path"));
+  // `new`: a folder a drop on Files brings, refused where one is
+  "POST /api/mkdir": async ({ body, str, folder }) => {
+    if (body.new) folder.addFolder(str("path"));
+    else folder.mkdir(str("path"));
     return { path: str("path"), expect: folder.stamp(str("path")) };
+  },
+  // a file dropped on Files: its bytes are the request's body, streamed into a new file
+  "POST /api/upload": async ({ q, req, folder }) => {
+    const p = q("path");
+    await folder.addFile(p, req, UPLOAD_MAX).finally(() => req.resume());
+    return { path: p, expect: folder.stamp(p) };
   },
   "POST /api/copy": async ({ str, folder }) => {
     const p = folder.copyIn(str("from"), str("to"));
