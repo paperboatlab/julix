@@ -10,6 +10,7 @@ import type { Run, ServerEvent } from "../shared/types.ts";
 import { daemon } from "./daemon.ts";
 import { setEnv, tempDir } from "./helpers.ts";
 import { put } from "./hubFiles.ts";
+import { openStream } from "./stream.ts";
 
 type May = "run" | "edit";
 
@@ -75,11 +76,11 @@ async function hub(t: TestContext, execute: boolean, may: { ada?: May; bo?: May 
       async hear() {
         const stop = new AbortController();
         streams.push(stop);
-        const res = await fetch(`${base}/api/events?actor=${who}`, { headers, signal: stop.signal });
+        const res = await openStream(`${base}/api/events?actor=${who}`, { headers, signal: stop.signal });
         const heard: ServerEvent[] = [];
         void (async () => {
           let text = "";
-          for await (const part of res.body!.pipeThrough(new TextDecoderStream())) {
+          for await (const part of res.body.pipeThrough(new TextDecoderStream())) {
             text += part;
             const all = text.split("\n\n");
             text = all.pop()!;

@@ -146,7 +146,12 @@ async function fixture(t: TestContext, execute: boolean, articula = false) {
       if (r.method() === "POST") requests.push(path);
     });
     t.after(() => assert.deepEqual(desktop, []));
-    page.on("websocket", (s) => sockets.push(s));
+    // the live text's sockets, and the event streams, which only Julix's own run routes may open besides
+    page.on("websocket", (s) => {
+      const path = new URL(s.url()).pathname;
+      if (!path.endsWith("/events")) sockets.push(s);
+      else if (path.includes("/api/") && !path.endsWith("/julix/api/events")) desktop.push(path);
+    });
     const target = open === null ? url : `${url}?open=${encodeURIComponent(open)}`;
     await page.goto(target);
     await page.locator("input[name=name]").fill(name);
@@ -1273,6 +1278,7 @@ for (const { kind, text, eol } of replacements)
         replies.push({ status: response.status(), steps: request.postDataJSON().steps.length });
     });
     const observe = (socket: WebSocket) => {
+      if (socket.url().includes("/events")) return; // no requests go over an event stream
       const sent = new Map<string, number>();
       socket.on("framesent", ({ payload }) => {
         const frame = JSON.parse(payload.toString()) as SocketMessage;
@@ -1516,7 +1522,10 @@ test(
       const { actor } = await (await fetch("access")).json();
       const heard: string[] = [];
       Object.assign(window, { heard });
-      new EventSource(`api/events?actor=${actor}`).onmessage = (e) => heard.push(e.data);
+      const socket = new WebSocket(new URL(`api/events?actor=${actor}`, location.href.replace(/^http/, "ws")));
+      socket.onmessage = (e) => {
+        for (const line of String(e.data).split("\n")) if (line.startsWith("data: ")) heard.push(line.slice(6));
+      };
     });
     const first = await run(a, "shared = 6 * 7");
     assert.deepEqual([(await ended(b, first)).state, (await ended(b, first)).by], ["done", "Rae"]);

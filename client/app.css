@@ -183,31 +183,46 @@ body {
 }
 
 /* the console: the bottom panel, its strip at its foot (the kit's Panel `foot`), reaching the bay's edge a gutter past
-   where it ended, so it starts where it did; the screen meets the strip; hidden, the strip alone */
+   where it ended. Open, it is screen as a whole, the strip with it; hidden, the strip alone. It goes down to the bay's
+   edge with straight corners, and the frame's strip beside it keeps one curve there, ending where its side comes down */
 .cons {
   height: calc(220px + var(--gutter));
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 } /* the kit's bottom Panel slides it to its strip when hidden */
+.mid.bay:has(> .cons) {
+  border-bottom-left-radius: calc(var(--gutter) + 1px);
+  border-bottom-right-radius: calc(var(--gutter) + 1px);
+}
+.cons:not(.hidden) {
+  background: var(--surface-screen);
+}
 .cons-name {
   font: 600 var(--size-sm) var(--font-display);
+}
+/* REPL and the hide key on the screen */
+.cons:not(.hidden) .pb-foot-strip :is(.cons-name, .hide-key) {
+  color: var(--text-on-screen-muted);
+}
+.cons:not(.hidden) .pb-foot-strip :is(.cons-name, .hide-key):hover {
+  color: var(--text-on-screen);
+  background: var(--screen-line);
+}
+.cons:not(.hidden) .pb-foot-strip :is(.cons-name, .hide-key):focus-visible {
+  outline-color: var(--text-on-screen);
 }
 .cbody {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  margin: 8px;
-  border-radius: var(--radius-md);
-  background: var(--surface-screen);
   color: var(--text-on-screen);
   font: var(--size-xs) / 1.55 var(--font-mono);
-}
-.cons .cbody {
-  margin-bottom: 0;
 }
 .clines {
   flex: 1;
   overflow: auto;
-  padding: 8px 12px 2px;
+  padding: 16px 20px 2px;
 }
 .clines pre {
   margin: 0;
@@ -246,7 +261,7 @@ body {
   color: var(--accent-on-screen);
 }
 .hint {
-  padding: 2px 12px;
+  padding: 2px 20px;
   color: var(--text-on-screen-muted);
   font-size: var(--size-meta);
   white-space: pre-wrap;
@@ -258,7 +273,7 @@ body {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 4px 12px 8px;
+  padding: 4px 20px 8px;
 }
 .cin input {
   flex: 1;

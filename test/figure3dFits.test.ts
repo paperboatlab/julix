@@ -125,3 +125,31 @@ test("the small cube of a 3D figure names the axes as the figure has them", { sk
     await app.close();
   }
 });
+
+test("a narrow 3D figure's foot shows the angles whole", { skip, timeout: 120_000 }, async () => {
+  const { app, page } = await surface();
+  try {
+    // as narrow as the foot gets with several axes side by side: no room for the angles beside the tools
+    await page.locator(".fig-ax3-foot").evaluate((f: HTMLElement) => {
+      f.style.width = "180px";
+    });
+    await page.locator(".view-cube").waitFor();
+    const at = await page.locator(".fig-ax3-foot").evaluate((foot) => {
+      const readout = foot.querySelector<HTMLElement>(".pb-plot2d-readout")!;
+      const tools = foot.querySelector(".fig-ax3-tools")!.getBoundingClientRect();
+      const angles = foot.querySelector(".fig-ax3-angles")!;
+      const at = angles.getBoundingClientRect();
+      // the readout is set to its end, so what doesn't fit is cut off at its start
+      return {
+        text: angles.textContent,
+        cut: Math.round(readout.getBoundingClientRect().left - at.left),
+        under: at.top >= tools.bottom,
+      };
+    });
+    assert.ok(at.text, `the angles are written: ${JSON.stringify(at)}`);
+    assert.ok(at.cut <= 0 && at.under, `whole, under the tools: ${JSON.stringify(at)}`);
+    if (process.env.SHOT) await page.locator(".fig-ax3-foot").screenshot({ path: process.env.SHOT });
+  } finally {
+    await app.close();
+  }
+});

@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { skip, startApp } from "./browser.ts";
 import { quietCli, tempDir } from "./helpers.ts";
 import { startServer } from "./server.ts";
+import { openStream } from "./stream.ts";
 
 /** A paperboatd that answers `subscribe`, leaves `acquire` waiting (a start in progress) and says what `say` is given. */
 async function daemon(sock: string) {
@@ -48,7 +49,7 @@ async function daemon(sock: string) {
  *  when it reconnects. */
 async function page(url: string, lastId?: string) {
   const stop = new AbortController();
-  const res = await fetch(`${url}events`, {
+  const res = await openStream(`${url}events`, {
     signal: stop.signal,
     headers: lastId ? { "last-event-id": lastId } : {},
   });
@@ -67,7 +68,7 @@ async function page(url: string, lastId?: string) {
   (async () => {
     let buf = "";
     const text = new TextDecoder();
-    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+    for await (const chunk of res.body) {
       buf += text.decode(chunk, { stream: true });
       for (let i = buf.indexOf("\n\n"); i >= 0; i = buf.indexOf("\n\n")) {
         for (const line of buf.slice(0, i).split("\n")) {

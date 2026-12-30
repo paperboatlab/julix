@@ -308,10 +308,10 @@ test(
  *  read them last. */
 const deafToBoards = (page: Page) =>
   page.evaluate(() => {
-    for (const s of (window as unknown as { __streams: EventSource[] }).__streams) {
+    for (const s of (window as unknown as { __streams: WebSocket[] }).__streams) {
       const heard = s.onmessage;
-      s.onmessage = function (this: EventSource, m: MessageEvent) {
-        if (JSON.parse(m.data)?.type === "boards") return;
+      s.onmessage = function (this: WebSocket, m: MessageEvent) {
+        if (String(m.data).includes('data: {"type":"boards"')) return;
         heard?.call(this, m);
       };
     }

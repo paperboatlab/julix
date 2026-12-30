@@ -2,6 +2,7 @@
 // who the server is ({type: "server", id}, the kit's ServerHello), a new id each time a server starts. A window whose
 // stream reconnects to another id (its session stopped, then another took the port) says so (the kit's ServerGone)
 // instead of carrying on with the old folder.
+import type { Duplex } from "node:stream";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,13 +11,14 @@ import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 import { skip, portOf, startApp } from "./browser.ts";
 import { tempDir, fakeCli } from "./helpers.ts";
+import { openStream } from "./stream.ts";
 
 async function hello(base: string): Promise<unknown> {
   const stop = new AbortController(),
     late = setTimeout(() => stop.abort(), 5000); // a server that says nothing
   try {
-    const r = await fetch(`${base}/events`, { signal: stop.signal });
-    const reader = r.body!.getReader(),
+    const r = await openStream(`${base}/events`, { signal: stop.signal });
+    const reader = r.body.getReader(),
       dec = new TextDecoder();
     let text = "";
     for (;;) {
@@ -83,6 +85,8 @@ test('in the page: behind "Julix stopped" no command runs, nothing is written in
   const one = app.server,
     port = portOf(one);
   let two: typeof one | undefined;
+  const upgraded = new Set<Duplex>();
+  one.on("upgrade", (_, socket) => upgraded.add(socket));
   try {
     const page = await app.page({ viewport: { width: 1280, height: 860 } });
     await page.getByRole("treeitem", { name: /plot\.jl/ }).click();
@@ -90,6 +94,7 @@ test('in the page: behind "Julix stopped" no command runs, nothing is written in
     await page.locator(".cm-content").click();
     const closed = new Promise((r) => one.close(r)); // its session stopped
     one.closeAllConnections();
+    for (const socket of upgraded) socket.destroy(); // as its process ending does
     await closed;
     two = serve(jx2, { port, control: new Control(path.join(tmp, "two.sock"), false) }).server; // another takes the port
     await new Promise((r) => two!.once("listening", r));

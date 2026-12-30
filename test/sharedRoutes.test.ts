@@ -15,6 +15,7 @@ import { GUEST, guestRoute } from "../server/sharedRoutes.ts";
 import type { ServerEvent } from "../shared/types.ts";
 import { quietCli, setEnv, tempDir } from "./helpers.ts";
 import { boardNamed, noService, startService, titleOf } from "./pbrService.ts";
+import { openStream } from "./stream.ts";
 
 test("every route of the desktop is listed for a shared hub, and only the open ones answer there", () => {
   assert.deepEqual(Object.keys(GUEST).sort(), [...ROUTES].sort());
@@ -47,7 +48,9 @@ async function shared(t: TestContext, execute: boolean, home?: string) {
       body: method === "GET" ? undefined : JSON.stringify(body),
     });
   };
-  return { asks, folder, user, signOut: () => (signedIn = false) };
+  /** An event stream of the hub, as their page opens one. */
+  const hears = (at: string) => openStream(`http://127.0.0.1:${port}${at}`);
+  return { asks, hears, folder, user, signOut: () => (signedIn = false) };
 }
 
 test("without the permission to run code, only the hub's own routes answer a guest", async (t) => {
@@ -72,9 +75,8 @@ test("where the host's home folder is, a guest is never told, also with the perm
 });
 
 test("a guest who may only edit makes, renames and removes the hub's Boards, as the desktop does", async (t) => {
-  const { asks, folder } = await shared(t, false);
-  const events = await asks("GET /api/events");
-  const reader = (events.body as ReadableStream<Uint8Array>).getReader();
+  const { asks, hears, folder } = await shared(t, false);
+  const reader = (await hears("/api/events")).body.getReader();
   t.after(() => void reader.cancel());
   const board = { name: "Plots", columns: 6, cards: [] };
   const made = await (await asks("PUT /api/boards/plots", { board, rev: null, fresh: true })).json();
@@ -123,9 +125,8 @@ test("a Board or a pinned card that links out of the hub shows a guest nothing",
 test("nothing the Boards answer or tell a guest holds where the hub is, also when a write fails", {
   skip: process.getuid?.() === 0 && "root writes anywhere",
 }, async (t) => {
-  const { asks, folder } = await shared(t, false);
-  const events = await asks("GET /api/events");
-  const reader = (events.body as ReadableStream<Uint8Array>).getReader();
+  const { asks, hears, folder } = await shared(t, false);
+  const reader = (await hears("/api/events")).body.getReader();
   t.after(() => void reader.cancel());
   let said = "";
   const ask = async (route: string, body?: object) => {
@@ -179,7 +180,7 @@ test("a guest reads the results files the hub shows, for as long as they are let
   skip: noService,
 }, async (t) => {
   await withService(t);
-  const { asks, folder, signOut } = await shared(t, false);
+  const { asks, hears, folder, signOut } = await shared(t, false);
   const status = async (route: string, body?: object) => (await asks(route, body)).status;
   assert.equal(await status(SAVE, { path: "runs/shown.pbr", results: boardNamed("Shown") }), 200);
   const at = (rel: string) => path.join(folder.root, rel);
@@ -198,9 +199,9 @@ test("a guest reads the results files the hub shows, for as long as they are let
   assert.equal(await status(MANIFEST("runs/shown.pbr").replace("manifest", "roots")), 403);
 
   // the news of a folder ends as the person is let in no more
-  const news = await asks("GET /__paperboat/pbr/events?dir=runs");
+  const news = await hears("/__paperboat/pbr/events?dir=runs");
   assert.equal(news.status, 200);
-  const reader = (news.body as ReadableStream<Uint8Array>).getReader();
+  const reader = news.body.getReader();
   t.after(() => reader.cancel().catch(() => {}));
   signOut();
   assert.equal(await status(MANIFEST("runs/shown.pbr")), 401);
@@ -417,10 +418,10 @@ test("a guest's run says who started it, and what it leaves is kept in the share
 
 test("the session's events end once the permission to run code is taken away", { timeout: 20000 }, async (t) => {
   figureJulia(t);
-  const { asks, user } = await shared(t, true);
-  const stream = await asks("GET /api/events");
+  const { hears, user } = await shared(t, true);
+  const stream = await hears("/api/events");
   assert.equal(stream.status, 200);
-  const reader = (stream.body as ReadableStream<Uint8Array>).getReader();
+  const reader = stream.body.getReader();
   let text = "";
   while (!text.includes('"type":"session"')) text += new TextDecoder().decode((await reader.read()).value);
   user.execute = false;

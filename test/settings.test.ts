@@ -7,6 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fakeCli, tempDir } from "./helpers.ts";
 import { startServer } from "./server.ts";
+import { openStream } from "./stream.ts";
 
 test("settings.json: the file as it is, a per-key patch, and every change pushed to the page", {
   skip: process.platform === "win32",
@@ -70,8 +71,8 @@ console.log(JSON.stringify(s));
 
     // another app writes the file (as the servers do: a temp file renamed over it): the page hears the file as it is
     const got: unknown[] = [];
-    const r = await fetch(`${base}/events`, { signal: events.signal });
-    const reader = r.body!.getReader(),
+    const r = await openStream(`${base}/events`, { signal: events.signal });
+    const reader = r.body.getReader(),
       dec = new TextDecoder();
     void (async () => {
       try {

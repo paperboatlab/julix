@@ -288,9 +288,9 @@ test("both changed one line before the host's editor was on the share's copy: th
   const held = new Promise<void>((done) => {
     release = done;
   });
-  await host.route("**/api/live/events*", async (route) => {
+  await host.routeWebSocket("**/api/live/events*", async (ws) => {
     await held;
-    await route.continue();
+    ws.connectToServer();
   });
   await type(host, 0, " by the host");
   const gate = await w.share();
@@ -546,6 +546,59 @@ for (const read of ["before", "after"] as const)
       await shows(host, mine.replace("# one", "# one seen by the host"));
     },
   );
+
+// Restore reads the script, and the change on disk asks for it again. The later answer may hold the file as it was when
+// the page took the share's copy and sent it what was typed meanwhile.
+test(
+  "an older read of the restored script, answered once the page is on the share's copy, takes no words",
+  options,
+  async (t) => {
+    const w = await hub(t);
+    const gate = await w.share();
+    const host = await w.host();
+    const live = onShare(host);
+    const rae = await w.guest(gate, "Rae");
+    await live;
+    await trash(rae);
+    await inTrash(host).waitFor();
+    await type(host, 2, " typed in the trash");
+    const mine = start.replace("# two", "# two typed in the trash");
+    await shows(host, mine);
+    // the first read is answered once the second is asked for; the second with what the file holds then, without those
+    // words, and only once they are in it
+    let reads = 0;
+    let second = () => {},
+      answer = () => {};
+    const asked = new Promise<void>((resolve) => {
+        second = resolve;
+      }),
+      wordsIn = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+    await host.route(
+      (url) => url.pathname === "/api/file",
+      async (route) => {
+        const read = route.request().method() === "GET" ? ++reads : 0;
+        if (read === 1) await Promise.race([asked, delay(5000)]);
+        if (read !== 2) return route.continue();
+        const response = await route.fetch();
+        second();
+        await wordsIn;
+        await route.fulfill({ response });
+      },
+    );
+    await restore(host);
+    await until(
+      () => w.scripts().includes(script) && w.file() === mine,
+      () => `${w.scripts()}\n${w.scripts().includes(script) && w.file()}`,
+    );
+    assert.ok(reads > 1, "the script was read once: the case didn't happen");
+    answer();
+    await delay(1500);
+    await shows(host, mine);
+    assert.equal(w.file(), mine);
+  },
+);
 
 for (const when of ["after", "before"] as const)
   test(

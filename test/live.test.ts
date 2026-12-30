@@ -464,7 +464,7 @@ for (const outcome of ["success", "retry", "newer"])
         else if (outcome !== "success" || typeof msg !== "string" || !msg.includes('"live-saved"')) ws.send(msg);
       });
     });
-    const connected = b.waitForEvent("websocket");
+    const connected = b.waitForEvent("websocket", (s) => s.url().includes("/socket?"));
     await b.reload();
     await connected;
     await b.getByText("saved", { exact: true }).waitFor();
@@ -1295,23 +1295,26 @@ test("a tab follows its file's new name, with the caret and what was typed", { s
   await saved(b);
 });
 
-/** A window that takes one channel's messages `ms` late, in their order; `html[data-socket]` once its socket is open. */
-const late = (channel: "EventSource" | "WebSocket", ms: number) => async (page: import("playwright-core").Page) => {
+/** A window that takes the messages of its event streams, or of its live socket, `ms` late, in their order;
+ *  `html[data-socket]` once the live socket is open. */
+const late = (channel: "events" | "live", ms: number) => async (page: import("playwright-core").Page) => {
   await page.addInitScript(
-    ([name, ms]) => {
-      const Base = (window as any)[name];
-      const held = (f: (e: Event) => void) => (e: Event) => void setTimeout(() => f(e), ms);
-      (window as any)[name] = class extends Base {
-        constructor(...args: unknown[]) {
-          super(...args);
-          if (name === "WebSocket")
-            super.addEventListener("open", () => document.documentElement.setAttribute("data-socket", ""));
+    ([slow, ms]) => {
+      const Base = window.WebSocket;
+      const held = (f: (e: Event) => void) => (e: Event) => void setTimeout(() => f(e), ms as number);
+      (window as any).WebSocket = class extends Base {
+        readonly slow: boolean;
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          const events = new URL(url, location.href).pathname.endsWith("/events");
+          this.slow = events === (slow === "events");
+          if (!events) super.addEventListener("open", () => document.documentElement.setAttribute("data-socket", ""));
         }
         set onmessage(f: ((e: Event) => void) | null) {
-          super.onmessage = f && held(f.bind(this));
+          super.onmessage = f && (this.slow ? held(f.bind(this)) : f);
         }
-        addEventListener(type: string, f: (e: Event) => void, o?: unknown) {
-          super.addEventListener(type, type === "message" ? held(f.bind(this)) : f, o);
+        addEventListener(type: string, f: any, o?: any) {
+          super.addEventListener(type, this.slow && type === "message" ? held(f.bind(this)) : f, o);
         }
       };
     },
@@ -1324,7 +1327,7 @@ test("words typed before a window has heard of the new name reach it", { skip },
   const w = await windows();
   t.after(() => w.close());
   const a = await w.open("Rae", 1),
-    b = await w.open("Sam", 2, late("EventSource", 2000));
+    b = await w.open("Sam", 2, late("events", 2000));
   const saved = async (p: typeof a) => p.getByText("saved", { exact: true }).waitFor();
   await saved(b);
   await a.locator(".cm-content").focus();
@@ -1341,7 +1344,7 @@ test("words sent before a rename that come after it reach the window", { skip },
   const w = await windows();
   t.after(() => w.close());
   const a = await w.open("Rae", 1),
-    b = await w.open("Sam", 2, late("WebSocket", 5000));
+    b = await w.open("Sam", 2, late("live", 5000));
   const saved = async (p: typeof a) => p.getByText("saved", { exact: true }).waitFor();
   await b.locator("html[data-socket]").waitFor();
   await a.locator(".cm-content").focus();

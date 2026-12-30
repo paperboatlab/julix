@@ -26,8 +26,8 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Julix's 
       // a window of its own (no storage shared with the others)
       const page = await app.page({ go: false });
       let streams = 0;
-      page.on("request", (q) => {
-        if (new URL(q.url()).pathname === "/events") streams++;
+      page.on("websocket", (s) => {
+        if (new URL(s.url()).pathname === "/events") streams++;
       });
       await page.goto(url);
       await page
