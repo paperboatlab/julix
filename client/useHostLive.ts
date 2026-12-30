@@ -430,6 +430,7 @@ export function useHostLive(o: {
     // a file in the trash or gone has nothing to join
     !o.docs.astray(o.current) &&
     doc?.path === o.current &&
+    !doc.left &&
     !doc.notText &&
     !o.theirs &&
     !o.held.current;
