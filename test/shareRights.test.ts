@@ -1,5 +1,5 @@
 // A shared hub whose Paperboat says each person's right (server/gateway.ts, shared.ts): who may run code runs it, who
-// may only edit starts nothing and hears nothing of the session, and a right taken away ends what waits and leaves
+// may only edit starts nothing and hears nothing of the session, and a right taken away ends what waits and stops
 // what runs. paperboatd and Julia are stand-ins (daemon.ts).
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -169,12 +169,19 @@ test("who may run code runs it; who may only edit starts nothing and hears nothi
   );
 });
 
-test("a right taken away ends what waits, lets what runs finish, and is given back", async (t) => {
+test("a right taken away ends what waits, stops what runs, and is given back", async (t) => {
   const h = await hub(t, false, { ada: "run", bo: "run" });
   const ada = h.as("ada"),
     bo = h.as("bo"),
     watch = await bo.hear();
-  // two parts: the run goes on past its clear(), which is the same run
+  // an interrupted Julia is back from what it held
+  let interrupts = 0;
+  h.daemon.on.control = (op) => {
+    if (op !== "interrupt") return;
+    interrupts++;
+    h.go();
+  };
+  // two parts: what comes after its clear() is the same run
   const slow = "slow = 1\nclear()\nafter = 2";
   assert.equal((await ada.run(slow)).status, 200);
   await until(() => h.ran.includes("slow = 1"));
@@ -183,9 +190,9 @@ test("a right taken away ends what waits, lets what runs finish, and is given ba
   assert.equal(await ada.execute(), false);
   assert.equal((await ada.run("no = 1")).status, 403);
   assert.equal((await ada.post("/api/interrupt")).status, 403);
-  h.go();
-  await until(() => state(watch, slow) === "done" && state(watch, "waits = 1") === "failed");
-  assert.deepEqual(h.ran, ["slow = 1", "after = 2"]);
+  await until(() => state(watch, slow) === "failed" && state(watch, "waits = 1") === "failed");
+  assert.equal(interrupts, 1);
+  assert.deepEqual(h.ran, ["slow = 1"]);
   h.people.get("ada")!.may = "run";
   assert.equal((await ada.run("again = 1")).status, 200);
   await until(() => state(watch, "again = 1") === "done");

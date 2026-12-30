@@ -460,6 +460,84 @@ test("a variable's change that waits is not made once its person may not run cod
   assert.ok(!sent.some((code) => code.includes("gain")), "nothing of the change reached Julia");
 });
 
+test("a script stops once its person is out or may run no more, and nobody else's does", {
+  timeout: 30000,
+}, async (t) => {
+  // Julia that holds a script whose code begins "long" until it is interrupted
+  let interrupt = () => {};
+  t.mock.method(Control.prototype, "call", async (op: string) => {
+    if (op === "interrupt") interrupt();
+    return {};
+  });
+  t.mock.method(
+    JuliaSession.prototype as unknown as { open: () => unknown },
+    "open",
+    async function (this: JuliaSession) {
+      const request = async (op: string, args?: { code?: string }) => {
+        if (args?.code?.startsWith("long"))
+          await new Promise<void>((_, stopped) => (interrupt = () => stopped(new Error("interrupted"))));
+        return op === "variables" ? [] : {};
+      };
+      const s = { source: "a.jl", lease: { id: "test-lease" }, rt: { request, close: () => {} } };
+      this.state = "running";
+      (this as unknown as { session: Promise<unknown> }).session = Promise.resolve(s);
+      return s;
+    },
+  );
+  const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "guest-stop-")), { hub: true });
+  t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
+  folder.create(".paperboat/hub.toml", 'schema = 3\nname = "Test"\nid = "h_guest"\n');
+  const rae: Access = { session: "r", name: "Rae", color: 1, execute: true };
+  const sam: Access = { session: "s", name: "Sam", color: 2, execute: true };
+  const inHub = new Map([
+    ["rae", rae],
+    ["sam", sam],
+    ["pat", { session: "p", name: "Pat", color: 3, execute: true }], // who looks on
+  ]);
+  const mount = serveShared(folder, (req) => inHub.get(String(req.headers["x-who"])), new Control());
+  t.after(() => mount.close());
+  await new Promise((done) => mount.server.on("listening", done));
+  const at = `http://127.0.0.1:${(mount.server.address() as { port: number }).port}`;
+  const run = async (who: string, code: string) => {
+    const answer = await fetch(`${at}/api/run`, {
+      method: "POST",
+      headers: { origin: at, "x-who": who, "content-type": "application/json" },
+      body: JSON.stringify({ kind: "console", code }),
+    });
+    assert.equal(answer.status, 200);
+  };
+  const states = async () => {
+    const answer = await fetch(`${at}/api/runs`, { headers: { "x-who": "pat" } });
+    return ((await answer.json()) as { state: string }[]).map((r) => r.state).join(" ");
+  };
+  const until = async (want: string) => {
+    for (let i = 0; (await states()) !== want; i++) {
+      assert.ok(i < 500, `${await states()}, not ${want}`);
+      await delay(10);
+    }
+  };
+  await run("rae", "long1()");
+  await run("sam", "long2()");
+  await until("running queued");
+
+  // a window that is closed, or has lost its line, leaves the script going
+  const window = new AbortController();
+  await fetch(`${at}/api/events`, { headers: { "x-who": "rae" }, signal: window.signal });
+  window.abort();
+  await delay(1500);
+  assert.equal(await states(), "running queued");
+
+  rae.execute = false; // her right ends: hers stops, and the next one's turn comes
+  await until("failed running");
+  await delay(1500);
+  assert.equal(await states(), "failed running", "somebody else's goes on");
+
+  rae.execute = true;
+  await run("rae", "next()");
+  inHub.delete("sam"); // signed out, or taken out by the host: the share knows them no more
+  await until("failed failed done");
+});
+
 test("same-second desktop and shared figures and records survive reopening", async (t) => {
   const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "guest-runs-")), { hub: true });
   t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
