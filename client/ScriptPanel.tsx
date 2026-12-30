@@ -219,6 +219,7 @@ export function ScriptPanel({
         )}
         {doc &&
           doc.path === current &&
+          !doc.left &&
           (mediaOf(doc.path) === "image" ? (
             <p className="empty-state">An image: Julix edits scripts and text.</p>
           ) : doc.notText ? (

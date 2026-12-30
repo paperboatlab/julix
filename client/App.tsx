@@ -805,7 +805,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     shared: guest ? { me: guest.me, others: guest.others } : undefined,
     asking,
     draftRef,
-    doc,
+    doc: doc?.left ? null : doc,
     save,
     keep,
     textNow,

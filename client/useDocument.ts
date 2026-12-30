@@ -232,7 +232,7 @@ export function useDocument(o: DocumentOf) {
           if (draftRef.current === null) {
             // answered before the script's first read: it is shown from this one, and that one's answer isn't used
             const doc = docRef.current;
-            if (doc?.path !== p || doc.notText || doc.text !== d.text) fromDisk(d);
+            if (doc?.path !== p || doc.left || doc.notText || doc.text !== d.text) fromDisk(d);
             // the same text in a file that was away meanwhile (trashed, then restored): known again
             else if (!doc.hash) {
               docRef.current = d;
@@ -466,6 +466,9 @@ export function useDocument(o: DocumentOf) {
       putDraft(null);
       void save(was, t);
     }
+    // the script left is held till the next one has come, for what the page says round it, but it is not the shown one
+    // again till the disk answers: it showed as it was, and what was typed into it went with the answer
+    setDoc((d) => (d && d.path !== current ? { ...d, left: true } : d));
     if (ws) load(current);
   }, [ws, current, load]);
   // before a script with unsaved typing closes, alone or with its folder or hub, Unsaved asks: Save, Don't save,
