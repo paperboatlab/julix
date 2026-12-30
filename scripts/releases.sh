@@ -7,4 +7,4 @@ SIMPLICIAL_VERSION=${SIMPLICIAL_VERSION:-v0.14.1}
 # No release reads the event streams over a WebSocket yet, so the shared hub's tests build these two from commits:
 # Paperboat's gateway (until 0.20.0) and Malachite (until its next release)
 PAPERBOAT_GATEWAY_REF=${PAPERBOAT_GATEWAY_REF:-500a7f6e8bc2d604339829bb876fe841ebd7fdba}
-MALACHITE_REF=${MALACHITE_REF:-81a0cf3206311bdeb7d56955183493b247a143f9}
+MALACHITE_REF=${MALACHITE_REF:-ae07ff60c7cf406de3e39b88b5060efff59c6df9}
