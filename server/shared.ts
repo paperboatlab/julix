@@ -20,6 +20,7 @@ import { unplaced } from "./paths.ts";
 import { guestRoute, HUB, TOLD } from "./sharedRoutes.ts";
 import { exampleFiles, sharedExamples } from "./sharedExamples.ts";
 import { say } from "../shared/messages.ts";
+import { closeUpgraded } from "./closeUpgraded.ts";
 import type { Control } from "./control.ts";
 import { type Folder, FolderError, identity, nodeOf } from "./folder.ts";
 import type { Entry, ServerEvent } from "../shared/types.ts";
@@ -432,6 +433,7 @@ export function serveShared(
     }
   };
   const server = http.createServer(handle);
+  closeUpgraded(server);
   const reading = new Map<http.ServerResponse, () => boolean>();
   const pbr = pbrRelay(server, { folder: folder.root, write: false });
   server.on("upgrade", (req, socket, head) => {

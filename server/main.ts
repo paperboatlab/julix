@@ -8,6 +8,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Boards, boardsOf } from "./boards.ts";
+import { closeUpgraded } from "./closeUpgraded.ts";
 import { Control } from "./control.ts";
 import { EngineState } from "./engineState.ts";
 import { Examples, scratchFor } from "./examples.ts";
@@ -478,6 +479,7 @@ export function serve(
   };
   const server = http.createServer(handle);
   ownUserOnly(server, "Julix");
+  closeUpgraded(server);
   // the sockets: each event stream, and the live ones of a shared hub. A browser lets any page open one: only this
   // server's own page may
   server.on("upgrade", (req, socket, head) => {

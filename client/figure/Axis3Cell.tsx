@@ -191,7 +191,7 @@ function Axis3Foot({
           ⌂
         </button>
       </div>
-      <div className={`pb-plot2d-readout${picked ? " pinned" : ""}`}>
+      <div className={`pb-plot2d-readout with-note${picked ? " pinned" : ""}`}>
         {picked ? (
           <span className="fig-ax3-pick">
             <i className="pb-plot2d-pin-dot" aria-hidden />
