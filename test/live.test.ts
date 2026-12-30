@@ -969,48 +969,63 @@ test("peer anchors follow both views across wrapping, scroll, expiry, switches a
       p === a ? 100 : 35,
     );
   }
-  const coord = async (p: typeof a, index: number) =>
+  // where the words are and, when a mark is asked about, where it is: read together, so that both are of one layout
+  const coord = async (p: typeof a, index: number, mark?: string) =>
     p
       .locator(".cm-line")
       .filter({ hasText: "abcd" })
-      .evaluate((el, offset) => {
-        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        let node = walker.nextNode();
-        while (node && offset > (node.textContent?.length ?? 0)) {
-          offset -= node.textContent?.length ?? 0;
-          node = walker.nextNode();
-        }
-        if (!node) throw new Error("Missing code");
-        const r = document.createRange();
-        r.setStart(node, offset);
-        r.collapse(true);
-        const box = r.getBoundingClientRect();
-        return { x: box.x, y: box.y + box.height / 2, bottom: box.bottom };
-      }, index);
+      .evaluate(
+        (el, { offset, mark }) => {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          let node = walker.nextNode();
+          while (node && offset > (node.textContent?.length ?? 0)) {
+            offset -= node.textContent?.length ?? 0;
+            node = walker.nextNode();
+          }
+          if (!node) throw new Error("Missing code");
+          const r = document.createRange();
+          r.setStart(node, offset);
+          r.collapse(true);
+          const box = r.getBoundingClientRect();
+          const shown = mark ? document.querySelector(mark)?.getBoundingClientRect() : undefined;
+          return {
+            x: box.x,
+            y: box.y + box.height / 2,
+            bottom: box.bottom,
+            mark: shown && { left: shown.left, top: shown.top, width: shown.width, height: shown.height },
+            // said when a mark stays away: whether the editor moved or scrolled
+            editorTop: document.querySelector(".cm-editor")?.getBoundingClientRect().top,
+            scrollTop: document.querySelector(".cm-scroller")?.scrollTop,
+          };
+        },
+        { offset: index, mark },
+      );
   async function point(from: typeof a, to: typeof a, name: string) {
     const start = await coord(from, 115);
     await from.mouse.move(start.x + 1, start.y);
     await from.mouse.click(start.x + 1, start.y);
     await from.keyboard.press("Shift+ArrowLeft");
     await from.keyboard.press("Shift+ArrowLeft");
-    const pos = await coord(to, 115);
-    const caret = await coord(to, 113);
-    for (const [mark, expected] of [
-      ["pointer", pos],
-      ["caret", caret],
+    for (const [mark, index] of [
+      ["pointer", 115],
+      ["caret", 113],
     ] as const) {
-      const target = to.locator(mark === "pointer" ? ".peer-pointer" : `.pb-text-peer-${mark}`);
+      const selector = mark === "pointer" ? ".peer-pointer" : `.pb-text-peer-${mark}`;
+      const target = to.locator(selector);
       await target.waitFor();
-      await to.waitForFunction(
-        ({ mark, x, y, bottom }) => {
-          const r = document
-            .querySelector(mark === "pointer" ? ".peer-pointer" : `.pb-text-peer-${mark}`)
-            ?.getBoundingClientRect();
-          if (mark === "pointer") return !!r && Math.abs(r.left + r.width / 2 - x) < 3 && Math.abs(r.top - bottom) < 2;
-          return !!r && Math.abs(r.left - x) < 3 && Math.abs(r.top + r.height / 2 - y) < 4;
-        },
-        { mark, ...expected },
-      );
+      // the words are read again each time: a line that comes over the editor or a scroll that is put back moves them,
+      // and the mark with them
+      for (const end = Date.now() + 7500; ; await new Promise((r) => setTimeout(r, 50))) {
+        const at = await coord(to, index, selector);
+        const r = at.mark;
+        const there =
+          !!r &&
+          (mark === "pointer"
+            ? Math.abs(r.left + r.width / 2 - at.x) < 3 && Math.abs(r.top - at.bottom) < 2
+            : Math.abs(r.left - at.x) < 3 && Math.abs(r.top + r.height / 2 - at.y) < 4);
+        if (there) break;
+        assert.ok(Date.now() < end, `${name}'s ${mark} is not at its words: ${JSON.stringify(at)}`);
+      }
       assert.equal(await target.getAttribute("data-name"), name);
     }
     await to.locator(".pb-text-peer-selection").first().waitFor();
