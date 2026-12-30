@@ -91,7 +91,7 @@ test("the line says what a script needs, installs one and all, says a refusal, a
     await row("CSV").getByRole("button", { name: "Details" }).click();
     const details = page.getByRole("dialog", { name: "CSV can't be installed" });
     await details.getByText("it conflicts with your packages").waitFor();
-    await details.getByRole("button", { name: "Close" }).last().click();
+    await details.getByRole("button", { name: "Close" }).click();
     await details.waitFor({ state: "detached" });
 
     // ×: gone till the script shows again, and then with the refusal still said and its Install key again
