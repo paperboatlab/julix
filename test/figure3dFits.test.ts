@@ -79,7 +79,7 @@ test("a long 3D figure stands whole in the narrow pane", { skip, timeout: 120_00
     await whole("opened");
     await page.setViewportSize({ width: 1000, height: 860 });
     await page.waitForTimeout(700);
-    await page.getByRole("button", { name: "Reset 3D camera" }).or(page.getByTitle("Reset 3D camera")).first().click();
+    await page.locator(".fig-ax3-foot [data-tip^='Fit']").click();
     await whole("reset");
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   } finally {
@@ -129,25 +129,25 @@ test("the small cube of a 3D figure names the axes as the figure has them", { sk
 test("a narrow 3D figure's foot shows the angles whole", { skip, timeout: 120_000 }, async () => {
   const { app, page } = await surface();
   try {
-    // as narrow as the foot gets with several axes side by side: no room for the angles beside the tools
+    // as narrow as the foot gets with several axes side by side: no room for the angles in the bar
     await page.locator(".fig-ax3-foot").evaluate((f: HTMLElement) => {
       f.style.width = "180px";
     });
     await page.locator(".view-cube").waitFor();
+    await page.locator(".fig-ax3-foot .pb-plot2d-readout.lined").waitFor();
     const at = await page.locator(".fig-ax3-foot").evaluate((foot) => {
-      const readout = foot.querySelector<HTMLElement>(".pb-plot2d-readout")!;
-      const tools = foot.querySelector(".fig-ax3-tools")!.getBoundingClientRect();
       const angles = foot.querySelector(".fig-ax3-angles")!;
-      const at = angles.getBoundingClientRect();
-      // the readout is set to its end, so what doesn't fit is cut off at its start
+      const line = angles.parentElement!;
+      const bar = foot.querySelector(".pb-plotbar")!.getBoundingClientRect();
       return {
         text: angles.textContent,
-        cut: Math.round(readout.getBoundingClientRect().left - at.left),
-        under: at.top >= tools.bottom,
+        cut: line.scrollWidth - line.clientWidth,
+        over: line.getBoundingClientRect().bottom <= bar.top + 1,
+        barCut: foot.querySelector(".pb-plotbar")!.scrollWidth - foot.querySelector(".pb-plotbar")!.clientWidth,
       };
     });
     assert.ok(at.text, `the angles are written: ${JSON.stringify(at)}`);
-    assert.ok(at.cut <= 0 && at.under, `whole, under the tools: ${JSON.stringify(at)}`);
+    assert.ok(at.cut <= 0 && at.over && at.barCut <= 1, `whole, on their line over the bar: ${JSON.stringify(at)}`);
     if (process.env.SHOT) await page.locator(".fig-ax3-foot").screenshot({ path: process.env.SHOT });
   } finally {
     await app.close();

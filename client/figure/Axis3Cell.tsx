@@ -1,7 +1,32 @@
-// One 3D axis of a figure, on the stage (the kit's SceneView): orbit, zoom, pan, the view cube, Persp or Iso, the grid,
-// a picked point's coordinates, and the reset; each change of view goes out as the axis's ViewAxisState.
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { formatCoord, paperClass, TexText } from "@paperboatlab/ui/plot";
+// One 3D axis of a figure, on the stage (the kit's SceneView): orbit, zoom, pan and the view cube, and under it the
+// plots' bar (the kit's PlotBar, as a 2D figure has it): Persp or Iso, a picked point's coordinates or the camera's
+// angles, Fit, and in More the grid and what the mouse does. Each change of view goes out as the axis's ViewAxisState.
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
+import { Switch } from "@paperboatlab/ui";
+import {
+  FoldedTools,
+  FoldedView,
+  formatCoord,
+  paperClass,
+  PlotBar,
+  type PlotBarProps,
+  PlotCaption,
+  PlotPopover,
+  PlotRow,
+  TexText,
+  usePlotMenu,
+  useShort,
+} from "@paperboatlab/ui/plot";
 import { SceneView, type SceneCameraState, type ScenePlotPick } from "@paperboatlab/ui/stage";
 import type { ViewAxisState } from "./FigureView.tsx";
 import { angleText, axis3HomeView, axis3View, type Projection } from "./axis3.ts";
@@ -69,7 +94,17 @@ function useAxis3View(
   const [picked3d, setPicked3d] = useState<{ scene: [number, number, number]; data: [number, number, number] } | null>(
     null,
   );
-  const angleTextRef = useRef<HTMLSpanElement>(null);
+  // the camera's angles go straight into the bar, not by a render; their place is made anew as it moves
+  const angles = useRef(angleText(ax.azimuth, ax.elevation));
+  const anglesAt = useRef<HTMLSpanElement | null>(null);
+  const writeAngles = useCallback((text: string) => {
+    angles.current = text;
+    if (anglesAt.current) anglesAt.current.textContent = text;
+  }, []);
+  const angleRef = useCallback((el: HTMLSpanElement | null) => {
+    anglesAt.current = el;
+    if (el) el.textContent = angles.current;
+  }, []);
   const lastCamRef = useRef<SceneCameraState>({ eye: homeCam.eye, target: homeCam.target });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the home camera is set again when a reset is asked (the reset keys are the triggers)
@@ -78,8 +113,8 @@ function useAxis3View(
     setGrid(initialGrid);
     setPicked3d(null);
     lastCamRef.current = { eye: homeCam.eye, target: homeCam.target };
-    if (angleTextRef.current) angleTextRef.current.textContent = angleText(ax.azimuth, ax.elevation);
-  }, [ax.azimuth, ax.elevation, globalResetKey, homeCam, initialGrid, localReset]);
+    writeAngles(angleText(ax.azimuth, ax.elevation));
+  }, [ax.azimuth, ax.elevation, globalResetKey, homeCam, initialGrid, localReset, writeAngles]);
 
   const emitState = useCallback(
     (cam: SceneCameraState, proj: Projection, grd: boolean) => {
@@ -92,13 +127,11 @@ function useAxis3View(
   const handleCameraChange = useCallback(
     (cam: SceneCameraState) => {
       lastCamRef.current = cam;
-      if (angleTextRef.current) {
-        const { azimuth, elevation } = cameraToAzEl(cam.eye, cam.target);
-        angleTextRef.current.textContent = angleText(azimuth, elevation);
-      }
+      const { azimuth, elevation } = cameraToAzEl(cam.eye, cam.target);
+      writeAngles(angleText(azimuth, elevation));
       emitState(cam, projection, grid);
     },
-    [emitState, grid, projection],
+    [emitState, grid, projection, writeAngles],
   );
 
   const toggleProj = () => {
@@ -136,7 +169,7 @@ function useAxis3View(
     localReset,
     picked3d,
     clearPick: () => setPicked3d(null),
-    angleTextRef,
+    angleRef,
     handleCameraChange,
     handlePlotPick,
     toggleProj,
@@ -145,9 +178,34 @@ function useAxis3View(
   };
 }
 
-/** The axis's foot: Persp or Iso, Grid and the reset; a picked point's coordinates, else the camera's angles; the keys'
- *  help on hover. */
+/** Whether the readout (`box`) has no room in the bar's free space (`gap`), as the kit does for a 2D figure's pinned
+ *  point: it then has a line of its own over the bar. */
+function useRoom(gap: HTMLElement | null, shown: unknown) {
+  const box = useRef<HTMLDivElement>(null);
+  const [lined, setLined] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another point is another width, and a move another node
+  useLayoutEffect(() => {
+    if (!gap) return;
+    const measure = () => {
+      const el = box.current;
+      if (!el) return;
+      const parts = [...el.children] as HTMLElement[];
+      const between = parseFloat(getComputedStyle(el).columnGap) || 0;
+      setLined(parts.reduce((w, part) => w + part.scrollWidth, between * (parts.length - 1)) > gap.clientWidth);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(gap);
+    return () => ro.disconnect();
+  }, [gap, shown, lined]);
+  return { box, lined };
+}
+
+/** The axis's foot, the plots' bar: Persp or Iso, the picked point's coordinates (else the camera's angles), Fit and More
+ *  (the grid, and what the mouse does). A low axis has the short form. */
 function Axis3Foot({
+  short,
   projection,
   grid,
   picked,
@@ -157,65 +215,81 @@ function Axis3Foot({
   onReset,
   onClearPick,
 }: {
+  short: boolean;
   projection: Projection;
   grid: boolean;
   /** A picked point, in the data's x, y and z. */
   picked: [number, number, number] | null;
   /** The angles' place, which the camera writes into as it moves. */
-  angleRef: RefObject<HTMLSpanElement | null>;
+  angleRef: (el: HTMLSpanElement | null) => void;
   onProjection: () => void;
   onGrid: () => void;
   onReset: () => void;
   onClearPick: () => void;
 }) {
+  const { menu, open, hangs } = usePlotMenu();
+  const [level, setLevel] = useState(0);
+  const [gap, setGap] = useState<HTMLElement | null>(null);
+  const { box, lined } = useRoom(gap, picked);
+  const bar: PlotBarProps = {
+    view: {
+      value: projection,
+      options: [
+        { value: "persp", label: "Persp", hint: "Perspective: what is farther is smaller" },
+        { value: "iso", label: "Iso", hint: "Orthographic: parallel lines stay parallel" },
+      ],
+      onChange: (value) => {
+        if (value !== projection) onProjection();
+      },
+    },
+    onFit: onReset,
+    more: { open: menu === "more", onOpen: (key, keyboard) => open("more", key, keyboard) },
+    onFold: setLevel,
+    readoutRef: setGap,
+  };
+  const readout = (
+    <div ref={box} className={`pb-plot2d-readout${picked ? " pinned" : ""}${lined ? " lined" : ""}`}>
+      {picked && (
+        <>
+          <i className="pb-plot2d-pin-dot" aria-hidden />
+          <button
+            type="button"
+            className="pb-plot2d-pin-clear"
+            title="Clear picked 3D point"
+            aria-label="Clear picked 3D point"
+            onClick={onClearPick}
+          >
+            ×
+          </button>
+          <span>x={formatCoord(picked[0])}</span>
+          <span>y={formatCoord(picked[1])}</span>
+          <span>z={formatCoord(picked[2])}</span>
+        </>
+      )}
+      <span className="fig-ax3-angles" ref={angleRef} hidden={Boolean(picked)} />
+    </div>
+  );
   return (
-    <div className="pb-plot2d-foot fig-ax3-foot">
-      <div className="fig-ax3-tools">
-        <button
-          type="button"
-          className={`pb-plot2d-btn${projection === "iso" ? " on" : ""}`}
-          onClick={onProjection}
-          title="Toggle perspective / orthographic projection"
-        >
-          {projection === "iso" ? "Iso" : "Persp"}
-        </button>
-        <button
-          type="button"
-          className={`pb-plot2d-btn${grid ? " on" : ""}`}
-          onClick={onGrid}
-          title="Toggle 3D grid lines"
-        >
-          Grid
-        </button>
-        <button type="button" className="pb-plot2d-btn" onClick={onReset} title="Reset 3D camera">
-          ⌂
-        </button>
-      </div>
-      <div className={`pb-plot2d-readout with-note${picked ? " pinned" : ""}`}>
-        {picked ? (
-          <span className="fig-ax3-pick">
-            <i className="pb-plot2d-pin-dot" aria-hidden />
-            <span>x={formatCoord(picked[0])}</span>
-            <span>y={formatCoord(picked[1])}</span>
-            <span>z={formatCoord(picked[2])}</span>
-            <button
-              type="button"
-              className="pb-plot2d-pin-clear"
-              title="Clear picked 3D point"
-              aria-label="Clear picked 3D point"
-              onClick={onClearPick}
-            >
-              ×
-            </button>
-          </span>
-        ) : null}
-        <span className="fig-ax3-angles" ref={angleRef} hidden={Boolean(picked)} />
-        <span className="pb-plot2d-help-tag" role="img" aria-label="3D controls help">
-          ?
-        </span>
-      </div>
-      <div className="pb-plot2d-help" role="note">
-        drag orbit · wheel zoom · right-drag pan · click pick · cube snap
+    <div className="fig-ax3-foot">
+      {lined && readout}
+      <div className="pb-plot2d-bar">
+        {short ? <PlotCaption bar={bar} /> : <PlotBar {...bar} />}
+        {!lined && gap && createPortal(readout, gap)}
+        {menu === "more" && (
+          <PlotPopover {...hangs} label="More">
+            <FoldedView level={level} view={bar.view} />
+            <FoldedTools level={level} bar={bar} />
+            <PlotRow label="Grid">
+              <span data-tip="Grid" data-tip-keys="G">
+                <Switch label="Grid" checked={grid} onChange={onGrid} />
+              </span>
+            </PlotRow>
+            <p className="pb-plot-note">
+              Drag: orbit. Wheel: zoom. Right drag: pan. Click: pick a point. A face of the cube: that view. Double
+              click: fit.
+            </p>
+          </PlotPopover>
+        )}
       </div>
     </div>
   );
@@ -234,6 +308,8 @@ export function Axis3Cell({
   globalResetKey: number;
   onAxisViewChange: (patches: ViewAxisState[], modified: boolean) => void;
 }) {
+  const cellRef = useRef<HTMLDivElement>(null);
+  const short = useShort(cellRef);
   const stageRef = useRef<HTMLDivElement>(null);
   const still = useStill(stageRef);
   const {
@@ -243,7 +319,7 @@ export function Axis3Cell({
     localReset,
     picked3d,
     clearPick,
-    angleTextRef,
+    angleRef,
     handleCameraChange,
     handlePlotPick,
     toggleProj,
@@ -272,14 +348,32 @@ export function Axis3Cell({
     [homeCam],
   );
 
+  // the plot's keys, as the bar says them; the 3D view has the focus once it is pressed
+  const onKeyDown = (e: ReactKeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest("input, textarea, select")) return;
+    if (e.key === "a" || e.key === "A" || e.key === "Home") reset3d();
+    else if (e.key === "g" || e.key === "G") toggleGrid();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
   return (
-    <div className="fig-ax3-cell">
+    // biome-ignore lint/a11y/noStaticElementInteractions: the keys of the focused 3D view come up to here
+    <div className="fig-ax3-cell" ref={cellRef} onKeyDown={onKeyDown}>
       {ax.title ? (
         <div className="fig-ax3-title">
           <TexText text={ax.title} interpreter={interpreterOf(typeset, ax.title)} />
         </div>
       ) : null}
-      <div ref={stageRef} className={`fig-ax3-stage ${paperClass(stageBg)}`}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a double click fits, as on a 2D figure; Fit is the key */}
+      <div
+        ref={stageRef}
+        className={`fig-ax3-stage ${paperClass(stageBg)}`}
+        onDoubleClick={(e) => {
+          if (!(e.target as Element).closest(".view-cube")) reset3d();
+        }}
+      >
         {still && sceneData && (
           <div className="scene-wrap">
             <SceneView
@@ -304,10 +398,11 @@ export function Axis3Cell({
         )}
       </div>
       <Axis3Foot
+        short={short}
         projection={projection}
         grid={grid}
         picked={picked3d?.data ?? null}
-        angleRef={angleTextRef}
+        angleRef={angleRef}
         onProjection={toggleProj}
         onGrid={toggleGrid}
         onReset={reset3d}
