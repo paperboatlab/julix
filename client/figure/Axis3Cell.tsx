@@ -270,7 +270,7 @@ function Axis3Foot({
     </div>
   );
   return (
-    <div className="fig-ax3-foot pb-tile-foot">
+    <div className={`fig-ax3-foot pb-tile-foot${menu ? " open" : ""}`}>
       {lined && readout}
       <div className="pb-plot2d-bar">
         {short ? <PlotCaption bar={bar} /> : <PlotBar {...bar} />}
