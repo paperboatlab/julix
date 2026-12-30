@@ -8,7 +8,7 @@ import {
   under,
   useSharedHub,
 } from "@paperboatlab/ui/workspace";
-import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactNode, useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   AskDialog,
   Banner,
@@ -461,15 +461,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
         {drafts}
       </main>
     ) : (
-      // nothing is left to go back to: it stays
-      <Dialog
-        title="Taken out of this hub"
-        wait
-        onClose={() => {}}
-        actions={connection && unsent(connection) && drafts}
-      >
-        <HubGone by={takenBy} />
-      </Dialog>
+      <TakenOut by={takenBy} keys={connection && unsent(connection) && drafts} />
     ));
   const guest = {
     workspace,
@@ -590,6 +582,16 @@ export function SaveKeys({ connection }: { connection: Connection }) {
       )}
       <Drafts connection={connection} />
     </>
+  );
+}
+
+/** A guest taken out of the hub: who did it, and what was typed and not sent, to download. Nothing is left to go back
+ *  to, so it has no key but those: it stays. */
+export function TakenOut({ by, keys }: { by: string; keys?: ReactNode }) {
+  return (
+    <Dialog type="question" title="Taken out of this hub" wait onClose={() => {}} actions={keys}>
+      <HubGone by={by} />
+    </Dialog>
   );
 }
 
