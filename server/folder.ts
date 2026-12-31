@@ -408,6 +408,67 @@ export class Folder {
   }
 }
 
+/** `watchTree`, its paths gathered until nothing has changed for a moment: a `files` event, of the desktop's window
+ *  and of a shared hub's pages alike. */
+export function watchFiles(root: string, changed: (paths: string[]) => void): { close(): void } {
+  let gathered = new Set<string>(),
+    soon: NodeJS.Timeout | undefined;
+  const tree = watchTree(root, (rel) => {
+    gathered.add(rel);
+    clearTimeout(soon);
+    soon = setTimeout(() => {
+      changed([...gathered]);
+      gathered = new Set();
+    }, 120);
+  });
+  return {
+    close: () => {
+      clearTimeout(soon);
+      tree.close();
+    },
+  };
+}
+
+/** Says of the paths `watchFiles` gathered whether a file or folder came or went with them, not only was saved: by the
+ *  names in their folders since it was last asked. A folder it has not been asked of yet counts. */
+export function cameOrWent(root: string): (paths: string[]) => boolean {
+  const known = new Map<string, string>();
+  const namesIn = (dir: string) => {
+    try {
+      return (
+        fs
+          .readdirSync(path.join(root, dir), { withFileTypes: true })
+          .filter((d) => shown(d.name) && !d.name.endsWith(".tmp") && (d.isDirectory() || d.isFile()))
+          .map((d) => (d.isDirectory() ? `${d.name}/` : d.name))
+          // some drives list a file that a save replaced at another place
+          .sort()
+          .join("\0")
+      );
+    } catch {
+      return ""; // gone, or not readable
+    }
+  };
+  const isFolder = (rel: string) => {
+    try {
+      return fs.lstatSync(path.join(root, rel)).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+  return (paths) => {
+    // the folders the paths are in, and those of them that are folders: one may be other inside under the same name
+    const folders = new Set(paths.map((p) => path.posix.dirname(p)));
+    for (const p of paths) if (isFolder(p)) folders.add(p);
+    let came = false;
+    for (const dir of folders) {
+      const now = namesIn(dir);
+      came ||= known.get(dir) !== now;
+      known.set(dir, now);
+    }
+    return came;
+  };
+}
+
 /** Calls `changed` with the workspace path of every file or folder changed under `root`, whoever changed it (Julix,
  *  another editor, git), hidden ones and our temp files left out. On Linux, one watch per folder, not fs.watch's
  *  recursive: that one watches each file by inode, so a save that renames a new file over the old (Julix's own, most
