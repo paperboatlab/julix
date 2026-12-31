@@ -169,14 +169,19 @@ export function useWorkspace(o: WorkspaceOf) {
     app: { open: (needs) => void (needs.paperboat ? api.showUpdate() : api.showApps()).catch(fail) },
   });
   // the example banner's Copy: into the folder it was opened from, else one picked as Open folder… picks;
-  // the CLI opens the copy in a new window
-  const copyTo = (to: string) =>
-    example &&
-    api
-      .copyExample(example.id, to)
-      .then((r) => show(toast("julix.msg.example-copied", { path: tilde(r.path, home) })), fail);
-  const copyExample = () =>
-    copyExampleTo({ from: example?.to, copy: copyTo, ask: () => setDialog("copy"), failed: fail });
+  // the CLI opens the copy in a new window, and the kit says how it went
+  const copyInto = (to: string | undefined) => {
+    if (!example) return;
+    copyExampleTo({
+      name: example.name,
+      from: to,
+      copy: (to) => api.copyExample(example.id, to).then((r) => tilde(r.path, home)),
+      ask: () => setDialog("copy"),
+      show,
+    });
+  };
+  const copyTo = (to: string) => copyInto(to);
+  const copyExample = () => copyInto(example?.to);
   const toHub = (id: string) =>
     switchTo({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, () =>
       api.workIn({ kind: "hub", id }),

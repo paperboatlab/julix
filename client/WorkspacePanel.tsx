@@ -2,6 +2,7 @@
 // figure kept, by run. A variable's row and a figure's card are dragged out of it to a Board (the kit's useFolderBoards).
 import {
   clockTime,
+  FindField,
   Key,
   PictureCard,
   PictureCardGroup,
@@ -137,15 +138,13 @@ export function WorkspacePanel({
       {tab === "debug" && debug}
       {tab === "vars" && (
         <>
-          <label className="well vfilt">
-            <input
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              placeholder="Filter variables"
-              aria-label="Filter variables"
-            />
-            <em>{vars.length}</em>
-          </label>
+          <FindField
+            className="well vfilt"
+            label="Filter variables"
+            value={filter}
+            onChange={setFilter}
+            count={<em>{vars.length}</em>}
+          />
           <VariableList>
             {variables.length === 0 && (
               <p className="empty-note">

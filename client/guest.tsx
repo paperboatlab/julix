@@ -15,11 +15,14 @@ import {
   Banner,
   download,
   DraftKeys,
+  exampleCopied,
+  exampleNotCopied,
   Key,
   LiveStatus,
   writeStored,
   type Ask,
   type Command,
+  type ToastNews,
 } from "@paperboatlab/ui";
 import { GoneBanner } from "@paperboatlab/ui/files";
 import { goneBy } from "@paperboatlab/ui/hub";
@@ -309,7 +312,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     });
   }
   /** One of the host's installed examples, copied into a new folder of the hub, and its script shown. */
-  function copyExample(e: { id: string; name: string }, fail: (error: unknown, title: string) => void) {
+  function copyExample(e: { id: string; name: string }, show: (news: ToastNews) => void) {
     setAsking({
       title: `Copy ${e.name} into this hub`,
       label: "Folder",
@@ -320,8 +323,9 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
           const script = await exampleToHub(e.id, to);
           await relist();
           if (script) await open(script);
+          show(exampleCopied(e.name, to, "hub"));
         } catch (error) {
-          fail(error, `Could not copy ${e.name}`);
+          show(exampleNotCopied(e.name, error));
         }
       },
     });
