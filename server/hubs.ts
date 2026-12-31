@@ -215,6 +215,19 @@ export async function copyExample(id: string, to: string): Promise<unknown> {
   return paperboat(["example", "copy", exampleId(id), "--to", to, "--open"], 60_000);
 }
 
+/** Dry run or run of updating or installing an app while it is open (`paperboat app update|install <app> --reopen`). */
+export function appReopen(
+  action: "update" | "install",
+  app: string,
+  opts: { dry?: boolean; example?: string } = {},
+): Promise<unknown> {
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(app)) throw new Error(`no app ${JSON.stringify(app)}`);
+  const args = ["app", action, app, "--reopen"];
+  if (opts.dry) args.push("--dry-run");
+  else if (opts.example) args.push("--example", exampleId(opts.example));
+  return paperboat(args, opts.dry ? 60_000 : 120_000);
+}
+
 /** The apps and their installation status beside Julix (paperboat app list) with the file types each opens, asked at most every 10 s. */
 let appsSeen: { at: number; list: { name: string; label: string; opens: string[]; installed: boolean }[] } | undefined;
 export async function workspaceApps() {

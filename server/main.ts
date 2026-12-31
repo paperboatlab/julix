@@ -85,6 +85,7 @@ const ANY_WORKSPACE = new Set([
   "POST /api/examples/install",
   // this computer's: the other apps, what runs, the engine, the Launcher
   "GET /api/apps",
+  "POST /api/apps/reopen",
   "GET /api/list",
   "GET /api/sessions",
   "GET /api/runtimes",

@@ -21,9 +21,9 @@ import {
   type useOpening,
 } from "@paperboatlab/ui/workspace";
 import { type RefObject, useCallback, useMemo, useRef, useState } from "react";
-import { api, type HubInfo, type Workspace } from "./api.ts";
+import { api, guestMode, type HubInfo, type Workspace } from "./api.ts";
 import { kitHub } from "./entries.ts";
-import { failed, toast } from "./help.ts";
+import { APP, failed, toast } from "./help.ts";
 import { TYPES } from "./OpenDialogs.tsx";
 import type { How } from "./state/tabs.ts";
 
@@ -59,6 +59,8 @@ export type WorkspaceOf = {
   open: (path: string, how?: How) => void;
   /** A folder or hub on its way: Start, the well and Connect to a hub say so. */
   opener: ReturnType<typeof useOpening>;
+  /** Something is still running here (said before closing to update). */
+  working?: () => boolean;
 };
 
 export function useWorkspace(o: WorkspaceOf) {
@@ -80,6 +82,7 @@ export function useWorkspace(o: WorkspaceOf) {
     systemDialogs,
     open,
     opener,
+    working,
   } = o;
   // `what`: the folder, file or hub on its way: Start, the well and Connect to a hub say so until the page reloads in it
   const switchTo = (
@@ -165,8 +168,21 @@ export function useWorkspace(o: WorkspaceOf) {
         failed("julix.msg.example-package-failed", e instanceof Error ? e.message : e, { package: o.pkg }),
     },
     failed: fail,
-    // one that needs a newer Julix, or Paperboat first: the kit's dialog, whose key goes to the Launcher
-    app: { open: (needs) => void (needs.paperboat ? api.showUpdate() : api.showApps()).catch(fail) },
+    // one that needs a newer Julix, or Paperboat first: the kit's dialog, whose key updates and reopens where Paperboat can
+    app: {
+      guest: guestMode,
+      open: (needs) => void (needs.paperboat ? api.showUpdate() : api.showApps()).catch(fail),
+      ...(guestMode
+        ? {}
+        : {
+            reopen: {
+              app: APP,
+              plan: (needs) => api.planAppReopen(needs.action, needs.app),
+              run: (needs, example) => api.runAppReopen(needs.action, needs.app, example),
+              ...(working && { working }),
+            },
+          }),
+    },
   });
   // the example banner's Copy: into the folder it was opened from, else one picked as Open folder… picks;
   // the CLI opens the copy in a new window, and the kit says how it went
