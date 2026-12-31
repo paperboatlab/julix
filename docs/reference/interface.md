@@ -173,7 +173,7 @@ The figure that the script drew last, beside the script. The panel comes with th
 | **Save the figure…** | [Saves](#save-the-figure) it as SVG or PNG |
 | **Clear figure** ({kbd}`Alt Delete`) | Deletes the figure. Cards that show it on a Board stay |
 
-A plot of JulixPlot has a button for each line above it, which hides the line or shows it, and a bar of tools below. A [[guides/see-results/look-at-a-figure#hide-lines-and-pick-a-tool|low plot]] keeps its legend inside instead. The tools are:
+A plot of JulixPlot has a bar of tools below. When the script gave it a legend with `axislegend`, a button for each of its lines stands above it, which hides the line or shows it. A [[guides/see-results/look-at-a-figure#hide-lines-and-pick-a-tool|low plot]] keeps its legend inside instead. The tools are:
 
 | Below the plot | What it does |
 | --- | --- |
@@ -255,7 +255,7 @@ What your runs printed, returned and drew, and a line where you type Julia. {kbd
 | Red text | An error, and the lines of your files that led to it |
 | The line at the bottom | Takes an expression, and {kbd}`Enter` runs it. {kbd}`Up` and {kbd}`Down` bring back earlier ones, {kbd}`Tab` completes a name |
 
-{kbd}`Ctrl C` interrupts what runs, as long as no text is selected. Task: [[guides/run/use-the-repl|Try an expression in the REPL]].
+Scrolled up, the REPL stays where you are while a script prints, and **More below ↓** takes you to the new lines. {kbd}`Ctrl C` interrupts what runs, as long as no text is selected. Task: [[guides/run/use-the-repl|Try an expression in the REPL]].
 
 ![The REPL with the output of a run and two expressions with their answers.](../shots/julix-use-the-repl-entry-light.webp)
 

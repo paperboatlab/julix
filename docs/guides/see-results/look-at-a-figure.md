@@ -57,7 +57,7 @@ The top of the panel says which figure you see (1). The buttons beside it bring 
 
 ## Hide lines and pick a tool
 
-A plot has its controls around the drawing: above it a button for each line (7), below it a bar of tools. A button bears the name and the colour of its line. A click hides the line, and a second click shows it again. The names are those of the plot's legend, or the lines' labels, and they stand in this row in place of a legend inside the plot. Where the panel is too narrow for all of them, a button such as **3 more** opens the others. A low plot, as one of several in a figure can be, has no buttons above it: its legend stands inside the plot, and **More** has the buttons of its lines.
+A plot has its controls around the drawing: above it a button for each line of its legend (7), below it a bar of tools. A button bears the name and the colour of its line. A click hides the line, and a second click shows it again. The legend is the one that `axislegend` makes, and the buttons stand in its place. Labels alone make no buttons. Where the panel is too narrow for all of them, a button such as **3 more** opens the others. A low plot, as one of several in a figure can be, has no buttons above it: its legend stands inside the plot, and **More** has the buttons of its lines.
 
 Each tool is a picture. Point at one, and its name and its key show.
 
@@ -109,7 +109,7 @@ The **Figures** tab of the **Workspace** lists every figure, by the run that dre
 | There is no **Figure** panel | It comes with the first figure. After that, {kbd}`Ctrl Alt F` shows and hides it. |
 | The figure doesn't zoom | It is a picture, SVG or PNG, from Plots.jl, CairoMakie or another package. Those show as they came. |
 | {kbd}`C`, {kbd}`G` or an arrow key does nothing | The keys belong to the plot you clicked last. Click the plot first. |
-| A line has no button above the plot | It has no name. Give it a `label` in the script. |
+| A line has no button above the plot | The plot has no legend, or the line has no name. Give the line a `label`, and call `axislegend(ax)`. A low plot has its buttons in **More**. |
 
 ## See also
 
