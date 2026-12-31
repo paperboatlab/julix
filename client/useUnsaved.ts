@@ -15,19 +15,25 @@ export function useUnsaved(o: {
   letGone: boolean;
   /** A shared hub's page: its one live file. */
   guest?: Guest;
+  /** Whether a run or calculation is in progress (closing the last window stops it). */
+  running?: boolean;
 }) {
   const names = [...o.unsaved().map((t) => baseName(t.path)), ...o.boards().unsavedNames, ...(o.guest?.unsaved ?? [])];
-  useUnsavedFiles(o.letGone ? [] : names, async () => {
-    if (o.guest) return o.guest.saveUnsaved();
-    // the Boards are saved beside the scripts, and a script's reason is said before a Board's
-    const boards = o.boards().save();
-    boards.catch(() => {});
-    await o.settle();
-    const why = o
-      .unsaved()
-      .map((t) => o.whyNot(t.path))
-      .find(Boolean);
-    if (why) throw new Error(why);
-    await boards;
-  });
+  useUnsavedFiles(
+    o.letGone ? [] : names,
+    async () => {
+      if (o.guest) return o.guest.saveUnsaved();
+      // the Boards are saved beside the scripts, and a script's reason is said before a Board's
+      const boards = o.boards().save();
+      boards.catch(() => {});
+      await o.settle();
+      const why = o
+        .unsaved()
+        .map((t) => o.whyNot(t.path))
+        .find(Boolean);
+      if (why) throw new Error(why);
+      await boards;
+    },
+    o.running,
+  );
 }
