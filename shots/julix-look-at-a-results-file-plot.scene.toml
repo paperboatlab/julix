@@ -6,8 +6,10 @@ size = [1440, 740]
 [shots]
 date = "2026-12-18T10:00:00"
 [shots.crop]
-on = { help = "julix.panel.workspace" }
-pad = 0
+# from the row "tank" to below the numbers under the bar (#crop-end). The row "flow" is hidden: it is below the bar,
+# and the numbers stand in its place
+on = [{ text = "tank Results · 2 signals tank.pbr" }, { css = "#crop-end" }]
+pad = 5
 
 [open]
 launch = "julix"
@@ -30,7 +32,7 @@ sleep = 4
 [[step]]
 click = { label = "Workspace width" }
 [[step]]
-press = "Shift+ArrowLeft Shift+ArrowLeft Shift+ArrowLeft"
+press = "Shift+ArrowLeft"
 [[step]]
 click = { label = "level: its curve" }
 [[step]]
@@ -41,43 +43,53 @@ eval = "document.activeElement.blur()"
 hover = { help = "julix.panel.console" }
 [[step]]
 sleep = 2
+[[step]]
+eval = "(() => { let e = document.querySelector('[aria-label=\"flow: its curve\"]'); while (e.parentElement.getBoundingClientRect().height < 60) e = e.parentElement; e.style.visibility = 'hidden'; document.body.insertAdjacentHTML('beforeend', '<i id=crop-end style=position:fixed;left:1200px;top:683px;width:1px;height:2px></i>'); })()"
 
 [[mark]]
 kind = "number"
 n = 1
-on = { label = "Mode" }
+on = { label = "level" }
 place = "center"
-dx = -95
-dy = -2
+dx = -60
+dy = 0
 
 [[mark]]
 kind = "number"
 n = 2
-on = { label = "Two cursors, A and B, with their deltas (C)" }
+on = { label = "level: its curve" }
 place = "center"
-dx = 0
-dy = 29
+dx = -51
+dy = 15
 
 [[mark]]
 kind = "number"
 n = 3
-on = { label = "Pan: drag; the wheel zooms" }
+on = { label = "Plot controls" }
 place = "center"
-dx = 0
-dy = 29
+dx = -22
+dy = 26
 
 [[mark]]
 kind = "number"
 n = 4
-on = { label = "The signals shown" }
+on = { label = "Plot controls" }
 place = "center"
-dx = -73
-dy = 2
+dx = 30
+dy = 26
 
 [[mark]]
 kind = "number"
 n = 5
-on = { label = "More" }
+on = { label = "Plot controls" }
 place = "center"
-dx = 29
-dy = 0
+dx = 64
+dy = 26
+
+[[mark]]
+kind = "number"
+n = 6
+on = { label = "Plot controls" }
+place = "center"
+dx = 115
+dy = 26

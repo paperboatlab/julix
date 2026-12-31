@@ -5,7 +5,8 @@ name = "julix-look-at-a-figure-cursors"
 [shots]
 date = "2026-12-18T10:00:00"
 [shots.crop]
-on = { help = "julix.panel.figure" }
+# the panel, with room above it for the numbers of the two keys in its head (#crop-top)
+on = [{ help = "julix.panel.figure" }, { css = "#crop-top" }]
 pad = 0
 
 [open]
@@ -26,11 +27,11 @@ click = { text = "→ figure 1" }
 [[step]]
 click = { label = "Figure width" }
 [[step]]
-press = "ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft"
+press = "ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft ArrowLeft"
 [[step]]
 sleep = 1
 [[step]]
-click = { label = "Dual measurement cursors A / B [C]" }
+click = { css = "[data-help=\"julix.panel.figure\"] [data-tip^=\"Measure\"]" }
 [[step]]
 sleep = 1
 [[step]]
@@ -42,47 +43,61 @@ eval = "document.activeElement.blur()"
 [[step]]
 sleep = 2
 
+[[step]]
+eval = "(() => { const p = document.querySelector('[data-help=\"julix.panel.figure\"]'); document.body.style.visibility = 'hidden'; p.style.visibility = 'visible'; const r = p.getBoundingClientRect(); document.body.insertAdjacentHTML('beforeend', '<i id=crop-top style=\"position:fixed;visibility:visible;left:' + r.left + 'px;top:' + (r.top - 24) + 'px;width:1px;height:2px\"></i>'); })()"
+
 [[mark]]
 kind = "number"
 n = 1
 on = { text = "pump.jl", in = { help = "julix.panel.figure" } }
 place = "right"
-dy = 0
 dx = 26
+dy = 0
 
 [[mark]]
 kind = "number"
 n = 2
 on = { text = "Reset view" }
 place = "left"
-dy = 0
 dx = -10
+dy = 0
 
 [[mark]]
 kind = "number"
 n = 3
 on = { label = "Save the figure… (SVG or PNG)" }
-place = "bottom"
-dy = 18
+place = "center"
+dx = 0
+dy = -23
 
 [[mark]]
 kind = "number"
 n = 4
 on = { label = "Clear figure (Alt Delete)" }
-place = "bottom"
-dy = 18
+place = "center"
+dx = 0
+dy = -23
 
 [[mark]]
 kind = "number"
 n = 5
-on = { label = "Dual measurement cursors A / B [C]" }
-place = "top"
-dy = -24
+on = { css = "[data-help=\"julix.panel.figure\"] [data-tip^=\"Measure\"]" }
+place = "center"
+dx = 0
+dy = -30
 
 [[mark]]
 kind = "number"
 n = 6
 on = { help = "julix.panel.figure" }
-place = "bottom-right"
-dx = -120
-dy = -102
+place = "center"
+dx = -116
+dy = 238
+
+[[mark]]
+kind = "number"
+n = 7
+on = { label = "pump at 1200/min" }
+place = "center"
+dx = -86
+dy = 0

@@ -59,7 +59,7 @@ kind = "number"
 n = 2
 on = { help = "julix.panel.run-notch" }
 place = "center"
-dy = 6
+dy = 1
 dx = -84
 
 [[mark]]
