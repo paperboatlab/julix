@@ -6,7 +6,8 @@ size = [1440, 740]
 [shots]
 date = "2026-12-18T10:00:00"
 [shots.crop]
-# from the row "tank" to the foot of the row "flow": #crop-end marks that foot, so that no edge cuts a line of text
+# from the row "tank" to below the numbers under the bar (#crop-end). The row "flow" is hidden: it is below the bar,
+# and the numbers stand in its place
 on = [{ text = "tank Results · 2 signals tank.pbr" }, { css = "#crop-end" }]
 pad = 5
 
@@ -43,7 +44,7 @@ hover = { help = "julix.panel.console" }
 [[step]]
 sleep = 2
 [[step]]
-eval = "document.body.insertAdjacentHTML('beforeend', '<i id=crop-end style=position:fixed;left:1200px;top:700px;width:1px;height:2px></i>')"
+eval = "(() => { let e = document.querySelector('[aria-label=\"flow: its curve\"]'); while (e.parentElement.getBoundingClientRect().height < 60) e = e.parentElement; e.style.visibility = 'hidden'; document.body.insertAdjacentHTML('beforeend', '<i id=crop-end style=position:fixed;left:1200px;top:683px;width:1px;height:2px></i>'); })()"
 
 [[mark]]
 kind = "number"
@@ -74,7 +75,7 @@ kind = "number"
 n = 4
 on = { label = "Plot controls" }
 place = "center"
-dx = 22
+dx = 30
 dy = 26
 
 [[mark]]
@@ -82,7 +83,7 @@ kind = "number"
 n = 5
 on = { label = "Plot controls" }
 place = "center"
-dx = 55
+dx = 64
 dy = 26
 
 [[mark]]
@@ -90,5 +91,5 @@ kind = "number"
 n = 6
 on = { label = "Plot controls" }
 place = "center"
-dx = 85
+dx = 115
 dy = 26
