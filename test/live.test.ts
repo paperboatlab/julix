@@ -502,7 +502,11 @@ for (const outcome of ["success", "retry", "newer"])
       await b.getByText(/Write failed/).waitFor();
       if (outcome !== "success") {
         fs.chmodSync(target, 0o644);
-        await a.getByText("Retry save", { exact: true }).click();
+        // a save retried by itself takes the key away, also from under the click: saved either way
+        await a
+          .getByText("Retry save", { exact: true })
+          .click()
+          .catch(() => {});
         await b.getByText("saved", { exact: true }).waitFor();
         if (outcome === "newer") {
           fs.chmodSync(target, 0o444);
@@ -521,7 +525,10 @@ for (const outcome of ["success", "retry", "newer"])
       assert.equal(w.folder.read(file), disk);
       await b.getByText("Download copy").waitFor();
       fs.chmodSync(target, 0o644);
-      await b.getByText("Retry save", { exact: true }).click();
+      await b
+        .getByText("Retry save", { exact: true })
+        .click()
+        .catch(() => {}); // or it went by itself, as above
       await b.getByText("saved", { exact: true }).waitFor();
       await chooseFile(b, "other.jl");
     }
