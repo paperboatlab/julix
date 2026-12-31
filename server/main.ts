@@ -8,7 +8,6 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Boards, boardsOf } from "./boards.ts";
-import { closeUpgraded } from "./closeUpgraded.ts";
 import { Control } from "./control.ts";
 import { EngineState } from "./engineState.ts";
 import { Examples, scratchFor } from "./examples.ts";
@@ -17,6 +16,7 @@ import { HostShare } from "./hostShare.ts";
 import { say } from "../shared/messages.ts";
 import { Installs } from "./needs.ts";
 import {
+  closeUpgraded,
   eventUpgrade,
   ownUserOnly,
   PAGE_ROUTE,

@@ -84,6 +84,7 @@ async function answered<T>(r: Response): Promise<T> {
       reason: REASONS[r.status],
       ...(j.id ? { id: j.id, help: docsUrl(j.id) } : {}),
       ...(j.install ? { install: j.install } : {}),
+      ...(j.needs_app ? { needs_app: j.needs_app } : {}),
       ...(j.conflict ? { conflict: { board: j.board ?? null, rev: j.rev ?? null } } : {}),
     });
   }
@@ -231,8 +232,10 @@ export const api = {
   packPackage: (folder: string, to: string) => call<{ file?: string }>("POST", "/api/make/pack", { folder, to }),
   /** Show in Packages: the Launcher on its Packages page. */
   showPackages: () => call("POST", "/api/launcher", { page: "packages" }),
-  /** The Launcher on its Apps page, where an app is installed. */
+  /** The Launcher on its Apps page, where an app is installed or updated. */
   showApps: () => call("POST", "/api/launcher", { page: "apps" }),
+  /** The Launcher at Paperboat's update, where a newer app wants that first. */
+  showUpdate: () => call("POST", "/api/launcher", { page: "update" }),
   /** Paperboat's list (`paperboat list`): what the manifests offer, installed or not; null from an older Paperboat. */
   list: () => call<unknown>("GET", "/api/list"),
   /** Another app's page on this workspace, else on its Start page. */

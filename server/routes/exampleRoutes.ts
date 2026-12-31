@@ -45,11 +45,15 @@ export const exampleRoutes: Routes<Ctx> = {
         ? undefined
         : absolute(str("to"));
     if (to && known.locked(to)) throw exampleLocked(to);
-    const r = await openExample(str("id"), to).catch((e: Error & { extra?: { install?: unknown } }) => {
-      if (e.extra?.install) return { error: e.message, install: e.extra.install }; // a package's you don't have: the page offers it
-      throw cliFailed(e);
-    });
-    return new Reply(r && typeof r === "object" && "install" in r ? 409 : 200, r);
+    const r = await openExample(str("id"), to).catch(
+      (e: Error & { extra?: { install?: unknown; needs_app?: unknown } }) => {
+        const { install, needs_app } = e.extra ?? {};
+        if (install) return { error: e.message, install }; // a package's you don't have: the page offers it
+        if (needs_app) return { error: e.message, needs_app }; // a newer Julix, or Paperboat first: offered too
+        throw cliFailed(e);
+      },
+    );
+    return new Reply(r && typeof r === "object" && ("install" in r || "needs_app" in r) ? 409 : 200, r);
   },
   // the banner's Copy: into `to`, the copy opened in a new window
   "POST /api/examples/copy": async ({ str, known, folder }) => {
