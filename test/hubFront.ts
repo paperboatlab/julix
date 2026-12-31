@@ -1,5 +1,6 @@
 // A shared hub's address in front of a share (server/shared.ts), as Paperboat's gateway serves it: /h/one/julix/ is
 // passed on, and /h/one/auth/workspace names the hub. takeOut() is the host taking the person out of it.
+import "./ownFolders.ts";
 import http from "node:http";
 import net from "node:net";
 

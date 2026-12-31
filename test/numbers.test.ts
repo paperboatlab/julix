@@ -1,5 +1,6 @@
 // A variable's numbers as they cross JSON and as Julia shows them (julix QA V1, V2): NaN, Inf and -Inf survive JSON,
 // an integer is shown exactly, a float as Julia's `show` prints it. The expected texts are what Julia 1.12 prints.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseValues } from "../server/session.ts";
