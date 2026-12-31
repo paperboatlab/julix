@@ -173,7 +173,7 @@ The figure that the script drew last, beside the script. The panel comes with th
 | **Save the figure…** | [Saves](#save-the-figure) it as SVG or PNG |
 | **Clear figure** ({kbd}`Alt Delete`) | Deletes the figure. Cards that show it on a Board stay |
 
-A plot of JulixPlot has a button for each line above it, which hides the line or shows it, and a bar of tools below:
+A plot of JulixPlot has a button for each line above it, which hides the line or shows it, and a bar of tools below. A [[guides/see-results/look-at-a-figure#hide-lines-and-pick-a-tool|low plot]] keeps its legend inside instead. The tools are:
 
 | Below the plot | What it does |
 | --- | --- |

@@ -38,7 +38,7 @@ While you share with a developer code, your own Julix window is live too: you an
 
 You see what the others type as they type it, and their cursors. A cursor shows its name for a few seconds after it moves. In the bar a disc stands for each of them. Click the discs to see who has which file open, and choose a person to go to their file.
 
-Everybody can make, rename and move files, and change the hub's Boards. To bring files or folders from your computer into the hub, drag them onto a folder in **Files**, as in [[guides/organise/manage-files#add-files-from-your-computer|your own folder]]. To get a file out, right-click it and choose **Download**. A file that a run writes shows in **Files** when you next come back to the window.
+Everybody can make, rename and move files, and change the hub's Boards. To bring files or folders from your computer into the hub, drag them onto a folder in **Files**, as in [[guides/organise/manage-files#add-files-from-your-computer|your own folder]]. To get a file out, right-click it and choose **Download**. **Files** shows at once what is made, renamed or deleted, by a run, by one of the others or by another program.
 
 With permission to run code you share the Julia session. A variable that Mei's run sets is in your **Workspace** too, and the REPL says whose run it was. Runs wait for each other. Before you stop somebody else's run or restart Julia, Julix asks, because it takes something from the others.
 

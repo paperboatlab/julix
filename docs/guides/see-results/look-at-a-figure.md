@@ -57,7 +57,7 @@ The top of the panel says which figure you see (1). The buttons beside it bring 
 
 ## Hide lines and pick a tool
 
-A plot has its controls around the drawing: above it a button for each line (7), below it a bar of tools. A button bears the name and the colour of its line. A click hides the line, and a second click shows it again. The names are those of the plot's legend, or the lines' labels, and they stand in this row in place of a legend inside the plot. Where the panel is too narrow for all of them, a button such as **3 more** opens the others.
+A plot has its controls around the drawing: above it a button for each line (7), below it a bar of tools. A button bears the name and the colour of its line. A click hides the line, and a second click shows it again. The names are those of the plot's legend, or the lines' labels, and they stand in this row in place of a legend inside the plot. Where the panel is too narrow for all of them, a button such as **3 more** opens the others. A low plot, as one of several in a figure can be, has no buttons above it: its legend stands inside the plot, and **More** has the buttons of its lines.
 
 Each tool is a picture. Point at one, and its name and its key show.
 

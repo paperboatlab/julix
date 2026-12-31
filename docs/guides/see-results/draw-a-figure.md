@@ -30,7 +30,7 @@ fig
 
 ![A swing that gets smaller, below the dashed line of its envelope](../../shots/julix-draw-a-figure-labels-light.webp)
 
-`Axis(fig[1, 1])` puts a plot, with its axes and labels, in the first row and column of the figure. A function whose name ends in `!` draws into a plot that is there, so every further line is one more `lines!`. `axislegend` makes a legend from the labels. In the **Figure** panel the names of labelled lines stand above the plot, one [[guides/see-results/look-at-a-figure#hide-lines-and-pick-a-tool|button]] each, with or without a legend. A saved picture has a legend only when the script asks for one. It stands at the top right; where it hides a curve there, give it another place, such as `axislegend(ax; position = :rb)` for the bottom right.
+`Axis(fig[1, 1])` puts a plot, with its axes and labels, in the first row and column of the figure. A function whose name ends in `!` draws into a plot that is there, so every further line is one more `lines!`. `axislegend` makes a legend from the labels. In the **Figure** panel the names of labelled lines stand above the plot, one [[guides/see-results/look-at-a-figure#hide-lines-and-pick-a-tool|button]] each, with or without a legend. In a low plot they stand inside it instead. A saved picture has a legend only when the script asks for one. It stands at the top right; where it hides a curve there, give it another place, such as `axislegend(ax; position = :rb)` for the bottom right.
 
 ## Put plots below each other
 
