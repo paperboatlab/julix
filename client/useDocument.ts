@@ -72,8 +72,17 @@ export function holdTyping(plain: boolean) {
     drop: () => release(false),
     /** It is on the page: its editor takes the focus and the words, unless a dialog is open or had them meanwhile. */
     take() {
+      const v = editorView();
+      // a script just made: its cursor goes on the first empty line under the comment, so what is typed next doesn't
+      // land in front of it
+      if (v && v.state.doc.lines > 1) {
+        const d = v.state.doc;
+        let n = 2;
+        while (n < d.lines && d.line(n).text !== "") n++;
+        v.dispatch({ selection: { anchor: d.line(n).from } });
+      }
       if (release.taken || dialogOpen()) return release(false);
-      editorView()?.focus();
+      v?.focus();
       release(plain);
     },
   };

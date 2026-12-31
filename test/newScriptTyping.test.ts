@@ -88,7 +88,8 @@ test(
       await shows(page, "early = 1");
       await page.keyboard.type(" on");
       await saved(page);
-      assert.match(file("fresh.jl"), /^early = 1\nlate on# A Julia script/);
+      // under the comment, which stays the first line
+      assert.match(file("fresh.jl"), /^# A Julia script[^\n]*\nearly = 1\nlate on\n/);
       assert.equal(file("a.jl"), BEFORE, "nothing in the script before");
     } finally {
       await app.close();
@@ -221,6 +222,6 @@ test("New script on a shared hub's page: what is typed meanwhile goes into the n
   made.answer();
   await shows(page, "early = 1");
   await saved(page);
-  assert.match(fs.readFileSync(path.join(root, "fresh.jl"), "utf8"), /^early = 1 # A Julia script/);
+  assert.match(fs.readFileSync(path.join(root, "fresh.jl"), "utf8"), /^# A Julia script[^\n]*\nearly = 1 \n/);
   assert.equal(fs.readFileSync(path.join(root, "a.jl"), "utf8"), BEFORE);
 });

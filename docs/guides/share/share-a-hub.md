@@ -1,3 +1,7 @@
+---
+help: ["julix.dialog.access-ended#when-your-access-ends"]
+---
+
 # Work in a shared hub
 
 A [hub](pb:paperboat/concepts/hubs) is the folder of a project, and you can share it: others open it in their browser. In Julix they write in the same scripts as you, at the same time. Those who may run code also work in one Julia session, with the same variables and figures.

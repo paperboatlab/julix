@@ -463,7 +463,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   const ended = revoked && takenBy !== undefined && !readEnded && (
     <AccessEnded
       by={takenBy ?? undefined}
-      help={HELP["server-gone"]}
+      help={HELP["access-ended"]}
       keys={connection && (takenBy === null || unsent(connection)) && <Drafts connection={connection} />}
       onClose={() => setReadEnded(true)}
     />

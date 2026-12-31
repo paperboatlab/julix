@@ -144,6 +144,9 @@ export type Figure = {
 /** A JulixPlot figure's MIME (paperboat docs/runtime.md "Figures"): JSON the page draws, interactive. */
 export const FIGURE = "application/vnd.paperboat.figure+json";
 
+/** The largest file a drop brings: a video from a lab camera, not a disk image (as Malachite's). */
+export const UPLOAD_MAX = 2 ** 31;
+
 /** A file as Make a package lists it: what takes it (its kind's label), or null (greyed: nothing takes it). */
 export type MakeFile = { path: string; takes: string | null; kind: string | null };
 

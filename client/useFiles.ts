@@ -39,6 +39,8 @@ import { HELP, toast } from "./help.ts";
 import { MAKE_WHY } from "./makeWords.ts";
 import { usePage } from "./state/page.tsx";
 import type { How } from "./state/tabs.ts";
+import { say } from "../shared/messages.ts";
+import { UPLOAD_MAX } from "../shared/types.ts";
 import { holdTyping, type Typing } from "./useDocument.ts";
 
 type Toasts = ReturnType<typeof useToasts>;
@@ -192,8 +194,12 @@ export function useFiles(o: FilesOf) {
   // files and folders dropped on the tree from outside are copied in
   const drops: TreeDrops = {
     history: fileSteps,
-    write: (path, file, job) =>
-      file ? api.addFile(path, (url, headers) => sendFile(url, file, { ...job, headers })) : api.addFolder(path),
+    write: (path, file, job) => {
+      // its size is known before anything is sent: one over the limit is refused here, not after it was copied
+      if (file && file.size > UPLOAD_MAX)
+        throw Object.assign(new Error(say("julix.msg.upload-too-large").title), { msg: "julix.msg.upload-too-large" });
+      return file ? api.addFile(path, (url, headers) => sendFile(url, file, { ...job, headers })) : api.addFolder(path);
+    },
     added: () => void reload(),
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it, and the listed value is a trigger
