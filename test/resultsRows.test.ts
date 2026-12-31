@@ -191,7 +191,8 @@ test(
       assert.equal(await row(page, "k").count(), 0);
       await filter.fill("motor");
       await row(page, "u_cmd").waitFor();
-      await filter.fill("");
+      await filter.press("Escape"); // takes the words out (paperboat-ui#1036)
+      assert.equal(await filter.inputValue(), "");
 
       // an edit by any app shows, and a file that is gone says so
       await ask("POST", "edit", {

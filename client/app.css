@@ -302,13 +302,7 @@ body {
   flex: none;
 }
 .vfilt input {
-  flex: 1;
-  min-width: 0;
-  background: none;
-  border: 0;
-  outline: 0;
   font: var(--size-sm) var(--font-sans);
-  color: var(--text);
 }
 .vfilt em {
   font: normal var(--size-3xs) var(--font-mono);
