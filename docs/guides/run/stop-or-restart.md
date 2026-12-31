@@ -4,7 +4,7 @@ Stop a run that takes too long or goes the wrong way: what it has made so far st
 
 ## Stop a run
 
-1. Point at the *run controls* in the strip below the REPL, or press {kbd}`Ctrl .`.
+1. Point at the *run controls* at the foot of the REPL, or press {kbd}`Ctrl .`.
 2. Press **Interrupt**.
 
 This script takes about ten seconds, so you have time to try it:

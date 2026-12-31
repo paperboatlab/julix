@@ -10,7 +10,7 @@
 | **Hub** | The hub that you work in |
 | **Shortcuts** | Every key |
 
-All Paperboat apps share what you choose on **General** and **Editor**: the theme that you set in Julix is also the theme of Malachite. The page **General** is explained in [Settings in every app](pb:paperboat/reference/settings). **Hub** is there only while a hub is open, and in the window of a [[concepts/shared-hubs|shared hub]] you see neither **Julix** nor **Hub**. What you choose there stays in your browser and changes nothing for the others.
+All Paperboat apps share what you choose on **General** and **Editor**: the theme that you set in Julix is also the theme of Malachite. The page **General** is explained in [Settings in every app](pb:paperboat/reference/settings). **Hub** is there only while a hub is open, and in the window of a [[concepts/shared-hubs|shared hub]] you see neither **Julix** nor **Hub**. What you choose there holds in all apps of the hub. It stays in your browser and changes nothing for the others.
 
 ## Editor
 
@@ -56,7 +56,7 @@ This page shows what Julix works with:
 | **Folder** | Says where the hub is. The files of a hub in the cloud are in a folder too, which the app of the cloud keeps up to date |
 | **Close hub** | Goes back to the Start page. The hub and its files stay |
 
-What belongs to the hub itself, such as how long it keeps old versions, you set in Malachite: [Change a hub's settings](pb:paperboat/guides/hubs/settings).
+What belongs to the hub itself, such as its name and how long it keeps old versions, you set in the Launcher or in Malachite: [Change a hub's settings](pb:paperboat/guides/hubs/settings).
 
 ## In a terminal
 
