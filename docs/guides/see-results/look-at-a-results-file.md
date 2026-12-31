@@ -48,27 +48,31 @@ A script that loads a results file of the folder, as in `r = load_results("tank.
 
 ## Open a signal as a plot
 
-Click the row `level`. The plot opens below it, with its keys above it.
+Click the row `level`. The plot opens below it, with a button for its signal above and a bar of tools below.
 
-![The level of the tank plotted over ten seconds, with the buttons of the plot above it.](../../shots/julix-look-at-a-results-file-plot-light.webp)
+![The level of the tank plotted over ten seconds, with a button for the signal above the plot and a bar of tools below it.](../../shots/julix-look-at-a-results-file-plot-light.webp)
 
-*A signal open as a plot: what is drawn against what (1), the cursors (2), zoom and pan (3), the signals shown (4) and the menu with the exports (5).*
+*A signal open as a plot: the signal shown (1), **Add signal** (2), **Move** and **Zoom** (3), **Fit** (4), **Measure** (5) and **More** (6).*
 
-| Button and key | What it does |
+A button above the plot bears the name and the colour of its signal. A click hides the line, and a second click shows it again. **Add signal** lists the signals of the file: tick one to draw it in the same plot. Tick `flow`, and the plot shows both, with an axis in cm at the left and one in l/min at the right.
+
+Each tool in the bar is a picture. Point at one, and its name and its key show.
+
+| Below the plot | What it does |
 | --- | --- |
-| **time**, **x–y**, **fft** | Draws the signals over time, the first against the others, or the spectrum of each |
-| **cursors** {kbd}`C` | Two lines, A and B, that you drag, with the differences between them. Over time only |
-| **zoom** {kbd}`Z` | A drag draws a box to zoom into. Without it, a drag with {kbd}`Ctrl` does the same |
-| **pan** | A drag moves the plot, and the wheel zooms |
-| The button with the frame {kbd}`A` | Shows all the data again, as a double click does |
-| **signals** | Adds other signals of the file to the plot, or takes them away |
-| **⋮** | The grid ({kbd}`G`), an axis or a lane for each unit, and the exports |
+| **Move** | A drag moves the plot, and the wheel zooms |
+| **Zoom** {kbd}`Z` | A drag draws a box to zoom into. A drag with {kbd}`Ctrl` does the same without it |
+| **Fit** {kbd}`A` | Shows all the data again, as a double click does |
+| **Measure** {kbd}`C` | Two lines, A and B, that you drag, with the differences between them |
+| **More** | The **View**: **Time**, **X–Y**, which draws the other signals against the first, or **Frequency**, the spectrum of each. Then the grid ({kbd}`G`), an axis or a lane for each unit, and the exports |
 
-The keys work after you have clicked in the plot. Press **signals** and tick `flow`, and the plot shows both, with an axis in cm at the left and one in l/min at the right.
+The keys work after you have clicked in the plot.
+
+A signal whose samples are vectors or matrices has one button, and a line for each element. The values at A and B name the elements by their places, such as `R[1,1]` for the first row and column of a matrix `R`.
 
 ## Put the plot into a report
 
-Set up the plot as you want to show it, then open its **⋮** menu and choose under **Export**:
+Set up the plot as you want to show it, then open **More** and choose under **Export**:
 
 | Choice | You get |
 | --- | --- |

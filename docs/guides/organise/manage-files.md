@@ -23,6 +23,12 @@ A script that reads a file has to know its new place. After step 2, `readdlm("le
 
 Click the first file, and then the others with {kbd}`Ctrl` held down, or the last one with {kbd}`Shift` held down for all between them. A drag, {kbd}`Del` or a right click then works on all of them.
 
+## Add files from your computer
+
+Drag files or folders from your file manager onto a folder in **Files**, and Julix copies them there. A closed folder opens while you hold them over it. The row of a file stands for its folder, and the space below the last row for the top.
+
+A file that is there already stays as it is, and the new one gets the next free name: `level.csv` becomes `level 2.csv`. A message says what was added, such as *2 files added to data*, and offers **Undo**. {kbd}`Ctrl Z` takes it back too, while the keyboard is in **Files**.
+
 ## Get a file back
 
 The trash keeps deleted files. Choose **Trash** in the **⋮** menu of **Files**, and press **Restore** on the file. It goes back to where it was.
@@ -51,6 +57,8 @@ A click on a note, a flow or a model shows a preview of it, with a button that o
 | --- | --- |
 | Undo says that something is in the way | Another file has the old name now. Rename that one, and undo again. Nothing was overwritten. |
 | **Rename…** and **Move to trash** are grey | The folder is an example, which can't be changed. [[guides/organise/open-an-example\|Copy it]] first. |
+| *Couldn't add …* | The message says why. A file can have 2 GiB at most, so copy a larger one with your file manager. Nothing goes into `.git`, `.paperboat` or `.julix`, and a guest of a [[concepts/shared-hubs\|shared hub]] can't add a name that begins with a dot. |
+| Nothing lights up under what you drag | The folder is an [[guides/organise/open-an-example\|example]], which can't be changed. |
 | A file is missing in **Files** | **Files** leaves out names that begin with a dot, such as `.julix`, where Julix keeps figures and Boards. |
 | {kbd}`Ctrl Z` changed the script | The keyboard was in the script. Click in **Files** first. |
 

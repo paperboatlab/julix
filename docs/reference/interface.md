@@ -57,7 +57,7 @@ The strip at the top: the menus, the folder or hub you work in, and what is goin
 | Part | What it does |
 | --- | --- |
 | **File**, **Edit**, **View**, **Kernel**, **Help** | The menus. [[reference/commands\|Commands]] lists every entry. A grey one says why you can't use it now |
-| The sign of the folder | Opens a menu: **Open folder…**, **Open recent**, **Connect to a hub…**, **Reveal in file manager**, **Close folder**. The sign of a hub opens the list of your hubs. In a browser, the menu has no hubs and no file manager, and the sign of a hub shows that hub only |
+| The sign of the folder | Opens a menu: **Open folder…**, **Open recent**, **Connect to a hub…**, **Reveal in file manager**, **Close folder**. The sign of a hub opens the list of your hubs. In a browser, the menu has no hubs and no file manager, and the sign of a hub shows that hub only. In a [[concepts/shared-hubs\|shared hub]] it has **Open hub page** and **Sign out** |
 | The name of the folder | Shows **Files**, as {kbd}`Ctrl Shift E` does |
 | **Runtimes** | The Julia of this folder: its version, what it is doing, and how much memory it uses. A button restarts it |
 | **Notifications** | What happened, the newest first. A red dot means that something failed |
@@ -119,6 +119,8 @@ A click on a results file, `.pbr`, loads it into the session as a variable, and 
 
 Choose several files with {kbd}`Ctrl` or {kbd}`Shift` and a click, or with {kbd}`Shift Up` and {kbd}`Shift Down`. {kbd}`Esc` lets them go. At the foot stands where the folder is, and for a hub *history kept*.
 
+Drag files or folders from your computer onto a folder here to [[guides/organise/manage-files#add-files-from-your-computer|copy them in]].
+
 In an example nothing can be changed, so most entries are grey. In the window of a [[guides/share/share-a-hub|shared hub]] the menu is shorter: **Download** saves a file on your own computer, and **Open to the side**, **Open in browser**, **Run**, **Reveal in file manager** and **Make a package from these…** are left out. Task: [[guides/organise/manage-files|Manage files]].
 
 ![The Files panel with the menu of the script pump.jl.](../shots/julix-manage-files-menu-light.webp)
@@ -151,7 +153,7 @@ When a script names packages with `using` or `import` that this computer doesn't
 
 | Part | What it does |
 | --- | --- |
-| **Install** and the package's name | Installs it for every folder, and the row says how far it is. In the window of a shared hub it is grey |
+| **Install** and the package's name | Installs it for every folder, and the row says how far it is. It is grey for a guest of a shared hub |
 | **Install all** | Installs all of them, one after the other. The button is there from two packages on |
 | **×** | Hides the line until the script opens again |
 
@@ -171,11 +173,21 @@ The figure that the script drew last, beside the script. The panel comes with th
 | **Save the figure…** | [Saves](#save-the-figure) it as SVG or PNG |
 | **Clear figure** ({kbd}`Alt Delete`) | Deletes the figure. Cards that show it on a Board stay |
 
-A figure of JulixPlot has tools inside: you zoom, measure between two points, and turn a plot with three axes. In such a plot a drag turns the view and a drag with the right button moves it, and after a click in the plot the arrow keys turn it and {kbd}`+` and {kbd}`-` zoom. A figure of another package is a picture. Task: [[guides/see-results/look-at-a-figure|Look at a figure]].
+A plot of JulixPlot has a button for each line above it, which hides the line or shows it, and a bar of tools below:
 
-![The Figure panel with a plot, its tools and two upright lines that measure between two points.](../shots/julix-look-at-a-figure-cursors-light.webp)
+| Below the plot | What it does |
+| --- | --- |
+| **Move** | A drag moves the plot, and the wheel zooms |
+| **Zoom** ({kbd}`Z`) | A drag draws a box to zoom into |
+| **Fit** ({kbd}`A`) | Shows the whole plot again |
+| **Measure** ({kbd}`C`) | Two lines, A and B, with the differences between them |
+| **More** | Shows or hides the grid |
 
-*The Figure panel: the figure's number and its script (1), **Reset view** (2), **Save the figure…** (3), **Clear figure** (4), the tools of the plot (5), and the values at two points (6).*
+A plot with three axes has **Persp**, **Iso**, **Fit** and **More** below it. There a drag turns the view and a drag with the right button moves it, and after a click in the plot the arrow keys turn it and {kbd}`+` and {kbd}`-` zoom. A figure of another package is a picture. Task: [[guides/see-results/look-at-a-figure|Look at a figure]].
+
+![The Figure panel with a button for each line above the plot, two upright lines that measure between two points, and a bar of tools below.](../shots/julix-look-at-a-figure-cursors-light.webp)
+
+*The Figure panel: the figure's number and its script (1), **Reset view** (2), **Save the figure…** (3), **Clear figure** (4), **Measure** (5), the values at two points (6), and the buttons of the lines (7).*
 
 ## Board
 
@@ -200,7 +212,7 @@ Tasks: [[guides/see-results/build-a-board|Build a Board of results]], [[guides/s
 
 ## Run controls
 
-The small bar in the strip below the REPL. It runs and stops your code and says what Julia is doing. {kbd}`Ctrl .` opens and closes it. It also opens when you point at it and when a run begins.
+The small bar at the foot of the REPL. It runs and stops your code and says what Julia is doing. {kbd}`Ctrl .` opens and closes it. It also opens when you point at it and when a run begins.
 
 While it is closed, it shows how the last run went:
 
@@ -227,7 +239,7 @@ In a [[guides/run/debug-a-script|debug run]] there are **Continue** ({kbd}`F5`) 
 
 Tasks: [[guides/run/run-code|Run a script, a cell or a line]], [[guides/run/stop-or-restart|Stop a run or restart Julia]].
 
-![The run controls below the REPL, which shows what the script printed.](../shots/julix-run-controls-light.webp)
+![The run controls at the foot of the REPL, which shows what the script printed.](../shots/julix-run-controls-light.webp)
 
 *The run controls, open: **Run** (1), **Run cell** (2), **Restart the Julia session** (3), and what Julia is doing (4).*
 
@@ -312,7 +324,7 @@ What Julia says about its names. Choose {menu}`Help > Julia's docs`, or press {k
 
 ## About Julix
 
-{menu}`Help > About Julix` shows the versions of Julix, Paperboat and Julia. **Copy version info** copies them for a report, and **Check for updates** opens the list of releases. Below are the programs and libraries that Julix is built on, each with its licence.
+{menu}`Help > About Julix` shows the versions of Julix, Paperboat and Julia. **Copy version info** copies them for a report, and **Check for updates** opens the list of releases. Below are the programs and libraries that Julix is built on, each with its licence. A guest of a [[concepts/shared-hubs|shared hub]] sees neither Paperboat's version nor **Check for updates**.
 
 ## Julix stopped
 
