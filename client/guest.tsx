@@ -187,10 +187,12 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   }, [mine, path, trashed, lost]);
   const tree = useMemo(() => ({ files: listing?.tree ?? [] }), [listing]);
   const hubId = hub?.id;
-  const workspace: Workspace = useMemo(
-    () => (hubId && hub?.name ? { kind: "hub", root: hub.name, name: hub.name, hub: hubId } : fallback),
-    [hubId, hub?.name],
-  );
+  // the name stays once heard, also when the hub lets this page in no more
+  const heard = useRef<Workspace>(fallback);
+  const workspace: Workspace = useMemo(() => {
+    if (hubId && hub?.name) heard.current = { kind: "hub", root: hub.name, name: hub.name, hub: hubId };
+    return heard.current;
+  }, [hubId, hub?.name]);
   const [, update] = useState(0);
   const leaving = useRef(false);
   useEffect(() => {
@@ -465,7 +467,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     <AccessEnded
       by={takenBy ?? undefined}
       help={HELP["server-gone"]}
-      keys={connection && unsent(connection) && <Drafts connection={connection} />}
+      keys={connection && (takenBy === null || unsent(connection)) && <Drafts connection={connection} />}
       onClose={() => setReadEnded(true)}
     />
   );
