@@ -56,7 +56,7 @@ A run is yours for as long as you are in the hub and may run code. When you sign
 | Set breakpoints and debug | yes | no |
 | Add packages, manage runtimes, make a package, look at a web page with **Open in browser** | only on the computer that shares | only on the computer that shares |
 
-The host of a hub that is shared with links has one thing more in their own browser: **Install** in the line above a script that [[guides/run/use-a-package|names a package the computer doesn't have]].
+The host of a hub that is shared with links has one thing more in their own browser: **Install** in the line above a script that [[guides/run/use-a-package|names a package the computer doesn't have]]. A guest reads there that the host has to install it, and has no button.
 
 A figure you save, your browser downloads. **Save board as…** on a Board asks for a name and puts the results file into the hub. With permission to run code, a click on a results file in **Files** loads it into the shared session: [[guides/see-results/look-at-a-results-file|Look at a results file]].
 
@@ -68,6 +68,12 @@ The examples on the computer that shares can be copied into the hub. Press {kbd}
 
 Choose {menu}`File > Sign out of shared hub`. A run that you started stops. If you came with a link, signing out also takes you out of the hub, and the page that follows says how you come in again. If you typed something that isn't in the hub yet, the page stays and offers it with **Download copy**. When you close the tab at such a moment, your browser asks first.
 
+## When your access ends
+
+The host can take you out of the hub, and your sign-in can end: with a developer code it lasts a week, with a link it ends when the host stops sharing, and you can also sign out in another tab. The script stays on the screen, and a window over it says **Taken out of this hub** or **Access ended**. Press **Close** to read the script and copy from it. You can't change it or run anything, and the bar says *Taken out* or *Access ended*. If you typed something that the hub doesn't have, **Download copy**, in the window and in the bar, saves it on your computer.
+
+After a sign-in that ended, press **Sign in, in a new tab**, sign in there and load this page again. Somebody who was taken out needs a new invitation.
+
 ## Troubleshooting
 
 | Problem | Cause and fix |
@@ -76,11 +82,11 @@ Choose {menu}`File > Sign out of shared hub`. A run that you started stops. If y
 | The run controls say *Edit only* | You may not run code. The REPL says *The host hasn't let you run code in this hub. Ask the host to allow it.* The host allows it under **People** in the Launcher, and your window follows. |
 | *… can't run here, as there is no podman: install podman (podman.io)* | In a shared hub Julia runs only in a container, and none can run on the computer that shares. The host installs Podman there ([on Linux](pb:paperboat/guides/install/linux), [on a Mac](pb:paperboat/guides/install/macos)). Then press **Retry**. |
 | *Could not copy* the example | The hub has a folder with this name. Type another one. |
-| **Install** is grey in the line above a script, with *Only the host can install packages.* | Only the host of a hub that is shared with links installs from the window of a shared hub. With a developer code, [[guides/run/use-a-package\|add the package]] on the computer that shares. |
+| A line above a script says that a package *isn't installed. The host has to install it.* | The computer that shares lacks a package that the script names, and a guest has no button for it. With invitation links, the host presses **Install** from their own browser. With a developer code, [[guides/run/use-a-package\|add the package]] on the computer that shares. |
 | A line that you typed is gone | Another program on the computer that shares, such as Git, saved an older text over the script. A copy of the text as it was is in the hub on that computer, in the folder `.paperboat/julix/recovery`. Its name says nothing, so take the newest file there. |
 | *Disconnected* in the bar | The connection broke, or a share with a developer code was stopped. You can go on typing, and Julix sends it as soon as the connection is back. **Download copy** beside it saves your text on your computer. |
 | A window says **Taken out of this hub** | The host removed you, and the window says who. If it offers **Download copy**, it has text that the hub doesn't have, so take that first. To come back, ask for a new invitation. |
-| *Access ended. Sign in again to reopen Julix.* | With a developer code, your sign-in is more than a week old. With a link, the host stopped sharing. If the page offers **Download copy**, it has text that the hub doesn't have, so take that first. Then load the page again: it brings Julix back, asks you to sign in, or says why you can't come in. |
+| A window says **Access ended** | With a developer code, your sign-in is more than a week old. With a link, the host stopped sharing. If it offers **Download copy**, it has text that the hub doesn't have, so take that first. Then sign in again with **Sign in, in a new tab**, and load this page again: it brings Julix back, or says why you can't come in. |
 
 ## See also
 
