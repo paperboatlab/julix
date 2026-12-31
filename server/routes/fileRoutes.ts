@@ -5,11 +5,9 @@ import path from "node:path";
 import { reveal, ShotError, writeShots } from "@paperboatlab/ui/app-server";
 import type { Stamp } from "@paperboatlab/ui/trash-server";
 import { say } from "../../shared/messages.ts";
+import { UPLOAD_MAX } from "../../shared/types.ts";
 import { FolderError, hashOf } from "../folder.ts";
 import type { FolderCtx, Routes } from "./context.ts";
-
-/** The largest file a drop brings: a video from a lab camera, not a disk image (as Malachite's). */
-const UPLOAD_MAX = 2 ** 31;
 
 export const fileRoutes: Routes<FolderCtx> = {
   "GET /api/tree": async ({ folder }) => ({ files: folder.tree() }),

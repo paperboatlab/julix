@@ -51,5 +51,9 @@ for (const script of [false, true])
     await box.getByText("To come back, ask for a new invitation.").waitFor();
     assert.equal(await box.getByRole("button", { name: "Download copy" }).count(), script ? 1 : 0);
     assert.equal(await page.getByText(/Access ended/).count(), 0);
+    // F1 on it opens the page on a shared hub's access, not the one on Julix stopped
+    assert.equal(await box.getAttribute("data-help"), "julix.dialog.access-ended");
+    const help = JSON.parse(fs.readFileSync(new URL("../dist/docs/reader/help.json", import.meta.url), "utf8")).help;
+    assert.equal(help["julix.dialog.access-ended"], "guides/share/share-a-hub#when-your-access-ends");
     assert.deepEqual(errors, []);
   });

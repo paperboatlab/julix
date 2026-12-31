@@ -26,6 +26,7 @@ export const INTERFACE = [
   { id: "julix.dialog.help", kind: "dialog", title: "Help" },
   { id: "julix.dialog.about", kind: "dialog", title: "About Julix" },
   { id: "julix.dialog.server-gone", kind: "dialog", title: "Julix stopped" },
+  { id: "julix.dialog.access-ended", kind: "dialog", title: "Access ended" },
   { id: "julix.dialog.new-script", kind: "dialog", title: "New script" },
   { id: "julix.dialog.new-folder", kind: "dialog", title: "New folder" },
   { id: "julix.dialog.rename", kind: "dialog", title: "Rename" },

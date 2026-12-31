@@ -28,6 +28,10 @@ test("New script › Create: the new script shows with the focus in its editor, 
     await page.waitForFunction(() => document.activeElement?.closest(".ed .cm-editor"), null, { timeout: 5000 });
     await page.keyboard.type("typed_here = 1");
     await page.locator(".ed .cm-content", { hasText: "typed_here = 1" }).waitFor({ timeout: 5000 });
+    // on the empty line under the comment, which stays the first line
+    const lines = await page.locator(".ed .cm-line").allInnerTexts();
+    assert.match(lines[0], /^# A Julia script\./);
+    assert.equal(lines[1].trim(), "typed_here = 1");
     assert.ok(fs.existsSync(path.join(ws, "fresh.jl")), "the script is made in the folder");
   } finally {
     await a.close();

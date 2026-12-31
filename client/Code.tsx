@@ -258,6 +258,17 @@ class ChipWidget extends WidgetType {
   ignoreEvent() {
     return false;
   }
+  /** The chip stands at the editor's right edge, not in its line, so the cursor beside it is measured where the line's
+   *  text ends: without this CodeMirror takes the chip's own place (its left edge, far right of the text). */
+  coordsAt(dom: HTMLElement) {
+    const line = dom.parentElement;
+    if (!line) return null;
+    const before = document.createRange();
+    before.selectNodeContents(line);
+    before.setEndBefore(dom);
+    const [last] = [...before.getClientRects()].slice(-1);
+    return last ? { left: last.right, right: last.right, top: last.top, bottom: last.bottom } : null;
+  }
 }
 function chips(results: Result[], vars: Variable[], onFigure: (run: string, n: number) => void) {
   const byName = new Map(vars.map((v) => [v.name, v]));

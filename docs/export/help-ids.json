@@ -69,6 +69,11 @@
       "title": "Julix stopped"
     },
     {
+      "id": "julix.dialog.access-ended",
+      "kind": "dialog",
+      "title": "Access ended"
+    },
+    {
       "id": "julix.dialog.new-script",
       "kind": "dialog",
       "title": "New script"
