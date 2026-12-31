@@ -26,6 +26,7 @@ import {
   servePage,
   socketOnly,
 } from "@paperboatlab/ui/app-server";
+import { holdWindows } from "@paperboatlab/ui/window-server";
 import { examples, halfHub, hubAbove, hubAt, HubLost, HubUnreadable, hubs, trusted } from "./hubs.ts";
 import { bringIntoHub } from "./intoHub.ts";
 import { remember, settings, watchSettings } from "./store.ts";
@@ -113,6 +114,9 @@ export type ServeOptions = {
   /** The folder's Julia session starts, warmed up, as soon as the folder opens (#43; the julix command's; a test's
    *  starts with its first run). An example's starts as a run would (server/session.ts: nothing is written into it). */
   eager?: boolean;
+  /** This server's session in paperboatd's list and its windows' count (the kit's holdWindows; the julix command's):
+   *  Paperboat ends the server once its last window has closed. */
+  windows?: Pick<ReturnType<typeof holdWindows>, "request" | "upgrade" | "close">;
 };
 
 /** Julix's server on `dir` (null: the Start page, no folder). */
@@ -124,6 +128,7 @@ export function serve(
     share = null,
     known = new Examples(examples, { id: process.env.PAPERBOAT_EXAMPLE, folder: dir }),
     eager = false,
+    windows,
   }: ServeOptions = {},
 ) {
   let ws: Workspace | null = null;
@@ -369,6 +374,7 @@ export function serve(
         return send(res, 421, refusal(say("julix.msg.bad-request", { why: "wrong host" })));
       if (req.method !== "GET" && req.headers.origin && !hosts().some((h) => req.headers.origin === `http://${h}`))
         return send(res, 403, refusal(say("julix.msg.bad-request", { why: "wrong origin" })));
+      if (windows?.request(req, res)) return;
       // a web page in the folder, for the user's browser (the kit's Open in browser): sandboxed. Its scripts run, and read
       // the folder's files only in a hub the user trusts: any other folder can hold somebody else's page
       if (url.pathname.startsWith(PAGE_ROUTE))
@@ -476,6 +482,7 @@ export function serve(
       host = req.headers.host ?? "";
     if (!url || !hosts().includes(host) || req.headers.origin !== `http://${host}` || isElsewhere(req, url))
       return socket.destroy();
+    if (windows?.upgrade(req, socket, head)) return;
     if (url.pathname === "/events" || url.pathname === `${PBR_ROUTE}events`)
       return eventUpgrade(req, socket, head, handle);
     hostShare.upgrade(req, socket, head, url);
@@ -497,12 +504,17 @@ export function serve(
     boards?.close();
     session ? session.close() : control.close();
     for (const c of clients) c.end();
+    windows?.close();
   });
   return {
     server,
     ready,
     /** Writes what the Boards are gathering, now (the server's process ends). */
     flush: () => boards?.flush(),
+    /** The folder open now, or "" on the Start page. */
+    folder: () => ws?.root ?? "",
+    /** A script or a cell is running, or waits its turn. */
+    busy: () => !!session?.busy(),
   };
 }
 
@@ -523,12 +535,27 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   delete process.env.PAPERBOAT_EXAMPLE;
   // the package changes Julix makes through paperboat say so in the Launcher's bell (paperboat#258); `app open` sets it
   process.env.PAPERBOAT_FROM ||= "julix";
-  const { server, flush } = serve(dir, {
+  // held before anything is started, so what is started ends with the session
+  let busy = () => false;
+  let folder = () => (dir ? path.resolve(dir) : "");
+  const windows = holdWindows({
+    app: "julix",
+    port,
+    // another folder can be opened in the same server
+    project: () => folder(),
+    running: () => busy(),
+    env: process.env,
+  });
+  const julix = serve(dir, {
     port,
     share: new Share(),
     known: new Examples(examples, { id: example, folder: dir }),
     eager: true,
+    windows,
   });
+  const { server, flush } = julix;
+  busy = julix.busy;
+  folder = julix.folder;
   server.on("listening", () => console.log(`Julix${dir ? `: ${path.resolve(dir)}` : ""} on http://127.0.0.1:${port}/`));
   server.on("error", (e) => {
     console.error(`julix: ${e.message}`);
