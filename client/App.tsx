@@ -586,6 +586,9 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   } = scripts;
 
   const doc = guest ? guest.doc : localDoc;
+  /** The script shown, once it has come: till then the page still holds the one before it, and nothing of that is run
+   *  or saved as under this one's name. */
+  const arrived = doc && !doc.left && doc.path === current ? doc : null;
   const text = guest ? (guest.doc?.text ?? "") : localText;
   const textNow = guest ? () => text : localTextNow;
   const close = guest?.close ?? localClose;
@@ -745,9 +748,10 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   };
   // the hub picker's Save. A script that is in the trash or gone leaves its tab to the new file, as a guest's does
   const savePicked = (p: string) => {
-    const from = current,
+    if (!arrived) return; // another script was asked for while the picker was open
+    const from = arrived.path,
       body = textNow();
-    if (!from || !scripts.astray(from)) {
+    if (!scripts.astray(from)) {
       if (p === from) save(p, body);
       else saveOver(p, body);
     } else if (p === from)
@@ -761,7 +765,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   // Save as…: in a hub, our picker over it; in a Paperboat window, the system's dialog; in a browser, a download
   const saveAs = () => {
     if (guest) return guest.work.saveAs();
-    if (!current) return;
+    if (!current || !arrived) return; // as a run: the script shown, not before it is
     const body = textNow();
     if (ws?.kind === "hub") return setDialog("save");
     if (systemDialogs) {
@@ -805,7 +809,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     shared: guest ? { me: guest.me, others: guest.others } : undefined,
     asking,
     draftRef,
-    doc: doc?.left ? null : doc,
+    doc: arrived,
     save,
     keep,
     textNow,
