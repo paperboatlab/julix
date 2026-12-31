@@ -1,4 +1,4 @@
-import { editorView } from "./useDocument.ts";
+import { useFocusWhenShown } from "./useDocument.ts";
 import {
   AccessEnded,
   addRecent,
@@ -214,13 +214,8 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   useEffect(() => connection?.subscribe(() => update((n) => n + 1)), [connection]);
 
   const [asking, setAsking] = useState<Ask | null>(null);
-  const focusNext = useRef("");
   const joined = !!connection?.session.status().joined;
-  useEffect(() => {
-    if (!joined || connection?.opened !== focusNext.current) return;
-    focusNext.current = "";
-    editorView()?.focus();
-  }, [connection, joined]);
+  const focusWhenShown = useFocusWhenShown(tabs.current, joined ? connection?.opened : undefined);
   const [failed, setFailed] = useState("");
   if (!access) return;
   // for the Launcher's question (useUnsaved.ts): the file with work only this page has, and its Save
@@ -364,9 +359,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     relist,
     closeTabs,
     /** A file made here takes the keys once it is shown. */
-    focusWhenShown(p: string) {
-      focusNext.current = p;
-    },
+    focusWhenShown,
     /** What is typed in `dir` or under it (anywhere, without one) saved; false if it couldn't be. */
     async settle(dir?: string) {
       if (!session || !path || !s?.joined || active?.trashed || active?.lost) return true;

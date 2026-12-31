@@ -1,7 +1,7 @@
 // Files' steps: new, rename, move, duplicate and the trash, each one the window's step to undo (julix#118,
 // paperboat-ui#205); the tree's actions and menus, a tab's menu, Make a package, and a file another app opens.
 import { type Ask, describe, type MenuEntry, type useToasts, webPageItem } from "@paperboatlab/ui";
-import { type DocStates, orderTabs, tabMenu } from "@paperboatlab/ui/editor";
+import { type DocStates, editorOf, orderTabs, tabMenu } from "@paperboatlab/ui/editor";
 import {
   editUndoLabels,
   extOf,
@@ -39,6 +39,7 @@ import { HELP, toast } from "./help.ts";
 import { MAKE_WHY } from "./makeWords.ts";
 import { usePage } from "./state/page.tsx";
 import type { How } from "./state/tabs.ts";
+import { holdTyping, type Typing } from "./useDocument.ts";
 
 type Toasts = ReturnType<typeof useToasts>;
 
@@ -60,7 +61,7 @@ export type FilesOf = {
   unsavedAt: (path: string) => boolean;
   open: (path: string, how?: How) => void;
   /** The editor takes the focus once it shows `path` (a script just made). */
-  focusWhenShown: (path: string) => void;
+  focusWhenShown: (path: string, typing: Typing) => void;
   keep: (path: string | null) => void;
   closeTabs: (paths: string[]) => void;
   reload: () => unknown;
@@ -242,18 +243,26 @@ export function useFiles(o: FilesOf) {
       label: "Name",
       value: "untitled.jl",
       ok: "Create",
-      run: (name) =>
-        api
+      run: (name) => {
+        const typing = holdTyping(editorOf(shared).keymap === "standard");
+        return api
           .create(
             dir ? `${dir}/${name.endsWith(".jl") ? name : `${name}.jl`}` : name.endsWith(".jl") ? name : `${name}.jl`,
             NEW_SCRIPT,
           )
-          .then((r) => {
-            reload();
-            focusWhenShown(r.path);
-            open(r.path);
-            step({ kind: "create", items: [{ path: r.path, expect: r.expect }] });
-          }, fail),
+          .then(
+            (r) => {
+              reload();
+              focusWhenShown(r.path, typing);
+              open(r.path);
+              step({ kind: "create", items: [{ path: r.path, expect: r.expect }] });
+            },
+            (e) => {
+              typing.drop();
+              fail(e);
+            },
+          );
+      },
     });
   };
 
