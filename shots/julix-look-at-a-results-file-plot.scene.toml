@@ -1,0 +1,83 @@
+version = 1
+app = "julix"
+name = "julix-look-at-a-results-file-plot"
+size = [1440, 740]
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = { help = "julix.panel.workspace" }
+pad = 0
+
+[open]
+launch = "julix"
+folder = "results/tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "save.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+click = { text = "tank.pbr" }
+[[step]]
+wait = { label = "level: its curve" }
+
+[[step]]
+sleep = 4
+[[step]]
+click = { label = "Workspace width" }
+[[step]]
+press = "Shift+ArrowLeft Shift+ArrowLeft Shift+ArrowLeft"
+[[step]]
+click = { label = "level: its curve" }
+[[step]]
+sleep = 4
+[[step]]
+eval = "document.activeElement.blur()"
+[[step]]
+hover = { help = "julix.panel.console" }
+[[step]]
+sleep = 2
+
+[[mark]]
+kind = "number"
+n = 1
+on = { label = "Mode" }
+place = "center"
+dx = -95
+dy = -2
+
+[[mark]]
+kind = "number"
+n = 2
+on = { label = "Two cursors, A and B, with their deltas (C)" }
+place = "center"
+dx = 0
+dy = 29
+
+[[mark]]
+kind = "number"
+n = 3
+on = { label = "Pan: drag; the wheel zooms" }
+place = "center"
+dx = 0
+dy = 29
+
+[[mark]]
+kind = "number"
+n = 4
+on = { label = "The signals shown" }
+place = "center"
+dx = -73
+dy = 2
+
+[[mark]]
+kind = "number"
+n = 5
+on = { label = "More" }
+place = "center"
+dx = 29
+dy = 0

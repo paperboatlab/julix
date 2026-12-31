@@ -99,7 +99,7 @@ For the functions of Julia and of other packages press {kbd}`F1` in the script a
 | [[reference/functions/load-results\|load_results]] | Read a results file with all its signals |
 | [[reference/functions/results\|Results]] | What a results file holds |
 | [[reference/functions/results-writer\|ResultsWriter]] | Write a results file row by row, while a calculation goes on |
-| [[reference/functions/rewrite-results\|rewrite_results]] | Change the title or the description of a results file |
+| [[reference/functions/rewrite-results\|rewrite_results]] | Change the title, description or views of a results file |
 | [[reference/functions/errors\|Errors]] | What the functions throw, and how a script goes on |
 
 ## See also

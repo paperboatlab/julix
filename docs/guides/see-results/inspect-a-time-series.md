@@ -53,17 +53,7 @@ The result of [[reference/functions/simulate|simulate]] opens in the same way, w
 
 ## Look at a results file
 
-A results file, `.pbr`, holds the signals of a run, from a script or from another app. Click one in **Files**, for example the `tank.pbr` of the page [[guides/share/save-results|Save results]]. Julix loads it as a variable with the name of the file, and the REPL shows the call:
-
-```julia
-tank = load_results("tank.pbr")
-```
-
-When Julia hasn't started yet, a notification asks first. Press **Load as a variable** in it.
-
-The signals of the file are listed below the row `tank` in the **Variables** tab, each with the number of its samples, its unit and a small curve. Click a signal to see its plot, and choose **Export** in the plot's **⋯** menu to save it as a picture or as numbers. **Filter variables** finds a signal by its name.
-
-The list shows the file as it is now. While a run is still writing it, the curves grow. The variable keeps what it was loaded with, so click the file again to give your script the new samples.
+A click on a results file, `.pbr`, in **Files** loads it as a variable, and the **Workspace** lists its signals. Each opens to a plot of its own, which shows the file and can't be edited. [[guides/see-results/look-at-a-results-file|Look at a results file]] goes through it, up to a picture for a report.
 
 ## Troubleshooting
 
@@ -76,5 +66,6 @@ The list shows the file as it is now. While a run is still writing it, the curve
 ## See also
 
 - **Functions:** [[reference/functions/series|Series]], [[reference/functions/lines|lines, lines!]], [[reference/functions/window|window]]
+- **Topics:** [[guides/see-results/look-at-a-results-file|Look at a results file]]
 - **Concepts:** [[concepts/time-series|Time series]]
 - **Tutorials:** [[tutorials/measured-signal|Clean a measured signal]]

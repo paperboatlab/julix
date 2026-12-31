@@ -52,6 +52,8 @@ Look at every picture, light and dark, at full size before you commit it.
 | `interface-workspace-variables` | `tank` | `reference/interface` |
 | `look-at-a-figure-cursors` | `pump/tank` | `guides/see-results/look-at-a-figure`, `reference/interface` |
 | `look-at-a-figure-list` | `pump/tank` | `guides/see-results/look-at-a-figure` |
+| `look-at-a-results-file-plot` | `results/tank` | `guides/see-results/look-at-a-results-file` |
+| `look-at-a-results-file-signals` | `results/tank` | `guides/see-results/look-at-a-results-file` |
 | `make-a-package-dialog` | `pkg/tank` | `guides/share/make-a-package` |
 | `manage-files-menu` | `files/tank` | `guides/organise/manage-files`, `reference/interface` |
 | `new-script-first-cell` | `new/tank` | `guides/write/new-script` |
