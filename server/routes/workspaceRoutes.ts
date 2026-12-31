@@ -7,7 +7,7 @@ import { writeWhole } from "@paperboatlab/ui/write-server";
 import { say } from "../../shared/messages.ts";
 import { paperboatVersion } from "../control.ts";
 import { exampleLocked, FolderError, textAt } from "../folder.ts";
-import { cliFailed, halfHub, workspaceApps, paperboat } from "../hubs.ts";
+import { appReopen, cliFailed, halfHub, workspaceApps, paperboat } from "../hubs.ts";
 import { juliaState } from "../peek.ts";
 import { absolute, documents, real, throughLink } from "../paths.ts";
 import { forget, readConfigFile, recent, remember, settings } from "../store.ts";
@@ -96,6 +96,20 @@ export const workspaceRoutes: Routes<Ctx> = {
   "GET /api/list": async ({ control }) => {
     await control.follow();
     return await paperboat(["list"], 10_000).catch(() => null);
+  },
+  // dry run or run of updating or installing an app while it is open (`paperboat app update|install <app> --reopen`)
+  "POST /api/apps/reopen": async ({ body }) => {
+    const action = body.action;
+    const app = typeof body.app === "string" ? body.app : "";
+    const example = typeof body.example === "string" ? body.example : "";
+    const dry = body.dry === true;
+    if ((action !== "update" && action !== "install") || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(app))
+      throw new FolderError(say("julix.msg.bad-request", { why: "action (update or install) and app" }), 400);
+    if (example && !/^[\w.]+(\/[\w.-]+)*$/.test(example))
+      throw new FolderError(say("julix.msg.bad-request", { why: "an example id" }), 400);
+    return await appReopen(action, app, { dry, ...(example ? { example } : {}) }).catch((e) => {
+      throw cliFailed(e);
+    });
   },
   // another app's page on this workspace, else on its Start page
   "POST /api/apps/page": async ({ str, folder }) => {

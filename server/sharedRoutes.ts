@@ -97,6 +97,7 @@ export const GUEST: Record<string, "hub" | "julia" | "host" | "closed"> = {
   "GET /api/apps": "closed",
   "POST /api/apps/open": "closed",
   "POST /api/apps/page": "closed",
+  "POST /api/apps/reopen": "closed",
   "GET /api/list": "closed",
   "GET /api/config": "closed",
   "GET /api/settings": "closed",

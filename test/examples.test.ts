@@ -240,3 +240,61 @@ test("an install with a hub open asks Paperboat to list the package in it, from 
     await close();
   }
 });
+
+test("POST /api/apps/reopen runs dry-run and --example, validates inputs, and fails cleanly on older Paperboat", {
+  skip: process.platform === "win32",
+}, async () => {
+  const tmp = tempDir("julix-reopen-route-");
+  const cli = path.join(tmp, "paperboat"),
+    seen = path.join(tmp, "args"),
+    oldFlag = path.join(tmp, "old");
+  fs.writeFileSync(
+    cli,
+    `#!/bin/sh
+echo "$*" >> ${seen}
+case "$1 $2" in
+  "app update"|"app install")
+    if [ -e ${oldFlag} ]; then echo '{"msg":"paperboat.msg.unknown-flag","error":"unknown flag --reopen"}'; exit 2; fi
+    case " $* " in
+      *" --dry-run "*) echo '{"app":"julix","ends":[{"kind":"people","words":"2 people are in Lab; what runs there ends"}]}'; exit 0 ;;
+      *) echo '{"handed":true}'; exit 0 ;;
+    esac ;;
+  *) echo '[]'; exit 0 ;;
+esac
+`,
+    { mode: 0o755 },
+  );
+  const { call, close } = await startServer(null, { tmp, bin: cli, daemon: "real" });
+  try {
+    assert.deepEqual(await call("POST", "/api/apps/reopen", { action: "update", app: "julix", dry: true }), {
+      status: 200,
+      json: { app: "julix", ends: [{ kind: "people", words: "2 people are in Lab; what runs there ends" }] },
+    });
+    assert.deepEqual(
+      await call("POST", "/api/apps/reopen", { action: "update", app: "julix", example: "julix/01-matrices" }),
+      { status: 200, json: { handed: true } },
+    );
+    assert.equal((await call("POST", "/api/apps/reopen", { action: "remove", app: "julix" })).status, 400);
+    assert.equal((await call("POST", "/api/apps/reopen", { action: "update", app: "--bad" })).status, 400);
+    assert.equal(
+      (await call("POST", "/api/apps/reopen", { action: "update", app: "julix", example: "--bad" })).status,
+      400,
+    );
+    fs.writeFileSync(oldFlag, "");
+    assert.equal((await call("POST", "/api/apps/reopen", { action: "update", app: "julix", dry: true })).status, 502);
+    assert.deepEqual(
+      fs
+        .readFileSync(seen, "utf8")
+        .trim()
+        .split("\n")
+        .filter((l) => l.startsWith("app ")),
+      [
+        "app update julix --reopen --dry-run --json",
+        "app update julix --reopen --example julix/01-matrices --json",
+        "app update julix --reopen --dry-run --json",
+      ],
+    );
+  } finally {
+    await close();
+  }
+});

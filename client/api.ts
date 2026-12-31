@@ -240,6 +240,12 @@ export const api = {
   list: () => call<unknown>("GET", "/api/list"),
   /** Another app's page on this workspace, else on its Start page. */
   appPage: (app: string) => call<{ url: string }>("POST", "/api/apps/page", { app }),
+  /** Dry run of updating or installing an app while it is open (`paperboat app update|install <app> --reopen --dry-run`). */
+  planAppReopen: (action: "install" | "update", app: string) =>
+    call<unknown>("POST", "/api/apps/reopen", { action, app, dry: true }),
+  /** Update or install an app while it is open and open the example afterwards (`--reopen --example`). */
+  runAppReopen: (action: "install" | "update", app: string, example: string) =>
+    call<unknown>("POST", "/api/apps/reopen", { action, app, example }),
   /** The examples for Ctrl K (`paperboat example list`); [] without Paperboat. A shared hub's are the host's
    *  installed ones. */
   examples: () => (guestMode ? send<Example[]>("GET", "examples") : call<Example[]>("GET", "/api/examples")),

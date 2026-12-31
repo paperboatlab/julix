@@ -630,6 +630,8 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   });
 
   const running = isRunning(page.session);
+  const runningNow = useRef(false);
+  runningNow.current = running;
 
   useDeepLink({ open, switching, fail });
 
@@ -719,6 +721,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     systemDialogs,
     open,
     opener,
+    working: () => runningNow.current,
   });
   /** The shown script saved, when something of it isn't in its file. */
   const saveShown = () => {
