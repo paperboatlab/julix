@@ -314,11 +314,6 @@
       "title": "{package} wasn't installed"
     },
     {
-      "id": "julix.msg.example-copied",
-      "kind": "message",
-      "title": "Copied to {path}"
-    },
-    {
       "id": "julix.msg.example-locked",
       "kind": "message",
       "title": "{path} is an example and can't be changed: copy it (the banner's Copy) to change it"
@@ -802,6 +797,21 @@
       "id": "kit.msg.package-not-saved",
       "kind": "message",
       "title": "Can't save {file}"
+    },
+    {
+      "id": "kit.msg.example-copied",
+      "kind": "message",
+      "title": "Copied {name}"
+    },
+    {
+      "id": "kit.msg.example-in-hub",
+      "kind": "message",
+      "title": "Copied {name}"
+    },
+    {
+      "id": "kit.msg.example-not-copied",
+      "kind": "message",
+      "title": "Couldn't copy {name}"
     },
     {
       "id": "kit.msg.launcher-not-opened",

@@ -1638,6 +1638,7 @@ test("anybody who may edit copies an installed example into a folder of the hub"
   await ask.getByRole("button", { name: /^Copy/ }).click();
   await a.locator(".cm-line").filter({ hasText: "gain = 2" }).waitFor();
   assert.equal(fs.readFileSync(w.here("demo/data/u.csv"), "utf8"), "1,2\n");
+  await a.getByText("into this hub, at demo").waitFor(); // said as every app says it (paperboat-ui#1038)
   // the other person's list shows it too
   await b.locator(".filesp").getByText("demo", { exact: true }).waitFor();
   // never into a folder that is there
