@@ -2,7 +2,8 @@ name: ci
 # A pull request and the merge queue run the quick jobs and `ready`, the one check a merge needs. A push to main and a run
 # started by hand (on any branch) run the slow jobs too, and so does a pull request that puts several together, from a
 # branch named together/…: one run for all of them, before the merge. A run started by hand never counts for a pull
-# request's `ready`. A slow job takes the `if:` the others have and stays out of `ready`'s needs.
+# request's `ready`. A slow job takes the `if:` the others have and stays out of `ready`'s needs. A push to main leaves
+# the quick jobs out when the merge queue's run of the very commit was green (job `changes`).
 on:
   push:
     branches: [main]
@@ -18,24 +19,50 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref_type != 'tag' }}
 
 jobs:
-  check:
+  # on main, whether the merge queue's run of this very commit was green: then the quick jobs don't run again
+  changes:
+    name: what runs
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # ci.yml's runs, for `tested`
+    outputs:
+      queued: ${{ steps.tested.outputs.queued }}
     steps:
       - uses: actions/checkout@v4
-      - run: scripts/lint-workflows.sh # a workflow GitHub can't parse never runs, and says so nowhere
+      - id: tested
+        uses: paperboatlab/paperboat/.github/actions/tested@1e0634e351013aa0ee822d97d713fcececc4f648
+
+  check:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.queued != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15 # half of npm test each: one job takes 10
+    strategy:
+      fail-fast: false # every test file runs, whatever the other half found
+      matrix:
+        half: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: paperboatlab/paperboat/.github/actions/lint-workflows@8bba267637fe2fa89b6e514d6512fac52cf62ea2 # a workflow GitHub can't parse never runs, and says so nowhere
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run check # Biome's format check and lint, then the type check: what you run before a commit
-      - run: npm run docs:export -- --check # docs/export/ as the code makes it (paperboat-ui docs/export.md)
+      - if: matrix.half == 1
+        run: npm run check # Biome's format check and lint, then the type check: what you run before a commit
+      - if: matrix.half == 1
+        run: npm run docs:export -- --check # docs/export/ as the code makes it (paperboat-ui docs/export.md)
       - run: npm run build # before the tests: keys.test.ts drives the built page in Chrome
       - run: scripts/fetch-results-service.sh "$RUNNER_TEMP/pbr" >> "$GITHUB_ENV" # writes and reads the tests' .pbr
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: npm test
+        env: { TEST_SHARD: "${{ matrix.half }}/2" } # the test files split in two by Node (package.json)
 
   # Exercise the session snippets and reopen Board exports with the pinned Julia consumer.
   series:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.queued != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -75,6 +102,8 @@ jobs:
   # failing on what --check finds (a link or picture to nothing, a help id of docs/export/ no page documents); then that
   # export must read with no connection (scripts/docs-offline.ts)
   docs:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.queued != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -161,10 +190,10 @@ jobs:
           # address is soon out of requests
           GH_TOKEN: ${{ github.token }}
 
-  # test/gateway.test.ts, Julix in a shared hub, which npm test skips here (no Paperboat gateway): the gateway
-  # (paperboat's apps/share) with this checkout's Julix, Malachite and Simplicial as the hub's apps, and a real Julia
-  # session for what the guests run, in a sandbox. scripts/releases.sh pins them. This job fails if a test skips
-  # or none ran.
+  # test/gateway.test.ts and test/hostWindow.test.ts, Julix in a shared hub, which npm test skips here (no Paperboat
+  # gateway): the gateway (paperboat's apps/share) with this checkout's Julix, Malachite and Simplicial as the hub's
+  # apps, and a real Julia session for what the guests run, in a sandbox. scripts/releases.sh pins them. This job fails
+  # if a test skips or none ran.
   gateway:
     if: ${{ startsWith(github.head_ref, 'together/') || (github.event_name != 'pull_request' && github.event_name != 'merge_group') }}
     runs-on: ubuntu-24.04
@@ -181,9 +210,9 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: |
           set -o pipefail  # bash -e alone would pass a failing test through tee
-          scripts/sandbox.sh -- node --test --test-reporter=tap test/gateway.test.ts | tee "$RUNNER_TEMP/gateway.log"
-          if grep -q '# SKIP' "$RUNNER_TEMP/gateway.log"; then echo "gateway.test.ts skipped" >&2; exit 1; fi
-          grep -q '^# pass [1-9]' "$RUNNER_TEMP/gateway.log" || { echo "gateway.test.ts: no test ran" >&2; exit 1; }
+          scripts/sandbox.sh -- node --test --test-concurrency=1 --test-reporter=tap test/gateway.test.ts test/hostWindow.test.ts | tee "$RUNNER_TEMP/gateway.log"
+          if grep -q '# SKIP' "$RUNNER_TEMP/gateway.log"; then echo "a gateway test skipped" >&2; exit 1; fi
+          grep -q '^# pass [1-9]' "$RUNNER_TEMP/gateway.log" || { echo "no gateway test ran" >&2; exit 1; }
         env:
           JULIX_SHARE_GATEWAY: ${{ runner.temp }}/gateway/paperboat/apps/share/dist/main.mjs
           JULIX_SHARE_PACKAGES: ${{ runner.temp }}/gateway/julia
@@ -193,6 +222,8 @@ jobs:
   # the release tarball, packed as a tag packs it and started from it alone (no checkout or node_modules above it): a
   # server import the tarball doesn't ship fails a pull request, not a tag (Malachite v0.2.0 didn't start: malachite#257)
   tarball:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.queued != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -202,16 +233,19 @@ jobs:
       - run: npm ci && npm run build
       - run: scripts/sandbox.sh -- scripts/pack-check.sh "$(scripts/pack.sh "$RUNNER_TEMP/pack")"
 
-  # the one required check: passes only when every quick job did. A failed, cancelled or skipped one fails it
+  # the one required check: passes only when every quick job did, or was left out on main after the queue's run. A failed
+  # or cancelled one fails it
   ready:
     name: ready
     if: ${{ always() }}
-    needs: [check, series, docs, tarball]
+    needs: [changes, check, series, docs, tarball]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:
           NEEDS: ${{ toJSON(needs) }}
+          QUEUED: ${{ needs.changes.outputs.queued }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
-          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null
+          jq -e --arg queued "$QUEUED" 'all(to_entries[]; .value.result == "success"
+            or (.value.result == "skipped" and .key != "changes" and $queued == "true"))' <<< "$NEEDS" > /dev/null

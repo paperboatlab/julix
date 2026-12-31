@@ -1,5 +1,6 @@
 // What the tests that drive Julix's server share: the server on a free port with its environment kept inside the
 // test's folder, and a JSON call to its API. test/browser.ts adds a browser to it.
+import type { Duplex } from "node:stream";
 import fs from "node:fs";
 import type http from "node:http";
 import path from "node:path";
@@ -87,6 +88,9 @@ export async function startServer(dir: string | null, o: ServerOptions): Promise
   const control =
     o.daemon === "real" ? new Control() : new Control(o.daemon ?? path.join(o.tmp, "control.sock"), false);
   const { server, ready } = serve(dir, { port: 0, control, share: o.share, known: o.known, eager: o.eager });
+  // an event stream's socket is no longer among the connections the server closes
+  const upgraded = new Set<Duplex>();
+  server.on("upgrade", (_, socket) => upgraded.add(socket));
   await listening(server);
   await ready;
   const url = `http://127.0.0.1:${portOf(server)}/`;
@@ -95,7 +99,8 @@ export async function startServer(dir: string | null, o: ServerOptions): Promise
     url,
     call: caller(url),
     async close() {
-      server.closeAllConnections(); // a page's /events stream
+      server.closeAllConnections();
+      for (const socket of upgraded) socket.destroy(); // a page's event streams
       await new Promise((r) => server.close(r));
       restore();
       await stop?.();

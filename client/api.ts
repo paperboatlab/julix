@@ -67,9 +67,14 @@ export const guestMode = typeof document !== "undefined" && document.documentEle
 async function send<T>(method: string, url: string, body?: unknown, raw?: Blob | string): Promise<T> {
   const r = await fetch(url, {
     method,
-    headers: { ...placeHeaders(), ...(body ? { "content-type": "application/json" } : {}) },
+    // the server takes a writing request only as JSON, one without a body too
+    headers: { ...placeHeaders(), ...(method === "GET" || raw ? {} : { "content-type": "application/json" }) },
     body: body ? JSON.stringify(body) : raw,
   });
+  return answered<T>(r);
+}
+/** A response's JSON, or its refusal thrown. */
+async function answered<T>(r: Response): Promise<T> {
   const j = await r.json().catch(() => ({ error: r.statusText }));
   // a refusal names its catalogue message (shared/messages.ts): its toast offers Learn more on the docs' page
   if (!r.ok) {
@@ -131,6 +136,18 @@ export async function addToHub(p: string, data: Blob | string): Promise<{ path: 
   for (let n = 2; taken.has(free); n++) free = `${p.slice(0, at)}-${n}${p.slice(at)}`;
   // what is made there meanwhile is never written over: the upload numbers its own then
   return upload(free, data);
+}
+/** A file dropped on Files, into a new one at `p`: `send` posts it (the kit's sendFile, which says how far it is). */
+const addFile = async (p: string, send: (url: string, headers: Record<string, string>) => Promise<Response>) => {
+  const url = guestMode ? `${inHub}/api/upload?path=${q(p)}&new=1` : `/api/upload?path=${q(p)}`;
+  return answered<{ path: string; expect?: Stamp }>(await send(url, placeHeaders()));
+};
+/** What a drop makes anew is "taken" only where the name is, and then tried under the next one: any other 409 (another
+ *  folder open by now) is said. */
+function onlyName(e: unknown): never {
+  const x = e as { id?: string; reason?: string };
+  if (x.reason === "taken" && x.id !== "julix.msg.exists" && x.id !== "malachite.msg.file-exists") x.reason = "refused";
+  throw e;
 }
 /** An installed example's files in `to`, a folder of the shared hub that isn't there yet. The script it opens with. */
 export async function exampleToHub(id: string, to: string): Promise<string | undefined> {
@@ -244,6 +261,12 @@ export const api = {
     guestMode ? addToHub(p, text) : call("POST", "/api/new", { path: p, text }),
   mkdir: (p: string) =>
     work<{ path: string; expect: Stamp }>("POST", guestMode ? "/api/folder" : "/api/mkdir", { path: p }),
+  addFile: (p: string, send: Parameters<typeof addFile>[1]) => addFile(p, send).catch(onlyName),
+  addFolder: (p: string) =>
+    work<{ path: string; expect?: Stamp }>("POST", guestMode ? "/api/folder" : "/api/mkdir", {
+      path: p,
+      new: true,
+    }).catch(onlyName),
   move: (from: string, to: string, expect?: Stamp) =>
     work<{ expect: Stamp; changed: boolean }>("POST", "/api/move", { from, to, expect }),
   copy: (from: string, to: string): Promise<{ path: string; expect?: Stamp }> =>
@@ -295,7 +318,7 @@ export const api = {
       window: THIS_WINDOW,
     }),
   /** Installs them on this computer, one after the other; how far each is comes as `install` events. */
-  installNeeds: (names: string[]) => call("POST", "/api/needs/install", { names }),
+  installNeeds: (names: string[]) => own("POST", "/api/needs/install", { names }),
   values: (name: string, full = false, recorded?: string) =>
     own<Values | null>(
       "GET",
@@ -374,17 +397,39 @@ export const events: ReturnType<typeof eventStream> = guestMode
   : eventStream("/events");
 // which folder or hub is open, heard before anything else of an event
 if (!guestMode) events((e: ServerEvent) => void (e.type === "folder" && heard(e.workspace)));
+// Which share the open hub has (useHostLive.ts) is told as the page connects, and the stream is open before the page
+// draws: whoever listens later hears it then
+let share: ServerEvent | undefined;
+if (!guestMode)
+  events((e: ServerEvent) => {
+    if (e.type === "share") share = e;
+  });
 /** What is said to every window, whatever folder or hub it is on. */
 const EVERY = new Set<ServerEvent["type"]>(["folder", "settings", "runtime", "packages"]);
-export const listen: (on: (e: ServerEvent) => void) => () => void = (on) =>
+export const listen: (on: (e: ServerEvent) => void) => () => void = (on) => {
   // the rest is about the folder or hub that is open: a page on another takes none of it
-  events((e: ServerEvent) => void ((EVERY.has(e.type) || !isAway()) && on(e)));
-/** A shared hub's page hears the hub's Julia session from here on, as a desktop window does (only where it may run
- *  code): what it returns stops it. */
-export function hearSession(actor = "") {
-  return eventStream(`api/events?actor=${q(actor)}`)((e) => {
+  const hears = (e: ServerEvent) => void ((EVERY.has(e.type) || !isAway()) && on(e));
+  const stop = events(hears);
+  if (share) hears(share);
+  return stop;
+};
+/** A shared hub's page hears the hub's events from here on, and, where it may run code, the Julia session's, as a
+ *  desktop window does: what it returns stops it. `silent`: nothing came for three of the share's beats
+ *  (server/shared.ts), so the stream is lost though the browser still holds it open: listen anew. */
+export function hearSession(actor: string | undefined, silent: () => void) {
+  // the share's first word says its beat; till then, the one it has unless told otherwise
+  let beat = 5000;
+  let quiet = setTimeout(silent, 3 * beat);
+  const stop = eventStream(`api/events?actor=${q(actor ?? "")}`)((e) => {
+    if (e.type === "access") beat = e.beat ?? beat;
+    clearTimeout(quiet);
+    quiet = setTimeout(silent, 3 * beat);
     for (const on of guestHears) on(e);
   });
+  return () => {
+    clearTimeout(quiet);
+    stop();
+  };
 }
 /** A name for what this browser keeps, its own for each shared hub (they are all one origin to the browser). */
 export const kept = (key: string) => (guestMode ? `${key}:${location.pathname}` : key);
@@ -410,7 +455,7 @@ export const listenEngine: typeof listen = (on) => {
 
 /** settings.json (every app's settings, the kit's schema), live: the server pushes it as it changes anywhere. */
 export const settingsIO: SettingsIO = guestMode
-  ? browserSettingsIO("julix.guest.settings") // a guest's own, kept in their browser: the file is the host's
+  ? browserSettingsIO() // a guest's own, kept in their browser: the file is the host's
   : httpSettingsIO({
       listen: events,
       // julix.toml's [editor] and [themes.*], what the user set there: moved into settings.json once

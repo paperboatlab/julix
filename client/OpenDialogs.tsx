@@ -1,10 +1,10 @@
 // The dialogs that open and save: Open file… (a local file or a hub), a hub's own picker to open from and save to, and
 // a whole path typed (in a browser, where there is no system dialog).
-import { HelpScope, formatBytes, shortWhen } from "@paperboatlab/ui";
+import { HelpScope } from "@paperboatlab/ui";
 import { OpenFile, SaveFile, type Hub } from "@paperboatlab/ui/hub";
 import { AskOpen, TypedPath, baseName } from "@paperboatlab/ui/workspace";
 import type { Entry, HubInfo } from "./api.ts";
-import { entryAt, rows } from "./entries.ts";
+import { rows } from "./entries.ts";
 import { HELP } from "./help.ts";
 
 /** What Julix opens: the pickers' types. */
@@ -71,27 +71,6 @@ export function OpenDialogs({
             hub={pickHub}
             list={async () => rows(files)}
             onClose={onClose}
-            describe={(e) => {
-              const f = entryAt(files, e.path);
-              return (
-                f && (
-                  <dl className="facts">
-                    {f.mtime && (
-                      <>
-                        <dt>changed</dt>
-                        <dd>{shortWhen(f.mtime, { word: true, date: "year", time: true })}</dd>
-                      </>
-                    )}
-                    {f.size !== undefined && (
-                      <>
-                        <dt>size</dt>
-                        <dd>{formatBytes(f.size)}</dd>
-                      </>
-                    )}
-                  </dl>
-                )
-              );
-            }}
             onOpen={(p) => {
               onClose();
               onOpen(p);

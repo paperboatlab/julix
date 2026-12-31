@@ -1,13 +1,11 @@
 // The one file workflow: the server switches the workspace (a folder, a hub, none) and the page reloads in it.
 // Open folder…, Open file…, a whole path, the examples (open, offer, install, copy), the hubs, the recent list.
 import {
+  copyExampleTo,
   type Example,
-  type ExampleOfferAdapter,
-  installOffer,
-  offeredAddons,
-  type OfferedAddon,
   exampleFromUrl,
   hubsWindow,
+  useExampleOffer,
   type useToasts,
   writeStored,
 } from "@paperboatlab/ui";
@@ -22,7 +20,7 @@ import {
   type shell,
   type useOpening,
 } from "@paperboatlab/ui/workspace";
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useMemo, useRef, useState } from "react";
 import { api, type HubInfo, type Workspace } from "./api.ts";
 import { kitHub } from "./entries.ts";
 import { failed, toast } from "./help.ts";
@@ -38,16 +36,6 @@ export const leaveExample = () => history.replaceState(history.state, "", locati
 /** The script's path in the workspace, when a whole path lies inside it. */
 export const inside = (root: string, abs: string) => (abs.startsWith(`${root}/`) ? abs.slice(root.length + 1) : null);
 
-/** The offer to install the package of an example you don't have (paperboat#296). */
-export type OfferState = {
-  id: string;
-  name: string;
-  pkg: string;
-  version?: string;
-  index?: string;
-  adds?: OfferedAddon[];
-};
-
 /** What switching needs of the window. */
 export type WorkspaceOf = {
   ws: Workspace | null;
@@ -60,8 +48,6 @@ export type WorkspaceOf = {
   readHubs: () => unknown;
   recent: RecentEntry[];
   setRecent: (r: RecentEntry[]) => void;
-  offer: OfferState | null;
-  setOffer: Dispatch<SetStateAction<OfferState | null>>;
   setDialog: (d: "open" | "save" | "ask" | "folder" | "file" | "copy" | null) => void;
   show: Toasts["show"];
   fail: Toasts["fail"];
@@ -86,8 +72,6 @@ export function useWorkspace(o: WorkspaceOf) {
     readHubs,
     recent,
     setRecent,
-    offer,
-    setOffer,
     setDialog,
     show,
     fail,
@@ -163,64 +147,24 @@ export function useWorkspace(o: WorkspaceOf) {
     else setDialog("folder");
   };
   // Open example: where it is, in a new window (paperboat example open). One of a package you don't have, from the
-  // indexes or a link, is offered first (paperboat#296, the kit's ExampleOffer: what the package adds, from its
-  // install's dry run); Install and open installs it as every install does, then opens it.
-  type Offer = NonNullable<typeof offer>;
-  const offerExample = (o: Offer) => {
-    setOffer(o);
-    const said = (adds: OfferedAddon[]) => setOffer((x) => (x && x.id === o.id ? { ...x, adds } : x));
-    api.examplePlan(o.pkg).then(
-      (plan) => said(offeredAddons(plan)),
-      () => said([]),
-    );
-  };
-  const openOfferedExample = (id: string) => api.openExample(id, opened ? (opened.to ?? null) : undefined);
-  const openExample = (id: string) =>
-    openOfferedExample(id).then(
-      () => {},
-      (e) => {
-        const i = installOffer(e);
-        if (!i) return fail(e);
-        offerExample({
-          id,
-          name: examples.find((x) => x.id === id)?.name ?? id.split("/").pop() ?? id,
-          pkg: i.package,
-          version: i.version || undefined,
-        });
-      },
-    );
-  const exampleAdapter = (o: Offer): ExampleOfferAdapter => ({
-    install: async () => {
-      const t = show({
-        ...toast("julix.msg.example-package-installing", { package: o.pkg, example: o.name }),
-        state: "working",
-      });
-      try {
-        const list = await api.installExamplePackage(o.pkg);
-        setExamples(list);
-        show({
-          id: t,
-          ...toast("julix.msg.example-package-installed", {
-            package: `${o.pkg}${o.version ? ` ${o.version}` : ""}`,
-            example: o.name,
-          }),
-        });
-      } catch (e) {
-        show({
-          id: t,
-          ...failed("julix.msg.example-package-failed", e instanceof Error ? e.message : e, { package: o.pkg }),
-        });
-        throw e;
-      }
+  // indexes or a link, is offered first, and installed and opened from there (the kit's useExampleOffer).
+  const { offer, offerExample, openExample } = useExampleOffer({
+    examples,
+    open: (id) => api.openExample(id, opened ? (opened.to ?? null) : undefined),
+    plan: api.examplePlan,
+    install: async (o) => setExamples(await api.installExamplePackage(o.pkg)),
+    show,
+    said: {
+      installing: (o) => toast("julix.msg.example-package-installing", { package: o.pkg, example: o.name }),
+      installed: (o) =>
+        toast("julix.msg.example-package-installed", {
+          package: `${o.pkg}${o.version ? ` ${o.version}` : ""}`,
+          example: o.name,
+        }),
+      notInstalled: (o, e) =>
+        failed("julix.msg.example-package-failed", e instanceof Error ? e.message : e, { package: o.pkg }),
     },
-    open: async () => {
-      try {
-        await openOfferedExample(o.id);
-      } catch (e) {
-        fail(e);
-        throw e;
-      }
-    },
+    failed: fail,
   });
   // the example banner's Copy: into the folder it was opened from, else one picked as Open folder… picks;
   // the CLI opens the copy in a new window
@@ -229,14 +173,8 @@ export function useWorkspace(o: WorkspaceOf) {
     api
       .copyExample(example.id, to)
       .then((r) => show(toast("julix.msg.example-copied", { path: tilde(r.path, home) })), fail);
-  const copyExample = () => {
-    if (example?.to) copyTo(example.to);
-    else if (systemDialogs)
-      systemDialogs.pickFolder("Copy the example to").then((p) => {
-        if (p) copyTo(p);
-      }, fail);
-    else setDialog("copy");
-  };
+  const copyExample = () =>
+    copyExampleTo({ from: example?.to, copy: copyTo, ask: () => setDialog("copy"), failed: fail });
   const toHub = (id: string) =>
     switchTo({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, () =>
       api.workIn({ kind: "hub", id }),
@@ -273,9 +211,9 @@ export function useWorkspace(o: WorkspaceOf) {
     pickLocal,
     openFile,
     openFolder,
+    offer,
     offerExample,
     openExample,
-    exampleAdapter,
     copyTo,
     copyExample,
     connect,

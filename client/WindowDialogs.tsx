@@ -3,8 +3,6 @@
 import {
   AskDialog,
   exampleFooter,
-  ExampleOffer,
-  type ExampleOfferAdapter,
   firstSteps,
   HelpScope,
   HelpWindow,
@@ -26,7 +24,7 @@ import {
   type SwitchItem,
   type useSettings,
 } from "@paperboatlab/ui/workspace";
-import type { ComponentProps, Dispatch, SetStateAction } from "react";
+import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from "react";
 import { AboutJulix } from "./AboutJulix.tsx";
 import { api, type Workspace } from "./api.ts";
 import { HELP } from "./help.ts";
@@ -35,7 +33,6 @@ import { EDITOR_KEYS } from "./commands.ts";
 import { offered } from "./guest.tsx";
 import { SettingsDialog } from "./SettingsDialog.tsx";
 import { FIRST } from "./state/search.ts";
-import type { OfferState } from "./useWorkspace.ts";
 
 type Toasts = ReturnType<typeof useToasts>;
 type Settings = ComponentProps<typeof SettingsDialog>;
@@ -75,8 +72,6 @@ export function WindowDialogs({
   ask,
   setAsk,
   offer,
-  setOffer,
-  exampleAdapter,
   making,
   setMaking,
   pickFolder,
@@ -95,7 +90,6 @@ export function WindowDialogs({
   trashList,
   restoredHere,
   setTrashVersion,
-  version,
 }: {
   /** The window's dialog open now; these show for their own. */
   dialog: string | null;
@@ -123,9 +117,8 @@ export function WindowDialogs({
   examples: Example[];
   ask: Ask | null;
   setAsk: (a: Ask | null) => void;
-  offer: OfferState | null;
-  setOffer: Dispatch<SetStateAction<OfferState | null>>;
-  exampleAdapter: (o: OfferState) => ExampleOfferAdapter;
+  /** The offer to install an example's package (the kit's useExampleOffer). */
+  offer: ReactNode;
   /** Make a package from these…: the files, while the dialog is open. */
   making: string[] | null;
   setMaking: (paths: string[] | null) => void;
@@ -147,8 +140,6 @@ export function WindowDialogs({
   trashList: { list: TrashItem[]; keep: number | null } | null;
   restoredHere: (path: string) => void;
   setTrashVersion: Dispatch<SetStateAction<number>>;
-  /** Julix's version, for About. */
-  version: string;
 }) {
   return (
     <>
@@ -188,19 +179,7 @@ export function WindowDialogs({
         </HelpScope>
       )}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
-      {offer && (
-        <HelpScope id={HELP["example-offer"]}>
-          <ExampleOffer
-            name={offer.name}
-            pkg={offer.pkg}
-            version={offer.version}
-            index={offer.index}
-            adds={offer.adds}
-            adapter={exampleAdapter(offer)}
-            onClose={() => setOffer(null)}
-          />
-        </HelpScope>
-      )}
+      {offer && <HelpScope id={HELP["example-offer"]}>{offer}</HelpScope>}
       {making && ws && (
         <HelpScope id={HELP["make-package"]}>
           <MakePackage
@@ -285,7 +264,7 @@ export function WindowDialogs({
       )}
       {dialog === "about" && (
         <HelpScope id={HELP.about}>
-          <AboutJulix version={version} julia={julia} failed={failed} onClose={() => setDialog(null)} />
+          <AboutJulix julia={julia} failed={failed} onClose={() => setDialog(null)} />
         </HelpScope>
       )}
     </>

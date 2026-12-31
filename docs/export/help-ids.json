@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-help-ids/1",
   "app": "julix",
-  "version": "0.13.0",
+  "version": "0.15.0",
   "ids": [
     {
       "id": "julix.page.start",
@@ -199,6 +199,11 @@
       "title": "Julia stopped while starting{why}"
     },
     {
+      "id": "julix.msg.run-not-allowed",
+      "kind": "message",
+      "title": "The host hasn't let you run code in this hub. Ask the host to allow it."
+    },
+    {
       "id": "julix.msg.julia-failed",
       "kind": "message",
       "title": "{error}"
@@ -342,6 +347,16 @@
       "id": "julix.msg.exists",
       "kind": "message",
       "title": "{path} exists"
+    },
+    {
+      "id": "julix.msg.add-name",
+      "kind": "message",
+      "title": "{path}: a name Julix doesn't take"
+    },
+    {
+      "id": "julix.msg.upload-too-large",
+      "kind": "message",
+      "title": "too large: 2 GiB at most"
     },
     {
       "id": "julix.msg.not-text",
@@ -579,6 +594,11 @@
       "title": "{name} opened as {board}"
     },
     {
+      "id": "julix.msg.mesh-old-julixplot",
+      "kind": "message",
+      "title": "This folder uses JulixPlot {version}. A 3D model needs {needs} or newer."
+    },
+    {
       "id": "julix.msg.package-name",
       "kind": "message",
       "title": "{name} isn't a package name: a-z, 0-9 and -"
@@ -677,6 +697,31 @@
       "id": "kit.msg.created",
       "kind": "message",
       "title": "Created {what}"
+    },
+    {
+      "id": "kit.msg.adding",
+      "kind": "message",
+      "title": "Adding {what} to {where}"
+    },
+    {
+      "id": "kit.msg.added",
+      "kind": "message",
+      "title": "{what} added to {where}"
+    },
+    {
+      "id": "kit.msg.added-stopped",
+      "kind": "message",
+      "title": "{what} added to {where}"
+    },
+    {
+      "id": "kit.msg.add-stopped",
+      "kind": "message",
+      "title": "Stopped adding {what}"
+    },
+    {
+      "id": "kit.msg.not-added",
+      "kind": "message",
+      "title": "Couldn't add {what}"
     },
     {
       "id": "kit.msg.restored",

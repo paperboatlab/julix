@@ -26,8 +26,8 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Julix's 
       // a window of its own (no storage shared with the others)
       const page = await app.page({ go: false });
       let streams = 0;
-      page.on("request", (q) => {
-        if (new URL(q.url()).pathname === "/events") streams++;
+      page.on("websocket", (s) => {
+        if (new URL(s.url()).pathname === "/events") streams++;
       });
       await page.goto(url);
       await page
@@ -77,6 +77,17 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Julix's 
     // another window (another port's page has none of this one's storage) reads it from the file
     const two = await open();
     assert.match(await status(two), /NORMAL/);
+    // Ctrl Enter after :w asked for no run once in CI, with nothing to say why: the keys this window gets and where the
+    // focus was are kept, and printed with any question that is up when the run isn't asked for
+    await two.evaluate(() => {
+      const w = window as unknown as { keys: string[] };
+      w.keys = [];
+      addEventListener(
+        "keydown",
+        (e) => w.keys.push(`${e.ctrlKey ? "Ctrl " : ""}${e.key} at .${document.activeElement?.className}`),
+        true,
+      );
+    });
     await two.locator(".cm-line").first().click();
     await two.keyboard.press("0");
     await two.keyboard.type("iy");
@@ -92,7 +103,16 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Julix's 
     await two.route("**/api/run", (r) =>
       r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"not in this test"}' }),
     );
-    const run = two.waitForRequest((r) => r.url().endsWith("/api/run") && r.method() === "POST");
+    const run = two
+      .waitForRequest((r) => r.url().endsWith("/api/run") && r.method() === "POST")
+      .catch(async (e) => {
+        console.log("no run was asked for", {
+          keys: await two.evaluate(() => (window as unknown as { keys: string[] }).keys),
+          focus: await two.evaluate(() => document.activeElement?.outerHTML.slice(0, 200)),
+          questions: await two.getByRole("dialog").allInnerTexts(),
+        });
+        throw e;
+      });
     await two.keyboard.press("ControlOrMeta+Enter");
     assert.equal(JSON.parse((await run).postData() ?? "{}").kind, "cell");
     const all = two.waitForRequest((r) => r.url().endsWith("/api/run") && r.method() === "POST");

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { quietCli, tempDir } from "./helpers.ts";
 import { startServer, type Started } from "./server.ts";
+import { openStream } from "./stream.ts";
 
 export const HUB = 'id = "h_furuta"\nname = "Furuta Lab"\nschema = 3\n';
 export const BOARD = 'name = "Damping"\ncolumns = 6\n';
@@ -48,7 +49,7 @@ export async function julixOn(lab: string, then: (s: Started) => Promise<void>) 
 
 /** The server's events, as they come on /events: what a page that is open hears. */
 export async function events(s: Started) {
-  const res = await fetch(`${s.url}events`);
+  const res = await openStream(`${s.url}events`);
   const reader = res.body?.getReader() as ReadableStreamDefaultReader<Uint8Array>;
   const heard: { type: string }[] = [];
   let buf = "";

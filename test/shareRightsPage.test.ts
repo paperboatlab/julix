@@ -1,11 +1,12 @@
 // A shared hub's pages when the host changes a person's right while they are open: they come back by themselves with
 // the new right, and what was typed stays, also what hadn't gone out. Paperboat ends that person's connections as it
 // changes the right; the test does that to the server's sockets. paperboatd and Julia are stand-ins (daemon.ts).
+import type { Duplex } from "node:stream";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import type net from "node:net";
 import path from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import type { BrowserContext, Page } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { Folder } from "../server/folder.ts";
@@ -15,9 +16,9 @@ import { daemon } from "./daemon.ts";
 import { setEnv, tempDir } from "./helpers.ts";
 import { listening, portOf } from "./server.ts";
 
-test("a right taken away and given back while the page is open: it follows by itself and keeps what was typed", {
-  skip,
-}, async (t) => {
+/** A shared hub with Ada and Bo in it, both of whom may run code, and a browser for their pages. `beat`: how often
+ *  their pages hear their right again, in ms; the share's own unless given. */
+async function hub(t: TestContext, beat?: number) {
   const tmp = tempDir("julix-rights-page-"),
     root = path.join(tmp, "hub"),
     home = path.join(tmp, "share");
@@ -38,7 +39,7 @@ test("a right taken away and given back while the page is open: it follows by it
     ["ada", "bo"].map((id, i) => [id, { session: `session-${id}`, actor: id, name: id, color: i + 1, execute: true }]),
   );
   const who = (cookie = "") => cookie.replace("who=", "");
-  const shared = serveShared(folder, (req) => people.get(who(req.headers.cookie)), control, home);
+  const shared = serveShared(folder, (req) => people.get(who(req.headers.cookie)), control, home, beat);
   const sockets = new Map<string, Set<net.Socket>>();
   shared.server.prependListener("request", (req) => {
     const id = who(req.headers.cookie);
@@ -71,18 +72,28 @@ test("a right taken away and given back while the page is open: it follows by it
     await page.evaluate(() => Object.assign(globalThis, { asOpened: true }));
     return page;
   }
+  return { folder, d, people, sockets, shared, errors, context, window };
+}
+
+const line = (page: Page) => page.getByLabel("Julia expression");
+const said = (page: Page, text: string) => page.locator(".cons .clines").getByText(text).first().waitFor();
+const notch = async (page: Page) => (await page.locator(".cons .notch-peek").innerText()).trim();
+const NOT_ALLOWED = "The host hasn't let you run code in this hub. Ask the host to allow it.";
+async function run(page: Page, code: string) {
+  await line(page).fill(code);
+  await line(page).press("Enter");
+}
+
+test("a right taken away and given back while the page is open: it follows by itself and keeps what was typed", {
+  skip,
+}, async (t) => {
+  const { folder, d, people, sockets, errors, context, window } = await hub(t);
   const bos = await context("bo");
   const ada = await window(await context("ada")),
     bo = await window(bos),
     second = await window(bos);
-  const line = (page: Page) => page.getByLabel("Julia expression");
-  const said = (page: Page, text: string) => page.locator(".cons .clines").getByText(text).first().waitFor();
   const workspace = (page: Page) => page.getByRole("separator", { name: "Workspace width" });
   const inScript = (page: Page, text: string) => page.locator(".cm-line").getByText(text).waitFor();
-  async function run(page: Page, code: string) {
-    await line(page).fill(code);
-    await line(page).press("Enter");
-  }
   /** Types at the end of the script while nothing of theirs gets through, then has the host change their right. */
   async function typeAndChange(execute: boolean, text: string) {
     await bos.setOffline(true);
@@ -128,9 +139,9 @@ test("a right taken away and given back while the page is open: it follows by it
 
   await typeAndChange(false, "# typed while away");
   for (const page of [bo, second]) {
-    await said(page, "The host hasn't let you run code in this hub. Ask the host to allow it.");
+    await said(page, NOT_ALLOWED);
     assert.ok(await line(page).isDisabled());
-    assert.equal((await page.locator(".cons .notch-peek").innerText()).trim(), "Edit only");
+    assert.equal(await notch(page), "Edit only");
     assert.equal(await workspace(page).count(), 0);
     assert.equal(await figure(page).count(), 0, "the Figure pane stayed");
     // none of the session stays on their page
@@ -161,5 +172,61 @@ test("a right taken away and given back while the page is open: it follows by it
   assert.ok(await line(ada).isEnabled());
   await workspace(ada).waitFor();
   assert.equal(folder.read("swing.jl"), "x = 1\n# typed while away\n# and again\n");
+  assert.deepEqual(errors, []);
+});
+
+// the end of a stream doesn't always reach the browser: it then stays open and says nothing more
+test("a right changed while the page's stream stays open and silent: the page follows within seconds", {
+  skip,
+}, async (t) => {
+  // a short beat: the page takes its stream for lost after three seconds
+  const { d, people, shared, errors, context, window } = await hub(t, 1000);
+  const streams: Duplex[] = [];
+  let asked = 0;
+  shared.server.prependListener("upgrade", (req, socket) => {
+    if (req.url?.startsWith("/api/events")) streams.push(socket);
+  });
+  shared.server.prependListener("request", (req) => {
+    if (req.url === "/api/session") asked++;
+  });
+  // what is written to them is taken and goes nowhere
+  const silence = () => {
+    for (const socket of streams.splice(0)) {
+      socket.write = (_: unknown, then?: unknown) => {
+        if (typeof then === "function") then();
+        return true;
+      };
+      socket.end = () => socket;
+    }
+  };
+  d.on.eval = (code: string) => (code.includes("holdit") ? new Promise<Record<string, string>>(() => {}) : undefined);
+  const bo = await window(await context("bo"));
+  await run(bo, "holdit");
+  await said(bo, "holdit");
+
+  await line(bo).fill("late = 1");
+  silence();
+  people.get("bo")!.execute = false;
+  // asked before the page has heard: the refusal says why
+  await line(bo).press("Enter");
+  await bo.locator(".toast", { hasText: NOT_ALLOWED }).waitFor();
+  await said(bo, NOT_ALLOWED);
+  assert.ok(await line(bo).isDisabled());
+  assert.equal(await notch(bo), "Edit only");
+  // no longer allowed, the page asks nothing of the session while the person types on
+  const before = asked;
+  await bo.locator(".cm-content").focus();
+  for (const word of ["# one ", "two ", "three"]) {
+    await bo.keyboard.type(word);
+    await new Promise((r) => setTimeout(r, 600));
+  }
+  assert.equal(asked, before, "asked of the session");
+
+  silence();
+  people.get("bo")!.execute = true;
+  await bo.getByRole("separator", { name: "Workspace width" }).waitFor();
+  assert.ok(await line(bo).isEnabled());
+  await run(bo, "again = 1");
+  assert.equal(await line(bo).inputValue(), "");
   assert.deepEqual(errors, []);
 });

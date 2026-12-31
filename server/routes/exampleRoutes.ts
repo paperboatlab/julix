@@ -1,10 +1,18 @@
 // The examples (paperboat#72, #75, #296): the list for Ctrl K, opening one in place, its Copy, and the offer to install
 // the package an example comes with.
 import path from "node:path";
+import { paperboatVersion } from "../control.ts";
 import { cliFailed, copyExample, installPackage, openExample, packagePlan } from "../hubs.ts";
 import { exampleLocked } from "../folder.ts";
 import { absolute, staysIn } from "../paths.ts";
 import { type Ctx, Reply, type Routes } from "./context.ts";
+
+/** Whether `package install <name> --hub <hub>` installs for you and lists the package in the hub: Paperboat 0.19.1 and
+ *  newer (before, --hub asked for one of the hub's own packages, and the install was refused). */
+const listsInHubs = (version: string | null) => {
+  const [major, minor, patch] = (version ?? "").split(/[.+-]/).map(Number);
+  return major > 0 || minor > 19 || (minor === 19 && patch >= 1);
+};
 
 export const exampleRoutes: Routes<Ctx> = {
   // Open example: in Ctrl K (paperboat#72)
@@ -15,8 +23,10 @@ export const exampleRoutes: Routes<Ctx> = {
       throw cliFailed(e);
     }),
   // Install and open: the package, then the list again (its examples, their root)
-  "POST /api/examples/install": async ({ str, known }) => {
-    await installPackage(str("package")).catch((e) => {
+  "POST /api/examples/install": async ({ str, known, workspace }) => {
+    const ws = workspace(); // a hub of yours, open: the package is listed in it too (an example's is never written)
+    const lists = ws?.kind === "hub" && !ws.readOnly && !ws.example && listsInHubs(await paperboatVersion());
+    await installPackage(str("package"), lists ? ws.root : undefined).catch((e) => {
       throw cliFailed(e);
     });
     await known.refresh();

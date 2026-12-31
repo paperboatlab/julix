@@ -1,7 +1,7 @@
 // The folder's Julia session: runs, a debug run's steps, interrupt and restart, the variables and their values, the
 // editor's lint and completion, and Help.
 import fs from "node:fs";
-import { isMesh, meshLine } from "../../shared/meshes.ts";
+import { isMesh } from "../../shared/meshes.ts";
 import { say } from "../../shared/messages.ts";
 import { isNum, type Num } from "../../shared/numbers.ts";
 import { isSeriesEdit } from "../../shared/series.ts";
@@ -54,7 +54,7 @@ export const runRoutes: Routes<SessionCtx> = {
     if (drawn && Date.parse(drawn.time) > Math.max(st.mtimeMs, st.ctimeMs))
       return { figure: { run: drawn.run, n: drawn.n } };
     const going = session.runs.find((r) => r.source === source && (r.state === "queued" || r.state === "running"));
-    return { run: going ?? session.run("console", source, meshLine(source), 1, undefined, permit, by) };
+    return { run: going ?? session.drawMesh(source, permit, by) };
   },
   "GET /api/debug": async ({ session }) => ({ paused: session.paused ?? null }),
   "POST /api/debug": async ({ body, str, session }) => {

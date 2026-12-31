@@ -8,6 +8,7 @@ import {
   type FileActions,
   type FileEntry,
   type FileTreeHandle,
+  type TreeDrops,
 } from "@paperboatlab/ui/files";
 import { HubMark } from "@paperboatlab/ui/hub";
 import { type RefObject, useRef } from "react";
@@ -26,6 +27,7 @@ export function FilesPanel({
   onNewFolder,
   more,
   actions,
+  drops,
   menu,
   onChosen,
   ws,
@@ -47,6 +49,8 @@ export function FilesPanel({
   /** What goes in the head's ⋯ after Collapse all: undo and redo, the trash. */
   more: MenuEntry[];
   actions: FileActions;
+  /** Files and folders dropped from outside are copied in; an example and a sealed hub take none. */
+  drops: TreeDrops;
   menu: (e?: FileEntry, chosen?: FileEntry[]) => MenuEntry[];
   /** The files chosen (Shift or Ctrl click), for Make a package. */
   onChosen: (paths: string[]) => void;
@@ -94,6 +98,7 @@ export function FilesPanel({
         active={current ?? undefined}
         reveal={reveal}
         actions={actions}
+        drops={readOnly ? undefined : drops}
         menu={menu}
         ariaLabel="Files"
         onSelect={(c) => onChosen(c.filter((e) => e.kind === "file").map((e) => e.path))}

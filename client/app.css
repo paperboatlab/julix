@@ -34,21 +34,7 @@ body {
   gap: 12px;
 }
 /* ---- Julix ---- */
-/* the window: the bar on top, then Files · (script + figure, console) · Workspace; no rail */
-.win {
-  height: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: var(--bar-height) minmax(0, 1fr);
-  gap: var(--gutter);
-  padding: var(--gutter);
-}
-/* no workspace: the Start page fills the bay's one card */
-.start-card {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
+/* the window is the kit's (window.css): the bar on top, then Files · (script + figure, console) · Workspace; no rail */
 /* the Files panel's foot: where the folder is, or the hub's history (the well already names it) */
 .filesp .sfoot {
   margin-top: auto;
@@ -69,25 +55,8 @@ body {
   display: inline-flex;
   flex: none;
 }
-.ws {
-  min-height: 0;
-  display: flex;
-  gap: var(--gutter);
-}
-/* the frame (kit .frame/.bay): the bar and the side panels are one surface; the bay holds script, figure and console */
-.win.frame {
-  gap: 0;
-  padding: 0 0 var(--gutter);
-}
-.frame .ws {
-  gap: 0;
-}
+/* the middle column also holds what is placed over it */
 .mid {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--gutter);
   position: relative;
 }
 /* the line over a script that names packages you don't have (useScriptNeeds.tsx): a height of its own (set there),
@@ -214,31 +183,46 @@ body {
 }
 
 /* the console: the bottom panel, its strip at its foot (the kit's Panel `foot`), reaching the bay's edge a gutter past
-   where it ended, so it starts where it did; the screen meets the strip; hidden, the strip alone */
+   where it ended. Open, it is screen as a whole, the strip with it; hidden, the strip alone. It goes down to the bay's
+   edge with straight corners, and the frame's strip beside it keeps one curve there, ending where its side comes down */
 .cons {
   height: calc(220px + var(--gutter));
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 } /* the kit's bottom Panel slides it to its strip when hidden */
+.mid.bay:has(> .cons) {
+  border-bottom-left-radius: calc(var(--gutter) + 1px);
+  border-bottom-right-radius: calc(var(--gutter) + 1px);
+}
+.cons:not(.hidden) {
+  background: var(--surface-screen);
+}
 .cons-name {
   font: 600 var(--size-sm) var(--font-display);
+}
+/* REPL and the hide key on the screen */
+.cons:not(.hidden) .pb-foot-strip :is(.cons-name, .hide-key) {
+  color: var(--text-on-screen-muted);
+}
+.cons:not(.hidden) .pb-foot-strip :is(.cons-name, .hide-key):hover {
+  color: var(--text-on-screen);
+  background: var(--screen-line);
+}
+.cons:not(.hidden) .pb-foot-strip :is(.cons-name, .hide-key):focus-visible {
+  outline-color: var(--text-on-screen);
 }
 .cbody {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  margin: 8px;
-  border-radius: var(--radius-md);
-  background: var(--surface-screen);
   color: var(--text-on-screen);
   font: var(--size-xs) / 1.55 var(--font-mono);
-}
-.cons .cbody {
-  margin-bottom: 0;
 }
 .clines {
   flex: 1;
   overflow: auto;
-  padding: 8px 12px 2px;
+  padding: 16px 20px 2px;
 }
 .clines pre {
   margin: 0;
@@ -277,7 +261,7 @@ body {
   color: var(--accent-on-screen);
 }
 .hint {
-  padding: 2px 12px;
+  padding: 2px 20px;
   color: var(--text-on-screen-muted);
   font-size: var(--size-meta);
   white-space: pre-wrap;
@@ -289,7 +273,7 @@ body {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 4px 12px 8px;
+  padding: 4px 20px 8px;
 }
 .cin input {
   flex: 1;
@@ -421,8 +405,7 @@ body {
   height: 100%;
 }
 
-/* a JulixPlot figure (FigureView, from legacy MX): the figure's own paper, its grid of axes, colour bars,
-   legends and labels; 2D axes are the kit's Plot2D, 3D axes the stage */
+/* a JulixPlot figure's place in the pane; the figure itself is the kit's (FigureView) */
 .figstage {
   flex: 1;
   min-width: 0;
@@ -430,11 +413,6 @@ body {
   display: flex;
   border-radius: var(--radius-md);
   overflow: hidden;
-}
-.figure-stage {
-  flex: 1;
-  display: grid;
-  place-items: center;
 }
 /* a figure drawn for its preview alone (Previews): laid out and painted, never seen or touched */
 .figoffscreen {
@@ -447,148 +425,6 @@ body {
   display: flex;
   opacity: 0;
   pointer-events: none;
-}
-.figure-stage .figure-wait {
-  color: var(--text-on-screen-muted);
-  font: var(--size-3xs) var(--font-mono);
-}
-.figure-interactive-stage {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 4px 6px;
-  overflow: hidden;
-  color: var(--text);
-}
-.fig-grid {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  width: 100%;
-  height: 100%;
-  display: grid;
-}
-.fig-grid-cell {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-}
-.fig-axis-cell {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-}
-.fig-ax3-cell {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.fig-ax3-title {
-  flex: none;
-  padding: 2px 6px 0;
-  text-align: center;
-  font: 600 var(--size-2xs) var(--font-sans);
-}
-.fig-ax3-stage {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  overflow: hidden;
-}
-.fig-ax3-stage .scene-wrap,
-.fig-ax3-stage .scene-wrap .scene {
-  position: absolute;
-  inset: 0;
-}
-.fig-ax3-tools {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-.fig-ax3-angles {
-  font: var(--size-label) var(--font-mono);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.fig-ax3-pick {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px 6px;
-  font-variant-numeric: tabular-nums;
-}
-.fig-colorbar-cell {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 0;
-  padding: 4px 2px;
-}
-.fig-colorbar-cell.vert {
-  align-items: stretch;
-  justify-content: flex-start;
-  padding: 24px 2px 28px 0;
-}
-.fig-colorbar-cell.horiz {
-  justify-content: stretch;
-  padding: 2px 12px;
-}
-.fig-label-cell {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  font-family: var(--font-sans);
-  padding: 2px 4px;
-}
-.fig-label-cell.rotated {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-}
-.fig-legend-cell {
-  align-self: center;
-  padding: 6px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font: var(--size-label) var(--font-sans);
-  color: var(--text);
-}
-.fig-legend-cell.framed {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-}
-.fig-legend-title {
-  font-weight: 600;
-}
-.fig-legend-items {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.fig-legend-cell.horiz .fig-legend-items {
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.fig-legend-entry {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
 }
 
 /* Settings: a path in a row keeps its end, the name beside it keeps its width (as the kit's HubSettings) */
@@ -978,9 +814,4 @@ button.drow.on {
 .board-series .iplot {
   flex: 1;
   min-height: 0;
-}
-
-/* the words take the focus as a window on another folder or hub than the open one says so (OtherPlace.tsx): no ring */
-.other-place > p:focus {
-  outline: none;
 }

@@ -3,6 +3,9 @@ import { About, type Credit } from "@paperboatlab/ui";
 import { useEffect, useState } from "react";
 import { api, type Run } from "./api.ts";
 
+// scripts/build.ts: package.json's. The page says it itself: a guest's asks the host's computer nothing.
+declare const __VERSION__: string;
+
 /** What Julix itself ships; About adds the kit's libraries and the fonts. */
 const CREDITS: Credit[] = [
   ["Julia", "the language and its runtime", "MIT", "https://julialang.org"],
@@ -12,12 +15,10 @@ const CREDITS: Credit[] = [
 ];
 
 export function AboutJulix({
-  version,
   julia,
   failed,
   onClose,
 }: {
-  version: string;
   julia?: Run["runtime"];
   /** The last start failed (the console's line too): Julia didn't start, it doesn't wait for the first run. */
   failed?: boolean;
@@ -34,7 +35,7 @@ export function AboutJulix({
     <About
       app="julix"
       role="A Julia workbench"
-      version={version}
+      version={typeof __VERSION__ === "string" ? __VERSION__ : ""}
       paperboat={paperboat}
       repo="paperboatlab/julix"
       credits={CREDITS}

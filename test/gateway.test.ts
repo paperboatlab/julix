@@ -1,16 +1,17 @@
 // Opt in with JULIX_SHARE_GATEWAY pointing to the built gateway in a sandbox with the three packed apps.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { once } from "node:events";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import net from "node:net";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { findShare } from "@paperboatlab/collab/share";
 import type { SocketMessage } from "@paperboatlab/collab/websocket";
 import type { Page, WebSocket } from "playwright-core";
+import { runtimeDir } from "../server/control.ts";
 import { type Board, BOARDS } from "../shared/boards.ts";
 import { mountShared } from "../server/gateway.ts";
 import { launch, skip } from "./browser.ts";
@@ -18,8 +19,8 @@ import { cardOn, onDisk, drop, row, figureCard, workspace } from "./boardPage.ts
 import { twoEdits } from "./draftCopy.ts";
 import { heldReply } from "./heldReply.ts";
 import { replacements, savedBytes } from "./scriptSaveFixture.ts";
+import { gateway, share } from "./shareGateway.ts";
 
-const gateway = process.env.JULIX_SHARE_GATEWAY;
 const board = ".paperboat/julix/boards/plots.toml";
 const script = "first.jl";
 const start = "\ufeffkeep = 7\r\nspeed = 4";
@@ -60,33 +61,6 @@ test("the private mount checks file boundaries and never exposes a desktop route
   assert.equal((await fetch(`${base}/events?window=${crypto.randomUUID()}&actor=old`, { headers })).status, 403);
   assert.equal((await fetch(`${base}/run`, { method: "POST", headers })).status, 403);
 });
-
-/** What `paperboat share <hub folder> [--run-code]` starts, on a port that is free now. `taken`: it ended saying the
- *  port no longer is (it listens only after its apps have started, and one of them may be given that port). */
-async function share(root: string, execute: boolean) {
-  const probe = net.createServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const { port } = probe.address() as net.AddressInfo;
-  probe.close();
-  await once(probe, "close");
-  const child = spawn(process.execPath, [gateway!, root, ...(execute ? ["--run-code"] : [])], {
-    stdio: ["ignore", "ignore", "pipe"],
-    env: { ...process.env, PAPERBOAT_SHARE_PORT: String(port) },
-  });
-  let said = "";
-  child.stderr.on("data", (chunk) => {
-    said += chunk;
-    process.stderr.write(chunk);
-  });
-  // one of its apps that outlives it holds the pipe open: that must not hold this process
-  (child.stderr as net.Socket).unref();
-  return {
-    child,
-    origin: `http://127.0.0.1:${port}`,
-    exited: once(child, "exit"),
-    taken: () => said.includes("paperboat share: listen EADDRINUSE"),
-  };
-}
 
 /** An Articula that only signs people in and says which file its page is asked for: `paperboat share` mounts it like
  *  the real one, which no release brings yet. Its page and its live text are its own tests' (articula test/shared/). */
@@ -175,7 +149,12 @@ async function fixture(t: TestContext, execute: boolean, articula = false) {
       if (r.method() === "POST") requests.push(path);
     });
     t.after(() => assert.deepEqual(desktop, []));
-    page.on("websocket", (s) => sockets.push(s));
+    // the live text's sockets, and the event streams, which only Julix's own run routes may open besides
+    page.on("websocket", (s) => {
+      const path = new URL(s.url()).pathname;
+      if (!path.endsWith("/events")) sockets.push(s);
+      else if (path.includes("/api/") && !path.endsWith("/julix/api/events")) desktop.push(path);
+    });
     const target = open === null ? url : `${url}?open=${encodeURIComponent(open)}`;
     await page.goto(target);
     await page.locator("input[name=name]").fill(name);
@@ -191,7 +170,26 @@ async function fixture(t: TestContext, execute: boolean, articula = false) {
     assert.equal(page.url(), target);
     return { page, sockets, requests };
   }
-  return { here, base, url, origin, signIn, rotate: () => codes.newCode(root) };
+  /** As the People list of the host's own window does, through the door the share has for it. */
+  async function takeOut(name: string) {
+    const { socket: socketPath } = (await findShare(runtimeDir(), root))!;
+    const ask = (method: string, route: string) =>
+      new Promise<{ status?: number; body: string }>((resolve, reject) => {
+        const headers = { "content-type": "application/json", "content-length": 0 };
+        const request = http.request({ socketPath, method, path: route, headers, agent: false }, (res) => {
+          let body = "";
+          res.setEncoding("utf8").on("data", (chunk) => (body += chunk));
+          res.on("end", () => resolve({ status: res.statusCode, body }));
+        });
+        request.on("error", reject).end();
+      });
+    const { people } = JSON.parse((await ask("GET", "/auth/people")).body) as {
+      people: { id: string; name: string }[];
+    };
+    const person = people.find((p) => p.name === name)!;
+    assert.equal((await ask("DELETE", `/auth/people/${person.id}`)).status, 204);
+  }
+  return { here, base, url, origin, signIn, takeOut, rotate: () => codes.newCode(root) };
 }
 const saved = (p: Page) =>
   p
@@ -216,7 +214,10 @@ async function choose(p: Page, name: string) {
 }
 const post = (page: Page, route: string, body: object) =>
   page.evaluate(
-    async ({ route, body }) => (await fetch(route, { method: "POST", body: JSON.stringify(body) })).status,
+    async ({ route, body }) => {
+      const headers = { "content-type": "application/json" };
+      return (await fetch(route, { method: "POST", headers, body: JSON.stringify(body) })).status;
+    },
     { route, body },
   );
 /** A variable's row in the Workspace, showing that value. */
@@ -573,6 +574,9 @@ write("unexpected.txt","ran")`,
     await edit(a, 'write("running.txt","1")\nsleep(8)\nwrite("finished.txt","1")');
     await run(a);
     await there("running.txt");
+    // a window reloaded leaves its script going
+    await a.reload();
+    await a.locator(".crun .run").waitFor();
     await edit(b, 'write("revoked.txt","1")');
     await run(b);
     await a.getByText("queued", { exact: true }).waitFor();
@@ -590,8 +594,30 @@ write("unexpected.txt","ran")`,
     await a.locator(".crun .er").filter({ hasText: "permission withdrawn" }).waitFor();
     assert.ok(!fs.existsSync(w.here("revoked.txt")));
 
-    // nor after the host takes a new code
-    await edit(a, 'write("rotating.txt","1")\nsleep(4)\nwrite("completed.txt","1")');
+    // signing out stops one's own script, as Stop does, and the next one's turn comes
+    const c = await w.signIn("Cleo");
+    await edit(c.page, 'write("own-going.txt","1")\nsleep(60)\nwrite("own-done.txt","1")');
+    await run(c.page);
+    await there("own-going.txt");
+    await edit(a, 'write("next.txt","1")');
+    await run(a);
+    await signOut(c.page);
+    await there("next.txt");
+    assert.ok(!fs.existsSync(w.here("own-done.txt")));
+
+    // so does being taken out by the host
+    const d = await w.signIn("Dana");
+    await edit(d.page, 'write("taken-going.txt","1")\nsleep(60)\nwrite("taken-done.txt","1")');
+    await run(d.page);
+    await there("taken-going.txt");
+    await edit(a, 'write("after-taken.txt","1")');
+    await run(a);
+    await w.takeOut("Dana");
+    await there("after-taken.txt");
+    assert.ok(!fs.existsSync(w.here("taken-done.txt")));
+
+    // a new code ends their sign-in: their script stops, and the one that waits doesn't start
+    await edit(a, 'write("rotating.txt","1")\nsleep(60)\nwrite("completed.txt","1")');
     await run(a);
     await there("rotating.txt");
     await edit(a, 'write("after-rotation.txt","1")');
@@ -602,12 +628,13 @@ write("unexpected.txt","ran")`,
     assert.ok(sa.at(-1)?.isClosed());
     assert.equal((await a.request.get(`${w.url}access`)).status(), 401);
     assert.equal(await post(a, "api/run", { kind: "console", code: "1" }), 401);
-    await there("completed.txt");
     assert.ok(!fs.existsSync(w.here("Project.toml")));
     assert.ok(!fs.existsSync(w.here("Manifest.toml")));
     const { page } = await w.signIn("Pat");
     await page.locator(".cm-line").filter({ hasText: "after-rotation.txt" }).waitFor();
     await page.locator(".crun").filter({ hasText: "permission withdrawn" }).nth(1).waitFor();
+    await page.locator(".crun").filter({ hasText: "InterruptException" }).nth(1).waitFor();
+    assert.ok(!fs.existsSync(w.here("completed.txt")));
     assert.ok(!fs.existsSync(w.here("after-rotation.txt")));
     assert.ok(!fs.existsSync(w.here("revoked.txt")));
   },
@@ -655,7 +682,7 @@ test(
     assert.equal(await hubWindow.locator(".detail-name").textContent(), "Test");
     // what the hub holds, from the gateway; no other hub, no Close hub: a browser's page can do neither
     await hubWindow.locator(".hub-stats").getByText("files").waitFor();
-    assert.deepEqual(await hubWindow.locator(".detail-end button").allInnerTexts(), ["Sign out"]);
+    assert.deepEqual(await hubWindow.locator(".detail-end button").allInnerTexts(), ["Open hub page", "Sign out"]);
     assert.equal(await hubWindow.getByRole("button", { name: /Close hub|Reveal|file explorer/ }).count(), 0);
     await page.keyboard.press("Escape");
     await page.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
@@ -667,6 +694,22 @@ test(
     assert.equal((await page.request.get(`${w.url}access`)).status(), 401);
   },
 );
+
+test("a guest reads About, with nothing of the host's computer in it", options, async (t) => {
+  const w = await fixture(t, false);
+  const { page } = await w.signIn("Rae");
+  await page.getByRole("menubar").getByRole("menuitem", { name: "Help", exact: true }).click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "About Julix" }).click();
+  const about = page.getByRole("dialog", { name: "About" });
+  const { version } = JSON.parse(fs.readFileSync("package.json", "utf8"));
+  assert.equal(await about.locator(".about-version b").innerText(), `Version ${version}`);
+  // no Check for updates, and not the Paperboat that serves the page
+  assert.deepEqual(await about.locator(".about-keys button").allInnerTexts(), [
+    "Copy version info",
+    "Source on GitHub",
+  ]);
+  assert.equal(await about.getByText(/Paperboat \d|Paperboat not installed/).count(), 0);
+});
 
 test("signing out with an unwritten revision keeps a local download", options, async (t) => {
   const w = await fixture(t, false);
@@ -1283,6 +1326,7 @@ for (const { kind, text, eol } of replacements)
         replies.push({ status: response.status(), steps: request.postDataJSON().steps.length });
     });
     const observe = (socket: WebSocket) => {
+      if (socket.url().includes("/events")) return; // no requests go over an event stream
       const sent = new Map<string, number>();
       socket.on("framesent", ({ payload }) => {
         const frame = JSON.parse(payload.toString()) as SocketMessage;
@@ -1526,7 +1570,10 @@ test(
       const { actor } = await (await fetch("access")).json();
       const heard: string[] = [];
       Object.assign(window, { heard });
-      new EventSource(`api/events?actor=${actor}`).onmessage = (e) => heard.push(e.data);
+      const socket = new WebSocket(new URL(`api/events?actor=${actor}`, location.href.replace(/^http/, "ws")));
+      socket.onmessage = (e) => {
+        for (const line of String(e.data).split("\n")) if (line.startsWith("data: ")) heard.push(line.slice(6));
+      };
     });
     const first = await run(a, "shared = 6 * 7");
     assert.deepEqual([(await ended(b, first)).state, (await ended(b, first)).by], ["done", "Rae"]);

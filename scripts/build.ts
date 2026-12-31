@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { docsSite } from "@paperboatlab/ui/docs-site";
 import { docsVersion } from "@paperboatlab/ui/export/files";
 import { guidePages } from "@paperboatlab/ui/guide-pages";
+import { VERSION } from "../server/version.ts";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -48,7 +49,10 @@ const options: esbuild.BuildOptions = {
   loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" },
   assetNames: "fonts/[name]-[hash]",
   logLevel: "warning",
-  define: { __GUIDE__: JSON.stringify(guidePages(path.join(root, "docs"))) }, // client/help.ts
+  define: {
+    __GUIDE__: JSON.stringify(guidePages(path.join(root, "docs"))), // client/help.ts
+    __VERSION__: JSON.stringify(VERSION), // client/AboutJulix.tsx
+  },
 };
 /** index.html for a build: its entry's script and stylesheet, as esbuild named them. */
 function index(meta: esbuild.Metafile) {

@@ -480,12 +480,12 @@ test("closing the window: each file with unsaved work is named, and Save writes 
     await asked.getByRole("button", { name: /^Load from disk/ }).click();
     await named(page, []);
 
-    // a Board's change the server hasn't taken
+    // a Board's change the server hasn't taken: the Board by its name
     away = true;
     await boardKey(page).click();
     await page.locator(".board-layer-board .board-cell").first().click();
     await page.keyboard.press("Delete");
-    await named(page, ["a Board"]);
+    await named(page, ["Compare"]);
     assert.ok(await asksToLeave());
     away = false;
     assert.equal(await saveNamed(page), "saved");
@@ -533,6 +533,48 @@ test("Save from a Paperboat window: a script that another save finishes meanwhil
     await page.waitForTimeout(500);
     assert.equal(fs.readFileSync(path.join(ws, "a.jl"), "utf8"), "x = 1 # a\n");
     assert.equal(fs.readFileSync(path.join(ws, "b.jl"), "utf8"), "y = 2 # b\n");
+  } finally {
+    await app.close();
+  }
+});
+
+test("a save that gets no answer is said as one that failed, and leaving asks; answered at last, it is saved (#528)", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const { tmp, ws } = folder();
+  const a = path.join(ws, "a.jl");
+  const app = await startApp(ws, { tmp });
+  try {
+    const page = await app.page({ go: false });
+    await page.addInitScript(TOLD);
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/api/file?*", async (r) => {
+      if (r.request().method() === "PUT") await held;
+      await r.continue();
+    });
+    await page.goto(app.url);
+    const { shows, dot, type, open, asksToLeave } = pageOf(page);
+    await open("a.jl");
+    await shows("x = 1");
+    await type(" # one");
+    const unanswered = page.locator(".toast", { hasText: "Couldn't save a.jl" });
+    await unanswered.waitFor({ timeout: 20_000 });
+    assert.match(await unanswered.innerText(), /no answer from Julix yet/);
+    await dot("a.jl").waitFor();
+    assert.ok(await asksToLeave());
+    await named(page, ["a.jl"]);
+    // the window's Save waits behind the one that got no answer, and gives up as it did
+    assert.equal(await saveNamed(page), "no answer from Julix yet");
+    assert.equal(fs.readFileSync(a, "utf8"), "x = 1\n");
+
+    release();
+    await page.locator(".toast", { hasText: "a.jl saved" }).waitFor();
+    await waitFor(() => fs.readFileSync(a, "utf8") === "x = 1 # one\n", "a.jl written");
+    await dot("a.jl").waitFor({ state: "detached" });
+    await named(page, []);
+    assert.ok(!(await asksToLeave()));
   } finally {
     await app.close();
   }

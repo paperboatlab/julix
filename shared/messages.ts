@@ -76,7 +76,7 @@ export const MESSAGES = msg([
     detail: "{error}",
     params: { error: "why, as paperboatd or Julia said it" },
     meaning: "The folder's Julia session couldn't start. Julix doesn't try again on its own.",
-    fix: "Read the reason: paperboatd not running or not installed, no Julia runtime, on a Mac Podman's virtual machine that didn't start or isn't made yet (Julix says so as it starts), or the folder's packages failing to install. Fix it, then press Retry.",
+    fix: "Read the reason: paperboatd not running or not installed, no Julia runtime, on a Mac Podman's virtual machine that didn't start or isn't made yet (Julix says so as it starts), or the folder's packages failing to install. A shared hub runs Julia only in a container: where the reason says there is none, install Podman on the computer that shares the hub. Fix it, then press Retry.",
   },
   {
     id: "julix.msg.no-julia-runtime",
@@ -104,6 +104,14 @@ export const MESSAGES = msg([
     params: { why: '": " and the runtime\'s reason, or nothing' },
     meaning: "The Julia runtime ended before the session was ready (Julix tries once more on its own first).",
     fix: "Read the reason. Restart the session; if it stops again, check the runtime in Paperboat Launcher › Runtimes.",
+  },
+  {
+    id: "julix.msg.run-not-allowed",
+    level: "error",
+    from: "server",
+    title: "The host hasn't let you run code in this hub. Ask the host to allow it.",
+    meaning: "In a shared hub the host says who may run code. You can still read and edit.",
+    fix: "Ask the host to let you run code. The page follows by itself once they have.",
   },
   {
     id: "julix.msg.julia-failed",
@@ -394,6 +402,24 @@ export const MESSAGES = msg([
     params: { path: "a whole path" },
     meaning: "A new file would go where a file is already.",
     fix: "Choose another name.",
+  },
+  {
+    id: "julix.msg.add-name",
+    level: "error",
+    from: "server",
+    title: "{path}: a name Julix doesn't take",
+    params: { path: "the file or folder" },
+    meaning:
+      "A file or folder dropped on Files can't be Git's own folder (.git) or what Paperboat keeps (.paperboat, .julix), nor have a line break or another control character in its name.",
+    fix: "Rename it, then drop it again.",
+  },
+  {
+    id: "julix.msg.upload-too-large",
+    level: "error",
+    from: "server",
+    title: "too large: 2 GiB at most",
+    meaning: "Julix takes dropped files of up to 2 GiB.",
+    fix: "Copy a larger file into the folder yourself.",
   },
   {
     id: "julix.msg.not-text",
@@ -844,6 +870,18 @@ export const MESSAGES = msg([
     meaning:
       "A results file saved from a Board was opened as a Board of the folder's: its cards, sizes and places as they were saved. Each follows its script again; a pin's run isn't in the file, so its card follows the script too.",
     fix: "Run the scripts to fill the cards.",
+  },
+
+  // ── meshes ──
+  {
+    id: "julix.msg.mesh-old-julixplot",
+    level: "error",
+    from: "server",
+    title: "This folder uses JulixPlot {version}. A 3D model needs {needs} or newer.",
+    params: { version: "the JulixPlot the folder's environment has", needs: "the first that reads a mesh file" },
+    meaning:
+      "A mesh file (.stl, .obj or .ply) was opened, and the folder's own environment pins a JulixPlot that can't read one.",
+    fix: "Update JulixPlot in the folder's environment, then restart the Julia session.",
   },
 
   // ── Make a package ──

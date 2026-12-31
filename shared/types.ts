@@ -186,13 +186,17 @@ export type PackageNews = {
 /** Every event the server sends on `/events` (server/main.ts `emit`; the page's `listen` in client/api.ts). The kit's
  *  own first event, who the server is (`{ type: "server", id }`), never reaches `listen`. */
 export type ServerEvent =
-  /** A shared hub's page, first on each stream of the session: whether its person may run code now. */
-  | { type: "access"; execute: boolean }
+  /** A shared hub's page: whether its person may run code now. First on each of its streams, with `beat`, and then
+   *  again every `beat` ms. */
+  | { type: "access"; execute: boolean; beat?: number }
   /** Files changed on disk, by anyone: their paths in the workspace. */
   | { type: "files"; changed: string[] }
   /** The server is on this folder or hub now, by its root ("": none, the Start page). `now`: not a switch, only said
    *  to a page as its events start. */
   | { type: "folder"; workspace: string; now?: true }
+  /** The open hub is shared by `paperboat share` on this computer: a number that is another for each share, 0 once it
+   *  is over. Said to each new stream too. */
+  | { type: "share"; share: number }
   /** settings.json as it is now, after a change made anywhere. */
   | { type: "settings"; settings: Record<string, unknown> }
   /** A run started, or ended: the whole run. */

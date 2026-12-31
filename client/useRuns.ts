@@ -99,9 +99,10 @@ export function useRuns(o: RunsOf) {
       if (kind === "file" && paused && !debug) return command("continue"); // F5 while a debug run waits goes on
       if (!current || extOf(current) !== "jl") return; // as the Run key: off, and its hover says why
       if (doc?.notText && doc.path === current) return; // no text to run: its tab says so
-      if (before && doc?.path !== current) return; // a shared hub's page runs what it shows: not before it does
+      // what runs is the script shown: before it has come, what the page still holds is the one before it
+      if (doc?.path !== current) return;
       if (asking()) return; // the script changed on disk: which text runs waits for the answer
-      const now = draftRef.current ?? doc?.text ?? "";
+      const now = textNow();
       if (draftRef.current !== null) save(current, draftRef.current);
       keep(current); // a running file's tab (its spinner) stays
       const dbg = debug ? { debug: true, breakpoints: breakpointsByFile[current] ?? [] } : {};

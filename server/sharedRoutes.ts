@@ -1,12 +1,14 @@
 // What a person in a shared hub may ask of each of the desktop's routes. "hub": the hub's own, for everybody who may
-// edit it. "julia": with the host's permission to run code, for the hub's one session. "closed": the host's alone, or
-// done another way there (the hub's files are Malachite's). Every desktop route is listed here:
+// edit it. "julia": with the host's permission to run code, for the hub's one session. "host": as "julia", and only the
+// host, who signs in to the share of their own computer. "closed": done in the host's desktop window alone, or another
+// way there (the hub's files are Malachite's). Every desktop route is listed here:
 // test/sharedRoutes.test.ts fails while one isn't.
 import { boardRoutes, hubSaveRoutes } from "./routes/boardRoutes.ts";
 import { type BoardCtx, Router, type Routes, type SessionCtx } from "./routes/context.ts";
 import { figureRoutes } from "./routes/figureRoutes.ts";
-import { needsRoutes } from "./routes/needsRoutes.ts";
+import { installRoutes, needsRoutes } from "./routes/needsRoutes.ts";
 import { runRoutes } from "./routes/runRoutes.ts";
+import type { Installs } from "./needs.ts";
 import type { ServerEvent } from "../shared/types.ts";
 
 /** The session's events a guest's page is told: not paperboatd's own, nor what the computer's packages do. */
@@ -14,7 +16,7 @@ export const TOLD = new Set<ServerEvent["type"]>(["run", "output", "clc", "varia
 /** The hub's own events, told to every page in it, whether or not its person may run code. */
 export const HUB = new Set<ServerEvent["type"]>(["boards", "board-write"]);
 
-export const GUEST: Record<string, "hub" | "julia" | "closed"> = {
+export const GUEST: Record<string, "hub" | "julia" | "host" | "closed"> = {
   // runs, the debugger, the Console, variables and Help
   "POST /api/run": "julia",
   "POST /api/results/load": "julia",
@@ -34,7 +36,7 @@ export const GUEST: Record<string, "hub" | "julia" | "closed"> = {
   "GET /api/help/page": "julia",
   // what a script misses; installing it changes the host's computer
   "POST /api/needs": "julia",
-  "POST /api/needs/install": "closed",
+  "POST /api/needs/install": "host",
   // the figures of the session's runs; saving one to a path of the computer is the host's (a guest downloads it)
   "GET /api/figures": "julia",
   "GET /api/figure": "julia",
@@ -51,6 +53,7 @@ export const GUEST: Record<string, "hub" | "julia" | "closed"> = {
   "PUT /api/file": "closed",
   "POST /api/new": "closed",
   "POST /api/mkdir": "closed",
+  "POST /api/upload": "closed",
   "POST /api/move": "closed",
   "POST /api/copy": "closed",
   "POST /api/saveas": "closed",
@@ -105,16 +108,27 @@ export const GUEST: Record<string, "hub" | "julia" | "closed"> = {
   "POST /api/screenshots": "closed",
 };
 
-type GuestCtx = SessionCtx & BoardCtx;
-const routes: Routes<GuestCtx> = { ...runRoutes, ...needsRoutes, ...figureRoutes, ...boardRoutes, ...hubSaveRoutes };
-const of = (need: "hub" | "julia") =>
+type GuestCtx = SessionCtx & BoardCtx & { installs: Installs };
+const routes: Routes<GuestCtx> = {
+  ...runRoutes,
+  ...needsRoutes,
+  ...installRoutes,
+  ...figureRoutes,
+  ...boardRoutes,
+  ...hubSaveRoutes,
+};
+const of = (need: "hub" | "julia" | "host") =>
   new Router(Object.fromEntries(Object.entries(routes).filter(([name]) => GUEST[name] === need)));
 const hubs = of("hub"),
-  julias = of("julia");
-/** The desktop's handler for a guest's request, where the table opens it. `runs`: only for those who may run code. */
+  julias = of("julia"),
+  hosts = of("host");
+/** The desktop's handler for a request in a share, where the table opens it. `runs`: only for those who may run code;
+ *  `host`: only for the host among them. */
 export function guestRoute(method: string, pathname: string) {
   const hub = hubs.find(method, pathname);
-  if (hub) return { ...hub, runs: false };
+  if (hub) return { ...hub, runs: false, host: false };
   const julia = julias.find(method, pathname);
-  return julia && { ...julia, runs: true };
+  if (julia) return { ...julia, runs: true, host: false };
+  const host = hosts.find(method, pathname);
+  return host && { ...host, runs: true, host: true };
 }

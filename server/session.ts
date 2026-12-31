@@ -12,7 +12,7 @@ import { Figures, KEEP } from "./figures.ts";
 import { type Folder, FolderError } from "./folder.ts";
 import { SERIES_CHANNELS, channelLabel, validMeta, seriesWidth } from "../shared/series.ts";
 import { julia } from "./julia.ts";
-import { juliaState } from "./peek.ts";
+import { juliaState, sharedEngine } from "./peek.ts";
 import { Runtime, RuntimeError } from "./runtime.ts";
 import {
   depsVolumes,
@@ -29,6 +29,7 @@ import {
 } from "./packages.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
 import { say } from "../shared/messages.ts";
+import { MESH_NEEDS, meshLine } from "../shared/meshes.ts";
 import { elementType, type Num, readNum } from "../shared/numbers.ts";
 import {
   type Breakpoint,
@@ -144,10 +145,10 @@ class Overtaken extends Error {
   }
 }
 
-/** Whether a shared hub's run of theirs may still start; `running`: whether one that runs already may go on. */
-export type Permit = (running?: boolean) => boolean;
-/** Stops a run that may not start, or with `running` not go on, by throwing. */
-type Guard = (running?: boolean) => void;
+/** Whether who asked for a shared hub's run may still have it run: they are signed in, and may run code. */
+export type Permit = () => boolean;
+/** Stops a run that may not start or go on, by throwing. */
+type Guard = () => void;
 
 /** `source`: the file the session last entered (enter), `cell` its absolute path there. */
 type Session = { lease: Lease; rt: Runtime; source?: string; cell?: string };
@@ -339,6 +340,8 @@ export class JuliaSession {
   /** The debug run's stop, while it waits (for a page that opens later than the event). */
   paused?: Paused;
   private debugging?: Debugging;
+  /** A shared hub's runs, each with whether its person may still have it (withdraw). */
+  private permits = new WeakMap<Run, Permit>();
   /** This session's runs, newest last (the console after a page reload); a new session starts empty. */
   runs: Run[] = [];
   variables: Variable[] = [];
@@ -364,7 +367,7 @@ export class JuliaSession {
   private eager: boolean;
   /** A shared hub's session, for guests with the host's permission to run code: it adds no package of its own, to the
    *  computer or to the hub's project (it installs what the hub's Manifest records), decides nothing for the host (its
-   *  starts are not remembered), and in a container can't write the hub's own folder. */
+   *  starts are not remembered), runs only in a container, and there can't write the hub's own folder. */
   private readonly guest: boolean;
 
   constructor(
@@ -428,16 +431,23 @@ export class JuliaSession {
     });
   }
 
-  /** The session's lease. A guest's can't write the hub's own folder: `.paperboat` read-only where a container can
-   *  keep it so, as for Malachite's cells, and the whole hub read-only where it can't. */
-  private async acquire() {
+  /** The session's lease. A guest's is in the container `engine` and can't write the hub's own folder: `.paperboat`
+   *  read-only where the container can keep it so, as for Malachite's cells, and the whole hub read-only where it
+   *  can't. */
+  private async acquire(engine?: string) {
     const asked = sessionLease(this.folder);
-    if (!this.guest) return this.control.call<Lease>("acquire", asked);
-    const lease = await this.control.call<Lease>("acquire", { ...asked, readonly_paths: [".paperboat"] });
-    if (lease.backend === "native" || lease.state === "failed" || lease.readonly_paths?.includes(".paperboat"))
-      return lease;
+    if (!engine) return this.control.call<Lease>("acquire", asked);
+    const lease = await this.control.call<Lease>("acquire", {
+      ...asked,
+      backend: engine,
+      readonly_paths: [".paperboat"],
+    });
+    if (lease.state === "failed" || lease.readonly_paths?.includes(".paperboat")) return lease;
     await this.control.call("release", { lease: lease.id, stop: true }).catch(() => {});
-    return this.control.call<Lease>("acquire", sessionLease({ root: this.folder.root, readOnly: true }));
+    return this.control.call<Lease>("acquire", {
+      ...sessionLease({ root: this.folder.root, readOnly: true }),
+      backend: engine,
+    });
   }
 
   private open(): Promise<Session> {
@@ -448,6 +458,8 @@ export class JuliaSession {
       // subscribed before anything that can start a Mac's Podman machine (`paperboat package install`): paperboatd says
       // engine.starting once, to who listens. If it can't be reached, the start goes on, and fails where it did
       await this.control.connect().catch(() => {});
+      // a share's Julia, its package installs too, runs in a container; the host's own window where paperboatd says
+      const engine = this.guest ? await sharedEngine(this.control) : undefined;
       // the folder's packages before the first session (server/packages.ts): what the Manifest records and the deps
       // volume lacks is instantiated (an example's too: into the deps volume, the project read-only)
       // JulixPlot and JulixBase come from their packages, for the user and every folder (paperboat#260; app.toml pins
@@ -504,7 +516,7 @@ export class JuliaSession {
           await still();
           // a Manifest that doesn't parse (a merge's conflict markers) can't be installed from: Julia starts anyway, and
           // the run's `include` says where the file is wrong, in one line, as before 0.4.2 (QA 0.4.2, F9)
-          await instantiate(this.control, this.folder, step).catch((e) => {
+          await instantiate(this.control, this.folder, step, engine).catch((e) => {
             if (!/Could not parse manifest/.test(String((e as Error)?.message))) throw e;
           });
         } else trusted = fs.existsSync(path.join(root, "Manifest.toml"));
@@ -517,7 +529,7 @@ export class JuliaSession {
         // an example's project is read-only (paperboat#85): paperboatd keeps the runtime from writing into it on every
         // backend (:ro in a container, Landlock natively), so a write by absolute path fails too; an older paperboatd
         // ignores it, and the scratch copy (enter) still keeps relative writes out of the example
-        const lease = await this.acquire();
+        const lease = await this.acquire(engine);
         if (lease.state === "failed")
           throw new Error(say("julix.msg.julia-failed", { error: lease.error ?? "Julia failed to start" }).title);
         const ended = new Promise<never>((_, reject) => this.starting.set(lease.id, reject));
@@ -551,7 +563,7 @@ export class JuliaSession {
         step("Reinstalling the Manifest's packages");
         await still();
         // a reinstall that fails starts Julia anyway, as one never tried would: the run then says what doesn't load
-        await instantiate(this.control, this.folder, step).catch(() => {});
+        await instantiate(this.control, this.folder, step, engine).catch(() => {});
         ({ lease, rt } = await start().catch(() => start()));
         rt.onClose = () => this.drop();
         step("Precompiling");
@@ -647,8 +659,9 @@ export class JuliaSession {
     const out = new RunOutput(run, this.emit, this.figures);
     out.send();
     const generation = this.generation;
-    const guard = (running = false) => {
-      if (permit && (generation !== this.generation || !permit(running)))
+    if (permit) this.permits.set(run, permit);
+    const guard = () => {
+      if (permit && (generation !== this.generation || !permit()))
         throw new Error("Run cancelled or permission withdrawn");
     };
     this.queue = this.queue.then(() => this.execute(run, out, guard, debug, named));
@@ -666,6 +679,17 @@ export class JuliaSession {
       const told = await this.quietNow(julia("load-results", { NAMES, FILE: jl(file) }), "load results");
       const [name, from] = told.split("\t", 2);
       return from ? code(from, had ?? name) : code(file, had);
+    });
+  }
+
+  /** A mesh file of the folder as its figure, by one line as if typed in the Console in its folder. A folder whose own
+   *  JulixPlot is too old to read one is told that instead of the line's error. */
+  drawMesh(file: string, permit?: Permit, by?: Pick<Run, "by" | "actor">): Run {
+    const line = meshLine(file);
+    return this.run("console", file, line, 1, undefined, permit, by, async () => {
+      const old = await this.quietNow(julia("plot-version", { NEEDS: MESH_NEEDS }), "JulixPlot's version");
+      if (old) throw new Error(say("julix.msg.mesh-old-julixplot", { version: old, needs: MESH_NEEDS }).title);
+      return line;
     });
   }
 
@@ -687,15 +711,15 @@ export class JuliaSession {
       out.send();
       t0 = Date.now();
       await this.enterFolder(s, run);
-      if (named) {
-        run.code = await named();
-        this.emit({ type: "run", run });
-      }
       run.runtime = {
         name: s.rt.hello?.runtime.name ?? "",
         version: s.rt.hello?.runtime.version ?? "",
         backend: s.lease.backend,
       };
+      if (named) {
+        run.code = await named();
+        this.emit({ type: "run", run });
+      }
       const result = await this.evalParts(s, run, out, guard, debug);
       if (result?.data?.[FIGURE]) {
         // a run's last value: kept from `ans` (the keep prints its count, `ans` stays)
@@ -758,7 +782,7 @@ export class JuliaSession {
     let result: EvalResult | undefined;
     for (const part of splitAt(run.code)) {
       // it runs: a part after its clear() or clc() is the same run
-      guard(true);
+      guard();
       if (debug?.stopped) return { data: null, stopped: true }; // Stop between two parts
       const line = run.line + part.line - 1;
       if (part.code.trim()) {
@@ -768,7 +792,7 @@ export class JuliaSession {
       if (result?.stopped) return result;
       if (part.then) result = undefined; // its value is the last statement's: clear() and clc() have none
       if (part.then === "clear") {
-        guard(true);
+        guard();
         await s.rt.request("reset"); // a fresh namespace: no variables
         s.source = undefined;
         await this.enterFolder(s, run);
@@ -1056,6 +1080,19 @@ export class JuliaSession {
       if (this.running === run) this.restart();
     }, INTERRUPT_GRACE_MS);
     return { interrupted: true };
+  }
+
+  /** Stops the run that goes, as Stop does, once who started it may not have it any more: they signed out, the host
+   *  took them out, or their right to run code ended. Theirs that wait drop as their turns come. A window that is only
+   *  closed or has lost its line leaves its run going. */
+  async withdraw() {
+    const run = this.running,
+      permit = run && this.permits.get(run);
+    if (!run || !permit || permit()) return;
+    this.permits.delete(run); // once: it is on its way out
+    if (this.debugging) await this.debug("stop");
+    // a debug run that waits at a line ends by that; one that computes hears it at its next line only
+    if (!this.paused) await this.interrupt();
   }
 
   /** A fresh session: the variables are lost; an eager one starts again at once, else the next run starts it.

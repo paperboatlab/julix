@@ -69,6 +69,7 @@ flowchart LR
 | `server/hubs.ts` | Calls to the `paperboat` CLI (`paperboat`, and `cli`/`cliFailed`, its refusal as a 502): hubs, examples, package install plans, installed apps. A missing CLI means no hubs and no examples. |
 | `server/make.ts` | Make a package from chosen files: gathers them; the `paperboat package make` / `install` commands do the work. |
 | `server/share.ts` | `Share`: sends the session's variables to every running Simplicial station over a WebSocket. |
+| `server/hostShare.ts` | `HostShare`: finds the `paperboat share` of the open hub and passes the page's `/api/live/…` requests, event stream and WebSocket on to it (`@paperboatlab/collab/share`). |
 | `server/store.ts` | The files every Paperboat app shares under `$PAPERBOAT_HOME`: `recent.json` (folders, hubs and files opened) and `settings.json` (theme, scale, editor settings). Writes to `settings.json` go through `paperboat settings set` (see `PUT /api/settings` in `server/routes/workspaceRoutes.ts`). |
 
 ## Page modules
@@ -78,6 +79,7 @@ flowchart LR
 | `client/main.tsx` | The entry: the kit's styles, `app.css`, then `App` inside `PageProvider`. |
 | `client/App.tsx` | The window and what ties its parts together: the workspace, the commands, menus, dialogs, the Start page with no workspace. |
 | `client/useDocument.ts` | The script shown as a document: read from disk and again as it changes there, saved over the text it was read with (a change from elsewhere asks first), autosave, the save before another script shows, and the Unsaved guard. |
+| `client/useHostLive.ts` | The shown script while the hub is shared: it joins the share's live copy, which writes the file, and goes back to the page's own saving when the share ends or another script shows. A script that went to the trash is written by nobody till it is restored: `useDocument.ts` holds its writes. `client/shareSlot.ts` is where the editor takes it. |
 | `client/useServerEvents.ts` | The server's events to the page: the page's reducer takes runs, output, variables and the session; the hook reads the tree, the open file and the figures again, and shows the toasts. |
 | `client/useDraft.ts` | The open script's unsaved typing (`useDraft`) and a change on disk waiting for an answer (`useTheirs`), which save, autosave and reread in `App.tsx` use. |
 | `client/SettingsDialog.tsx`, `client/AboutJulix.tsx` | Settings (General, Julix, Editor, the hub's page, Shortcuts) and Help › About Julix. |
@@ -107,7 +109,7 @@ flowchart LR
 | `client/JuliaRuntimes.tsx` | The runtimes key in the top bar (`JuliaRuntimes`). |
 | `client/MakePackage.tsx`, `client/makeWords.ts` | Make a package: the kit's dialog with Julix's calls and words. |
 | `client/help.ts` | Help ids for every panel, page and dialog (`INTERFACE`), and F1 and Learn more into the docs window, on the docs the build made (`dist/docs`). |
-| `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image), `FigureView.tsx`, `Axis3Cell.tsx` (one 3D axis on the stage: its view's state, the stage, its foot) and `axis3.ts` (the view it reports, pure), `layout.ts` (where each block of a figure goes in its grid) and `scene.ts` (drawing a JulixPlot scene, 2D and 3D; `scene.ts`'s `PLOT2D` unpacks each 2D plot kind, tested on real figures in `test/fixtures/scenes/`), `save.ts` and `saveFigure.ts` (the Figure panel's Save: where, as SVG or PNG, and the dialog; both load with the page, not with the figure code). |
+| `client/figure/` | `Figure.tsx` (one figure: a JulixPlot scene or an image; a scene is read and drawn by the kit, `@paperboatlab/ui/figure`), `save.ts` and `saveFigure.ts` (the Figure panel's Save: where, as SVG or PNG, and the dialog; both load with the page, not with the figure code). |
 | `shared/messages.ts` | The message catalogue: every toast the page shows and every error the server sends, each with an id, what it means and what to do. |
 | `shared/boardFile.ts` | What a Board's results file holds, as the page describes it to the server. |
 | `shared/meshes.ts` | Which files are meshes, and the line of Julia that shows one: a click on one is that line's figure (`POST /api/mesh` in `server/routes/runRoutes.ts`), kept until the file changes. |
@@ -146,7 +148,7 @@ and events back when something changes.
   the page that documents it (see [docs/technical/index.md](docs/technical/index.md)); the docs check fails without it.
 - **Change how code runs** (queueing, output, variables, debugging). `server/session.ts`; a run's figures, `server/figures.ts`. The Julia it sends is in `server/julia/`.
 - **Change file actions or which paths are allowed.** `server/folder.ts`; read-only examples in `server/examples.ts`.
-- **Change how a figure is drawn or saved.** `client/figure/`; the saved file is written by `POST /api/figure/save`. A change to `unpackScene` shows in `test/scene.test.ts`'s snapshots (`UPDATE_SCENES=1` rewrites them).
+- **Change how a figure is drawn or saved.** Drawn: the kit (`src/figure/`), which Julix pins; saved: `client/figure/`, and the file is written by `POST /api/figure/save`.
 - **Change something in the editor, file tree, plots, dialogs or settings window.** Usually the kit,
   `@paperboatlab/ui`; Julix pins it by commit in `package.json`.
 

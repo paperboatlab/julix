@@ -133,6 +133,7 @@ test("no Run key in the editor; the dock says Run, its tooltip the script and F5
     assert.deepEqual(sent, []);
 
     await page.getByRole("treeitem", { name: "a.jl" }).click();
+    await page.locator(".ed .cm-content").waitFor(); // nothing runs before the script shows
     await page.keyboard.press("F5");
     await page.waitForTimeout(200);
     assert.deepEqual(sent, ["file"], "F5 still runs a script");
@@ -281,10 +282,10 @@ test("the screen starts at the top of the panel; collapsed (Ctrl J), the strip a
     await layoutStill(page, ".cons .notch-peek");
     const open = await boxes(page);
     assert.equal(await page.locator(".cons .panel-head").count(), 0, "no top bar");
-    assert.equal(open.screen.y - open.cons.y, 9, "the screen's margin and the card's line, no head");
+    assert.equal(open.screen.y - open.cons.y, 1, "the card's line, no margin and no head");
     assert.equal(open.strip.y, open.screen.y + open.screen.height, "the screen meets the strip");
     assert.equal(open.strip.y + open.strip.height, open.cons.y + open.cons.height, "the strip is the panel's foot");
-    assert.ok(open.screen.height >= 183, `the screen: ${open.screen.height}`);
+    assert.ok(open.screen.height >= 191, `the screen: ${open.screen.height}`);
 
     await page.keyboard.press("Control+j");
     await page.locator(".cons.hidden").waitFor();

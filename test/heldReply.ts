@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { ChangeSet } from "@codemirror/state";
 import { DocumentSession, type Answer } from "@paperboatlab/collab/session";
 import { fileText } from "@paperboatlab/collab/text";
+import { openStream } from "./stream.ts";
 
 type Fields = Record<string, unknown>;
 
@@ -14,12 +15,12 @@ export async function heldReply(url: string, cookies: string[], root: string, fi
   const streams = new AbortController();
   const target = path.join(root, file);
   async function open(cookie: string) {
-    const headers = { cookie, origin: new URL(url).origin };
+    const headers = { cookie, origin: new URL(url).origin, "content-type": "application/json" };
     const window = crypto.randomUUID();
     const { actor } = (await (await fetch(`${url}access`, { headers })).json()) as { actor?: string };
     const register = async () => {
       const query = new URLSearchParams({ window, ...(actor && { actor }) });
-      const response = await fetch(`${url}events?${query}`, { headers, signal: streams.signal });
+      const response = await openStream(`${url}events?${query}`, { headers, signal: streams.signal });
       assert.equal(response.status, 200);
       // Drain the stream like EventSource but intentionally ignore notices.
       // An unread response may be collected and unregister this window.

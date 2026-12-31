@@ -6,7 +6,7 @@
 import type { Language } from "@codemirror/language";
 import type { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { Dialog, Key } from "@paperboatlab/ui";
+import { Dialog, useAfter } from "@paperboatlab/ui";
 import { julia } from "@paperboatlab/ui/editor";
 import { HostOnly, NeedsNotice, type NeedRow, refusedWork } from "@paperboatlab/ui/packages";
 import { baseName } from "@paperboatlab/ui/workspace";
@@ -105,7 +105,7 @@ export function useScriptNeeds(o: {
   /** Its text is here: a guest's joins a moment after the script is chosen. */
   here: boolean;
   text: () => string;
-  /** A shared hub's guest: installing is the host's. */
+  /** A shared hub's guest, not its host: installing is the host's. */
   guest: boolean;
   fail: (error: unknown) => void;
 }): { line: ReactNode; heard: (e: ServerEvent) => void } {
@@ -227,12 +227,7 @@ export function useScriptNeeds(o: {
   // go and come
   const held = useRef<Found | null>(null);
   const waits = path !== null && !founds[path];
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    if (!waits) return setLate(false);
-    const t = setTimeout(() => setLate(true), 300);
-    return () => clearTimeout(t);
-  }, [waits]);
+  const late = useAfter(waits, 300);
   const here = path === null ? null : (founds[path] ?? (late ? null : held.current));
   const rows: NeedRow[] = (here?.names ?? [])
     .filter((name) => here?.missing.includes(name) || installs[name]?.state === "done")
@@ -330,17 +325,17 @@ export function useScriptNeeds(o: {
         )}
         {notice}
       </div>
-      {details && (
-        <Dialog
-          title={`${details.name} can't be installed`}
-          wide
-          onClose={() => setDetails(null)}
-          actions={<Key onClick={() => setDetails(null)}>Close</Key>}
-        >
-          <pre className="toast-details">{details.why}</pre>
-        </Dialog>
-      )}
+      {details && <NotInstalled name={details.name} why={details.why} onClose={() => setDetails(null)} />}
     </>
   );
   return { line, heard };
+}
+
+/** Details of a package that can't be installed: all of what the install said. */
+export function NotInstalled({ name, why, onClose }: { name: string; why: string; onClose: () => void }) {
+  return (
+    <Dialog type="sheet" title={`${name} can't be installed`} onClose={onClose}>
+      <pre className="toast-details">{why}</pre>
+    </Dialog>
+  );
 }

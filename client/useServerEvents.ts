@@ -25,6 +25,8 @@ export function useServerEvents(on: {
   reread: (path: string) => void;
   /** The figures read again. */
   reloadFigures: () => void;
+  /** The open hub is shared (a share's number), or no longer (0). */
+  shared: (share: number) => void;
   /** A run (its id) ended with figures: the figure pane shows. */
   figureMade: (run: string) => void;
   /** What the script's line of missing packages hears (useScriptNeeds.tsx). */
@@ -56,7 +58,8 @@ export function useServerEvents(on: {
             reloadFigures();
             on.figureMade(e.run.id);
           }
-        } else if (e.type === "clc" || e.type === "output" || e.type === "variables") dispatch(e);
+        } else if (e.type === "share") on.shared(e.share);
+        else if (e.type === "clc" || e.type === "output" || e.type === "variables") dispatch(e);
         else if (e.type === "figures") reloadFigures();
         // a Julia package installed or removed anywhere (paperboat#258): a new one is ready in this session, no restart; an
         // update takes effect after a session restart, offered here

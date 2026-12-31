@@ -89,6 +89,8 @@ async function withApp(name: string, seed: (ws: string) => void, run: (app: App,
   try {
     await run(app, ws);
   } finally {
+    // a test that stopped with the folder shut still leaves nothing behind
+    if (fs.existsSync(boards(ws))) fs.chmodSync(boards(ws), 0o755);
     await app.close();
   }
 }
@@ -195,15 +197,15 @@ test("F2: a file in .julix/boards/ that isn't a Board is said on the Board, left
 
 test(
   "F3: a Board that can't be written is said in a note, kept on the page, written once it can be, and said again",
-  { skip, timeout: 180_000 },
+  // root writes into a folder that takes no new file
+  { skip: skip || (process.getuid?.() === 0 && "root writes into a read-only folder"), timeout: 180_000 },
   () =>
     withApp("write", damping, async (app, ws) => {
       const page = await pageOn(app);
       await toBoard(page);
       await cardOn(page, "energy").waitFor();
-      // the Board's file can't be written: where the server's temporary file goes is a folder
-      const blocker = path.join(boards(ws), `compare-damping.toml.${process.pid}.tmp`);
-      fs.mkdirSync(blocker);
+      // the Board's file can't be written: its folder takes no new file, as the server's temporary one
+      fs.chmodSync(boards(ws), 0o555);
       await cardOn(page, "energy").focus();
       await page.keyboard.press("Delete");
       const failed = page.locator(".toast", { hasText: "Compare damping isn't saved" });
@@ -217,7 +219,7 @@ test(
       // a change meanwhile is kept too
       await cardOn(page, "ω").focus();
       await page.keyboard.press("Delete");
-      fs.rmSync(blocker, { recursive: true });
+      fs.chmodSync(boards(ws), 0o755);
       await until(() => names(ws, "compare-damping").join() === "θ", "written once it can be, with every change");
       await page.locator(".toast", { hasText: "Compare damping is saved" }).waitFor();
       await unsaved.waitFor({ state: "detached" });
@@ -306,10 +308,10 @@ test(
  *  read them last. */
 const deafToBoards = (page: Page) =>
   page.evaluate(() => {
-    for (const s of (window as unknown as { __streams: EventSource[] }).__streams) {
+    for (const s of (window as unknown as { __streams: WebSocket[] }).__streams) {
       const heard = s.onmessage;
-      s.onmessage = function (this: EventSource, m: MessageEvent) {
-        if (JSON.parse(m.data)?.type === "boards") return;
+      s.onmessage = function (this: WebSocket, m: MessageEvent) {
+        if (String(m.data).includes('data: {"type":"boards"')) return;
         heard?.call(this, m);
       };
     }

@@ -12,7 +12,7 @@ import { serveShared, type Access } from "../server/shared.ts";
 import { BOARDS } from "../shared/boards.ts";
 import { daemon } from "./daemon.ts";
 import { download, twoEdits } from "./draftCopy.ts";
-import { launch, named, saveNamed, skip, TOLD } from "./browser.ts";
+import { launch, named, PAPERBOAT_WINDOW, saveNamed, skip, TOLD } from "./browser.ts";
 import { otherWriter } from "./otherWriter.ts";
 import { listening, portOf } from "./server.ts";
 
@@ -417,6 +417,39 @@ test("a copy that the hub can't take stays with the page, and is asked about onc
   assert.equal(await box.count(), 0);
 });
 
+test("Leave, for text the hub hasn't saved, isn't asked a second time by the browser", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const page = await w.open("Rae", 1, async (p) => {
+    await p.addInitScript(
+      `${PAPERBOAT_WINDOW} window.paperboatWindow.onLeave = (ask) => { window.leave = ask; return () => {}; };`,
+    );
+  });
+  await page.getByText("saved", { exact: true }).waitFor();
+  await page.context().setOffline(true);
+  await page.locator(".cm-content").focus();
+  await page.keyboard.type("b");
+  await page.getByText("Disconnected", { exact: true }).waitFor();
+  const asks = () => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  assert.equal(await asks(), true);
+  // what the window does before it takes this page elsewhere; the page it goes to would hear beforeunload first
+  await page.evaluate(() =>
+    (globalThis as unknown as { leave: (go: () => void) => void }).leave(() =>
+      Object.assign(globalThis, { asked: !window.dispatchEvent(new Event("beforeunload", { cancelable: true })) }),
+    ),
+  );
+  await page
+    .getByRole("dialog", { name: "Leave with unsaved text?" })
+    .getByRole("button", { name: /^Leave/ })
+    .click();
+  assert.equal(await page.evaluate(() => (globalThis as unknown as { asked?: boolean }).asked), false);
+  // what is typed after that is unsaved again
+  await page.locator(".cm-content").focus();
+  await page.keyboard.type("c");
+  for (let i = 0; i < 100 && !(await asks()); i++) await page.waitForTimeout(50);
+  assert.equal(await asks(), true);
+});
+
 for (const outcome of ["success", "retry", "newer"])
   test(`switch waits for checked leave and reconciles ${outcome}`, { skip, timeout: 30000 }, async (t) => {
     const w = await windows();
@@ -431,7 +464,7 @@ for (const outcome of ["success", "retry", "newer"])
         else if (outcome !== "success" || typeof msg !== "string" || !msg.includes('"live-saved"')) ws.send(msg);
       });
     });
-    const connected = b.waitForEvent("websocket");
+    const connected = b.waitForEvent("websocket", (s) => s.url().includes("/socket?"));
     await b.reload();
     await connected;
     await b.getByText("saved", { exact: true }).waitFor();
@@ -936,48 +969,63 @@ test("peer anchors follow both views across wrapping, scroll, expiry, switches a
       p === a ? 100 : 35,
     );
   }
-  const coord = async (p: typeof a, index: number) =>
+  // where the words are and, when a mark is asked about, where it is: read together, so that both are of one layout
+  const coord = async (p: typeof a, index: number, mark?: string) =>
     p
       .locator(".cm-line")
       .filter({ hasText: "abcd" })
-      .evaluate((el, offset) => {
-        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        let node = walker.nextNode();
-        while (node && offset > (node.textContent?.length ?? 0)) {
-          offset -= node.textContent?.length ?? 0;
-          node = walker.nextNode();
-        }
-        if (!node) throw new Error("Missing code");
-        const r = document.createRange();
-        r.setStart(node, offset);
-        r.collapse(true);
-        const box = r.getBoundingClientRect();
-        return { x: box.x, y: box.y + box.height / 2, bottom: box.bottom };
-      }, index);
+      .evaluate(
+        (el, { offset, mark }) => {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          let node = walker.nextNode();
+          while (node && offset > (node.textContent?.length ?? 0)) {
+            offset -= node.textContent?.length ?? 0;
+            node = walker.nextNode();
+          }
+          if (!node) throw new Error("Missing code");
+          const r = document.createRange();
+          r.setStart(node, offset);
+          r.collapse(true);
+          const box = r.getBoundingClientRect();
+          const shown = mark ? document.querySelector(mark)?.getBoundingClientRect() : undefined;
+          return {
+            x: box.x,
+            y: box.y + box.height / 2,
+            bottom: box.bottom,
+            mark: shown && { left: shown.left, top: shown.top, width: shown.width, height: shown.height },
+            // said when a mark stays away: whether the editor moved or scrolled
+            editorTop: document.querySelector(".cm-editor")?.getBoundingClientRect().top,
+            scrollTop: document.querySelector(".cm-scroller")?.scrollTop,
+          };
+        },
+        { offset: index, mark },
+      );
   async function point(from: typeof a, to: typeof a, name: string) {
     const start = await coord(from, 115);
     await from.mouse.move(start.x + 1, start.y);
     await from.mouse.click(start.x + 1, start.y);
     await from.keyboard.press("Shift+ArrowLeft");
     await from.keyboard.press("Shift+ArrowLeft");
-    const pos = await coord(to, 115);
-    const caret = await coord(to, 113);
-    for (const [mark, expected] of [
-      ["pointer", pos],
-      ["caret", caret],
+    for (const [mark, index] of [
+      ["pointer", 115],
+      ["caret", 113],
     ] as const) {
-      const target = to.locator(mark === "pointer" ? ".peer-pointer" : `.pb-text-peer-${mark}`);
+      const selector = mark === "pointer" ? ".peer-pointer" : `.pb-text-peer-${mark}`;
+      const target = to.locator(selector);
       await target.waitFor();
-      await to.waitForFunction(
-        ({ mark, x, y, bottom }) => {
-          const r = document
-            .querySelector(mark === "pointer" ? ".peer-pointer" : `.pb-text-peer-${mark}`)
-            ?.getBoundingClientRect();
-          if (mark === "pointer") return !!r && Math.abs(r.left + r.width / 2 - x) < 3 && Math.abs(r.top - bottom) < 2;
-          return !!r && Math.abs(r.left - x) < 3 && Math.abs(r.top + r.height / 2 - y) < 4;
-        },
-        { mark, ...expected },
-      );
+      // the words are read again each time: a line that comes over the editor or a scroll that is put back moves them,
+      // and the mark with them
+      for (const end = Date.now() + 7500; ; await new Promise((r) => setTimeout(r, 50))) {
+        const at = await coord(to, index, selector);
+        const r = at.mark;
+        const there =
+          !!r &&
+          (mark === "pointer"
+            ? Math.abs(r.left + r.width / 2 - at.x) < 3 && Math.abs(r.top - at.bottom) < 2
+            : Math.abs(r.left - at.x) < 3 && Math.abs(r.top + r.height / 2 - at.y) < 4);
+        if (there) break;
+        assert.ok(Date.now() < end, `${name}'s ${mark} is not at its words: ${JSON.stringify(at)}`);
+      }
       assert.equal(await target.getAttribute("data-name"), name);
     }
     await to.locator(".pb-text-peer-selection").first().waitFor();
@@ -1191,6 +1239,33 @@ test("Files, tabs and Board keys open the hub's files, never a hidden one, with 
   assert.equal(await a.evaluate(() => localStorage.getItem("julix.tabs")), JSON.stringify([".hidden/secret.jl"]));
 });
 
+/** For a failure's log (julix#509): what a window's session holds of its script, read off React's own tree, and what
+ *  the host answers when that window joins. */
+const whatItHolds = (page: import("playwright-core").Page) =>
+  page
+    .evaluate(async () => {
+      // the editor's own elements are CodeMirror's: up from them to the first one React made, then to who holds the file
+      let el = document.querySelector(".cm-content") as any;
+      const made = (n: object) => Object.keys(n).find((k) => k.startsWith("__reactFiber"));
+      while (el && !made(el)) el = el.parentElement;
+      let fiber = el?.[made(el) as string];
+      while (fiber && !fiber.memoizedProps?.connection) fiber = fiber.return;
+      const { id, session: s } = fiber.memoizedProps.connection;
+      const { epoch, version, written, unconfirmed } = s.live;
+      const window = {
+        ...{ path: s.path, session: s.session, epoch, version, written, unconfirmed: unconfirmed.length },
+        ...{ status: s.status(), settling: !!s.settling, held: s.held, early: s.early.length, here: s.here },
+        text: s.state.editor.doc.toString(),
+      };
+      const join = await fetch("join", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ window: id, path: s.path, shown: true }),
+      });
+      return JSON.stringify({ window, host: [join.status, await join.json()] });
+    })
+    .catch(String);
+
 test("a tab follows its file's new name, with the caret and what was typed", { skip }, async (t) => {
   const w = await windows();
   t.after(() => w.close());
@@ -1211,7 +1286,16 @@ test("a tab follows its file's new name, with the caret and what was typed", { s
   // the editor still has the keys, at the same place
   assert.ok(await a.evaluate(() => document.activeElement?.classList.contains("cm-content")));
   await a.keyboard.insertText(" two");
-  await b.locator(".cm-line").filter({ hasText: "# one two" }).waitFor();
+  await b
+    .locator(".cm-line")
+    .filter({ hasText: "# one two" })
+    .waitFor()
+    .catch(async (e) => {
+      // which half failed: the first window never sent, or the second never took it
+      for (const [who, page] of Object.entries({ a, b })) console.log(who, await whatItHolds(page));
+      console.log("disk", JSON.stringify(w.folder.read("model.jl")));
+      throw e;
+    });
   await saved(a);
   assert.equal(w.folder.read("model.jl"), `${start} # one two`);
   // a tab behind the one shown, chosen after its file got another name again
@@ -1224,6 +1308,67 @@ test("a tab follows its file's new name, with the caret and what was typed", { s
   await b.getByRole("tab", { selected: true }).getByText("swing.jl", { exact: true }).waitFor();
   await b.locator(".cm-line").filter({ hasText: "# one two" }).waitFor();
   await saved(b);
+});
+
+/** A window that takes the messages of its event streams, or of its live socket, `ms` late, in their order;
+ *  `html[data-socket]` once the live socket is open. */
+const late = (channel: "events" | "live", ms: number) => async (page: import("playwright-core").Page) => {
+  await page.addInitScript(
+    ([slow, ms]) => {
+      const Base = window.WebSocket;
+      const held = (f: (e: Event) => void) => (e: Event) => void setTimeout(() => f(e), ms as number);
+      (window as any).WebSocket = class extends Base {
+        readonly slow: boolean;
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          const events = new URL(url, location.href).pathname.endsWith("/events");
+          this.slow = events === (slow === "events");
+          if (!events) super.addEventListener("open", () => document.documentElement.setAttribute("data-socket", ""));
+        }
+        set onmessage(f: ((e: Event) => void) | null) {
+          super.onmessage = f && (this.slow ? held(f.bind(this)) : f);
+        }
+        addEventListener(type: string, f: any, o?: any) {
+          super.addEventListener(type, this.slow && type === "message" ? held(f.bind(this)) : f, o);
+        }
+      };
+    },
+    [channel, ms] as const,
+  );
+};
+
+// A window hears of its file's new name by the event stream and of the others' words by its socket: either can be first.
+test("words typed before a window has heard of the new name reach it", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const a = await w.open("Rae", 1),
+    b = await w.open("Sam", 2, late("events", 2000));
+  const saved = async (p: typeof a) => p.getByText("saved", { exact: true }).waitFor();
+  await saved(b);
+  await a.locator(".cm-content").focus();
+  await a.keyboard.press("ControlOrMeta+End");
+  fs.renameSync(w.folder.resolve(file), w.folder.resolve("model.jl"));
+  await a.getByText(`${file} is now model.jl`).waitFor();
+  await a.keyboard.insertText(" # one");
+  await saved(a);
+  await b.getByRole("tab", { selected: true }).getByText("model.jl", { exact: true }).waitFor();
+  await b.locator(".cm-line").filter({ hasText: "# one" }).waitFor();
+});
+
+test("words sent before a rename that come after it reach the window", { skip }, async (t) => {
+  const w = await windows();
+  t.after(() => w.close());
+  const a = await w.open("Rae", 1),
+    b = await w.open("Sam", 2, late("live", 5000));
+  const saved = async (p: typeof a) => p.getByText("saved", { exact: true }).waitFor();
+  await b.locator("html[data-socket]").waitFor();
+  await a.locator(".cm-content").focus();
+  await a.keyboard.press("ControlOrMeta+End");
+  await a.keyboard.insertText(" # one");
+  await saved(a);
+  fs.renameSync(w.folder.resolve(file), w.folder.resolve("model.jl"));
+  await b.getByRole("tab", { selected: true }).getByText("model.jl", { exact: true }).waitFor();
+  await b.locator(".cm-line").filter({ hasText: "# one" }).waitFor();
 });
 
 test("a file deleted for good says so above its text, and the top bar stays as it was", { skip }, async (t) => {

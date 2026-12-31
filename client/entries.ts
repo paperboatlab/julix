@@ -6,7 +6,14 @@ import type { Entry, HubInfo } from "./api.ts";
 /** The server's tree as the kit's FileTree takes it: one row per entry, its depth beside it. */
 export const rows = (es: Entry[], depth = 0): FileEntry[] =>
   es.flatMap((e) => [
-    { path: e.path, name: e.name, depth, kind: e.kind === "dir" ? "folder" : "file" } as FileEntry,
+    {
+      path: e.path,
+      name: e.name,
+      depth,
+      kind: e.kind === "dir" ? "folder" : "file",
+      // the Open picker says these (the kit's OpenFile)
+      ...(e.kind === "dir" ? {} : { modifiedAt: e.mtime, size: e.size }),
+    } as FileEntry,
     ...(e.kind === "dir" ? rows(e.children ?? [], depth + 1) : []),
   ]);
 export const kitHub = (h: HubInfo): Hub => ({

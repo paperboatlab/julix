@@ -1,7 +1,28 @@
 import { editorView } from "./useDocument.ts";
-import { addRecent, parseRecent, recentFor, recentMenu, sharedHubPage, useSharedHub } from "@paperboatlab/ui/workspace";
-import { useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
-import { AskDialog, Banner, download, DraftKeys, Key, type Ask, type Command } from "@paperboatlab/ui";
+import {
+  addRecent,
+  parseRecent,
+  recentFor,
+  recentMenu,
+  sharedHubPage,
+  under,
+  useSharedHub,
+} from "@paperboatlab/ui/workspace";
+import { type ReactNode, useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  AskDialog,
+  Banner,
+  Dialog,
+  download,
+  DraftKeys,
+  Key,
+  LiveStatus,
+  writeStored,
+  type Ask,
+  type Command,
+} from "@paperboatlab/ui";
+import { GoneBanner } from "@paperboatlab/ui/files";
+import { goneBy, HubGone } from "@paperboatlab/ui/hub";
 import { addToHub, events, exampleToHub } from "./api.ts";
 import type { Doc } from "./useDraft.ts";
 import type { Entry, Workspace } from "./api.ts";
@@ -10,12 +31,13 @@ import { connectNote, isNote } from "./noteLive.ts";
 import { usePage } from "./state/page.tsx";
 import { tabsReducer } from "./state/tabs.ts";
 import { initialGuestPath, openable } from "./guestInput.ts";
+import { say } from "../shared/messages.ts";
 
 /** The shared hub as the server lists it: its tree, the files of it Julix edits live, and its notes. */
 export type Listing = { tree: Entry[]; live: string[]; notes: string[] };
-/** Who this page is in the hub; `execute`: the host lets them run code, as the page opened. */
-export type Access = Listing & { actor?: string; name: string; execute: boolean };
-const NEEDS_PERMISSION = "The host hasn't let you run code in this hub. Ask the host to allow it.";
+/** Who this page is in the hub; `execute`: the host lets them run code, as the page opened; `host`: they are the host. */
+export type Access = Listing & { actor?: string; name: string; execute: boolean; host?: boolean };
+const NEEDS_PERMISSION = say("julix.msg.run-not-allowed").title;
 /** The files of this hub opened in this browser, the newest first: Open recent, and what an address without a name opens. */
 const RECENT = () => `julix.recent:${location.pathname}`;
 /** How many of a page's copies its person has agreed to leave behind. */
@@ -26,9 +48,11 @@ const lone = (c: Connection) => c.recovery.size > (agreed.get(c) ?? 0);
 const unsent = (c: Connection) => lone(c) || (c.session.status().joined && c.session.status().head !== "saved");
 /** A Save that is answered for itself. While the page joins again, or while others type on, the session gets no word of
  *  the hub for it, and what it says meanwhile may be of an earlier write: it is asked again, for a few seconds. */
-async function saveAnswered(session: Connection["session"]): Promise<{ saved: boolean; why?: string }> {
+export async function saveAnswered(
+  session: Connection["session"],
+): Promise<{ saved: boolean; why?: string; movedOn?: boolean }> {
   const till = Date.now() + 5000;
-  let r: { saved: boolean; why?: string } = await session.save();
+  let r: { saved: boolean; why?: string; movedOn?: boolean } = await session.save();
   while (!r.saved && !r.why && !session.status().away && Date.now() < till) {
     await new Promise((done) => setTimeout(done, 200));
     r = await session.save();
@@ -44,7 +68,23 @@ function readRecent() {
     return parseRecent(null);
   }
 }
-const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
+/** Who took this person out of the hub, once they are out: Paperboat says it with each refusal (paperboat-ui#822). It is
+ *  asked when the hub stops saying who is here (`here`), which a page hears with a script open or without, or ends the
+ *  script's stream (`refused`). */
+function useTakenOut(here: boolean, refused: boolean) {
+  const [by, setBy] = useState<string>();
+  const was = useRef(false);
+  useEffect(() => {
+    const left = was.current && !here;
+    was.current ||= here;
+    if (!left && !refused) return;
+    void fetch("access")
+      .then(async (r) => goneBy(r.status, await r.json()))
+      .then((name) => void (name !== undefined && setBy(name)))
+      .catch(() => {});
+  }, [here, refused]);
+  return by;
+}
 // A shared page is always in a hub, also before the gateway has named it: the well's menu has Sign out from the start.
 const fallback: Workspace = { kind: "hub", root: "Shared files", name: "Shared files" };
 
@@ -65,16 +105,26 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   const { unavailable } = target;
   const [revoked, stop] = useState(false);
   const [connection, set] = useState<Connection>();
-  // The document keeps the name it was joined by; its file may have another now (renamed or moved by anybody). The
-  // page takes the new name together with its tabs, so that the editor stays the one it is.
-  const mine = connection && connection.session.path === target.path ? connection : undefined;
+  // The connection was made for one name; its file may have another now (renamed or moved by anybody). The page takes
+  // the new name together with its tabs, so that the editor stays the one it is.
+  const mine = connection && connection.opened === target.path ? connection : undefined;
   const [named, setNamed] = useState<{ connection: Connection; path: string }>();
   const path = mine && named?.connection === mine ? named.path : target.path;
   const at = mine?.at,
     trashed = mine?.trashed,
     lost = mine?.lost;
   const [signOutError, setSignOutError] = useState(false);
+  // Leave was answered: the typing is not warned of as the page goes. A key pressed here says it stayed.
+  const [left, setLeft] = useState(false);
+  useEffect(() => {
+    if (!left) return;
+    const stayed = () => setLeft(false);
+    addEventListener("keydown", stayed, { capture: true, once: true });
+    return () => removeEventListener("keydown", stayed, true);
+  }, [left]);
   const hub = useSharedHub(access ? "julix" : undefined, path);
+  const takenBy = useTakenOut(!!hub, revoked);
+  useEffect(() => void (takenBy !== undefined && stop(true)), [takenBy]);
   // the host gives and takes the right while the page is open: the session's stream says it each time it opens. Kept
   // apart from `access`, which the file that is open hangs on: what is typed there stays
   const [execute, setExecute] = useState(!!access?.execute);
@@ -82,7 +132,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   useEffect(() => {
     if (!access || !path) return;
     const next = addRecent(readRecent(), { kind: "file", app: "julix", path, at: Math.floor(Date.now() / 1000) });
-    localStorage.setItem(RECENT(), JSON.stringify(next));
+    writeStored(RECENT(), next);
     setRecent(next);
   }, [access, path]);
   // The files again, and the tabs behind the shown one follow theirs: the shown one is told as it happens.
@@ -158,14 +208,14 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   const focusNext = useRef("");
   const joined = !!connection?.session.status().joined;
   useEffect(() => {
-    if (!joined || connection?.session.path !== focusNext.current) return;
+    if (!joined || connection?.opened !== focusNext.current) return;
     focusNext.current = "";
     editorView()?.focus();
   }, [connection, joined]);
   const [failed, setFailed] = useState("");
   if (!access) return;
   // for the Launcher's question (useUnsaved.ts): the file with work only this page has, and its Save
-  const unsaved = connection && unsent(connection) ? [connection.at.split("/").pop() ?? ""] : [];
+  const unsaved = connection && !left && unsent(connection) ? [connection.at.split("/").pop() ?? ""] : [];
   async function saveUnsaved() {
     const c = connection;
     if (!c) return;
@@ -177,7 +227,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     if (!r.saved && why) throw new Error(why);
   }
   const { actor } = access;
-  const active = target.path && connection?.session.path === target.path ? connection : undefined;
+  const active = target.path && connection?.opened === target.path ? connection : undefined;
   const session = active?.session;
   const s = session?.status();
   const visible = s?.joined && !s.off;
@@ -232,7 +282,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id: entry }),
     }).catch(() => undefined);
-    setFailed(reply?.ok ? "" : "Could not restore it. Use Save as.");
+    setFailed(reply?.ok ? "" : NOT_RESTORED);
   }
   /** The shown file's text in a new file of the hub, which is then shown; `replaces`: the old tab goes. */
   function saveAs(from: string, text: () => string, replaces: boolean) {
@@ -325,9 +375,6 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     closed(paths: string[]) {
       if (path && paths.includes(path)) show(tabsReducer(tabs, { type: "tabs/close", paths }).current);
     },
-    async drop(dropped: File[], dir: string) {
-      for (const file of dropped) await addToHub(dir ? `${dir}/${file.name}` : file.name, file);
-    },
     saveAs() {
       if (path && session) saveAs(path, () => session.text, false);
     },
@@ -343,35 +390,18 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
   const banner = !held ? (
     sentence && <Banner className="file-strip">{sentence}</Banner>
   ) : active && s ? (
-    <Banner
+    // Save as… and Download copy once the page has joined: before that it has no text of its own
+    <GoneBanner
       className="file-strip"
-      keys={
-        <>
-          {trashed && (
-            <Key size="sm" onClick={() => void restore(trashed)}>
-              Restore
-            </Key>
-          )}
-          {s.joined && (
-            <>
-              <Key size="sm" onClick={() => saveAs(path ?? "", () => active.session.text, true)}>
-                Save as…
-              </Key>
-              <Key
-                size="sm"
-                onClick={() => download(at?.split("/").pop() ?? "draft.jl", new Blob([active.session.text]))}
-              >
-                Download copy
-              </Key>
-            </>
-          )}
-        </>
+      onRestore={trashed ? () => void restore(trashed) : undefined}
+      onSaveAs={s.joined ? () => saveAs(path ?? "", () => active.session.text, true) : undefined}
+      onDownload={
+        s.joined ? () => download(at?.split("/").pop() ?? "draft.jl", new Blob([active.session.text])) : undefined
       }
-    >
-      {failed || (trashed ? "Moved to the trash" : "This file is no longer there")}
-    </Banner>
+      why={failed}
+    />
   ) : undefined;
-  // Before the Launcher takes this window to another hub: text the hub hasn't saved is asked about first.
+  // Before this window goes to another hub or the hub's page: text the hub hasn't saved is asked about first.
   const leave = (go: () => void) => {
     if (!active || !unsent(active)) return go();
     setAsking({
@@ -381,6 +411,7 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
       danger: true,
       run: () => {
         agreed.set(active, active.recovery.size);
+        setLeft(true);
         go();
       },
     });
@@ -401,34 +432,34 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
       {signOutError && <span role="alert">Could not confirm sign-out. Check the connection and try again.</span>}
       {active && s && (
         <>
-          {!held && (
-            <span role="status">
-              {s.off
-                ? "Download a copy and refresh Julix to resume editing."
-                : s.away
-                  ? "Disconnected"
-                  : sentence
-                    ? s.head
-                    : (s.why ?? s.head)}
-            </span>
-          )}
-          {!held && s.joined && !s.off && s.head === "not saved" && (
-            <Key size="sm" onClick={save} disabled={s.away}>
-              Retry save
-            </Key>
-          )}
+          {!held &&
+            (s.off ? (
+              <span role="status">Download a copy and refresh Julix to resume editing.</span>
+            ) : (
+              // a sentence stands above the text: only the word here
+              <LiveStatus
+                status={sentence ? { ...s, why: undefined } : s}
+                onSave={() => void saveAnswered(active.session)}
+              />
+            ))}
           <Drafts connection={active} copy={!held} />
           {asking && <AskDialog ask={asking} onClose={() => setAsking(null)} />}
         </>
       )}
     </div>
   );
-  const ended = revoked && (
-    <main className="live-tools">
-      <p>Access ended. Sign in again to reopen Julix.</p>
-      {connection && <Drafts connection={connection} />}
-    </main>
-  );
+  // the text the page still has is taken from the same keys, whichever way access ended
+  const drafts = connection && <Drafts connection={connection} />;
+  const ended =
+    revoked &&
+    (takenBy === undefined ? (
+      <main className="live-tools">
+        <p>Access ended. Sign in again to reopen Julix.</p>
+        {drafts}
+      </main>
+    ) : (
+      <TakenOut by={takenBy} keys={connection && unsent(connection) && drafts} />
+    ));
   const guest = {
     workspace,
     hub,
@@ -460,6 +491,8 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
     /** Why this person may not run code; undefined where they may. */
     blocked: execute ? undefined : NEEDS_PERMISSION,
     me: actor,
+    /** This person is the host, signed in to the share of their own computer. */
+    host: !!access.host,
     /** Somebody else is in the hub now: a restart takes their variables too. */
     others: !!hub?.visible.some((p) => p.id !== actor && p.state !== "lost"),
   };
@@ -509,6 +542,7 @@ export function guestCommand(c: Command, guest: Guest): Command {
     [
       "view.search",
       "help.docs",
+      "help.about",
       "hub.files",
       "hub.switch",
       "file.settings",
@@ -532,8 +566,41 @@ export function guestCommand(c: Command, guest: Guest): Command {
   return { ...c, enabled: false, why: "Available in desktop Julix.", run: () => {} };
 }
 
-/** `copy`: offer the text while it isn't saved (a file that is held offers it above its text instead). */
-function Drafts({ connection: { session, recovery, at }, copy = true }: { connection: Connection; copy?: boolean }) {
+export const NOT_RESTORED = "Could not restore it. Use Save as.";
+/** What can be done about text the host's script doesn't have, in the line over it: saved again, or copied out. */
+export function SaveKeys({ connection }: { connection: Connection }) {
+  const { joined, off, away, head } = connection.session.status();
+  return (
+    <>
+      {joined && !off && head === "not saved" && (
+        <Key size="sm" onClick={() => void saveAnswered(connection.session)} disabled={away}>
+          Retry save
+        </Key>
+      )}
+      <Drafts connection={connection} />
+    </>
+  );
+}
+
+/** A guest taken out of the hub: who did it, and what was typed and not sent, to download. Nothing is left to go back
+ *  to, so it has no key but those: it stays. */
+export function TakenOut({ by, keys }: { by: string; keys?: ReactNode }) {
+  return (
+    <Dialog type="question" title="Taken out of this hub" wait onClose={() => {}} actions={keys}>
+      <HubGone by={by} />
+    </Dialog>
+  );
+}
+
+/** Copies of what was typed, to keep. `copy`: the text too, while it isn't saved (a file that is trashed or deleted
+ *  offers it above its text instead). */
+export function Drafts({
+  connection: { session, recovery, at },
+  copy = true,
+}: {
+  connection: Connection;
+  copy?: boolean;
+}) {
   // For a held file the kit's keys show the recovery copies only.
   const shown = copy ? session : { path: session.path, text: "", status: () => ({ joined: false, head: "" }) };
   return <DraftKeys session={shown} recovery={recovery} name={at.split("/").pop()} />;

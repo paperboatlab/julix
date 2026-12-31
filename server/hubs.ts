@@ -194,8 +194,10 @@ const packageName = (name: string) => {
 /** What installing `name` would do (`package install <name> --dry-run`): the kit's ExampleOffer lists what it adds. */
 export const packagePlan = (name: string) => paperboat(["package", "install", packageName(name), "--dry-run"], 60_000);
 
-/** Installs the package `name` from the indexes, as every install (paperboat#296: an example's offer). Rejects with the CLI's error. */
-export const installPackage = (name: string) => paperboat(["package", "install", packageName(name)], 30 * 60_000);
+/** Installs the package `name` from the indexes, as every install (paperboat#296: an example's offer). Rejects with the CLI's error.
+ *  `hub`: your open hub, which the package is then listed in too (Paperboat 0.19.1 and newer: listsInHubs). */
+export const installPackage = (name: string, hub?: string) =>
+  paperboat(["package", "install", packageName(name), ...(hub ? ["--hub", hub] : [])], 30 * 60_000);
 
 const exampleId = (id: string) => {
   if (!/^[\w.]+(\/[\w.-]+)*$/.test(id)) throw new Error(`no example ${JSON.stringify(id)}`);

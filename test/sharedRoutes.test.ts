@@ -13,15 +13,18 @@ import { JuliaSession } from "../server/session.ts";
 import { serveShared, type Access } from "../server/shared.ts";
 import { GUEST, guestRoute } from "../server/sharedRoutes.ts";
 import type { ServerEvent } from "../shared/types.ts";
-import { setEnv, tempDir } from "./helpers.ts";
+import { quietCli, setEnv, tempDir } from "./helpers.ts";
 import { boardNamed, noService, startService, titleOf } from "./pbrService.ts";
+import { openStream } from "./stream.ts";
 
 test("every route of the desktop is listed for a shared hub, and only the open ones answer there", () => {
   assert.deepEqual(Object.keys(GUEST).sort(), [...ROUTES].sort());
   for (const route of ROUTES) {
     const [method, at] = route.split(" ");
     const found = guestRoute(method, at.replace(/:\w+/g, "x"));
-    assert.equal(found?.runs, GUEST[route] === "closed" ? undefined : GUEST[route] === "julia", route);
+    const need = GUEST[route];
+    assert.equal(found?.runs, need === "closed" ? undefined : need !== "hub", route);
+    assert.equal(found?.host, need === "closed" ? undefined : need === "host", route);
   }
 });
 
@@ -45,7 +48,9 @@ async function shared(t: TestContext, execute: boolean, home?: string) {
       body: method === "GET" ? undefined : JSON.stringify(body),
     });
   };
-  return { asks, folder, user, signOut: () => (signedIn = false) };
+  /** An event stream of the hub, as their page opens one. */
+  const hears = (at: string) => openStream(`http://127.0.0.1:${port}${at}`);
+  return { asks, hears, folder, user, signOut: () => (signedIn = false) };
 }
 
 test("without the permission to run code, only the hub's own routes answer a guest", async (t) => {
@@ -70,9 +75,8 @@ test("where the host's home folder is, a guest is never told, also with the perm
 });
 
 test("a guest who may only edit makes, renames and removes the hub's Boards, as the desktop does", async (t) => {
-  const { asks, folder } = await shared(t, false);
-  const events = await asks("GET /api/events");
-  const reader = (events.body as ReadableStream<Uint8Array>).getReader();
+  const { asks, hears, folder } = await shared(t, false);
+  const reader = (await hears("/api/events")).body.getReader();
   t.after(() => void reader.cancel());
   const board = { name: "Plots", columns: 6, cards: [] };
   const made = await (await asks("PUT /api/boards/plots", { board, rev: null, fresh: true })).json();
@@ -121,9 +125,8 @@ test("a Board or a pinned card that links out of the hub shows a guest nothing",
 test("nothing the Boards answer or tell a guest holds where the hub is, also when a write fails", {
   skip: process.getuid?.() === 0 && "root writes anywhere",
 }, async (t) => {
-  const { asks, folder } = await shared(t, false);
-  const events = await asks("GET /api/events");
-  const reader = (events.body as ReadableStream<Uint8Array>).getReader();
+  const { asks, hears, folder } = await shared(t, false);
+  const reader = (await hears("/api/events")).body.getReader();
   t.after(() => void reader.cancel());
   let said = "";
   const ask = async (route: string, body?: object) => {
@@ -177,7 +180,7 @@ test("a guest reads the results files the hub shows, for as long as they are let
   skip: noService,
 }, async (t) => {
   await withService(t);
-  const { asks, folder, signOut } = await shared(t, false);
+  const { asks, hears, folder, signOut } = await shared(t, false);
   const status = async (route: string, body?: object) => (await asks(route, body)).status;
   assert.equal(await status(SAVE, { path: "runs/shown.pbr", results: boardNamed("Shown") }), 200);
   const at = (rel: string) => path.join(folder.root, rel);
@@ -196,9 +199,9 @@ test("a guest reads the results files the hub shows, for as long as they are let
   assert.equal(await status(MANIFEST("runs/shown.pbr").replace("manifest", "roots")), 403);
 
   // the news of a folder ends as the person is let in no more
-  const news = await asks("GET /__paperboat/pbr/events?dir=runs");
+  const news = await hears("/__paperboat/pbr/events?dir=runs");
   assert.equal(news.status, 200);
-  const reader = (news.body as ReadableStream<Uint8Array>).getReader();
+  const reader = news.body.getReader();
   t.after(() => reader.cancel().catch(() => {}));
   signOut();
   assert.equal(await status(MANIFEST("runs/shown.pbr")), 401);
@@ -269,6 +272,19 @@ test("with the permission, the session's routes answer and the host's stay close
   assert.equal((await asks("GET /api/runs")).status, 401);
 });
 
+test("only the host of a share installs packages, and only where they may run code", async (t) => {
+  const { asks, user } = await shared(t, true);
+  // nothing to install: what is asked here is who may ask
+  const install = async () => (await asks("POST /api/needs/install", { names: [] })).status;
+  assert.equal(await install(), 403);
+  user.role = "guest";
+  assert.equal(await install(), 403);
+  user.role = "host";
+  assert.equal(await install(), 200);
+  user.execute = false;
+  assert.equal(await install(), 403);
+});
+
 test("a guest who may run code reads a flow run's recorded series, as at the desktop", async (t) => {
   const asked: unknown[][] = [];
   t.mock.method(JuliaSession.prototype, "values", async (...args: unknown[]) => {
@@ -280,6 +296,63 @@ test("a guest who may run code reads a flow run's recorded series, as at the des
   assert.deepEqual(asked, [["out", false, "w_meas"]]);
 });
 
+const PODMAN = { name: "julia", version: "1.11.9", modes: ["session", "exec"], backends: { podman: { usable: true } } };
+
+test("a share's Julia, its package installs too, is asked for in a container; the host's as before", async (t) => {
+  const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "guest-engine-")), { hub: true });
+  t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
+  folder.create(".paperboat/hub.toml", 'schema = 3\nname = "Test"\nid = "h_guest"\n');
+  // a package no depot holds: a start installs it before the session
+  folder.create(
+    "Manifest.toml",
+    '[[deps.Absent]]\ngit-tree-sha1 = "71aa551c5c33f1a4415867fe06b7844faadb0ae9"\nuuid = "159f3aea-2a34-519c-b102-8c37f9878175"\nversion = "1.0.0"\n',
+  );
+  // the host's own start looks for the packages that come with Julix: a command line that has none to say
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "guest-engine-bin-"));
+  const restore = setEnv({ PAPERBOAT_BIN: path.join(bin, "paperboat"), PAPERBOAT_HOME: path.join(bin, "home") });
+  quietCli(path.join(bin, "paperboat"));
+  t.after(() => {
+    restore();
+    fs.rmSync(bin, { recursive: true, force: true });
+  });
+  /** The lease requests of one start, which ends as its session lease fails. */
+  async function asked(guest: boolean) {
+    const control = new Control();
+    const leases: [string, string | undefined][] = [];
+    t.mock.method(control, "connect", async () => {});
+    t.mock.method(control, "call", async (op: string, args?: { mode?: string; backend?: string }) => {
+      if (op === "acquire") leases.push([args!.mode!, args!.backend]);
+      if (op === "runtimes.list") return { runtimes: [PODMAN], order: ["podman", "docker", "native"] };
+      if (op === "volumes" || op === "ps") return [];
+      if (op === "logs") return { text: "JULIX-DONE\n" };
+      return { id: "l", state: "failed", error: "ends here" };
+    });
+    let state = "";
+    const session = new JuliaSession(
+      folder,
+      control,
+      (e) => {
+        if (e.type === "session") state = e.state;
+      },
+      { guest },
+    );
+    session.start(true);
+    for (let i = 0; state !== "stopped"; i++) {
+      assert.ok(i < 500);
+      await delay(10);
+    }
+    return leases;
+  }
+  assert.deepEqual(await asked(true), [
+    ["exec", "podman"],
+    ["session", "podman"],
+    ["session", "podman"],
+  ]);
+  const hosts = await asked(false);
+  assert.ok(hosts.some(([mode]) => mode === "session"));
+  assert.ok(hosts.every(([, backend]) => backend === undefined));
+});
+
 test("a guest's start adds no package to the hub's project", async (t) => {
   const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "guest-start-")), { hub: true });
   t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
@@ -289,7 +362,7 @@ test("a guest's start adds no package to the hub's project", async (t) => {
   t.mock.method(control, "connect", async () => {});
   t.mock.method(control, "call", async (op: string, args?: { mode?: string }) => {
     if (op === "acquire") leases.push(args?.mode ?? "");
-    if (op === "runtimes.list") return { runtimes: [] };
+    if (op === "runtimes.list") return { runtimes: [PODMAN] };
     if (op === "volumes" || op === "ps") return [];
     return { id: "l", state: "failed", error: "ends here" };
   });
@@ -345,10 +418,10 @@ test("a guest's run says who started it, and what it leaves is kept in the share
 
 test("the session's events end once the permission to run code is taken away", { timeout: 20000 }, async (t) => {
   figureJulia(t);
-  const { asks, user } = await shared(t, true);
-  const stream = await asks("GET /api/events");
+  const { hears, user } = await shared(t, true);
+  const stream = await hears("/api/events");
   assert.equal(stream.status, 200);
-  const reader = (stream.body as ReadableStream<Uint8Array>).getReader();
+  const reader = stream.body.getReader();
   let text = "";
   while (!text.includes('"type":"session"')) text += new TextDecoder().decode((await reader.read()).value);
   user.execute = false;
@@ -385,6 +458,84 @@ test("a variable's change that waits is not made once its person may not run cod
   release();
   assert.equal((await write).status, 403);
   assert.ok(!sent.some((code) => code.includes("gain")), "nothing of the change reached Julia");
+});
+
+test("a script stops once its person is out or may run no more, and nobody else's does", {
+  timeout: 30000,
+}, async (t) => {
+  // Julia that holds a script whose code begins "long" until it is interrupted
+  let interrupt = () => {};
+  t.mock.method(Control.prototype, "call", async (op: string) => {
+    if (op === "interrupt") interrupt();
+    return {};
+  });
+  t.mock.method(
+    JuliaSession.prototype as unknown as { open: () => unknown },
+    "open",
+    async function (this: JuliaSession) {
+      const request = async (op: string, args?: { code?: string }) => {
+        if (args?.code?.startsWith("long"))
+          await new Promise<void>((_, stopped) => (interrupt = () => stopped(new Error("interrupted"))));
+        return op === "variables" ? [] : {};
+      };
+      const s = { source: "a.jl", lease: { id: "test-lease" }, rt: { request, close: () => {} } };
+      this.state = "running";
+      (this as unknown as { session: Promise<unknown> }).session = Promise.resolve(s);
+      return s;
+    },
+  );
+  const folder = new Folder(fs.mkdtempSync(path.join(os.tmpdir(), "guest-stop-")), { hub: true });
+  t.after(() => fs.rmSync(folder.root, { recursive: true, force: true }));
+  folder.create(".paperboat/hub.toml", 'schema = 3\nname = "Test"\nid = "h_guest"\n');
+  const rae: Access = { session: "r", name: "Rae", color: 1, execute: true };
+  const sam: Access = { session: "s", name: "Sam", color: 2, execute: true };
+  const inHub = new Map([
+    ["rae", rae],
+    ["sam", sam],
+    ["pat", { session: "p", name: "Pat", color: 3, execute: true }], // who looks on
+  ]);
+  const mount = serveShared(folder, (req) => inHub.get(String(req.headers["x-who"])), new Control());
+  t.after(() => mount.close());
+  await new Promise((done) => mount.server.on("listening", done));
+  const at = `http://127.0.0.1:${(mount.server.address() as { port: number }).port}`;
+  const run = async (who: string, code: string) => {
+    const answer = await fetch(`${at}/api/run`, {
+      method: "POST",
+      headers: { origin: at, "x-who": who, "content-type": "application/json" },
+      body: JSON.stringify({ kind: "console", code }),
+    });
+    assert.equal(answer.status, 200);
+  };
+  const states = async () => {
+    const answer = await fetch(`${at}/api/runs`, { headers: { "x-who": "pat" } });
+    return ((await answer.json()) as { state: string }[]).map((r) => r.state).join(" ");
+  };
+  const until = async (want: string) => {
+    for (let i = 0; (await states()) !== want; i++) {
+      assert.ok(i < 500, `${await states()}, not ${want}`);
+      await delay(10);
+    }
+  };
+  await run("rae", "long1()");
+  await run("sam", "long2()");
+  await until("running queued");
+
+  // a window that is closed, or has lost its line, leaves the script going
+  const window = new AbortController();
+  await fetch(`${at}/api/events`, { headers: { "x-who": "rae" }, signal: window.signal });
+  window.abort();
+  await delay(1500);
+  assert.equal(await states(), "running queued");
+
+  rae.execute = false; // her right ends: hers stops, and the next one's turn comes
+  await until("failed running");
+  await delay(1500);
+  assert.equal(await states(), "failed running", "somebody else's goes on");
+
+  rae.execute = true;
+  await run("rae", "next()");
+  inHub.delete("sam"); // signed out, or taken out by the host: the share knows them no more
+  await until("failed failed done");
 });
 
 test("same-second desktop and shared figures and records survive reopening", async (t) => {

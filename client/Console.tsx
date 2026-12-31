@@ -3,7 +3,7 @@
 // Julia's REPL), Ctrl C interrupts. The kit's bottom Panel with a foot: under the screen a strip holds REPL at the left
 // (its tooltip the run count; pressed, the line to type in), the run dock and the expand key, the same strip when
 // hidden.
-import { Key, Panel, Spinner, readStored, writeStored } from "@paperboatlab/ui";
+import { composing, Key, Panel, Spinner, readStored, writeStored } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { memo, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { julia, type Completions } from "@paperboatlab/ui/editor";
@@ -265,6 +265,7 @@ export function Console({
             autoComplete="off"
             spellCheck={false}
             onKeyDown={(e) => {
+              if (composing(e)) return;
               if (e.key === "ArrowUp") {
                 e.preventDefault();
                 recall(1);

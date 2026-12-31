@@ -5,14 +5,15 @@ import { type DocStates, orderTabs, tabMenu } from "@paperboatlab/ui/editor";
 import {
   editUndoLabels,
   extOf,
-  undoFocus,
   useFileHistory,
   type FileActions,
   type FileEntry,
   type FileStep,
   type FileTreeHandle,
   type Moved,
+  sendFile,
   type TrashItem,
+  type TreeDrops,
 } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
 import { makeItem } from "@paperboatlab/ui/packages";
@@ -22,6 +23,7 @@ import {
   openAnywhere,
   openInItem,
   switchItems,
+  under,
   type AppEntry,
   type ClickMode,
   type Opening,
@@ -80,8 +82,6 @@ export type FilesOf = {
   guest?: {
     /** These tabs closed, their files in the trash. */
     closed: (paths: string[]) => void;
-    /** Files dropped from the computer into the folder `dir`. */
-    drop: (files: File[], dir: string) => Promise<void>;
   };
 };
 
@@ -143,7 +143,6 @@ export function useFiles(o: FilesOf) {
   // undo in Files (julix#118, paperboat-ui#205): a rename or move, a new script, folder or copy, and Move to trash are
   // the window's steps; Ctrl Z in the tree, the toast's Undo and Edit › Undo (while Files has the focus) take them back,
   // each checked on disk by the server (a refusal says why and changes nothing)
-  const under = (x: string, from: string) => x === from || x.startsWith(`${from}/`);
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
   /** What follows a move: tabs, pinned tabs, the shown file, the kept editor states. */
@@ -189,18 +188,18 @@ export function useFiles(o: FilesOf) {
     fileSteps.record(s);
     show(fileSteps.toast(s));
   };
+  // files and folders dropped on the tree from outside are copied in
+  const drops: TreeDrops = {
+    history: fileSteps,
+    write: (path, file, job) =>
+      file ? api.addFile(path, (url, headers) => sendFile(url, file, { ...job, headers })) : api.addFolder(path),
+    added: () => void reload(),
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it reads besides its list (setters, dispatch, refs) is stable or read when it runs; the list is what rebuilds it, and the listed value is a trigger
   useEffect(() => {
     fileSteps.clear();
     wasOpen.current.clear();
   }, [ws?.root]);
-  // Edit › Undo follows the focus: Files' step while the tree had it last, else the script's
-  const [, setFocusIn] = useState(undoFocus());
-  useEffect(() => {
-    const f = () => queueMicrotask(() => setFocusIn(undoFocus()));
-    addEventListener("focusin", f);
-    return () => removeEventListener("focusin", f);
-  }, []);
   const undoWords = editUndoLabels(fileSteps);
   // the trash (Files › ⋯ › Trash (n)…): read as the folder opens and after every step
   const [trashList, setTrashList] = useState<{ list: TrashItem[]; keep: number | null } | null>(null);
@@ -425,11 +424,6 @@ export function useFiles(o: FilesOf) {
         onRedo: () => {
           void fileSteps.redo();
         },
-        // the guest's way to do what the host does in a file manager
-        ...(guest && {
-          // what was added before one failed shows too
-          onDropFiles: (files: File[], e?: FileEntry) => void guest.drop(files, into(e)).catch(fail).then(reload),
-        }),
       };
   // an example's: what would change it stays in the menu, off, saying why
   const menuFor = (e?: FileEntry, chosen?: FileEntry[]): MenuEntry[] => {
@@ -557,6 +551,7 @@ export function useFiles(o: FilesOf) {
     appLabels,
     askFolder,
     chosenFiles,
+    drops,
     fileSteps,
     making,
     menuFor,

@@ -79,7 +79,7 @@ test("a long 3D figure stands whole in the narrow pane", { skip, timeout: 120_00
     await whole("opened");
     await page.setViewportSize({ width: 1000, height: 860 });
     await page.waitForTimeout(700);
-    await page.getByRole("button", { name: "Reset 3D camera" }).or(page.getByTitle("Reset 3D camera")).first().click();
+    await page.locator(".fig-ax3-foot [data-tip^='Fit']").click();
     await whole("reset");
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   } finally {
@@ -121,6 +121,34 @@ test("the small cube of a 3D figure names the axes as the figure has them", { sk
     assert.ok(top.x !== undefined && top.y !== undefined && top.z !== undefined, JSON.stringify(top));
     assert.ok(top.z + 8 < top.y && top.z < top.x, JSON.stringify(top));
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  } finally {
+    await app.close();
+  }
+});
+
+test("a narrow 3D figure's foot shows the angles whole", { skip, timeout: 120_000 }, async () => {
+  const { app, page } = await surface();
+  try {
+    // as narrow as the foot gets with several axes side by side: no room for the angles in the bar
+    await page.locator(".fig-ax3-foot").evaluate((f: HTMLElement) => {
+      f.style.width = "180px";
+    });
+    await page.locator(".view-cube").waitFor();
+    await page.locator(".fig-ax3-foot .pb-plot2d-readout.lined").waitFor();
+    const at = await page.locator(".fig-ax3-foot").evaluate((foot) => {
+      const angles = foot.querySelector(".fig-ax3-angles")!;
+      const line = angles.parentElement!;
+      const bar = foot.querySelector(".pb-plotbar")!.getBoundingClientRect();
+      return {
+        text: angles.textContent,
+        cut: line.scrollWidth - line.clientWidth,
+        over: line.getBoundingClientRect().bottom <= bar.top + 1,
+        barCut: foot.querySelector(".pb-plotbar")!.scrollWidth - foot.querySelector(".pb-plotbar")!.clientWidth,
+      };
+    });
+    assert.ok(at.text, `the angles are written: ${JSON.stringify(at)}`);
+    assert.ok(at.cut <= 0 && at.over && at.barCut <= 1, `whole, on their line over the bar: ${JSON.stringify(at)}`);
+    if (process.env.SHOT) await page.locator(".fig-ax3-foot").screenshot({ path: process.env.SHOT });
   } finally {
     await app.close();
   }
