@@ -586,7 +586,7 @@ write("unexpected.txt","ran")`,
     await signOut(otherTab);
     await otherTab.locator("input[name=name]").waitFor();
     await closed;
-    await b.getByText(/Access ended/).waitFor();
+    await b.getByRole("dialog", { name: "Access ended" }).waitFor();
     assert.equal((await b.request.get(`${w.url}access`)).status(), 401);
     assert.equal((await b.request.get(`${w.url}api/runs`)).status(), 401);
     assert.ok(sb.at(-1)?.isClosed());
@@ -624,7 +624,7 @@ write("unexpected.txt","ran")`,
     await run(a);
     await a.getByText("queued", { exact: true }).waitFor();
     w.rotate();
-    await a.getByText(/Access ended/).waitFor();
+    await a.getByRole("dialog", { name: "Access ended" }).waitFor();
     assert.ok(sa.at(-1)?.isClosed());
     assert.equal((await a.request.get(`${w.url}access`)).status(), 401);
     assert.equal(await post(a, "api/run", { kind: "console", code: "1" }), 401);
@@ -656,8 +656,16 @@ for (const held of [false, true])
       const scriptCopy = await twoEdits(a, start, held);
       w.rotate();
       if (!held) await a.context().setOffline(false);
-      await a.getByText(/Access ended/).waitFor();
-      assert.equal(await a.locator(".cm-content").count(), 0);
+      // the window has the copy's key and the key back in; closed, the script stays behind it, only read
+      const ended = a.getByRole("dialog", { name: "Access ended" });
+      await ended.getByRole("button", { name: "Sign in, in a new tab" }).waitFor();
+      await ended.getByRole("button", { name: "Download copy" }).waitFor();
+      await ended.getByRole("button", { name: "Close", exact: true }).click();
+      const text = a.locator(".cm-content");
+      const before = await text.innerText();
+      await text.focus();
+      await a.keyboard.insertText("third");
+      assert.equal(await text.innerText(), before);
       await scriptCopy();
       const fresh = await w.signIn("Pat");
       if (held) await fresh.page.getByText(/Write failed/).waitFor();
@@ -719,10 +727,11 @@ test("signing out with an unwritten revision keeps a local download", options, a
   await page.keyboard.insertText("unwritten");
   await page.getByText(/Write failed/).waitFor();
   await signOut(page);
-  await page.getByText(/Access ended/).waitFor();
+  const ended = page.getByRole("dialog", { name: "Access ended" });
+  await ended.waitFor();
   assert.equal((await page.request.get(`${w.url}access`)).status(), 401);
   const getting = page.waitForEvent("download");
-  await page.getByText("Download copy").click();
+  await ended.getByRole("button", { name: "Download copy" }).click();
   const copy = await getting;
   assert.equal(fs.readFileSync(await copy.path(), "utf8"), start.replace("keep", "unwrittenkeep"));
   assert.equal(fs.readFileSync(w.here(script), "utf8"), start);

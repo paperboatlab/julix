@@ -8,7 +8,7 @@ import type { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { Dialog, useAfter } from "@paperboatlab/ui";
 import { julia } from "@paperboatlab/ui/editor";
-import { HostOnly, NeedsNotice, type NeedRow, refusedWork } from "@paperboatlab/ui/packages";
+import { NeedsNotice, type NeedRow, refusedWork } from "@paperboatlab/ui/packages";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Install, ServerEvent } from "../shared/types.ts";
@@ -73,8 +73,7 @@ function fit(box: HTMLElement) {
   const rows = [...list.querySelectorAll<HTMLElement>(".needs-row")].map((r) => r.offsetHeight);
   const first = (n: number) => rows.slice(0, n).reduce((all, h) => all + h, 0);
   const head = notice.querySelector<HTMLElement>(".needs-head")?.offsetHeight ?? 0;
-  // what else stands in the line (a guest's sentence) is of the same third
-  const third = (panel.offsetHeight + box.offsetHeight) / 3 - (box.offsetHeight - notice.offsetHeight);
+  const third = (panel.offsetHeight + box.offsetHeight) / 3;
   // what the rows can have: what the script has over its three lines beside the head alone
   notice.style.maxHeight = `${head + 2}px`;
   const spare = script.clientHeight - three;
@@ -295,6 +294,7 @@ export function useScriptNeeds(o: {
       }
       text={missing ? `It can't run without ${missing === 1 ? "it" : "them"}.` : undefined}
       needs={rows}
+      guest={o.guest}
       onInstall={(r) => install([r.name])}
       onInstallAll={(all) => install(all.map((r) => r.name))}
       onDetails={(r) => setDetails({ name: r.name, why: r.work?.why ?? "" })}
@@ -302,10 +302,7 @@ export function useScriptNeeds(o: {
     />
   );
   useLayoutEffect(() => {
-    if (!box) return;
-    // a guest's Install keys are the host's; × is theirs
-    if (o.guest) for (const k of box.querySelectorAll<HTMLButtonElement>(".needs-notice button.key")) k.disabled = true;
-    fit(box);
+    if (box) fit(box);
   });
   useEffect(() => {
     const panel = box?.parentElement?.querySelector(":scope > .top");
@@ -318,11 +315,6 @@ export function useScriptNeeds(o: {
   const line = (
     <>
       <div className="needs-line" ref={setBox}>
-        {notice && o.guest && (
-          <HostOnly why="Only the host can install packages." off>
-            {null}
-          </HostOnly>
-        )}
         {notice}
       </div>
       {details && <NotInstalled name={details.name} why={details.why} onClose={() => setDetails(null)} />}
