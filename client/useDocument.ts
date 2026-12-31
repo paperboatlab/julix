@@ -5,7 +5,7 @@
 // (julix#324), and one made before a question about the file doesn't answer it or ask it again (julix#339). One with
 // no answer for a while is said as one that failed, and nothing waits on it any longer (julix#528). While
 // `paperboat share` shares the hub, the script shown is written by the share instead (useHostLive.ts).
-import type { useToasts } from "@paperboatlab/ui";
+import { dialogOpen, holdKeys, type useToasts } from "@paperboatlab/ui";
 import { DocStates } from "@paperboatlab/ui/editor";
 import { goneTitle } from "@paperboatlab/ui/files";
 import { baseName, under } from "@paperboatlab/ui/workspace";
@@ -56,6 +56,54 @@ export const editorView = () => {
   const el = document.querySelector<HTMLElement>(".ed .cm-editor");
   return el ? EditorView.findFromDOM(el) : null;
 };
+
+/** How long what is typed after New script's Enter is held at most, and how long a script that is made may take to
+ *  show before it is let go: as Malachite's New file. */
+const HOLD_MS = 90_000,
+  SHOW_MS = 20_000;
+
+/** What is typed from New script's name on is held till the new script shows (the kit's holdKeys): till then the page
+ *  has the script before it, which would take it (paperboat-ui#1031). With Vim's or Helix's keys (not `plain`) the words
+ *  would be commands, and are dropped. */
+export function holdTyping(plain: boolean) {
+  const release = holdKeys({ ms: HOLD_MS });
+  return {
+    /** No script is coming: dropped. */
+    drop: () => release(false),
+    /** It is on the page: its editor takes the focus and the words, unless a dialog is open or had them meanwhile. */
+    take() {
+      if (release.taken || dialogOpen()) return release(false);
+      editorView()?.focus();
+      release(plain);
+    },
+  };
+}
+export type Typing = ReturnType<typeof holdTyping>;
+
+/** `focusWhenShown(path, typing)`: the script just made takes the focus, and what was typed, once it is the one
+ *  `shown`. Another script asked for first: it isn't waited for any more. */
+export function useFocusWhenShown(current: string | null, shown: string | undefined) {
+  const next = useRef<{ path: string; typing: Typing; late: ReturnType<typeof setTimeout> } | null>(null);
+  const over = useCallback(() => {
+    const was = next.current;
+    next.current = null;
+    clearTimeout(was?.late);
+    return was?.typing;
+  }, []);
+  useEffect(() => {
+    if (shown !== undefined && next.current?.path === shown) over()?.take();
+  }, [shown, over]);
+  useEffect(() => {
+    if (current !== null && next.current && next.current.path !== current) over()?.drop();
+  }, [current, over]);
+  return useCallback(
+    (path: string, typing: Typing) => {
+      over()?.drop();
+      next.current = { path, typing, late: setTimeout(typing.drop, SHOW_MS) };
+    },
+    [over],
+  );
+}
 
 /** What the document needs of the window: the script's typing (useDraft), a change on disk waiting (useTheirs),
  *  the Unsaved question, the toasts. */
@@ -549,15 +597,7 @@ export function useDocument(o: DocumentOf) {
 
   // a script just made (New script › Create): the editor takes the focus once it shows it, so what is typed next goes
   // into it (the dialog that asked for the name is gone by then; the Mac QA, 2026-12-15)
-  const focusNext = useRef<string | null>(null);
-  const focusWhenShown = useCallback((p: string) => {
-    focusNext.current = p;
-  }, []);
-  useEffect(() => {
-    if (!doc || doc.path !== focusNext.current) return;
-    focusNext.current = null;
-    editorView()?.focus();
-  }, [doc]);
+  const focusWhenShown = useFocusWhenShown(current, doc && !doc.left ? doc.path : undefined);
 
   /** The script's text now (what is typed, else what the share's copy or the file has). */
   const textNow = () => draftRef.current ?? (doc && liveAt(doc.path)?.text()) ?? doc?.text ?? "";
