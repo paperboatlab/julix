@@ -1012,11 +1012,16 @@ fig = Figure()
 ax = Axis(fig[1,1];title="Motion")
 lines!(ax,signal.t,signal.value)
 display(fig)
+save("motion.png", fig)
+save_results("motion.pbr", [signal])
 println("plot ready")`,
   );
   const [{ page: a }, { page: b }] = await Promise.all([w.signIn("Rae"), w.signIn("Sam")]);
   await a.keyboard.press("F5");
   await a.locator(".crun pre").getByText("plot ready").waitFor({ timeout: 180000 });
+  // the run's picture and results file are in the other person's Files
+  for (const file of ["motion.png", "motion.pbr"])
+    await b.locator(".filesp").getByText(file, { exact: true }).waitFor();
   for (const p of [a, b]) await p.locator(".figp:not(.away) .fig-axis-cell canvas").first().waitFor();
   await b.getByRole("button", { name: /^Hide Figure/ }).click();
   await b.locator(".figp.away").waitFor();
@@ -1442,7 +1447,6 @@ test(
         await delay(100);
       }
     };
-    const again = (p: Page) => p.evaluate(() => window.dispatchEvent(new Event("focus")));
 
     // a folder, and a script in it, which opens
     await a.getByRole("button", { name: "New folder", exact: true }).click();
@@ -1454,7 +1458,6 @@ test(
     await a.waitForURL(`${w.url}?open=runs%2Fsweep.jl`);
     await a.locator(".cm-content").waitFor();
     // the other person sees it, and it opens for both
-    await again(b);
     await file(b, "runs").click();
     await file(b, "sweep.jl").click();
     await b.locator(".cm-content").waitFor();
@@ -1585,6 +1588,9 @@ test(
     const value = await ask(b, "api/values?name=shared");
     assert.equal(value.status, 200);
     assert.match(JSON.stringify(value.body), /42/);
+    // what a run writes is in the other person's Files at once, with nothing to wake their window
+    assert.equal((await ended(b, await run(a, 'write("angle.csv", "t,a\\n0,1\\n")'))).state, "done");
+    await b.locator(".filesp").getByText("angle.csv", { exact: true }).waitFor();
     for (const route of ["api/file?path=first.jl", "api/settings", "api/runtimes", "api/hubs", "api/workspace"])
       assert.equal((await ask(a, route)).status, 403, route);
     // a run that waits doesn't start once its person has signed out
@@ -1623,8 +1629,7 @@ test("anybody who may edit copies an installed example into a folder of the hub"
   await ask.getByRole("button", { name: /^Copy/ }).click();
   await a.locator(".cm-line").filter({ hasText: "gain = 2" }).waitFor();
   assert.equal(fs.readFileSync(w.here("demo/data/u.csv"), "utf8"), "1,2\n");
-  // the other person's list is read again as their window comes back
-  await b.evaluate(() => window.dispatchEvent(new Event("focus")));
+  // the other person's list shows it too
   await b.locator(".filesp").getByText("demo", { exact: true }).waitFor();
   // never into a folder that is there
   fs.writeFileSync(w.here("demo/main.jl"), "gain = 3\n");

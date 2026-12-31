@@ -608,7 +608,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     current: currentRef,
     starting,
     switching,
-    reload,
+    reload: guest ? guest.work.relist : reload,
     reread,
     reloadFigures,
     shared: setShare,

@@ -1,5 +1,6 @@
 // Julix's shared variables (server/share.ts, JuliaSession.shared): what the eval prints becomes paperboat/0 variables,
 // and the running stations are found in paperboatd's list of what runs.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";

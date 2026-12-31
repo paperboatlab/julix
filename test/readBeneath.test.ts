@@ -1,4 +1,5 @@
 // What a shared hub answers with is read beneath its folder.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

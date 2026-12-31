@@ -1,5 +1,6 @@
 // What any test may share: a temporary folder, the environment set for a test and put back after it, and a stand-in
 // for the paperboat CLI (PAPERBOAT_BIN) that answers what a test needs.
+import "./ownFolders.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

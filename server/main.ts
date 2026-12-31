@@ -12,7 +12,7 @@ import { closeUpgraded } from "./closeUpgraded.ts";
 import { Control } from "./control.ts";
 import { EngineState } from "./engineState.ts";
 import { Examples, scratchFor } from "./examples.ts";
-import { Folder, FolderError, watchTree } from "./folder.ts";
+import { Folder, FolderError, watchFiles } from "./folder.ts";
 import { HostShare } from "./hostShare.ts";
 import { say } from "../shared/messages.ts";
 import { Installs } from "./needs.ts";
@@ -169,17 +169,6 @@ export function serve(
   const installs = new Installs(control, emit);
 
   // the tree follows the files: whoever changed them (this server, another editor, git)
-  let pending = new Set<string>(),
-    timer: NodeJS.Timeout | undefined;
-  const watch = (root: string) =>
-    watchTree(root, (rel) => {
-      pending.add(rel);
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        emit({ type: "files", changed: [...pending] });
-        pending = new Set();
-      }, 120);
-    });
   let watcher: { close(): void } | null = null;
   // the folder's Boards (`.julix/boards`, a hub's `.paperboat/julix/boards`, an example's in its scratch folder), and their files' changes
   let boards: Boards | null = null;
@@ -228,8 +217,6 @@ export function serve(
       watcher?.close();
       boardsWatcher?.close();
       boards?.close(); // what it was gathering is written
-      clearTimeout(timer);
-      pending = new Set();
       folder = r ? new Folder(r, { locked: (p) => known.locked(p), scratch: scratchFor, hub: !!hub }) : null;
       if (folder) bringIntoHub(folder); // the Boards and the rest it kept in `.julix/` before it was a hub
       try {
@@ -238,7 +225,7 @@ export function serve(
         console.error(`julix: trash: ${(e as Error).message}`);
       } // what it no longer keeps
       session = folder && new JuliaSession(folder, control, emit, { eager });
-      watcher = folder && watch(folder.root);
+      watcher = folder && watchFiles(folder.root, (changed) => emit({ type: "files", changed }));
       boards = folder && boardsOf(folder);
       boardsWatcher = boards && folder ? watchBoards(boards, folder) : null;
       if (eager) session?.start(); // Julia starts now, in the background (#43)

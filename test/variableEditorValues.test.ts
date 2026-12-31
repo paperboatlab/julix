@@ -1,6 +1,7 @@
 // The variable editor (Workspace, Open…) sets a variable to what it shows, and untouched values stay as they were (julix
 // QA E1): NaN, Inf and -Inf are not null (which was NaN), an integer past 2^53 is its digits and not a rounded double,
 // and the code the server runs says each as Julia reads it. Unit tests; the page's PUT is in variableEditor.test.ts.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { editedType, valueCode } from "../server/session.ts";

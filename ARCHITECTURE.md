@@ -179,6 +179,10 @@ Paperboat home. There are three kinds:
 - **Browser tests** that drive the built page in Chrome with `playwright-core` (`keys.test.ts`, `notch.test.ts`, …):
   they need `npm run build` and a Chrome or Chromium (`CHROME=` to point at one), and skip otherwise. Their setup is
   `test/browser.ts`: `skip`, and `startApp`, which adds a browser to `startServer`.
+- **Folders of a test's own:** a test or a helper that starts a server, a program or a browser imports
+  `test/ownFolders.ts` (`test/ownFolders.test.ts` fails for one that doesn't). Run directly, it then has a `HOME`, a
+  Paperboat home and runtime folders of its own, not yours; an environment built by hand for a child starts from its
+  `folders`.
 - **Shared helpers:** `test/server.ts` has `startServer` (the server on a free port, its environment kept inside the
   test's folder and put back on `close()`) and `caller`, a JSON call to its API; `test/helpers.ts` has a temporary
   folder, `setEnv`, and stand-ins for the `paperboat` CLI.

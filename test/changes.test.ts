@@ -1,4 +1,5 @@
 // Package changes (paperboat#258): the ones that touch a kind Julix uses, in the page's words.
+import "./ownFolders.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newsNote, packageNews, usedKinds } from "../server/changes.ts";

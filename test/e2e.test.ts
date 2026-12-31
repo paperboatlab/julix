@@ -1,6 +1,7 @@
 // End to end against the real paperboatd and a real Julia runtime (podman, or native). Skipped where
 // there is no daemon to start: set PAPERBOATD, or have paperboatd on PATH. The first run pulls and
 // compiles, so it is slow once.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

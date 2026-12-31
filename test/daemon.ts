@@ -1,4 +1,5 @@
 // A stand-in for paperboatd and its Julia, for tests of what Julix asks of them: no Podman, no Julia.
+import "./ownFolders.ts";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
