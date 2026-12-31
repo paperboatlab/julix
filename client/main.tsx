@@ -7,6 +7,7 @@ import "./shared.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { writeStored } from "@paperboatlab/ui";
+import { holdWindow } from "@paperboatlab/ui/hold-window";
 import { keepPage } from "@paperboatlab/ui/files";
 import { loadSettings } from "@paperboatlab/ui/workspace";
 import { App } from "./App.tsx";
@@ -14,6 +15,8 @@ import { guestMode, settingsIO } from "./api.ts";
 import { PageProvider } from "./state/page.tsx";
 
 document.documentElement.dataset.app = "julix";
+// the server is told of this window: it ends when its last has closed (a shared hub's guest says nothing)
+if (!guestMode) holdWindow();
 keepPage(); // a file dropped where nothing takes it never leaves the page for that file
 // the settings first (theme, size: the first frame has them), then the app; the editor's old copy here goes (julix.toml
 // was its source, and loadSettings moves that)
