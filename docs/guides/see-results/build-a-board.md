@@ -52,7 +52,7 @@ A figure's card always shows the latest run of its script, and a variable's card
 | A number or a text | Its value, as Julia prints it |
 | A vector or a matrix | A table of its values |
 | A [[concepts/time-series\|time series]] | A small graph over its times |
-| A figure | The figure. You zoom in it and read values as in the **Figure** panel. |
+| A figure | The figure. You zoom in it and read values as in the **Figure** panel. On a card of size **S** or **M**, the tools come over the drawing when you point at it. |
 
 The variable has to be in the **Workspace**: to put a part of a matrix on a Board, give it a name of its own first, such as `first_row = A[1, :]`.
 

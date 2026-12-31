@@ -45,7 +45,7 @@ In a low window the rows of the packages give way, so that three lines of the sc
 
 **×** hides the line until the script opens again. When an install is refused, its row says *can't be installed* and why, **Details** shows all of it, and nothing on your computer changed. Open the script again, and the **Install** button is back. An install that writes nothing new for ten minutes is stopped, and you can try again.
 
-In a [[concepts/shared-hubs|shared hub]], those who may run code see the line, but **Install** is grey, also for the host of a hub on a server: installing changes the computer that shares. Add the package on that computer, as below.
+In a [[concepts/shared-hubs|shared hub]], those who may run code see the line. Installing changes the computer that shares, so for guests **Install** is grey. With invitation links, the host presses it from their own browser. With a developer code, add the package on the computer that shares, as below.
 
 ## Add a package
 
@@ -64,6 +64,8 @@ paperboat addon add julia-package Roots
 A notification in Julix says when the package is ready. The open session can use it at once, and the editor completes its names. In a script, write `using` and the package's name at the top. The first `using` of a session takes a moment, because Julia loads the package then.
 
 Some Julia packages come in a Paperboat package, together with other things. `optimization` has JulixOptim, with `quadprog`, `linprog` and `fmincon`, and it has blocks for Simplicial. [Install a Paperboat package](pb:paperboat/guides/packages/install) says how to get one.
+
+With a hub of yours open, a Paperboat package that you install from an [[guides/organise/open-an-example#find-more-examples|example]] or with {kbd}`Ctrl K` is also added to the packages that the hub needs. So the others who have the hub see that it uses the package.
 
 ## Packages that come with Julix
 

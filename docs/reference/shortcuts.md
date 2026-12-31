@@ -50,7 +50,7 @@ These work in figures of JulixPlot with two axes. Click the plot first.
 | {kbd}`A` | Goes back to the view that the script drew |
 | {kbd}`Esc` | Lets a marked point go |
 
-In a plot with three axes, the arrow keys turn it, and {kbd}`+` and {kbd}`-` zoom.
+In a plot with three axes, the arrow keys turn it, and {kbd}`+` and {kbd}`-` zoom. {kbd}`A` or {kbd}`Home` goes back to the view that the script drew, and {kbd}`G` shows or hides the grid.
 
 ## In a table of values
 

@@ -10,7 +10,7 @@ Run the whole script for its full result, and only a cell or a line while you wo
 | {kbd}`Ctrl Enter` | The [[guides/write/split-into-cells\|cell]] the cursor is in |
 | {kbd}`Shift Enter` | The selected lines. With nothing selected, the cursor's line; the cursor then goes to the next one |
 
-Julix saves the script first. The **Kernel** menu has the same commands, and so have the *run controls* in the strip below the REPL: point at them, or press {kbd}`Ctrl .`, to open them. To run a script that isn't open, right-click it in **Files** and choose **Run**.
+Julix saves the script first. The **Kernel** menu has the same commands, and so have the *run controls* at the foot of the REPL: point at them, or press {kbd}`Ctrl .`, to open them. To run a script that isn't open, right-click it in **Files** and choose **Run**.
 
 ## Read the result
 
@@ -36,7 +36,7 @@ After a minute: 4.93 cm
 
 ![A script with values at the right end of its lines, and its output in the REPL.](../../shots/julix-run-code-after-run-light.webp)
 
-*After a run each line that made a value shows it (1). The REPL has the output (2), and the strip below it the time the run took (3).*
+*After a run each line that made a value shows it (1). The REPL has the output (2), and the run controls at its foot the time the run took (3).*
 
 In the script, each line that made a value shows it at its right end: its number for `half`, and the first four values, `[0.0, 2.55229, 3.80174, 4.4134, …]`, for `h`. Lines inside a loop or a function show nothing, because their variables end with it.
 

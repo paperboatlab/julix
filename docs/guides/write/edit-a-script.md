@@ -56,6 +56,8 @@ Julix underlines what Julia couldn't read, such as a bracket that is never close
 
 What you type is saved as you pause, and before each run. Until then the script's tab has a dot. {kbd}`Ctrl S` saves at once, and {menu}`File > Save as…` keeps a copy under another name.
 
+When a save has no answer after ten seconds, for example on a network drive that hangs, Julix says *Couldn't save tank.jl*, *no answer from Julix yet · the text stays in the editor*. The script counts as unsaved until the answer comes, and then a message says that it is saved. While a hub is shared, its scripts have no such limit: the tab keeps its dot until the script is written.
+
 If you close Julix's window before some of your typing is saved, it asks *Save changes to swingup.jl?*, with **Save**, **Don't save** and **Cancel**. For more than one file the title gives their number, and their names stand below it. When a file can't be written, the window stays open and the question says why. When Julix runs in a tab of a browser, the browser shows a warning of its own, which names no file.
 
 {kbd}`Ctrl Z` takes a change back and {kbd}`Ctrl Shift Z` does it again. Each open script has its own history.

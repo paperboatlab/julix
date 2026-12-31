@@ -67,6 +67,12 @@ for (const theme of ["light", "dark"]) {
       await page.fill("#code", readFileSync(s.code, "utf8").trim());
       await page.fill("#name", who);
       await page.click("button");
+      // the hub page: its second card is Julix
+      await page
+        .getByRole("button", { name: "Open", exact: true })
+        .or(page.getByRole("link", { name: "Open", exact: true }))
+        .nth(1)
+        .click({ timeout: 60000 });
       await page.getByText("tank.jl").first().click({ timeout: 60000 });
       await page.locator(".cm-content").waitFor({ timeout: 60000 });
       return page;

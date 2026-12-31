@@ -32,6 +32,7 @@ What goes wrong most often in Julix, and what to do. When Julix shows a message,
 | --- | --- |
 | You can't type in a script | The folder is an example, which can't be changed. Press **Copy to a folder…** in the line above the script: [[guides/organise/open-an-example\|Open an example]]. |
 | *Couldn't save tank.jl* | The folder was moved, the disk is full, or you may not write there. What you typed is still in the editor, and Julix tries again after your next pause. |
+| *Couldn't save tank.jl*, *no answer from Julix yet* | The disk or the network drive doesn't answer. What you typed stays in the editor, and a message says when the file is saved. Keep the window open until then. |
 | The window says that your changes aren't saved | Julix is open twice at the same address, and the other window or tab opened a different folder. [[reference/interface#another-folder-is-open\|Go back to yours]], or discard the changes. |
 | *… isn't UTF-8 text* | Julix edits UTF-8 text only. Save the file as UTF-8 in the program that made it. |
 | A file isn't in **Files** | Names that begin with a dot aren't shown. |

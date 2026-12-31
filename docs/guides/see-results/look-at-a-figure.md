@@ -38,16 +38,16 @@ barplot(1:3, power; axis = (ylabel = "P (W)", xticks = (1:3, ["$n/min" for n in 
 The panel shows the last figure of a run. For the first one, click **→ figure** at the end of a line that drew it, or **→ figure 1** in the REPL, which lists the figures of the run below the script's name.
 
 1. Hold {kbd}`Ctrl` and drag a box around the place where the dashed curve crosses the one for 1500 turns per minute. The plot zooms to the box.
-2. Click on the crossing. The nearest sample stays marked, and its values stand below the plot: `x=18.000` and `y=1.620`. The pump moves 18 litres a minute, against 1.62 bar.
+2. Click on the crossing. The nearest sample stays marked, and below the plot stand the name of its line and its values: *pump at 1500/min x=18.000 y=1.620*. The pump moves 18 litres a minute, against 1.62 bar.
 3. Double-click. The whole plot is back.
 
-{kbd}`Esc` lets the marked point go.
+{kbd}`Esc`, or the **×** beside the values, lets the marked point go.
 
 ## Measure between two points
 
-Press **A/B** (5) below the plot, or {kbd}`C`. Two upright lines appear. Drag the line A to the first crossing and B to the last one, and read below the plot how far they are apart and what every curve does between them.
+Press **Measure** (5) below the plot, or {kbd}`C`. Two upright lines appear. Drag the line A to the first crossing and B to the last one, and read below the plot how far they are apart and what every curve does between them.
 
-![Three falling curves and a rising dashed one, with two upright lines through two of the crossings.](../../shots/julix-look-at-a-figure-cursors-light.webp)
+![A plot with a button for each line above it, two upright lines through two crossings, their values, and a bar of tools below.](../../shots/julix-look-at-a-figure-cursors-light.webp)
 
 *Measuring with A and B. From the slowest to the fastest speed the flow grows by 7.2 l/min, and the pressure in the pipe from 1.04 to 2.33 bar (6).*
 
@@ -55,9 +55,27 @@ Press **A/B** (5) below the plot, or {kbd}`C`. Two upright lines appear. Drag th
 
 The top of the panel says which figure you see (1). The buttons beside it bring back the view that the script drew (2), [[guides/share/save-a-figure|save the figure]] (3) and [[guides/organise/delete-figures|clear it]] (4).
 
+## Hide lines and pick a tool
+
+A plot has its controls around the drawing: above it a button for each line (7), below it a bar of tools. A button bears the name and the colour of its line. A click hides the line, and a second click shows it again. The names are those of the plot's legend, or the lines' labels, and they stand in this row in place of a legend inside the plot. Where the panel is too narrow for all of them, a button such as **3 more** opens the others. A low plot, as one of several in a figure can be, has no buttons above it: its legend stands inside the plot, and **More** has the buttons of its lines.
+
+Each tool is a picture. Point at one, and its name and its key show.
+
+| Below the plot | What it does |
+| --- | --- |
+| **Move** | A drag moves the plot, and the wheel zooms |
+| **Zoom** {kbd}`Z` | A drag draws a box to zoom into, as a drag with {kbd}`Ctrl` does |
+| **Fit** {kbd}`A` | Shows the whole plot again, as a double click does |
+| **Measure** {kbd}`C` | Two lines, A and B, with the differences between them |
+| **More** | Shows or hides the grid, as {kbd}`G` does |
+
+The keys belong to the plot you clicked last.
+
 ## Turn a plot with three axes
 
 In a plot such as the surface on the page [[guides/see-results/draw-a-figure#draw-a-surface|Draw a figure]], a drag turns the view and the wheel zooms. Click a side of the small cube to look straight at that side. Once you have clicked in the plot, the arrow keys turn it too.
+
+Its bar has **Persp** and **Iso**: in the first, what is farther away is drawn smaller, and in the second, parallel lines stay parallel. Beside them stand the two angles you look from. **Fit** and **More** are as in a flat plot.
 
 | To | In a flat plot | In a plot with three axes |
 | --- | --- | --- |
@@ -65,9 +83,9 @@ In a plot such as the surface on the page [[guides/see-results/draw-a-figure#dra
 | Turn it | | Drag, or the arrow keys |
 | Zoom | Scroll, or {kbd}`Ctrl` and drag a box | Scroll, or {kbd}`+` and {kbd}`-` |
 | Read a point | Click | Click |
-| Measure from A to B | {kbd}`C` | |
-| Show or hide the grid | {kbd}`G` | **Grid** |
-| Go back to the script's view | Double-click, or {kbd}`A` | **⌂** |
+| Measure from A to B | **Measure** or {kbd}`C` | |
+| Show or hide the grid | **More** or {kbd}`G` | **More** or {kbd}`G` |
+| Go back to the script's view | Double-click, **Fit** or {kbd}`A` | Double-click, **Fit** or {kbd}`A` |
 
 ## Find an earlier figure
 
@@ -81,7 +99,6 @@ The **Figures** tab of the **Workspace** lists every figure, by the run that dre
 
 ## Tips
 
-- In a legend inside a plot, a click on a name hides its line, and a second click shows it again.
 - When plots share an axis, moving one moves the other.
 - **Reset view** at the top of the panel brings every plot of the figure back at once.
 
@@ -92,6 +109,7 @@ The **Figures** tab of the **Workspace** lists every figure, by the run that dre
 | There is no **Figure** panel | It comes with the first figure. After that, {kbd}`Ctrl Alt F` shows and hides it. |
 | The figure doesn't zoom | It is a picture, SVG or PNG, from Plots.jl, CairoMakie or another package. Those show as they came. |
 | {kbd}`C`, {kbd}`G` or an arrow key does nothing | The keys belong to the plot you clicked last. Click the plot first. |
+| A line has no button above the plot | It has no name. Give it a `label` in the script. |
 
 ## See also
 
