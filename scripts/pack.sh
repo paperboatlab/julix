@@ -19,7 +19,7 @@ cp node_modules/@paperboatlab/ui/src/marks/julix/icon.png "$top/icon.png"  # the
 kit=$top/node_modules/@paperboatlab/ui
 mkdir -p "$kit/src"
 cp node_modules/@paperboatlab/ui/{package.json,LICENSE} "$kit/"
-cp node_modules/@paperboatlab/ui/src/{trash-server,write-server,app-server,events-server,messages-server,boards-server}.{js,d.ts} "$kit/src/"
+cp node_modules/@paperboatlab/ui/src/{trash-server,write-server,app-server,events-server,window-server,messages-server,boards-server}.{js,d.ts} "$kit/src/"
 mkdir -p "$kit/src/board"
 cp node_modules/@paperboatlab/ui/src/board/boardFile.{js,d.ts} "$kit/src/board/"
 mkdir -p "$kit/src/annotate"
