@@ -985,7 +985,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
       // an example's window: its own folder. A shared hub's page copies the example into the hub
       openExample: (id) => {
         const e = guest && examples.find((x) => x.id === id);
-        if (e) guest.work.copyExample(e, fail);
+        if (e) guest.work.copyExample(e, show);
         else void openExample(id);
       },
       offerExample,

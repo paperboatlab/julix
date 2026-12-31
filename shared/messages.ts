@@ -338,15 +338,6 @@ export const MESSAGES = msg([
     fix: "Read the reason (often no network, or an index that is unreachable), then open the example again.",
   },
   {
-    id: "julix.msg.example-copied",
-    level: "done",
-    from: "page",
-    title: "Copied to {path}",
-    params: { path: "the copy" },
-    meaning: "The example is copied; the copy opens in a new window and is yours to change.",
-    fix: "Nothing to do.",
-  },
-  {
     id: "julix.msg.example-locked",
     level: "error",
     from: "server",
