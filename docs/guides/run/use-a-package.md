@@ -45,7 +45,7 @@ In a low window the rows of the packages give way, so that three lines of the sc
 
 **×** hides the line until the script opens again. When an install is refused, its row says *can't be installed* and why, **Details** shows all of it, and nothing on your computer changed. Open the script again, and the **Install** button is back. An install that writes nothing new for ten minutes is stopped, and you can try again.
 
-In a [[concepts/shared-hubs|shared hub]], those who may run code see the line. Installing changes the computer that shares, so for guests **Install** is grey. With invitation links, the host presses it from their own browser. With a developer code, add the package on the computer that shares, as below.
+In a [[concepts/shared-hubs|shared hub]], those who may run code see the line. Installing changes the computer that shares, so only the host installs: a guest has no button, and each row says *isn't installed. The host has to install it.* With invitation links, the host presses **Install** from their own browser. With a developer code, add the package on the computer that shares, as below.
 
 ## Add a package
 
@@ -120,7 +120,7 @@ Both are done in the same place of the Launcher. Julia keeps what it has loaded 
 | Problem | Cause and fix |
 | --- | --- |
 | *Package … not found in current path* | The package isn't installed. Press **Install** in the [line above the script](#install-what-a-script-names), or add it in the Launcher or with `paperboat`. `Pkg.add` in a script can't install it, because the session has no network. |
-| The line above the script has no **Install** button | The window is too low to show the rows of the packages. Make it taller. |
+| The line above the script has no **Install** button | You are a guest in a [[concepts/shared-hubs\|shared hub]], where the host installs. Or the window is too low to show the rows of the packages: make it taller. |
 | **Julia packages…** in the **Kernel** menu is grey | Julix has no package manager of its own. **Manage runtimes…**, beside it, opens the Launcher's **Runtimes**. |
 | *Julia's package manager stopped* | The packages in the folder's `Project.toml` don't go together, or there was no network. The REPL has all that Julia's package manager printed. See [the message](../../reference/messages.md#julix.msg.package-manager-stopped). |
 
