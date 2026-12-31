@@ -21,7 +21,7 @@ Julix opens other files too:
 | File | In Julix |
 | --- | --- |
 | Other text, such as `.csv`, `.toml`, `.txt` or `.mx` | You read and edit it |
-| A web page, `.html` | You edit its source. **Open in browser** shows the page, with the pictures and pages it links to in the folder. A guest of a [[guides/share/share-a-hub\|shared hub]] has the source only |
+| A web page, `.html` | You edit its source. **Open in browser** shows the page, with the pictures and pages it links to in the folder. In a [[guides/share/share-a-hub\|shared hub]] you have the source only |
 | A flow, a model or a note | You look at it, and **Open in** hands it to its app |
 | A mesh, `.stl`, `.obj` or `.ply` | It shows as a 3D figure: [[guides/see-results/draw-a-figure#draw-a-part-from-a-file\|Draw a part from a file]] |
 | A picture | You can't edit it here |
@@ -38,7 +38,7 @@ A figure that you [[guides/share/save-a-figure|save]] is an `.svg` or `.png` fil
 
 ## Results files
 
-A `.pbr` file keeps the signals of a run with their times and units, its parameters and events, and what made it. It is a zip archive of plain text, or a folder with the same files in it. JulixBase [[reference/functions/save-results|writes]] and [[reference/functions/load-results|reads]] it, a click on it in **Files** [[guides/see-results/inspect-a-time-series#look-at-a-results-file|loads it as a variable]], and [[guides/see-results/arrange-a-board#give-the-board-to-someone|a Board]] saves one with the numbers behind its cards. The Paperboat guide says [what else reads it](pb:paperboat/concepts/results).
+A `.pbr` file keeps the signals of a run with their times and units, its parameters and events, and what made it. It is a zip archive of plain text, or a folder with the same files in it. JulixBase [[reference/functions/save-results|writes]] and [[reference/functions/load-results|reads]] it, a click on it in **Files** [[guides/see-results/look-at-a-results-file|loads it as a variable]], and [[guides/see-results/arrange-a-board#give-the-board-to-someone|a Board]] saves one with the numbers behind its cards. What looks like a password, a key or a token is [[reference/functions/save-results#what-is-left-out|left out]], and a change to a file [[reference/functions/rewrite-results|leaves a mark]] in it. The Paperboat guide says [what else reads it](pb:paperboat/concepts/results).
 
 ## Board files
 

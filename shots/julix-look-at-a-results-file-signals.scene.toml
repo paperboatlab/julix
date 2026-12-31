@@ -1,0 +1,72 @@
+version = 1
+app = "julix"
+name = "julix-look-at-a-results-file-signals"
+size = [1440, 500]
+
+[shots]
+date = "2026-12-18T10:00:00"
+[shots.crop]
+on = { help = "julix.panel.workspace" }
+pad = 0
+
+[open]
+launch = "julix"
+folder = "results/tank"
+wait = { help = "julix.panel.files" }
+
+[[step]]
+click = { text = "save.jl" }
+[[step]]
+press = "F5"
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); ok(1); } }, 1000); })"
+[[step]]
+click = { text = "tank.pbr" }
+[[step]]
+wait = { label = "level: its curve" }
+
+[[step]]
+sleep = 4
+# room beside the curves for the numbers
+[[step]]
+click = { label = "Workspace width" }
+[[step]]
+press = "Shift+ArrowLeft"
+[[step]]
+eval = "document.activeElement.blur()"
+[[step]]
+hover = { help = "julix.panel.console" }
+[[step]]
+sleep = 2
+
+[[mark]]
+kind = "number"
+n = 1
+on = { text = "tank Results · 2 signals tank.pbr" }
+place = "center"
+dx = 0
+dy = 0
+
+[[mark]]
+kind = "number"
+n = 2
+on = { label = "level: its curve" }
+place = "center"
+dx = -130
+dy = 1
+
+[[mark]]
+kind = "number"
+n = 3
+on = { label = "flow: its curve" }
+place = "center"
+dx = -60
+dy = 0
+
+[[mark]]
+kind = "number"
+n = 4
+on = { label = "Filter variables" }
+place = "center"
+dx = -26
+dy = 0
