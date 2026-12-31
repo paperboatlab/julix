@@ -165,6 +165,8 @@ export function useWorkspace(o: WorkspaceOf) {
         failed("julix.msg.example-package-failed", e instanceof Error ? e.message : e, { package: o.pkg }),
     },
     failed: fail,
+    // one that needs a newer Julix, or Paperboat first: the kit's dialog, whose key goes to the Launcher
+    app: { open: (needs) => void (needs.paperboat ? api.showUpdate() : api.showApps()).catch(fail) },
   });
   // the example banner's Copy: into the folder it was opened from, else one picked as Open folder… picks;
   // the CLI opens the copy in a new window

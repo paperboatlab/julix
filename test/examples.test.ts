@@ -36,6 +36,8 @@ case "$*" in
   "example open julix/01-matrices --json"|"example open julix/01-matrices --to ${work} --json"|"example open julix/01-matrices --to /there --json") echo '${JSON.stringify({ ...ENTRY, session: "s1" })}' ;;
   "example copy julix/01-matrices --to ${work} --open --json") echo '${JSON.stringify(COPY)}' ;;
   "example copy julix/01-matrices --to /there --open --json") echo '{"error": "/there/01-matrices is there already; copy it to another folder"}'; exit 2 ;;
+  "example open julix/newer --json") echo '{"error": "needs a newer Julix", "needs_app": {"app": "julix", "action": "update"}}'; exit 2 ;;
+  "launcher --update --json") echo '{}' ;;
   *) echo '{"error": "no example; paperboat example list shows them"}'; exit 2 ;;
 esac
 `,
@@ -53,6 +55,12 @@ esac
       json: { error: "no example; paperboat example list shows them", id: "julix.msg.paperboat-failed" },
     });
     assert.equal((await call("POST", "/api/examples/open", { id: "--app" })).status, 502); // never passed on as an option
+    // one that needs a newer Julix: the page offers it, and its key may go to Paperboat's update first
+    assert.deepEqual(await call("POST", "/api/examples/open", { id: "julix/newer" }), {
+      status: 409,
+      json: { error: "needs a newer Julix", needs_app: { app: "julix", action: "update" } },
+    });
+    assert.equal((await call("POST", "/api/launcher", { page: "update" })).status, 200);
     // the banner's Copy: into a whole folder, the CLI's words when it can't
     assert.deepEqual(await call("POST", "/api/examples/copy", { id: "julix/01-matrices", to: work }), {
       status: 200,
@@ -83,6 +91,8 @@ esac
       "example list --app julix --json", // a CLI before --index (paperboat#296): what is installed
       "example open julix/01-matrices --json",
       "example open julix/nope --json",
+      "example open julix/newer --json",
+      "launcher --update --json",
       `example copy julix/01-matrices --to ${work} --open --json`,
       "example copy julix/01-matrices --to /there --open --json",
       "hub list --json", // a folder without a hub.toml: is it a hub the list knows, its file not there yet?
