@@ -153,7 +153,7 @@ When a script names packages with `using` or `import` that this computer doesn't
 
 | Part | What it does |
 | --- | --- |
-| **Install** and the package's name | Installs it for every folder, and the row says how far it is. It is grey for a guest of a shared hub |
+| **Install** and the package's name | Installs it for every folder, and the row says how far it is. A guest of a shared hub has no button, and the row says that the host has to install it |
 | **Install all** | Installs all of them, one after the other. The button is there from two packages on |
 | **×** | Hides the line until the script opens again |
 
@@ -329,6 +329,8 @@ What Julia says about its names. Choose {menu}`Help > Julia's docs`, or press {k
 ## Julix stopped
 
 The program behind the window doesn't answer any more, so the window can't go on. Start Julix again, for example from the Launcher, and press **Reload**. In a Paperboat window you can also press **Close window**.
+
+A guest of a [[concepts/shared-hubs|shared hub]] whose sign-in ended, or whom the host took out, reads another window over the script, **Access ended** or **Taken out of this hub**: see [[guides/share/share-a-hub#when-your-access-ends|When your access ends]].
 
 ## Another folder is open
 
