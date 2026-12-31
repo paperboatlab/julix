@@ -3,9 +3,9 @@
 // Julia's REPL), Ctrl C interrupts. The kit's bottom Panel with a foot: under the screen a strip holds REPL at the left
 // (its tooltip the run count; pressed, the line to type in), the run dock and the expand key, the same strip when
 // hidden.
-import { composing, Key, Panel, Spinner, readStored, writeStored } from "@paperboatlab/ui";
+import { composing, Key, Panel, Spinner, readStored, useFollowEnd, writeStored } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { memo, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { memo, type ReactNode, useCallback, useRef, useState } from "react";
 import { julia, type Completions } from "@paperboatlab/ui/editor";
 import { kept, session, type Run } from "./api.ts";
 import type { Waits } from "../shared/types.ts";
@@ -140,12 +140,9 @@ export function Console({
   const [hint, setHint] = useState("");
   const history = useRef<string[]>(readStored(kept("julix.console.history"), isList) ?? []);
   const at = useRef(-1);
-  const end = useRef<HTMLDivElement>(null),
-    field = useRef<HTMLInputElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls to the end when the runs change: they and the log are the trigger
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
-  }, [runs, log]);
+  const field = useRef<HTMLInputElement>(null);
+  // at its end it follows what is printed; scrolled up, it stays where the reader is and says there is more
+  const lines = useFollowEnd([runs, log]);
 
   const submit = () => {
     const code = input.trim();
@@ -155,6 +152,7 @@ export function Console({
     at.current = -1;
     setInput("");
     setHint("");
+    lines.toEnd(); // what was typed is followed, wherever the lines were scrolled to
     onRun(code);
   };
   const recall = (d: number) => {
@@ -216,32 +214,34 @@ export function Console({
         inert={hidden || undefined}
         onClick={() => getSelection()?.isCollapsed && field.current?.focus()}
       >
-        <div className="clines">
-          {runs.length === 0 && (
-            <div className="d">
-              {blocked
-                ? blocked
-                : state === "starting"
-                  ? "Julia is starting: F5 runs the open script, or type below; runs wait for it."
-                  : state === "running"
-                    ? "Julia is ready: F5 runs the open script, or type below."
-                    : failed
-                      ? "Julia didn't start: Retry or F5 tries again (F5 runs the open script), or type below."
-                      : waits
-                        ? waitsLine(waits)
-                        : "Julia starts with the first run: F5 runs the open script, or type below."}
-            </div>
-          )}
-          {runs.map((r) => (
-            <RunLines
-              key={r.id}
-              r={r}
-              waiting={state === "starting" && runs.find((run) => run.state === "queued") === r}
-              onFigure={figure}
-            />
-          ))}
-          {log && <pre className="er">{log}</pre>}
-          <div ref={end} />
+        <div className="pb-follow">
+          <div ref={lines.ref} onScroll={lines.onScroll} className="clines">
+            {runs.length === 0 && (
+              <div className="d">
+                {blocked
+                  ? blocked
+                  : state === "starting"
+                    ? "Julia is starting: F5 runs the open script, or type below; runs wait for it."
+                    : state === "running"
+                      ? "Julia is ready: F5 runs the open script, or type below."
+                      : failed
+                        ? "Julia didn't start: Retry or F5 tries again (F5 runs the open script), or type below."
+                        : waits
+                          ? waitsLine(waits)
+                          : "Julia starts with the first run: F5 runs the open script, or type below."}
+              </div>
+            )}
+            {runs.map((r) => (
+              <RunLines
+                key={r.id}
+                r={r}
+                waiting={state === "starting" && runs.find((run) => run.state === "queued") === r}
+                onFigure={figure}
+              />
+            ))}
+            {log && <pre className="er">{log}</pre>}
+          </div>
+          {lines.more}
         </div>
         {hint && <div className="hint">{hint}</div>}
         <form
