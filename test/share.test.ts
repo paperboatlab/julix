@@ -1,8 +1,7 @@
 // Julix's shared variables (server/share.ts, JuliaSession.shared): what the eval prints becomes paperboat/0 variables,
-// and the running stations are found from the records the engine keeps.
+// and the running stations are found in paperboatd's list of what runs.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import net, { type AddressInfo } from "node:net";
@@ -29,79 +28,75 @@ test("the eval's lines become variables: numbers, booleans, text, matrices by ro
   assert.deepEqual(parseShared(""), []);
 });
 
-test("running stations come from the engine's records; a dead one is left out", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
-  fs.writeFileSync(
-    path.join(dir, "station-51301.json"),
-    JSON.stringify({ pid: process.pid, port: 51301, ws_url: "ws://localhost:51301" }),
+/** paperboatd as far as the share asks it: what runs, on a socket in a folder of its own. `without` it, an older one,
+ *  which has no such list. */
+async function daemon(running: object[], sessions: object[], without = false) {
+  const socket = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "julix-list-")), "control.sock");
+  const lists: Record<string, object[]> = { "station.list": running, "session.list": sessions };
+  const server = net.createServer((client) => {
+    let buf = "";
+    client.on("data", (data) => {
+      const lines = (buf + data).split("\n");
+      buf = lines.pop()!;
+      for (const line of lines) {
+        const { id, op } = JSON.parse(line) as { id: number; op: string };
+        const ok = !(without && op in lists);
+        client.write(`${JSON.stringify({ id, ok, result: lists[op] ?? {}, error: ok ? undefined : "no such op" })}\n`);
+      }
+    });
+  });
+  await new Promise<void>((done) => server.listen(socket, done));
+  return { socket, server };
+}
+
+test("running stations and Simplicial's servers come from paperboatd's list", {
+  skip: process.platform === "win32",
+}, async () => {
+  const station = (port: number, more: object = {}) => ({ port, state: "running", ...more });
+  const { socket, server } = await daemon(
+    [
+      station(51301, { ws_url: "ws://localhost:51301" }),
+      station(51302),
+      station(51303, { state: "starting" }),
+      station(51304, { ws_url: "ws://10.0.0.9:9" }), // not this machine's
+      station(51305, { ws_url: "ws://localhost.example.com:9" }),
+      station(51306, { ws_url: "ws://[::1]:51306" }),
+    ],
+    [
+      { app: "simplicial", port: 30471 },
+      { app: "julix", port: 30472 },
+    ],
   );
-  fs.writeFileSync(path.join(dir, "station-51302.json"), JSON.stringify({ pid: 2 ** 22 + 1, port: 51302 })); // no such process
-  fs.writeFileSync(path.join(dir, "station-51303.json"), "{ half written");
-  fs.writeFileSync(path.join(dir, "smoke-1.log"), "");
-  assert.deepEqual(stations([path.join(dir, "none"), dir]), ["ws://127.0.0.1:51301"]);
-  assert.deepEqual(stations([path.join(dir, "none")]), []);
+  try {
+    assert.deepEqual(await stations(socket), [
+      "ws://127.0.0.1:51301",
+      "ws://127.0.0.1:51302",
+      "ws://[::1]:51306",
+      "ws://127.0.0.1:30471/__paperboat/share",
+    ]);
+    if (process.getuid) assert.deepEqual(await stations(socket, process.getuid() + 1), [], "another user's socket");
+  } finally {
+    server.close();
+  }
 });
 
-test("the records are in paperboat's runtime dir (simplicial#97)", () => {
+test("nothing runs without a paperboatd that keeps the list", { skip: process.platform === "win32" }, async () => {
+  const none = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "julix-list-")), "control.sock");
+  assert.deepEqual(await stations(none), []);
+  assert.equal(fs.existsSync(none), false, "and none is started for the question");
+  const older = await daemon([{ port: 1, state: "running" }], [], true);
+  try {
+    assert.deepEqual(await stations(older.socket), []);
+  } finally {
+    older.server.close();
+  }
+});
+
+test("the list is asked of the paperboatd in paperboat's runtime dir (simplicial#97)", () => {
   assert.equal(runtimeDir({ XDG_RUNTIME_DIR: "/run/user/7" }), "/run/user/7/paperboat");
   assert.equal(runtimeDir({ PAPERBOAT_RUNTIME_DIR: "/r/own", XDG_RUNTIME_DIR: "/run/user/7" }), "/r/own");
   // empty is unset, as paperboatd and Simplicial take it
   assert.equal(runtimeDir({ PAPERBOAT_RUNTIME_DIR: "", XDG_RUNTIME_DIR: "/run/user/7" }), "/run/user/7/paperboat");
-});
-
-test("a FIFO planted as a record doesn't hang the scan", { skip: process.platform === "win32" }, () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
-  fs.writeFileSync(path.join(dir, "station-51301.json"), JSON.stringify({ pid: process.pid, port: 51301 }));
-  execFileSync("mkfifo", [path.join(dir, "station-51302.json")]);
-  // in a child: a blocked open would hang this process, timers and all
-  const share = new URL("../server/share.ts", import.meta.url).href;
-  const out = spawnSync(
-    process.execPath,
-    [
-      ...process.execArgv,
-      "--input-type=module",
-      "-e",
-      `import { stations } from ${JSON.stringify(share)}; console.log(JSON.stringify(stations([${JSON.stringify(dir)}])));`,
-    ],
-    { timeout: 10_000, encoding: "utf8" },
-  );
-  assert.equal(out.signal, null, "the scan hung on the FIFO");
-  assert.deepEqual(JSON.parse(out.stdout), ["ws://127.0.0.1:51301"]);
-});
-
-test("only this user's stations: another user's record or process is never shared with; a mirrored record counts once", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-")),
-    mirror = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
-  const ours = JSON.stringify({ pid: process.pid, port: 51301, ws_url: "ws://localhost:51301" });
-  fs.writeFileSync(path.join(dir, "station-51301.json"), ours);
-  fs.writeFileSync(path.join(mirror, "station-51301.json"), ours);
-  if (process.getuid?.() !== 0)
-    fs.writeFileSync(path.join(dir, "station-51302.json"), JSON.stringify({ pid: 1, port: 51302 })); // init's: EPERM
-  assert.deepEqual(stations([dir, mirror]), ["ws://127.0.0.1:51301"]);
-  assert.deepEqual(stations([dir], (process.getuid?.() ?? 0) + 1), [], "files another user owns");
-});
-
-test("only a station on this machine: a record with a remote ws_url is ignored", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
-  const at = (port: number, ws_url: string) =>
-    fs.writeFileSync(path.join(dir, `station-${port}.json`), JSON.stringify({ pid: process.pid, port, ws_url }));
-  at(1, "ws://10.0.0.9:9");
-  at(2, "ws://localhost.example.com:9");
-  at(3, "ws://[::1]:51303");
-  at(4, "ws://127.0.0.1:51304/__paperboat/share");
-  assert.deepEqual(stations([dir]).sort(), ["ws://127.0.0.1:51304/__paperboat/share", "ws://[::1]:51303"]);
-});
-
-test("a record planted as a link, even to a record of ours, is never followed", {
-  skip: process.platform === "win32",
-}, () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "julix-records-"));
-  fs.writeFileSync(
-    path.join(dir, "mine.json"),
-    JSON.stringify({ pid: process.pid, port: 9, ws_url: "ws://10.0.0.9:9" }),
-  );
-  fs.symlinkSync(path.join(dir, "mine.json"), path.join(dir, "station-9.json"));
-  assert.deepEqual(stations([dir]), []);
 });
 
 /** A WebSocket server just big enough for Share (text frames, masked from the client): what each connection sent. */
