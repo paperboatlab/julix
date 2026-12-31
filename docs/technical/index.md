@@ -17,6 +17,8 @@ Julix is a window in the browser and a small server that gives it your files. Ne
 | Paperboat's service | Starts the Julia session in a container | `paperboatd`, in [Paperboat](https://github.com/paperboatlab/paperboat) |
 | Julia session | Runs the code | Julia, with what `server/julia/` sends it |
 
+The server listens on 127.0.0.1. On Linux it answers only the programs of the user it runs as and of root, and on macOS only those of that user: another user of the computer gets one sentence with the status 403.
+
 The editor, the tree of files, the menus and the dialogs are the same in every app. They come from Paperboat's own library, [paperboat-ui](https://github.com/paperboatlab/paperboat-ui).
 
 ## What happens when you press F5

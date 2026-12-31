@@ -37,7 +37,7 @@ Julia runs in a container, a closed room on your computer with a view of one fol
 - **The network** is closed. That is why a script can't download data or install a package: Paperboat does that outside, when you [[guides/run/use-a-package|add a package]].
 - **Memory and processors** are limited to 4 GB and two processors.
 
-So you can open a folder that somebody sent you and run its scripts without putting your other files at risk. The container comes from Podman or Docker. Without one of them, Paperboat uses the Julia that is installed on your computer; that Julia can reach whatever you can. [Runtimes](pb:paperboat/concepts/runtimes) has more on this.
+So you can open a folder that somebody sent you and run its scripts without putting your other files at risk. The container comes from Podman or Docker. Without one of them, Paperboat uses the Julia that is installed on your computer; that Julia can reach whatever you can. Only in a [[concepts/shared-hubs|shared hub]] there is no Julia without a container. [Runtimes](pb:paperboat/concepts/runtimes) has more on this.
 
 ## Where paths start
 
