@@ -2,6 +2,7 @@
 // find, themes, settings) with what is Julix's own: cells drawn (a rule above each `##` line, the cell at
 // the cursor tinted, never a bar beside it) and the run keys: Ctrl Enter the cell, Shift Enter the line or
 // selection, F5 or Ctrl Shift Enter the file (every cell), Ctrl S save.
+import { placeIn } from "@paperboatlab/ui";
 import {
   Editor,
   languageFor,
@@ -188,11 +189,13 @@ const fitChips = ViewPlugin.fromClass(
     fit(view: EditorView) {
       view.requestMeasure({
         read: () => {
-          const edge = view.scrollDOM.getBoundingClientRect().right - CHIP_EDGE - view.scrollDOM.scrollLeft;
+          // in the editor's own pixels, which at an interface scale in a browser tab are not the screen's
+          const at = view.scrollDOM,
+            edge = placeIn(at, at.getBoundingClientRect()).right - CHIP_EDGE - at.scrollLeft;
           return [...view.dom.querySelectorAll<HTMLElement>(".cm-content .res")].map((chip) => {
             const pos = view.posAtDOM(chip);
             const end = view.coordsAtPos(view.state.doc.lineAt(pos).to, -1);
-            return { chip, room: end ? edge - end.right - CHIP_GAP : Number.POSITIVE_INFINITY };
+            return { chip, room: end ? edge - placeIn(at, end).right - CHIP_GAP : Number.POSITIVE_INFINITY };
           });
         },
         write: (fits) => {
