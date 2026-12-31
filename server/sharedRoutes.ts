@@ -14,7 +14,7 @@ import type { ServerEvent } from "../shared/types.ts";
 /** The session's events a guest's page is told: not paperboatd's own, nor what the computer's packages do. */
 export const TOLD = new Set<ServerEvent["type"]>(["run", "output", "clc", "variables", "debug", "session", "figures"]);
 /** The hub's own events, told to every page in it, whether or not its person may run code. */
-export const HUB = new Set<ServerEvent["type"]>(["boards", "board-write"]);
+export const HUB = new Set<ServerEvent["type"]>(["files", "boards", "board-write"]);
 
 export const GUEST: Record<string, "hub" | "julia" | "host" | "closed"> = {
   // runs, the debugger, the Console, variables and Help

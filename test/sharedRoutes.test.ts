@@ -103,6 +103,71 @@ test("a guest who may only edit makes, renames and removes the hub's Boards, as 
   assert.deepEqual(folder.read(".paperboat/hub.toml").split("\n")[1], 'name = "Test"');
 });
 
+test("a guest who may only edit hears of the hub's files that come and go, whoever wrote them, and not of a save", async (t) => {
+  const { asks, hears, folder } = await shared(t, false);
+  const reader = (await hears("/api/events")).body.getReader();
+  t.after(() => void reader.cancel());
+  const events: { type: string; changed?: string[] }[] = [];
+  const pump = (async () => {
+    let buf = "";
+    for (;;) {
+      const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined }));
+      if (done) return;
+      buf += new TextDecoder().decode(value);
+      for (let n = buf.indexOf("\n\n"); n >= 0; n = buf.indexOf("\n\n")) {
+        const m = /^data: (.*)$/m.exec(buf.slice(0, n));
+        buf = buf.slice(n + 2);
+        if (m) events.push(JSON.parse(m[1]));
+      }
+    }
+  })();
+  t.after(() => void pump.catch(() => {}));
+  let seen = 0;
+  /** Waits for a `files` event, heard since the last wait, that names `rel`. */
+  const says = async (rel: string) => {
+    for (let n = 0; !events.slice(seen).some((e) => e.type === "files" && e.changed?.includes(rel)); n++) {
+      assert.ok(n < 200, `not heard: ${rel}`);
+      await new Promise((done) => setTimeout(done, 25));
+    }
+    seen = events.length;
+  };
+  const tree = async () => (await asks("GET /tree")).text();
+  // written by hand in the folder, and in a subfolder
+  fs.writeFileSync(path.join(folder.root, "out.csv"), "1,2\n");
+  await says("out.csv");
+  assert.match(await tree(), /"path":"out\.csv"/);
+  fs.mkdirSync(path.join(folder.root, "sub"));
+  await says("sub"); // watched from now on
+  fs.writeFileSync(path.join(folder.root, "sub", "in.csv"), "3\n");
+  await says("sub/in.csv");
+  assert.match(await tree(), /"path":"sub\/in\.csv"/);
+  // saved, in place and as most programs do (a new file over the old): no name came or went, so no page is told
+  fs.writeFileSync(path.join(folder.root, "sub", "in.csv"), "3,4\n");
+  fs.writeFileSync(path.join(folder.root, "out.csv.tmp"), "5,6\n");
+  fs.renameSync(path.join(folder.root, "out.csv.tmp"), path.join(folder.root, "out.csv"));
+  await delay(500);
+  assert.deepEqual(
+    events.slice(seen).filter((e) => e.type === "files"),
+    [],
+  );
+  // renamed, and deleted
+  fs.renameSync(path.join(folder.root, "out.csv"), path.join(folder.root, "renamed.csv"));
+  await says("renamed.csv");
+  assert.match(await tree(), /"path":"renamed\.csv"/);
+  fs.rmSync(path.join(folder.root, "sub", "in.csv"));
+  await says("sub/in.csv");
+  assert.doesNotMatch(await tree(), /in\.csv/);
+  // a folder put in another's place: the same name, other files in it
+  const made = fs.mkdtempSync(path.join(os.tmpdir(), "made-"));
+  t.after(() => fs.rmSync(made, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(made, "sub"));
+  fs.writeFileSync(path.join(made, "sub", "other.csv"), "7\n");
+  fs.renameSync(path.join(folder.root, "sub"), path.join(made, "old"));
+  fs.renameSync(path.join(made, "sub"), path.join(folder.root, "sub"));
+  await says("sub");
+  assert.match(await tree(), /"path":"sub\/other\.csv"/);
+});
+
 test("a Board or a pinned card that links out of the hub shows a guest nothing", async (t) => {
   const { asks, folder } = await shared(t, false);
   const boards = path.join(folder.root, ".paperboat/julix/boards");

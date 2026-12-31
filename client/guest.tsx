@@ -149,8 +149,11 @@ export function useGuest(access: Access | undefined, otherFiles?: "preview" | "a
       return listing; // as it was
     }
   }
-  // others make and remove files too: listed again as the window comes back
+  // others make and remove files too: the share says when, as it says to a desktop window (useServerEvents). What it
+  // said while the page's stream was down is lost: the list is read again as each one opens (its first word has `beat`)
   const listAgain = useEffectEvent(relist);
+  useEffect(() => events((e) => void (e.type === "access" && e.beat !== undefined && listAgain())), []);
+  // a save it says nothing of, though the list gives a file's time and size: read again as the window comes back
   useEffect(() => {
     if (!access || revoked) return;
     const read = () => void listAgain();

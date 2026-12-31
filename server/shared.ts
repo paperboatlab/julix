@@ -22,7 +22,7 @@ import { exampleFiles, sharedExamples } from "./sharedExamples.ts";
 import { say } from "../shared/messages.ts";
 import { closeUpgraded } from "./closeUpgraded.ts";
 import type { Control } from "./control.ts";
-import { type Folder, FolderError, identity, nodeOf } from "./folder.ts";
+import { cameOrWent, type Folder, FolderError, identity, nodeOf, watchFiles } from "./folder.ts";
 import type { Entry, ServerEvent } from "../shared/types.ts";
 
 export type Access = {
@@ -223,6 +223,13 @@ export function serveShared(
   const boards = boardsOf(folder, true);
   boards.onWrite = (file, name, error) => tell({ type: "board-write", file, name, error });
   const watched = boards.watch(folder.root, (changed) => tell({ type: "boards", changed }));
+  // the tree follows the files, as a desktop window's does (server/main.ts): whoever changed them (a run, another
+  // app, git). Only when one comes or goes, as Malachite's pages are told: what somebody types here is saved key by
+  // key, and every page would read the whole tree for each.
+  const came = cameOrWent(folder.root);
+  const following = watchFiles(folder.root, (changed) => {
+    if (came(changed)) tell({ type: "files", changed });
+  });
   // the hub's one Julia session, for the people who may run code; its figures and run records go to the share's own
   // folder (by its real path, as a figure is served only by that)
   const kernel = control
@@ -476,6 +483,7 @@ export function serveShared(
       for (const res of consoles.keys()) res.end();
       for (const res of reading.keys()) res.destroy();
       watched.close();
+      following.close();
       boards.close();
       installs?.close();
       kernel?.close();
