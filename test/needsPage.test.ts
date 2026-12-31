@@ -503,7 +503,7 @@ test("in a low window the script keeps three lines: the rows go first, then the 
   }
 });
 
-test("a shared hub: a guest who may run code sees the line with its keys greyed, one who may not sees none", {
+test("a shared hub: a guest who may run code sees the line with no key, one who may not sees none", {
   skip: skip || (process.platform === "win32" && "a Unix socket"),
   timeout: 120_000,
 }, async () => {
@@ -545,9 +545,10 @@ test("a shared hub: a guest who may run code sees the line with its keys greyed,
     const rae = await open("Rae", true);
     const line = rae.page.locator(".needs-notice");
     await line.locator(".needs-head").getByText("lab.jl needs 2 packages.").waitFor();
-    await rae.page.getByText("Only the host can install packages.").waitFor();
-    for (const name of ["Install Example", "Install Compat", "Install all (2)"])
-      assert.ok(await line.getByRole("button", { name }).isDisabled(), name);
+    const hosts = line.getByText("isn't installed. The host has to install it.");
+    await hosts.first().waitFor();
+    assert.equal(await hosts.count(), 2);
+    assert.equal(await line.getByRole("button", { name: /^Install/ }).count(), 0);
     assert.ok(await line.getByRole("button", { name: "Hide until the file opens again" }).isEnabled());
 
     const ada = await open("Ada", false);
@@ -557,7 +558,7 @@ test("a shared hub: a guest who may run code sees the line with its keys greyed,
     fs.writeFileSync(state, JSON.stringify({ ...s, installed: [...s.installed, "Example"] }));
     d.tell(came("Example"));
     await line.locator(".needs-head").getByText("lab.jl needs 1 package.").waitFor();
-    assert.ok(await line.getByRole("button", { name: "Install Compat" }).isDisabled());
+    assert.equal(await line.getByRole("button", { name: /^Install/ }).count(), 0);
 
     // from one script to another the line doesn't go and come, though the next one's text joins a moment later
     const show = async (file: string) => {
@@ -589,7 +590,7 @@ test("a shared hub: a guest who may run code sees the line with its keys greyed,
     await rae.page.evaluate(() => window.dispatchEvent(new Event("online")));
     await rae.page.waitForTimeout(2000);
     assert.equal(await line.count(), 0);
-    assert.equal(await rae.page.getByText("Only the host can install packages.").count(), 0);
+    assert.equal(await rae.page.locator(".needs-line > *").count(), 0);
     assert.equal(await ada.page.locator(".needs-notice").count(), 0);
     assert.deepEqual(ada.asked, []);
 
@@ -621,7 +622,7 @@ test("a shared hub: a guest who may run code sees the line with its keys greyed,
   }
 });
 
-test("a shared hub: the host, signed in to the share, installs from the line, and a guest's keys stay greyed", {
+test("a shared hub: the host, signed in to the share, installs from the line, and a guest is told the host has to", {
   skip: skip || (process.platform === "win32" && "a Unix socket"),
   timeout: 120_000,
 }, async () => {
@@ -660,9 +661,9 @@ test("a shared hub: the host, signed in to the share, installs from the line, an
     const host = await open("Ada", "host");
     const guest = await open("Rae", "guest");
     const line = host.locator(".needs-notice");
-    assert.equal(await host.getByText("Only the host can install packages.").count(), 0);
-    await guest.getByText("Only the host can install packages.").waitFor();
-    assert.ok(await guest.getByRole("button", { name: "Install Example" }).isDisabled());
+    assert.equal(await host.getByText("The host has to install it.").count(), 0);
+    await guest.getByText("The host has to install it.").first().waitFor();
+    assert.equal(await guest.getByRole("button", { name: /^Install/ }).count(), 0);
 
     // how far it is, then installed, as in the host's desktop window; the guest's line follows
     await line.getByRole("button", { name: "Install Example" }).click();

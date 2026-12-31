@@ -80,7 +80,7 @@ Choose {menu}`File > Sign out of shared hub`. A run that you started stops. If y
 | A line that you typed is gone | Another program on the computer that shares, such as Git, saved an older text over the script. A copy of the text as it was is in the hub on that computer, in the folder `.paperboat/julix/recovery`. Its name says nothing, so take the newest file there. |
 | *Disconnected* in the bar | The connection broke, or a share with a developer code was stopped. You can go on typing, and Julix sends it as soon as the connection is back. **Download copy** beside it saves your text on your computer. |
 | A window says **Taken out of this hub** | The host removed you, and the window says who. If it offers **Download copy**, it has text that the hub doesn't have, so take that first. To come back, ask for a new invitation. |
-| *Access ended. Sign in again to reopen Julix.* | With a developer code, your sign-in is more than a week old. With a link, the host stopped sharing. If the page offers **Download copy**, it has text that the hub doesn't have, so take that first. Then load the page again: it brings Julix back, asks you to sign in, or says why you can't come in. |
+| A window says **Access ended** | With a developer code, your sign-in is more than a week old. With a link, the host stopped sharing. If it offers **Download copy**, it has text that the hub doesn't have, so take that first. Then sign in again with **Sign in, in a new tab**, and load this page again: it brings Julix back, or says why you can't come in. |
 
 ## See also
 
