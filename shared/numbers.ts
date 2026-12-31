@@ -38,28 +38,6 @@ export function toNumbers(xs: readonly (Num | null)[]): number[] {
   return out;
 }
 
-const finite = new WeakMap<readonly (Num | null)[], { times: number[]; values: number[] }>();
-/** A channel's samples that are numbers, for a graph: a NaN or Inf (a missing value) is left out, as one would poison
- *  the graph's whole range. The same channel gives the same samples again. */
-export function finiteSamples(
-  t: readonly (Num | null)[],
-  y: readonly (Num | null)[],
-): { times: number[]; values: number[] } {
-  const known = finite.get(y);
-  if (known) return known;
-  const times: number[] = [];
-  const values: number[] = [];
-  for (let i = 0; i < Math.min(t.length, y.length); i++) {
-    const [a, b] = [toNumber(t[i]), toNumber(y[i])];
-    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
-    times.push(a);
-    values.push(b);
-  }
-  const out = { times, values };
-  finite.set(y, out);
-  return out;
-}
-
 /** The element type a variable's type names: Float64 of Vector{Float64}, Int64 of UnitRange{Int64}, Bool of a
  *  BitVector; else the type itself. */
 export function elementType(type: string): string {

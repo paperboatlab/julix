@@ -11,7 +11,7 @@ import { GraphInstrument, Instrument, TexText } from "@paperboatlab/ui/plot";
 import { type CSSProperties, Suspense, lazy, memo, useCallback, useEffect, useState } from "react";
 import { readVariable } from "../variableAccess.ts";
 import { guestMode, type Figure, type Values, type Variable } from "../api.ts";
-import { finiteSamples } from "../../shared/numbers.ts";
+import { toNumbers } from "../../shared/numbers.ts";
 import { SeriesGraph } from "../SeriesGraph.tsx";
 import { arraySize, ValuesTable } from "../ValuesTable.tsx";
 import type { BoardCard, Pinned, PinnedFigure } from "../../shared/boards.ts";
@@ -195,7 +195,7 @@ export const VariableFace = memo(function VariableFace({
           id: `${name}${i}`,
           label: c.label,
           unit: c.unit,
-          buf: finiteSamples(vals.t, c.values),
+          buf: { times: toNumbers(vals.t), values: toNumbers(c.values) },
         }))}
       />
     );
