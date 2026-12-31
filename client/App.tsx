@@ -526,7 +526,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     setAsk((a) => (a && ["Stop", "Restart", "Start Julia"].includes(a.ok) ? null : a));
   }, [dismiss, cleared]);
   useSharedSession({
-    on: !!access && !guest?.ended,
+    on: !!access && !guest?.over,
     may: !!guest && !guest.blocked,
     actor: access?.actor,
     reloadFigures,
@@ -1059,7 +1059,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   // what closing the window would lose, said to whoever closes it (useUnsaved.ts)
   useUnsaved({ unsaved: unsavedTexts, whyNot, settle, letGone, boards: () => boardsNow.current, guest });
 
-  if (guest?.ended) return guest.ended;
   return (
     <DocsScope docs={docsAt()}>
       {/* the kit's own toasts link Learn more to Julix's docs */}
@@ -1191,7 +1190,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                 onWidth={setFilesW}
                 files={tree.files}
                 people={guest?.hub?.files}
-                readOnly={guest ? guest.sealed : readOnly}
+                readOnly={guest ? guest.sealed || guest.over : readOnly}
                 onNewScript={() => newScript("")}
                 onNewFolder={() => newFolder("")}
                 more={[
@@ -1249,7 +1248,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
                     unsavedAt={unsavedAt}
                     isJl={isJl}
                     bpItems={bpItems}
-                    readOnly={readOnly}
+                    readOnly={readOnly || !!guest?.over}
                     onNewScript={() => newScript("")}
                     doc={doc}
                     editorKey={editorKey}
@@ -1452,6 +1451,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
             }}
           />
         )}
+        {guest?.ended}
         <DocsWindow docs={docsWindow} shortcuts={() => settings("shortcuts")} />
         <Toasts toasts={toasts} onDismiss={dismiss} />
         {!guest && (
