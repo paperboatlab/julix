@@ -23,6 +23,10 @@ The answer is also in the variable `ans`, for the next expression. A semicolon a
 
 What you define here stays in the session. `h = h[1:100]` in the REPL changes `h` for the next cell you run too; run the script again to get the whole measurement back.
 
+## Read back while a script prints
+
+The REPL follows what is printed. Scroll up to read earlier lines, and it stays there while the script goes on printing; **More below ↓** takes you to the new lines. It also goes to the end when you run a line of your own at `julia>`.
+
 ## Type less
 
 | Key | What it does |
