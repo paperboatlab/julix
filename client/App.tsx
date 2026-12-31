@@ -32,7 +32,6 @@ import {
   type Example,
   type Theme,
 } from "@paperboatlab/ui";
-import { lastWindow, toAnotherApp } from "@paperboatlab/ui/hold-window";
 import { editorOf, editorPatch, type EditorSettings } from "@paperboatlab/ui/editor";
 import { extOf, fileStepMenu, trashMenuItem } from "@paperboatlab/ui/files";
 import { type ShotFile, useScreenshot } from "@paperboatlab/ui/annotate";
@@ -631,16 +630,6 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   });
 
   const running = isRunning(page.session);
-  // Closing the last window ends the server, and what runs with it: the browser, or the Paperboat window, asks first
-  // ("is still working", Keep open or Close anyway). Switching to another app ends nothing: it asks nothing.
-  useEffect(() => {
-    if (!running || guest) return;
-    const ask = (e: BeforeUnloadEvent) => {
-      if (lastWindow() && !toAnotherApp()) e.preventDefault();
-    };
-    addEventListener("beforeunload", ask);
-    return () => removeEventListener("beforeunload", ask);
-  }, [running, guest]);
 
   useDeepLink({ open, switching, fail });
 
@@ -1072,7 +1061,15 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const bar = useBarFit();
 
   // what closing the window would lose, said to whoever closes it (useUnsaved.ts)
-  useUnsaved({ unsaved: unsavedTexts, whyNot, settle, letGone, boards: () => boardsNow.current, guest });
+  useUnsaved({
+    unsaved: unsavedTexts,
+    whyNot,
+    settle,
+    letGone,
+    boards: () => boardsNow.current,
+    guest,
+    running: running && !guest,
+  });
 
   return (
     <DocsScope docs={docsAt()}>
