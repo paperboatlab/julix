@@ -1,5 +1,6 @@
 // The repository's own ignore rules: what Julix keeps in a folder is ignored at any depth (docs/ is a hub of this
 // repository), and the hub's own files are not.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

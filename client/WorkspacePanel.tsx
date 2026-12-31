@@ -21,7 +21,7 @@ import { FIGURE, type SeriesRow } from "../shared/types.ts";
 
 import type { FigureRef } from "./state/figures.ts";
 import { type Dragged, sourceName } from "./board/model.ts";
-import { exactCells, finiteSamples, type Num, toNumber, toNumbers } from "../shared/numbers.ts";
+import { exactCells, type Num, toNumber, toNumbers } from "../shared/numbers.ts";
 import { arraySize, ValuesTable } from "./ValuesTable.tsx";
 
 // the figure's drawing is its own part of the page, loaded when it is first wanted (as the Figure pane loads it)
@@ -378,10 +378,8 @@ function Inspect({
       {vals?.kind === "series" && (
         <div className="iplot">
           <Plot2D
-            series={vals.channels.map((c) => {
-              const s = finiteSamples(vals.t, c.values);
-              return { x: s.times, y: s.values, label: c.label };
-            })}
+            // as they are: a NaN is a gap in its line
+            series={vals.channels.map((c) => ({ x: toNumbers(vals.t), y: toNumbers(c.values), label: c.label }))}
             axes={{
               grid: true,
               xlabel: { text: "t" },

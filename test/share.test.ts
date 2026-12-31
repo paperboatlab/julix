@@ -1,5 +1,6 @@
 // Julix's shared variables (server/share.ts, JuliaSession.shared): what the eval prints becomes paperboat/0 variables,
 // and the running stations are found from the records the engine keeps.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";

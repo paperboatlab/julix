@@ -1298,13 +1298,13 @@ test("a tab follows its file's new name, with the caret and what was typed", { s
     });
   await saved(a);
   assert.equal(w.folder.read("model.jl"), `${start} # one two`);
-  // a tab behind the one shown, chosen after its file got another name again
+  // a tab behind the one shown follows its file's next name as it happens, and is chosen by it
   await chooseFile(b, "other.jl");
   await b.locator(".cm-line").filter({ hasText: "a = 3" }).waitFor();
   await saved(b);
   fs.renameSync(w.folder.resolve("model.jl"), w.folder.resolve("swing.jl"));
   await a.getByText("model.jl is now swing.jl").waitFor();
-  await b.getByRole("tab").filter({ hasText: "model.jl" }).click();
+  await b.getByRole("tab").filter({ hasText: "swing.jl" }).click();
   await b.getByRole("tab", { selected: true }).getByText("swing.jl", { exact: true }).waitFor();
   await b.locator(".cm-line").filter({ hasText: "# one two" }).waitFor();
   await saved(b);

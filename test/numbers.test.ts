@@ -1,18 +1,10 @@
 // A variable's numbers as they cross JSON and as Julia shows them (julix QA V1, V2): NaN, Inf and -Inf survive JSON,
 // an integer is shown exactly, a float as Julia's `show` prints it. The expected texts are what Julia 1.12 prints.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseValues } from "../server/session.ts";
-import {
-  elementType,
-  finiteSamples,
-  isNum,
-  readNum,
-  showFloat,
-  showNum,
-  toNumber,
-  toNumbers,
-} from "../shared/numbers.ts";
+import { elementType, isNum, readNum, showFloat, showNum, toNumber, toNumbers } from "../shared/numbers.ts";
 import type { Values } from "../shared/types.ts";
 
 test("NaN, Inf and -Inf survive JSON: they are text on the wire, never null", () => {
@@ -129,13 +121,6 @@ test("the element type of a variable's type: a BitVector's is Bool; a view, a tr
     ["Float64", "Float64"],
   ];
   for (const [type, want] of of) assert.equal(elementType(type), want, type);
-});
-
-test("a graph gets the samples that are numbers: a missing value is left out, not a NaN that spoils the range", () => {
-  const t = [0, 1, 2, 3];
-  const y = [1, "NaN", "Inf", 4];
-  assert.deepEqual(finiteSamples(t, y), { times: [0, 3], values: [1, 4] });
-  assert.equal(finiteSamples(t, y), finiteSamples(t, y), "the same channel, the same samples");
 });
 
 test("a scalar carries Julia's own text for it, and its number for anything numeric (V2s)", () => {

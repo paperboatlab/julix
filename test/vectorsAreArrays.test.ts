@@ -223,7 +223,12 @@ test("NaN, Inf and -Inf, integers and floats are shown as Julia shows them, in t
     assert.deepEqual(await cellsOf(cardOn(page, "vi"), 5), ["1", "2", "1234567", "-42", "9007199254740993"]);
     assert.deepEqual(await cellsOf(cardOn(page, "vbig"), 4), ["1.0e20", "123456.789", "1.0e-7", "1.234567e6"]);
     assert.deepEqual(await cellsOf(cardOn(page, "mnan"), 4), ["1.0", "NaN", "Inf", "-Inf"]);
-    await cardOn(page, "sn").locator("svg polyline").first().waitFor();
+    // a value on each side of the NaN: two points, and no line from one to the other. A point is a line of no
+    // length, which has no size to wait for as visible
+    const stretches = cardOn(page, "sn").locator("svg polyline");
+    await stretches.nth(1).waitFor({ state: "attached" });
+    assert.equal(await stretches.count(), 2);
+    assert.equal(await cardOn(page, "sn").locator("svg polyline.lone").count(), 2);
     await page.context().close();
   } finally {
     await app.close();
