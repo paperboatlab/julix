@@ -1,3 +1,4 @@
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cellAround, cellAt, cells, isHead } from "../shared/cells.ts";

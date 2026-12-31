@@ -1,5 +1,6 @@
 // What the tests of a real `paperboat share` start: the gateway JULIX_SHARE_GATEWAY names, built from Paperboat's
 // release (scripts/fetch-gateway.sh), in a sandbox with the packed apps.
+import "./ownFolders.ts";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";

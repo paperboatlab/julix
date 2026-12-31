@@ -4,6 +4,7 @@
 // macOS keeps it. Without either it is skipped.
 // On a Mac a chord's Ctrl is Cmd (CodeMirror's Mod, the kit's chords) and a Ctrl click is a right click: a test presses
 // ControlOrMeta for them, Control on Linux.
+import "./ownFolders.ts";
 import fs from "node:fs";
 import { type Browser, type BrowserContextOptions, chromium, type LaunchOptions, type Page } from "playwright-core";
 import { type ServerOptions, type Started, startServer } from "./server.ts";

@@ -5,6 +5,7 @@
 // a path from its precompile (JulixPlot's fonts, before JulixPlot.jl#10) failed every figure there, and nothing was
 // plotted. Skipped without paperboatd, or without the CLI; CI's example job runs it (and fails if it skips). The first
 // run installs and precompiles JulixPlot: minutes, once.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
