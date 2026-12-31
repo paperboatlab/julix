@@ -232,8 +232,14 @@ for (const held of [false, true])
     const verify = await twoEdits(a, start, held);
     w.sessions.clear();
     if (!held) await a.context().setOffline(false);
-    await a.getByText(/Access ended/).waitFor({ timeout: 15000 });
-    assert.equal(await a.locator(".cm-content").count(), 0);
+    // the window says so over the script, which stays behind it and takes no typing
+    const ended = a.getByRole("dialog", { name: "Access ended" });
+    await ended.getByRole("button", { name: "Close", exact: true }).click({ timeout: 15000 });
+    const text = a.locator(".cm-content");
+    const before = await text.innerText();
+    await text.focus();
+    await a.keyboard.insertText("third");
+    assert.equal(await text.innerText(), before);
     assert.equal(await a.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true }))), false);
     await verify();
     assert.equal(w.folder.read(file), disk);
@@ -274,7 +280,7 @@ for (const gone of [false, true])
     assert.deepEqual(await download(a), current);
     assert.deepEqual(await download(a, snapshot), original);
     reject();
-    await a.getByText(/Access ended/).waitFor();
+    await a.getByRole("dialog", { name: "Access ended" }).getByRole("button", { name: "Close", exact: true }).click();
     assert.deepEqual(await download(a), current);
     assert.deepEqual(await download(a, snapshot), original);
     assert.equal(w.folder.read(file), "replacement");
@@ -1064,7 +1070,7 @@ test("peer anchors follow both views across wrapping, scroll, expiry, switches a
   await a.locator(".cm-content").focus();
   await b.locator(".pb-text-peer-caret").waitFor();
   for (const [k, s] of w.sessions) if (s.name === "Rae") w.sessions.delete(k);
-  await a.getByText(/Access ended/).waitFor();
+  await a.getByRole("dialog", { name: "Access ended" }).waitFor();
   await b.locator(".pb-text-peer-caret").waitFor({ state: "detached" });
   assert.equal(w.folder.read(file), script);
 });
