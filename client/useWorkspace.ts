@@ -26,6 +26,7 @@ import { kitHub } from "./entries.ts";
 import { APP, failed, toast } from "./help.ts";
 import { TYPES } from "./OpenDialogs.tsx";
 import type { How } from "./state/tabs.ts";
+import type { Leaving } from "./useDocument.ts";
 
 type Toasts = ReturnType<typeof useToasts>;
 
@@ -59,8 +60,12 @@ export type WorkspaceOf = {
   open: (path: string, how?: How) => void;
   /** A folder or hub on its way: Start, the well and Connect to a hub say so. */
   opener: ReturnType<typeof useOpening>;
-  /** Something is still running here (said before closing to update). */
+  /** Something is still running here (said before closing to update, and before the folder is left). */
   working?: () => boolean;
+  /** Asks about the run that leaving the folder would end. */
+  askLeaving: (l: Leaving) => void;
+  /** The page is about to be loaded again: nothing of it is saved any more, and leaving it asks nothing. */
+  letGo: () => void;
 };
 
 export function useWorkspace(o: WorkspaceOf) {
@@ -83,6 +88,8 @@ export function useWorkspace(o: WorkspaceOf) {
     open,
     opener,
     working,
+    askLeaving,
+    letGo,
   } = o;
   // `what`: the folder, file or hub on its way: Start, the well and Connect to a hub say so until the page reloads in it
   const switchTo = (
@@ -90,7 +97,9 @@ export function useWorkspace(o: WorkspaceOf) {
     go: () => Promise<Workspace | null | { workspace: Workspace; path: string }>,
     ask = true,
   ) => {
-    const work = async () => {
+    // `answered`: what would be lost has had its question, so the reload below asks nothing of its own. The server has
+    // let the folder go by then: a person who kept the page would be left on one that is closed (julix#586)
+    const work = async (answered: boolean) => {
       switching.current = true;
       // nothing is typed into what is being left, on a switch that takes a while
       const page = document.getElementById("root");
@@ -106,15 +115,18 @@ export function useWorkspace(o: WorkspaceOf) {
       writeStored("julix.preview", null);
       writeStored("julix.pinned", []);
       leaveExample();
+      if (answered) letGo();
       location.reload();
     };
-    const run = () =>
-      (what ? opener.open(what, work) : work()).catch((e) => {
+    const run = (answered: boolean) =>
+      (what ? opener.open(what, () => work(answered)) : work(answered)).catch((e) => {
         switching.current = false;
         fail(e);
       });
-    if (ask) guard(ws?.kind === "hub" ? "the hub" : "the folder", run);
-    else run();
+    // a run ends with the folder: asked first, and nothing is touched before the answer
+    if (working?.()) askLeaving({ stops: true, files: ask, run: () => void run(true) });
+    else if (ask) guard(ws?.kind === "hub" ? "the hub" : "the folder", () => void run(false));
+    else void run(true); // nothing to ask: what is typed goes to the new file (Save as)
   };
   /** A file by its whole path (`~` the home folder): in the workspace it opens; from outside, the workspace follows it. */
   const openAbs = (p: string) => {

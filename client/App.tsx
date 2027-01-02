@@ -79,7 +79,7 @@ import { pickedFiles, searchItems as searchItemsOf } from "./state/search.ts";
 import { readRun, useDeepLink, useFirstLoad, useNotStarted, useSharedSession } from "./useStartup.ts";
 import { useRunKeys, useRuns } from "./useRuns.ts";
 import { inside, leaveExample, opened, useHubsAndRecent, useWorkspace } from "./useWorkspace.ts";
-import { type Closing, editorView, type LiveFile, useDocument } from "./useDocument.ts";
+import { type Closing, type Leaving, editorView, type LiveFile, useDocument } from "./useDocument.ts";
 import { useHostLive } from "./useHostLive.ts";
 import { OpenDialogs, TYPES } from "./OpenDialogs.tsx";
 import { files } from "./entries.ts";
@@ -224,7 +224,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     setDialog("settings");
   };
   // unsaved changes before a file (or the folder or hub holding it) closes: what closes, and what then
-  const [closing, setClosing] = useState<Closing | null>(null);
+  const [closing, setClosing] = useState<Closing | Leaving | null>(null);
   const notes = useToasts();
   const { toasts, show, dismiss, fail: failed, copy } = notes;
   // a request refused because another folder or hub is open is said by the window as a whole (below), not as a failure
@@ -722,6 +722,8 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
     open,
     opener,
     working: () => runningNow.current,
+    askLeaving: setClosing,
+    letGo,
   });
   /** The shown script saved, when something of it isn't in its file. */
   const saveShown = () => {
@@ -1064,7 +1066,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
   const bar = useBarFit();
 
   // what closing the window would lose, said to whoever closes it (useUnsaved.ts)
-  useUnsaved({
+  const atClose = useUnsaved({
     unsaved: unsavedTexts,
     whyNot,
     settle,
@@ -1442,6 +1444,7 @@ export function App({ settings: loaded, access }: { settings: LoadedSettings; ac
             <DocumentDialogs
               closing={closing}
               onClosing={() => setClosing(null)}
+              unsaved={atClose}
               theirs={theirs}
               setTheirs={setTheirs}
               held={held}
