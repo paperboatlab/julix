@@ -464,10 +464,13 @@ test(
     await delay(1500);
     assert.deepEqual(w.scripts(), ["other.jl"]);
     const back = onShare(host);
+    back.catch(() => {}); // awaited once the file is right, which says more when it isn't
     await restore(host);
     await until(
       () => w.scripts().includes(script) && w.file() === mine,
-      () => `${w.scripts()}\n${w.scripts().includes(script) && w.file()}`,
+      // a question the page asks holds its words back
+      async () =>
+        `${await host.getByRole("dialog").allInnerTexts()}\n${w.scripts()}\n${w.scripts().includes(script) && w.file()}`,
     );
     await back;
     assert.equal(await inTrash(host).count(), 0);
