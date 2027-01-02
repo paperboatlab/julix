@@ -57,7 +57,7 @@ A click on a note, a flow or a model shows a preview of it, with a button that o
 | --- | --- |
 | Undo says that something is in the way | Another file has the old name now. Rename that one, and undo again. Nothing was overwritten. |
 | **Rename…** and **Move to trash** are grey | The folder is an example, which can't be changed. [[guides/organise/open-an-example\|Copy it]] first. |
-| *Couldn't add …* | The message says why. A file can have 2 GiB at most, so copy a larger one with your file manager. Nothing goes into `.git`, `.paperboat` or `.julix`, and a guest of a [[concepts/shared-hubs\|shared hub]] can't add a name that begins with a dot. |
+| *Couldn't add …* | The message says why. A file over 2 GiB is refused at once, so copy a larger one with your file manager. Nothing goes into `.git`, `.paperboat` or `.julix`, and a guest of a [[concepts/shared-hubs\|shared hub]] can't add a name that begins with a dot. |
 | Nothing lights up under what you drag | The folder is an [[guides/organise/open-an-example\|example]], which can't be changed. |
 | A file is missing in **Files** | **Files** leaves out names that begin with a dot, such as `.julix`, where Julix keeps figures and Boards. |
 | {kbd}`Ctrl Z` changed the script | The keyboard was in the script. Click in **Files** first. |

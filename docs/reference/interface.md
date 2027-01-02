@@ -374,7 +374,7 @@ A folder keeps what you delete for 30 days, and a hub as long as its settings sa
 
 Asks when you close a script, a folder or a hub before the last changes are in the file. **Save** writes them, **Don't save** drops them, and **Cancel** closes nothing.
 
-Closing the whole window asks too. If you close Julix's window before your work is saved, it asks *Save changes to swingup.jl?*, with **Save**, **Don't save** and **Cancel**. For more than one file the title gives their number, and their names stand below it. When a file can't be written, the window stays open and the question says why. When Julix runs in a tab of a browser, the browser shows a warning of its own, which names no file.
+Closing the whole window asks too. If you close Julix's window before your work is saved, it asks *Save changes to swingup.jl?*, with **Save**, **Don't save** and **Cancel**. For more than one file the title gives their number, and their names stand below it. If a run is going too, and no other window is on the folder, one question covers both. When a file can't be written, the window stays open and the question says why. When Julix runs in a tab of a browser, the browser shows a warning of its own, which names no file.
 
 ## Changed on disk
 
@@ -406,11 +406,11 @@ In a browser, Julix can't open the file dialog of your system, so you type where
 
 ## Switch app
 
-{menu}`View > Switch app…` ({kbd}`Alt A`) lists the other apps that run on this folder or hub, and the files that were open in it last. Task: [Switch to another app](pb:paperboat/guides/organise/switch-app).
+{menu}`View > Switch app…` ({kbd}`Alt A`) lists the other apps that run on this folder or hub, and the files that were open in it last. The app that you switch away from stays for the minutes set in Paperboat, and as long as a run goes in it. Task: [Switch to another app](pb:paperboat/guides/organise/switch-app).
 
 ## Open an example of a package you don't have
 
-Some rows in the search belong to packages that aren't installed. This dialog says which package it is and what it adds. For an example, **Install and open** installs the package and opens the example; for anything else, **Install** installs it. Task: [[guides/organise/open-an-example|Open an example]].
+Some rows in the search belong to packages that aren't installed. This dialog says which package it is and what it adds. For an example, **Install and open** installs the package and opens the example; for anything else, **Install** installs it. For an example that needs a newer version of Julix, the button is [[guides/organise/open-an-example#find-more-examples|**Update and open**]]. Task: [[guides/organise/open-an-example|Open an example]].
 
 ## Make a package from these
 

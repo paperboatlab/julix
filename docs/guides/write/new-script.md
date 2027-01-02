@@ -8,7 +8,7 @@ A script is a text file with Julia code, and its name ends in `.jl`. Make one fo
 2. Type a name, for example `pump`. Julix adds the `.jl`.
 3. Press **Create**.
 
-The script opens in its own tab. Its first line names the two most used keys, and its last line starts a [[guides/write/split-into-cells|cell]], a part of the script that you can run by itself.
+The script opens in its own tab. Its first line names the two most used keys, and its last line starts a [[guides/write/split-into-cells|cell]], a part of the script that you can run by itself. The cursor waits on the empty line below the first one.
 
 ![Files with the new script pump.jl selected, and its first lines in the editor.](../../shots/julix-new-script-first-cell-light.webp)
 

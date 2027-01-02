@@ -57,7 +57,7 @@ The first start takes the longest, because Julix gets the packages ready. You ca
 
 ## What stays when the session ends
 
-A session ends when you restart Julia, open another folder in the window, or close the last window of Julix. In a browser it goes on after you close the tab, until you press **Stop** beside it in the Launcher.
+A session ends when you restart Julia or open another folder in the window. When you close the last window on a folder or a hub, Julix ends, with all that it started. While something still runs, closing asks first, and if you have unsaved changes too, one question covers both. A session that you started in a terminal with `--no-open` goes on until you stop it. [See and stop what runs](pb:paperboat/guides/launcher/sessions#close-the-last-window) in the Paperboat guide has more.
 
 | Gone | Still there |
 | --- | --- |
