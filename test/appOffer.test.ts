@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { skip, startApp } from "./browser.ts";
+import { PAPERBOAT_WINDOW, skip, startApp } from "./browser.ts";
 import { fakeCli, tempDir } from "./helpers.ts";
 
 test("an example that needs a newer Julix says to close it, and its key opens the Launcher", {
@@ -132,7 +132,10 @@ else if (args.startsWith("example open julix/01-matrices ")) {
   );
   const app = await startApp(ws, { tmp, bin: cli, daemon: "real" });
   try {
-    const page = await app.page({ viewport: { width: 1400, height: 860 }, reducedMotion: "reduce" });
+    // in a Paperboat window: a browser's tab can't be closed and reopened, so it offers no Update and open
+    const page = await app.page({ viewport: { width: 1400, height: 860 }, reducedMotion: "reduce", go: false });
+    await page.addInitScript(PAPERBOAT_WINDOW);
+    await page.goto(app.url);
     await page.locator(".filesp").getByText("a.jl", { exact: true }).click();
     await page.locator(".cm-content").waitFor();
     await page.locator(".cm-content").focus();

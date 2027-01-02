@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { build } from "esbuild";
-import { launch, skip } from "./browser.ts";
+import { PAPERBOAT_WINDOW, launch, skip } from "./browser.ts";
 
 const NEEDS_APP = {
   app: "julix",
@@ -158,6 +158,8 @@ createRoot(document.getElementById("root")!).render(<Fixture />);
   const browser = await launch();
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 800 } })).newPage();
+    // in a Paperboat window: a browser's tab can't be closed and reopened, so it offers no Update and open
+    await page.addInitScript(PAPERBOAT_WINDOW);
     // 1. working=true with --reopen ends
     asked.length = 0;
     mode = "reopen";
