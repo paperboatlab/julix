@@ -26,6 +26,8 @@ To keep only the script, use {menu}`File > Save as…`.
 
 The list also holds the examples of other apps and of packages. An example of another app shows the app's name and opens in that app. The examples of the packages you have show the package's name beside them. The others stand below **Examples in packages to install**: choose one, and Julix says what the package adds before it installs it and opens the example. With a hub of yours open, the hub lists the package among those it needs.
 
+Where an example needs a newer version of Julix, a question offers **Update and open**: Julix saves your work, closes, updates and opens again where you were. Where the button is **Update Paperboat**, the new Julix needs a newer Paperboat first. Where it is **Open Launcher**, Paperboat can't close Julix for you: close it, and update it in the Launcher. A guest of a shared hub has no button, because the host has to update. [Update Paperboat and the apps](pb:paperboat/guides/install/update) in the Paperboat guide has more.
+
 The same from a terminal:
 
 ```sh
