@@ -47,6 +47,10 @@ const UNANSWERED = 10_000;
 /** What closes and what then, asked first about `path`'s unsaved typing. */
 export type Closing = { path: string; what?: string; run: () => void };
 
+/** The folder or hub is left while a run goes, which ends with it (julix#586): one question for the run and, with
+ *  `files`, for what is unsaved. */
+export type Leaving = { stops: true; files: boolean; run: () => void };
+
 /** A file the server won't read as text (415): the document that stands for it. */
 const notText = (path: string, e: unknown): Doc | null =>
   (e as { status?: number }).status === 415 ? { path, text: "", hash: "", notText: true } : null;
@@ -122,7 +126,7 @@ export type DocumentOf = Pick<Draft, "draft" | "draftRef" | "putDraft" | "typedA
     readOnly: boolean;
     live: RefObject<LiveFile | null>;
     currentRef: RefObject<string | null>;
-    closing: Closing | null;
+    closing: Closing | Leaving | null;
     setClosing: (c: Closing | null) => void;
     show: Toasts["show"];
     fail: Toasts["fail"];
