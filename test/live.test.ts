@@ -508,11 +508,7 @@ for (const outcome of ["success", "retry", "newer"])
       await b.getByText(/Write failed/).waitFor();
       if (outcome !== "success") {
         fs.chmodSync(target, 0o644);
-        // a save retried by itself takes the key away, also from under the click: saved either way
-        await a
-          .getByText("Retry save", { exact: true })
-          .click()
-          .catch(() => {});
+        await a.getByText("Retry save", { exact: true }).click();
         await b.getByText("saved", { exact: true }).waitFor();
         if (outcome === "newer") {
           fs.chmodSync(target, 0o444);
@@ -526,15 +522,16 @@ for (const outcome of ["success", "retry", "newer"])
     }
     const disk = start.replace("x", "heldx");
     if (outcome === "newer") {
+      // "Write failed" shows from before this press, so its answer is waited for: a press still on its way as the file
+      // turns writable saves it, and takes the key from under the next one
+      const refused = b.waitForResponse((r) => r.url().endsWith("/save"));
       await b.getByText("Retry save", { exact: true }).click();
+      assert.equal((await (await refused).json()).saved, false);
       await b.getByText(/Write failed/).waitFor();
       assert.equal(w.folder.read(file), disk);
       await b.getByText("Download copy").waitFor();
       fs.chmodSync(target, 0o644);
-      await b
-        .getByText("Retry save", { exact: true })
-        .click()
-        .catch(() => {}); // or it went by itself, as above
+      await b.getByText("Retry save", { exact: true }).click();
       await b.getByText("saved", { exact: true }).waitFor();
       await chooseFile(b, "other.jl");
     }
